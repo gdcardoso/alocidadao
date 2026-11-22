@@ -55,7 +55,26 @@ const detail = (over: Partial<RequestDetail> = {}): RequestDetail => ({
 });
 
 describe('toDetailModel', () => {
-  it('open request shows elapsed notice, cancel footer and the open step current', () => {
+  it('just created open request confirms the send and offers one way out', () => {
+    const model = toDetailModel(detail(), NOW, { justCreated: true });
+    expect(model.notice).toEqual({
+      tone: 'done',
+      icon: 'CircleCheck',
+      title: 'Pronto! Sua solicitação foi enviada',
+      text: 'A prefeitura já recebeu seu pedido. Acompanhe o andamento por esta tela: você recebe um aviso a cada mudança.',
+    });
+    expect(model.footer).toBe('created');
+    expect(model.canCancel).toBe(true);
+  });
+
+  it('just created flag is ignored once the request left open', () => {
+    const model = toDetailModel(detail({ status: 'cancelled' }), NOW, { justCreated: true });
+    expect(model.footer).toBeNull();
+    expect(model.canCancel).toBe(false);
+    expect(model.notice.title).toBe('Cancelada');
+  });
+
+  it('open request shows elapsed notice, no footer, cancel allowed and the open step current', () => {
     const model = toDetailModel(detail(), NOW);
     expect(model.title).toBe('Buraco na via');
     expect(model.subtitle).toBe('Protocolo 2026-000123');
@@ -68,7 +87,8 @@ describe('toDetailModel', () => {
     expect(model.before).toHaveLength(2);
     expect(model.after).toBeNull();
     expect(model.report).toBeNull();
-    expect(model.footer).toBe('cancel');
+    expect(model.footer).toBeNull();
+    expect(model.canCancel).toBe(true);
     expect(model.facts).toEqual([
       { icon: 'MapPin', label: 'Local', value: 'Rua das Flores, 120 — Centro' },
       {

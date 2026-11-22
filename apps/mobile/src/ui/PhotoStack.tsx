@@ -12,13 +12,18 @@ export interface PhotoStackProps {
   accessibilityLabel: string;
 }
 
-/** Pilha de fotos do Pencil (170x162): dois fundos, a foto com borda branca e o contador. */
+/**
+ * Pilha de fotos do Pencil (170x162): dois fundos, a foto com borda branca e o contador.
+ * Com uma foto só, sem pilha nem contador (não sugere fotos que não existem); a foto fica na
+ * mesma posição para alinhar com uma pilha ao lado.
+ */
 export function PhotoStack({ uri, count, onPress, accessibilityLabel }: PhotoStackProps) {
   const styles = useStyles();
   const colors = useColors();
   // Sem rede, a URL assinada pode ter vencido: fica o fundo da pilha com `image-off`.
   const [failed, setFailed] = useState<string | null>(null);
   const broken = uri !== null && failed === uri;
+  const many = count > 1;
   return (
     <Pressable
       onPress={onPress}
@@ -26,8 +31,8 @@ export function PhotoStack({ uri, count, onPress, accessibilityLabel }: PhotoSta
       accessibilityLabel={accessibilityLabel}
       style={styles.stack}
     >
-      <View style={styles.back} />
-      <View style={styles.middle} />
+      {many ? <View style={styles.back} /> : null}
+      {many ? <View style={styles.middle} /> : null}
       <View style={styles.photo}>
         {uri && !broken ? (
           <Image
@@ -42,12 +47,14 @@ export function PhotoStack({ uri, count, onPress, accessibilityLabel }: PhotoSta
             <ImageOff size={32} color={colors.textSecondary} />
           </View>
         ) : null}
-        <View style={styles.count}>
-          <Images size={16} color={colors.onPrimary} />
-          <Text style={styles.countText} allowFontScaling={false}>
-            {count}
-          </Text>
-        </View>
+        {many ? (
+          <View style={styles.count}>
+            <Images size={16} color={colors.onPrimary} />
+            <Text style={styles.countText} allowFontScaling={false}>
+              {count}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );

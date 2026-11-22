@@ -344,7 +344,8 @@ export default function NovaSolicitacao() {
       return;
     }
     if (outcome.kind === 'sent' && outcome.result) {
-      const href = requestHref(outcome.result.requestId) as Href;
+      // `nova=1`: o detalhe abre confirmando o envio, em vez de começar pelo "Cancelar".
+      const href = `${requestHref(outcome.result.requestId)}?nova=1` as Href;
       leave(() => router.replace(href));
       return;
     }

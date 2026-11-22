@@ -47,8 +47,11 @@ export interface DetailFact {
   value: string;
 }
 
-/** `cancel`: só na aberta. `confirm_contest`: aguardando a confirmação do cidadão. */
-export type DetailFooter = 'cancel' | 'confirm_contest' | null;
+/**
+ * `created`: logo depois de enviar, um único caminho de saída ("Ver minhas solicitações").
+ * `confirm_contest`: aguardando a confirmação do cidadão.
+ */
+export type DetailFooter = 'created' | 'confirm_contest' | null;
 
 export interface DetailModel {
   title: string;
@@ -62,6 +65,8 @@ export interface DetailModel {
   facts: DetailFact[];
   steps: TimelineStep[];
   footer: DetailFooter;
+  /** Só a aberta pode ser cancelada: ação discreta no fim da tela, nunca no rodapé. */
+  canCancel: boolean;
   /** Endereço (ou coordenadas) para a legenda da galeria. */
   place: string;
 }
@@ -86,7 +91,16 @@ function reopenedAt(detail: RequestDetail): string | null {
 
 const joinDot = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ');
 
-function notice(detail: RequestDetail, now: Date): DetailNotice {
+/** Aviso de quem acabou de enviar: confirma que deu certo e diz onde acompanhar. */
+const CREATED_NOTICE: DetailNotice = {
+  tone: 'done',
+  icon: CircleCheck,
+  title: 'Pronto! Sua solicitação foi enviada',
+  text: 'A prefeitura já recebeu seu pedido. Acompanhe o andamento por esta tela: você recebe um aviso a cada mudança.',
+};
+
+function notice(detail: RequestDetail, now: Date, justCreated: boolean): DetailNotice {
+  if (justCreated && detail.status === 'open') return CREATED_NOTICE;
   switch (detail.status) {
     case 'open':
       return {
@@ -225,7 +239,17 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
   return [opened, attended, execution, confirmation];
 }
 
-export function toDetailModel(detail: RequestDetail, now: Date = new Date()): DetailModel {
+export interface DetailOptions {
+  /** Aberta agora pelo cidadão (vindo da tela Nova solicitação). */
+  justCreated?: boolean;
+}
+
+export function toDetailModel(
+  detail: RequestDetail,
+  now: Date = new Date(),
+  { justCreated = false }: DetailOptions = {},
+): DetailModel {
+  const created = justCreated && detail.status === 'open';
   const place = detail.address?.trim() || UNKNOWN_PLACE;
   const facts: DetailFact[] = [{ icon: MapPin, label: 'Local', value: place }];
   if (detail.description.trim()) {
@@ -237,18 +261,18 @@ export function toDetailModel(detail: RequestDetail, now: Date = new Date()): De
   return {
     title: detail.categoryName,
     subtitle: `Protocolo ${detail.protocol}`,
-    notice: notice(detail, now),
+    notice: notice(detail, now, justCreated),
     before: detail.photos,
     after: after.length > 0 ? after : null,
     report: report(detail),
     facts,
     steps: steps(detail, now),
-    footer:
-      detail.status === 'open'
-        ? 'cancel'
-        : detail.status === 'awaiting_confirmation'
-          ? 'confirm_contest'
-          : null,
+    footer: created
+      ? 'created'
+      : detail.status === 'awaiting_confirmation'
+        ? 'confirm_contest'
+        : null,
+    canCancel: detail.status === 'open',
     place,
   };
 }

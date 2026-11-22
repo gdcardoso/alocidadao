@@ -2,9 +2,9 @@ import { ApiError } from '@alocidadao/api-client';
 import type { RequestDetail } from '@alocidadao/shared';
 import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { CircleX, ThumbsDown, ThumbsUp } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ListChecks, ThumbsDown, ThumbsUp } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { homeFor } from '../../../auth/app-mode';
 import { sessionApi } from '../../../auth/native-session';
 import { useSession } from '../../../auth/use-session';
@@ -17,7 +17,7 @@ import {
 } from '../../../citizen/detail-view';
 import { createActionLock } from '../../../lib/action-lock';
 import { isOnline } from '../../../lib/net-info';
-import { PrimaryButton, SecondaryButton } from '../../../ui/Button';
+import { PrimaryButton, SecondaryButton, TextButton } from '../../../ui/Button';
 import { ConfirmDialog } from '../../../ui/ConfirmDialog';
 import { Footer } from '../../../ui/Footer';
 import { ScreenHeader } from '../../../ui/ScreenHeader';
@@ -44,7 +44,9 @@ const photosLabel = (n: number) => (n === 1 ? '1 foto' : `${n} fotos`);
 export default function DetalheSolicitacao() {
   const styles = useStyles();
   const colors = useColors();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `nova=1`: chegou aqui logo depois de enviar (tela Nova solicitação).
+  const { id, nova } = useLocalSearchParams<{ id: string; nova?: string }>();
+  const justCreated = nova === '1';
   const { refreshMe } = useSession();
   const [state, setState] = useState<LoadState>({ phase: 'loading' });
   const [busy, setBusy] = useState<'cancel' | 'confirm' | null>(null);
@@ -78,6 +80,17 @@ export default function DetalheSolicitacao() {
       void load();
     }, [load]),
   );
+
+  // Leitor de tela: o envio deu certo é a primeira coisa anunciada.
+  const announced = useRef(false);
+  const ready = state.phase === 'ready';
+  useEffect(() => {
+    if (!justCreated || !ready || announced.current) return;
+    announced.current = true;
+    AccessibilityInfo.announceForAccessibility(
+      'Solicitação enviada. Acompanhe o andamento nesta tela.',
+    );
+  }, [justCreated, ready]);
 
   /** Mostra o erro da ação; sessão recusada volta ao login. */
   const fail = (error: unknown) => {
@@ -161,7 +174,7 @@ export default function DetalheSolicitacao() {
     );
   }
 
-  const model = toDetailModel(state.detail);
+  const model = toDetailModel(state.detail, undefined, { justCreated });
   return (
     <Screen>
       <ScreenHeader
@@ -211,6 +224,18 @@ export default function DetalheSolicitacao() {
           </Text>
           <Timeline steps={model.steps} />
         </View>
+        {model.canCancel ? (
+          // Cancelar existe, mas não disputa atenção: fica no fim, depois do andamento.
+          <View style={styles.cancel}>
+            <Text style={styles.cancelHint}>Abriu por engano ou não precisa mais?</Text>
+            <TextButton
+              label="Cancelar solicitação"
+              variant="danger"
+              onPress={() => setConfirmCancel(true)}
+              disabled={busy !== null}
+            />
+          </View>
+        ) : null}
       </ScrollView>
 
       {model.footer || actionError ? (
@@ -220,13 +245,11 @@ export default function DetalheSolicitacao() {
               {actionError}
             </Text>
           ) : null}
-          {model.footer === 'cancel' ? (
-            <SecondaryButton
-              label="Cancelar solicitação"
-              icon={CircleX}
-              variant="danger"
-              onPress={() => setConfirmCancel(true)}
-              disabled={busy !== null}
+          {model.footer === 'created' ? (
+            <PrimaryButton
+              label="Ver minhas solicitações"
+              icon={ListChecks}
+              onPress={() => router.dismissTo(HOME_ROUTE as Href)}
             />
           ) : model.footer === 'confirm_contest' ? (
             <>
@@ -251,8 +274,9 @@ export default function DetalheSolicitacao() {
       <ConfirmDialog
         visible={confirmCancel}
         title="Cancelar esta solicitação?"
-        confirmLabel="Cancelar solicitação"
-        cancelLabel="Voltar"
+        message="A prefeitura não vai mais analisar este pedido. Não dá para desfazer."
+        confirmLabel="Sim, cancelar"
+        cancelLabel="Não, manter solicitação"
         destructive
         loading={busy === 'cancel'}
         onConfirm={() => void act('cancel')}
@@ -318,6 +342,8 @@ const useStyles = makeStyles((colors) => ({
   factTexts: { flex: 1, gap: 2 },
   factLabel: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
   factValue: { fontFamily: fonts.body, fontSize: 16, color: colors.textPrimary },
+  cancel: { alignItems: 'center', gap: 4, paddingTop: 8 },
+  cancelHint: { fontFamily: fonts.body, fontSize: 15, color: colors.textSecondary },
   error: {
     fontFamily: fonts.bodySemibold,
     fontSize: 15,

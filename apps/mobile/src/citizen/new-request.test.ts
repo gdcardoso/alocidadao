@@ -17,6 +17,8 @@ import {
   limitAdjust,
   notServedTexts,
   reportCountLabel,
+  draftPlaceText,
+  similarDistanceLabel,
   sendMode,
   type NewRequestDraft,
 } from './new-request';
@@ -157,6 +159,9 @@ describe('texts', () => {
     expect(formatAddress({ street: null, streetNumber: null, district: 'Centro' })).toBe('Centro');
     expect(formatAddress({ street: null, streetNumber: null, district: null })).toBeNull();
     expect(formatCoordinates({ lat: -23.5505, lng: -46.6333 })).toBe('-23.55050, -46.63330');
+    expect(draftPlaceText('Rua das Flores, 120', false)).toBe('Rua das Flores, 120');
+    expect(draftPlaceText(null, false)).toBe('Buscando o endereço…');
+    expect(draftPlaceText(null, true)).toBe('Endereço não encontrado. Confira o ponto no mapa.');
   });
 
   it('builds the 5c texts with and without the city', () => {
@@ -171,8 +176,12 @@ describe('texts', () => {
   });
 
   it('counts the reports', () => {
-    expect(reportCountLabel(6)).toBe('6 pessoas relataram');
-    expect(reportCountLabel(1)).toBe('1 pessoa relatou');
+    expect(reportCountLabel(6)).toBe('6 pessoas pediram');
+    expect(reportCountLabel(1)).toBe('1 pessoa pediu');
+    expect(similarDistanceLabel(0)).toBe('Bem perto de você');
+    expect(similarDistanceLabel(14.4)).toBe('Bem perto de você');
+    expect(similarDistanceLabel(15)).toBe('A 15 m de você');
+    expect(similarDistanceLabel(1240)).toBe('A 1,2 km de você');
   });
 });
 

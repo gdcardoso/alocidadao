@@ -25,8 +25,16 @@ vi.mock('lucide-react-native', () => {
   return Object.fromEntries(names.map((name) => [name, name]));
 });
 
-const { toCardModel, toQueuedCardModel, rejectionReason, toQueuedRequests, settledSentRequests } =
-  await import('./requests-view');
+const {
+  toCardModel,
+  toQueuedCardModel,
+  rejectionReason,
+  toQueuedRequests,
+  settledSentRequests,
+  cardPlace,
+  emptyListTexts,
+  UNKNOWN_PLACE,
+} = await import('./requests-view');
 const { makeItem, makeRequestItem } = await import('../offline/test-helpers');
 
 // 2026-10-23 08:12 em São Paulo (UTC−3).
@@ -52,19 +60,34 @@ describe('requests view', () => {
     expect(model.href).toBe('/(app)/solicitacao/7d0c6a3e-8f43-4c1e-9a55-2b4f0f6d1a10');
     expect(model.badge.label).toBe('Aguardando sua confirmação');
     expect(model.title).toBe('Buraco na via');
-    expect(model.address).toBe('Rua das Flores, 120');
+    expect(model.place).toEqual({ label: 'Rua das Flores, 120', known: true });
 
     for (const status of ['open', 'in_progress', 'completed', 'cancelled', 'rejected'] as const) {
       expect(toCardModel(card({ status }), NOW).needsAction).toBe(false);
     }
   });
 
-  it('meta joins protocol and short date', () => {
-    expect(toCardModel(card(), NOW).meta).toBe('2026-000123 · Hoje, 08:12');
-    expect(
-      toCardModel(card({ protocol: '2026-000118', createdAt: '2026-10-18T13:00:00.000Z' }), NOW)
-        .meta,
-    ).toBe('2026-000118 · 18 out');
+  it('meta is the short date only; the protocol stays on the detail', () => {
+    expect(toCardModel(card(), NOW).meta).toBe('Hoje, 08:12');
+    expect(toCardModel(card({ createdAt: '2026-10-18T13:00:00.000Z' }), NOW).meta).toBe('18 out');
+  });
+
+  it('empty list text depends on the filter', () => {
+    expect(emptyListTexts('all').title).toBe('Nenhuma solicitação ainda');
+    expect(emptyListTexts('active').title).toBe('Nada em andamento');
+    expect(emptyListTexts('done').title).toBe('Nenhuma concluída por enquanto');
+    // Só "Todas" manda tocar em Nova: num filtro, o cidadão pode ter outras solicitações.
+    expect(emptyListTexts('done').body).not.toContain('Nova');
+    expect(emptyListTexts('active').body).not.toContain('Nova');
+  });
+
+  it('place is always present: the address, or the unnamed point', () => {
+    expect(toCardModel(card({ address: null }), NOW).place).toEqual({
+      label: UNKNOWN_PLACE,
+      known: false,
+    });
+    expect(cardPlace('   ')).toEqual({ label: UNKNOWN_PLACE, known: false });
+    expect(cardPlace(' Rua Ipê, 33 ')).toEqual({ label: 'Rua Ipê, 33', known: true });
   });
 
   it('queued request shows waiting badge; rejected shows reason', () => {
@@ -87,6 +110,7 @@ describe('requests view', () => {
       fg: colors.warning,
     });
     expect(queued.meta).toBe('Hoje, 08:12');
+    expect(queued.place).toEqual({ label: UNKNOWN_PLACE, known: false });
     expect(queued.rejectionReason).toBeNull();
     expect(queued.canRemove).toBe(false);
 

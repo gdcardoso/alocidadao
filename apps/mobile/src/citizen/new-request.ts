@@ -7,6 +7,7 @@ import {
   type SimilarOccurrence,
 } from '@alocidadao/shared';
 import type { CreateRequestPayload } from '../offline/outbox';
+import { formatDistance } from '../ui/format';
 
 // Regras da Nova solicitação (telas 5, 5b e 5c), sem nada nativo (testável em Node).
 
@@ -18,7 +19,7 @@ export interface NewRequestDraft {
   gps: GeoPoint | null;
   /** Ponto do relato (o GPS ou o ajustado no mapa). */
   location: GeoPoint | null;
-  /** Endereço do aparelho; `null` sem endereço (a tela mostra as coordenadas). */
+  /** Endereço do aparelho; `null` enquanto busca ou sem endereço (ver `draftPlaceText`). */
   address: string | null;
   description: string;
 }
@@ -173,14 +174,29 @@ export function formatAddress(parts: {
   return street ?? parts.district ?? null;
 }
 
-/** Coordenadas com 5 casas, quando não há endereço. */
+/** Ponto sem endereço (o aparelho não achou a rua), na lista e no detalhe. */
+export const UNKNOWN_PLACE = 'Local marcado no mapa';
+
+/** Pílula de local da Nova: o endereço, a busca dele ou o convite a conferir no mapa. */
+export function draftPlaceText(address: string | null, lookupDone: boolean): string {
+  if (address) return address;
+  return lookupDone ? 'Endereço não encontrado. Confira o ponto no mapa.' : 'Buscando o endereço…';
+}
+
+/** Distância da 5b. Abaixo de 15 m o GPS não separa "aqui" de "ali". */
+export function similarDistanceLabel(meters: number): string {
+  if (meters < 15) return 'Bem perto de você';
+  return `A ${formatDistance(meters)} de você`;
+}
+
+/** Coordenadas com 5 casas (app do agente, que navega até o ponto). */
 export function formatCoordinates(point: GeoPoint): string {
   return `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
 }
 
-/** "6 pessoas relataram" (5b). */
+/** "6 pessoas pediram" (5b). */
 export function reportCountLabel(count: number): string {
-  return count === 1 ? '1 pessoa relatou' : `${count} pessoas relataram`;
+  return count === 1 ? '1 pessoa pediu' : `${count} pessoas pediram`;
 }
 
 /** Textos da 5c, com ou sem o município do ponto. */

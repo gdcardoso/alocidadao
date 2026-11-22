@@ -21,7 +21,7 @@ import type { StatusNoticeTone } from '../ui/StatusNotice';
 import type { TimelineStep } from '../ui/Timeline';
 import { formatAgo, formatDateTime, formatDayTime, formatElapsed } from '../ui/format';
 import { NetworkError } from '../offline/outbox';
-import { formatCoordinates } from './new-request';
+import { UNKNOWN_PLACE } from './new-request';
 
 // Modelo das telas 6a–6d e da galeria (7), sem nada nativo (testável em Node).
 
@@ -122,8 +122,10 @@ function notice(detail: RequestDetail, now: Date): DetailNotice {
       return {
         tone: 'done',
         icon: CircleCheck,
-        title: 'Concluída',
-        text: 'Obrigado por confirmar. Esta solicitação foi encerrada.',
+        // Vale para quem confirmou e para a confirmação automática: agradece o aviso, não a
+        // confirmação.
+        title: 'Problema resolvido',
+        text: 'Obrigado por avisar a prefeitura. Esta solicitação foi encerrada.',
       };
     case 'cancelled':
       return {
@@ -224,7 +226,7 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
 }
 
 export function toDetailModel(detail: RequestDetail, now: Date = new Date()): DetailModel {
-  const place = detail.address ?? formatCoordinates(detail.location);
+  const place = detail.address?.trim() || UNKNOWN_PLACE;
   const facts: DetailFact[] = [{ icon: MapPin, label: 'Local', value: place }];
   if (detail.description.trim()) {
     facts.push({ icon: MessageSquare, label: 'Sua observação', value: detail.description });

@@ -109,6 +109,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.glass,
     borderWidth: 1,
     borderColor: colors.border,
+    // A sombra da barra flutuante (design system): separa a barra dos cartões que passam por baixo.
+    boxShadow: `0 4px 20px ${colors.tabBarShadow}`,
     padding: 8,
     flexDirection: 'row',
     alignItems: 'center',

@@ -117,13 +117,13 @@ Na categoria selecionada, o ícone continua visível e ganha um selo verde com c
 
 - Ritmo de 4/8: 8, 12, 16, 20 (margem lateral), 24–28 (entre seções).
 - Raios: caixa de seleção 6 · galeria 12 · dígitos do código, selos e quadrado de ícone 14 · campos 16 · cartões, opções e chips 20 · painel 28 · barra de abas 34. Botões em pílula (raio = metade da altura: 56 → 28, 52 → 26, 48 → 24); pílulas sobre foto 22–24. Avatares e marcadores em círculo.
-- Alvos de toque ≥ 48 de altura (botões e campos com 56); opções de categoria numa grade de 3 colunas, com 100 de altura e o ícone em cima do nome. Ficam abaixo de 48, como no Pencil: chips de filtro e "Ajustar" (40), Voltar/Fechar (44) e o botão de adicionar foto sobre a foto (32).
+- Alvos de toque ≥ 48 de altura (botões e campos com 56); opções de categoria numa grade de 3 colunas, com 100 de altura e o ícone em cima do nome; com a fonte do sistema a partir de 130%, a grade passa a 2 colunas. Ficam abaixo de 48, como no Pencil: chips de filtro e "Ajustar" (40), Voltar/Fechar (44) e o botão de adicionar foto sobre a foto (32).
 - Ícones: Lucide, traço uniforme, 20–24 nas ações; selos de 14–16 e ícone de estado vazio maior.
 - Sem sombras e gradientes na interface; separação por contorno e fundo. Exceções permitidas:
   - os fundos da marca (cidade e faixa verde e amarela), só na abertura do app e no login do painel;
   - o gradiente escuro sobre a foto da Nova solicitação (de `#0F172A00` a `#0F172AD9`), para a pílula de local e o contador terem contraste;
   - o escurecimento translúcido (`#0F172A8C`) atrás do painel que sobe de baixo (5b);
-  - a sombra externa da barra de abas flutuante (cidadão e agente): `#0F172A1F`, y 4, blur 20. O app ainda não a desenha.
+  - a sombra externa da barra de abas flutuante (cidadão e agente): `#0F172A1F`, y 4, blur 20 (`tabBarShadow` no app).
 
 ## Barra de abas
 

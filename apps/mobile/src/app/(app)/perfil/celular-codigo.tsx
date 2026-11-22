@@ -32,7 +32,10 @@ export default function CodigoNovoCelular() {
   const backToPhone = () => router.back();
 
   const fail = (e: unknown) => {
-    setError({ code: apiErrorCode(e), message: phoneChangeErrorMessage(e) });
+    const errorCode = apiErrorCode(e);
+    setError({ code: errorCode, message: phoneChangeErrorMessage(e) });
+    // Código errado: as caixas esvaziam para a pessoa digitar de novo, sem apagar um a um.
+    if (errorCode === 'code_invalid') setCode('');
     // Limite de envio: o contador volta a correr pelo tempo que a API pediu.
     const wait = apiRetryAfterSeconds(e);
     if (wait !== null) countdown.restart(wait);

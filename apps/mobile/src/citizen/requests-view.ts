@@ -1,25 +1,55 @@
-import type { IconGroup, RequestCard } from '@alocidadao/shared';
+import type { IconGroup, RequestCard, RequestListFilter } from '@alocidadao/shared';
 import { CircleX, WifiOff } from 'lucide-react-native';
 import type { CreateRequestPayload, OutboxItem } from '../offline/outbox';
 import type { SentRequest } from '../offline/outbox-state';
 import { statusBadge, type StatusBadgeStyle } from '../ui/category';
 import { formatShortDate } from '../ui/format';
+import type { CardPlace } from '../ui/RequestCard';
+import { UNKNOWN_PLACE } from './new-request';
 import { colors } from '../ui/theme';
 
 // Modelos dos cartões da tela 4 (testável em Node, com os ícones do lucide simulados).
 
+export { UNKNOWN_PLACE };
+
+/** O endereço como o cartão mostra: sempre presente, com o texto de ponto sem nome. */
+export function cardPlace(address: string | null): CardPlace {
+  const label = address?.trim();
+  return label ? { label, known: true } : { label: UNKNOWN_PLACE, known: false };
+}
+
 export interface CardModel {
   key: string;
   title: string;
-  address: string | null;
+  place: CardPlace;
   icon: string | null;
   iconGroup: IconGroup;
   badge: StatusBadgeStyle;
-  /** `'2026-000123 · Hoje, 08:12'`. */
+  /** `'Hoje, 08:12'`. O protocolo fica só no detalhe: na lista, quem diferencia é o lugar. */
   meta: string;
   /** Aguardando a confirmação do cidadão: borda `warning` 2 e botão de ação. */
   needsAction: boolean;
   href: string;
+}
+
+/** Lista vazia: cada filtro diz o que falta nele, sem sugerir que as outras sumiram. */
+export function emptyListTexts(filter: RequestListFilter): { title: string; body: string } {
+  if (filter === 'active') {
+    return {
+      title: 'Nada em andamento',
+      body: 'As solicitações que a prefeitura ainda está atendendo aparecem aqui.',
+    };
+  }
+  if (filter === 'done') {
+    return {
+      title: 'Nenhuma concluída por enquanto',
+      body: 'Quando uma solicitação for resolvida, recusada ou cancelada, ela aparece aqui.',
+    };
+  }
+  return {
+    title: 'Nenhuma solicitação ainda',
+    body: 'Toque em Nova para avisar a prefeitura sobre um problema.',
+  };
 }
 
 /** Detalhe da solicitação (Task 10). */
@@ -29,11 +59,11 @@ export function toCardModel(card: RequestCard, now: Date = new Date()): CardMode
   return {
     key: card.id,
     title: card.categoryName,
-    address: card.address,
+    place: cardPlace(card.address),
     icon: card.icon,
     iconGroup: card.iconGroup,
     badge: statusBadge(card.status),
-    meta: `${card.protocol} · ${formatShortDate(card.createdAt, now)}`,
+    meta: formatShortDate(card.createdAt, now),
     needsAction: card.status === 'awaiting_confirmation',
     href: requestHref(card.id),
   };
@@ -68,11 +98,11 @@ export interface QueuedCardModel {
   /** Id do item na fila (para "Remover"). */
   id: string;
   title: string;
-  address: string | null;
+  place: CardPlace;
   icon: string | null;
   iconGroup: IconGroup;
   badge: StatusBadgeStyle;
-  /** Sem protocolo ainda: só a data. */
+  /** Só a data, como nos cartões do servidor. */
   meta: string;
   rejectionReason: string | null;
   /** Recusada: o cidadão tira o item da fila com "Remover". */
@@ -109,7 +139,7 @@ export function toQueuedCardModel(item: QueuedRequest, now: Date = new Date()): 
     key: `queued:${item.id}`,
     id: item.id,
     title: item.categoryName,
-    address: item.address,
+    place: cardPlace(item.address),
     icon: item.icon,
     iconGroup: item.iconGroup,
     badge: item.rejection ? NOT_SENT_BADGE : WAITING_BADGE,

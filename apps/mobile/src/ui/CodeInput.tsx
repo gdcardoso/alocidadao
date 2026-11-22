@@ -1,5 +1,5 @@
 import { CODE_LENGTH } from '@alocidadao/shared';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts, radius } from './theme';
 
@@ -7,7 +7,7 @@ export interface CodeInputProps {
   value: string;
   onChange: (code: string) => void;
   autoFocus?: boolean;
-  /** Código errado: bordas `danger`. */
+  /** Código errado: bordas `danger` e o foco volta ao campo (a tela limpa o valor). */
   invalid?: boolean;
 }
 
@@ -20,6 +20,11 @@ export function CodeInput({ value, onChange, autoFocus = false, invalid = false 
   const [focused, setFocused] = useState(autoFocus);
   const digits = value.slice(0, CODE_LENGTH).split('');
   const activeIndex = Math.min(digits.length, CODE_LENGTH - 1);
+
+  // Código recusado: o teclado volta para a pessoa digitar de novo sem tocar nas caixas.
+  useEffect(() => {
+    if (invalid) input.current?.focus();
+  }, [invalid]);
 
   return (
     <Pressable

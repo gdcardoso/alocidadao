@@ -251,13 +251,13 @@ export default function Kit() {
       <TabBar active="requests" onNavigate={() => undefined} />
 
       <BottomSheet visible={sheet} onClose={() => setSheet(false)}>
-        <Text style={styles.h22}>Já relataram isso aqui perto</Text>
+        <Text style={styles.h22}>Já existe uma solicitação aqui perto</Text>
         <Text style={styles.body}>
-          Se for o mesmo problema, apoie o relato existente. Você acompanha o atendimento e recebe
-          os avisos do mesmo jeito.
+          Se for o mesmo problema, entre nela: o pedido ganha força, e você acompanha o atendimento
+          e recebe os avisos como se tivesse aberto.
         </Text>
         <PrimaryButton
-          label="É o mesmo, apoiar relato"
+          label="É o mesmo, entrar nesta solicitação"
           icon={HandHeart}
           onPress={() => setSheet(false)}
         />

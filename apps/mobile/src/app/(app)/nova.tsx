@@ -44,7 +44,8 @@ import {
   closestSimilar,
   decideFlow,
   formatAddress,
-  formatCoordinates,
+  draftPlaceText,
+  similarDistanceLabel,
   hasDraftData,
   reportCountLabel,
   sendMode,
@@ -86,20 +87,34 @@ const HOME_ROUTE = homeFor('citizen');
 const SEND_ERROR = 'Não foi possível enviar a solicitação. Tente de novo.';
 const CATEGORY_UNAVAILABLE = 'Este tipo de solicitação não está disponível nesta cidade.';
 
+/**
+ * A partir desta escala de fonte do sistema, a grade de tipos passa a 2 colunas. O degrau do
+ * Android é 1,3 (depois de 1,15), mas chega como 1,2999…: o limite fica entre os dois.
+ */
+const LARGE_FONT_SCALE = 1.25;
+
 type LocationPhase = 'locating' | 'ready' | 'unavailable';
 type CategoriesState =
   { phase: 'loading' } | { phase: 'ready'; list: Category[] } | { phase: 'missing' };
 
+/** Sem rede, o geocodificador do Android pode não responder nunca: depois disto, desiste. */
+const ADDRESS_TIMEOUT_MS = 8000;
+
 async function addressFor(point: GeoPoint): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ADDRESS_TIMEOUT_MS);
+  });
   try {
-    const [first] = await Location.reverseGeocodeAsync({
-      latitude: point.lat,
-      longitude: point.lng,
-    });
-    return first ? formatAddress(first) : null;
+    const lookup = Location.reverseGeocodeAsync({ latitude: point.lat, longitude: point.lng }).then(
+      ([first]) => (first ? formatAddress(first) : null),
+    );
+    return await Promise.race([lookup, timeout]);
   } catch {
-    // Sem rede ou sem serviço de endereço: a tela mostra as coordenadas.
+    // Sem rede ou sem serviço de endereço: a pílula pede para conferir o ponto no mapa.
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -107,7 +122,7 @@ async function addressFor(point: GeoPoint): Promise<string | null> {
 export default function NovaSolicitacao() {
   const { me } = useSession();
   const navigation = useNavigation();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const photoWidth = width - space.gutter * 2;
 
   const [draft, setDraft] = useState<NewRequestDraft>({
@@ -119,6 +134,8 @@ export default function NovaSolicitacao() {
     description: '',
   });
   const [locationPhase, setLocationPhase] = useState<LocationPhase>('locating');
+  // Ponto cuja busca de endereço já terminou (com ou sem endereço).
+  const [addressLookedUp, setAddressLookedUp] = useState<GeoPoint | null>(null);
   const [categories, setCategories] = useState<CategoriesState>({ phase: 'loading' });
   const [cameraOpen, setCameraOpen] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -207,9 +224,10 @@ export default function NovaSolicitacao() {
     const { point } = current;
     setDraft((d) => ({ ...d, gps: point, location: point, address: null }));
     setLocationPhase('ready');
-    void addressFor(point).then((address) =>
-      setDraft((d) => (d.location === point ? { ...d, address } : d)),
-    );
+    void addressFor(point).then((address) => {
+      setDraft((d) => (d.location === point ? { ...d, address } : d));
+      setAddressLookedUp(point);
+    });
     await loadCategories(point);
   }, [loadCategories]);
 
@@ -238,9 +256,10 @@ export default function NovaSolicitacao() {
       const adjusted = takeAdjustedLocation();
       if (!adjusted) return;
       setDraft((d) => ({ ...d, location: adjusted, address: null }));
-      void addressFor(adjusted).then((address) =>
-        setDraft((d) => (d.location === adjusted ? { ...d, address } : d)),
-      );
+      void addressFor(adjusted).then((address) => {
+        setDraft((d) => (d.location === adjusted ? { ...d, address } : d));
+        setAddressLookedUp(adjusted);
+      });
     }, []),
   );
 
@@ -419,11 +438,15 @@ export default function NovaSolicitacao() {
       ? 'Buscando sua localização…'
       : locationPhase === 'unavailable' || !draft.location
         ? 'Não foi possível obter a localização.'
-        : (draft.address ?? formatCoordinates(draft.location));
+        : draftPlaceText(draft.address, addressLookedUp === draft.location);
 
   const categoryList = categories.phase === 'ready' ? categories.list : [];
   const rows: Category[][] = [];
-  for (let i = 0; i < categoryList.length; i += 3) rows.push(categoryList.slice(i, i + 3));
+  // Fonte do sistema grande: 2 colunas, para "Lixo e entulho" não quebrar em três linhas.
+  const columns = fontScale >= LARGE_FONT_SCALE ? 2 : 3;
+  for (let i = 0; i < categoryList.length; i += columns) {
+    rows.push(categoryList.slice(i, i + columns));
+  }
 
   return (
     <Screen>
@@ -563,7 +586,7 @@ export default function NovaSolicitacao() {
                         }}
                       />
                     ))}
-                    {Array.from({ length: 3 - row.length }, (_, i) => (
+                    {Array.from({ length: columns - row.length }, (_, i) => (
                       <View key={`empty-${i}`} style={styles.flex} />
                     ))}
                   </View>
@@ -623,17 +646,17 @@ export default function NovaSolicitacao() {
         onCaptured={(photo) => void addPhoto(photo.uri)}
       />
 
-      {/* 5b · Já relataram aqui. */}
+      {/* 5b · Já existe uma solicitação aqui perto. */}
       <BottomSheet visible={similar !== null} onClose={() => setSimilar(null)}>
         {similar ? (
           <>
             <View style={styles.sheetTexts}>
               <Text style={styles.sheetTitle} accessibilityRole="header">
-                Já relataram isso aqui perto
+                Já existe uma solicitação aqui perto
               </Text>
               <Text style={styles.sheetText}>
-                Se for o mesmo problema, apoie o relato existente. Você acompanha o atendimento e
-                recebe os avisos do mesmo jeito.
+                Se for o mesmo problema, entre nela: o pedido ganha força, e você acompanha o
+                atendimento e recebe os avisos como se tivesse aberto.
               </Text>
             </View>
             <View style={styles.similarCard}>
@@ -641,7 +664,7 @@ export default function NovaSolicitacao() {
                 <CategoryIcon icon={similar.icon} group={similar.iconGroup} />
                 <View style={styles.flex}>
                   <Text style={styles.similarName}>{similar.categoryName}</Text>
-                  <Text style={styles.similarMeta}>A {similar.distanceM} m de você</Text>
+                  <Text style={styles.similarMeta}>{similarDistanceLabel(similar.distanceM)}</Text>
                 </View>
               </View>
               <View style={styles.similarChips}>
@@ -654,7 +677,7 @@ export default function NovaSolicitacao() {
             </View>
             <View style={styles.sheetButtons}>
               <PrimaryButton
-                label="É o mesmo, apoiar relato"
+                label="É o mesmo, entrar nesta solicitação"
                 icon={HandHeart}
                 onPress={() => void chooseSimilar(true)}
               />

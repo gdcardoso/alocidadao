@@ -4,11 +4,20 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import { CircleAlert } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { AGENT_ACCESS_ENDED_NOTICE } from '../../../auth/app-mode';
 import { sessionApi } from '../../../auth/native-session';
 import { useSession } from '../../../auth/use-session';
 import {
+  emptyListTexts,
   settledSentRequests,
   toCardModel,
   toQueuedCardModel,
@@ -185,12 +194,27 @@ export default function MinhasSolicitacoes() {
       </View>
     ) : null;
 
+  // Num filtro vazio, "Ver todas" leva de volta, a menos que "Todas" já se saiba vazia.
+  const allList = lists.all;
+  const allKnownEmpty =
+    allList?.phase === 'ready' && allList.cards.length === 0 && queued.length === 0;
+  const emptyTexts = emptyListTexts(filter);
   const empty = listState ?? (
     <View style={styles.state}>
-      <Text style={styles.stateTitle}>Nenhuma solicitação ainda</Text>
-      <Text style={styles.stateText}>
-        Toque em Nova para avisar a prefeitura sobre um problema.
-      </Text>
+      {filter === 'all' ? (
+        // Primeiro uso: o símbolo da marca (decorativo; o título diz o que falta).
+        <Image
+          source={require('../../../../assets/simbolo.png')}
+          style={styles.emptySymbol}
+          accessible={false}
+          accessibilityIgnoresInvertColors
+        />
+      ) : null}
+      <Text style={styles.stateTitle}>{emptyTexts.title}</Text>
+      <Text style={styles.stateText}>{emptyTexts.body}</Text>
+      {filter !== 'all' && !allKnownEmpty ? (
+        <TextButton label="Ver todas" onPress={() => setFilter('all')} />
+      ) : null}
     </View>
   );
 
@@ -292,6 +316,7 @@ const styles = StyleSheet.create({
   item: { paddingHorizontal: space.gutter },
   separator: { height: 16 },
   state: { paddingHorizontal: space.gutter, paddingTop: 32, gap: 8, alignItems: 'center' },
+  emptySymbol: { width: 88, height: 88, marginBottom: 16 },
   stateTitle: {
     fontFamily: fonts.heading,
     fontSize: 18,

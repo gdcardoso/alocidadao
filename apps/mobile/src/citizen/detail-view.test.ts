@@ -107,10 +107,10 @@ describe('toDetailModel', () => {
     });
   });
 
-  it('open request without address or note shows the coordinates and skips the note', () => {
+  it('open request without address or note shows the unnamed point and skips the note', () => {
     const model = toDetailModel(detail({ address: null, description: '' }), NOW);
     expect(model.facts.map((f) => f.label)).toEqual(['Local', 'Aberta em']);
-    expect(model.facts[0]!.value).toBe('-23.55050, -46.63330');
+    expect(model.facts[0]!.value).toBe('Local marcado no mapa');
   });
 
   it('in progress names the team or falls back', () => {
@@ -254,8 +254,8 @@ describe('toDetailModel', () => {
     expect(completed.notice).toEqual({
       tone: 'done',
       icon: 'CircleCheck',
-      title: 'Concluída',
-      text: 'Obrigado por confirmar. Esta solicitação foi encerrada.',
+      title: 'Problema resolvido',
+      text: 'Obrigado por avisar a prefeitura. Esta solicitação foi encerrada.',
     });
     expect(completed.after).toHaveLength(1);
     expect(completed.report).toMatchObject({ kind: 'team', text: null });

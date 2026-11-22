@@ -8,10 +8,17 @@ import type { StatusBadgeStyle } from './category';
 import { Badge } from './StatusBadge';
 import { colors, fonts, radius } from './theme';
 
+/** Onde fica o problema, a segunda linha do cartão. `known: false` quando não há endereço. */
+export interface CardPlace {
+  label: string;
+  known: boolean;
+}
+
 /** O que o cartão mostra (ver `toCardModel` e `toQueuedCardModel` em citizen/requests-view). */
 export interface RequestCardView {
   title: string;
-  address: string | null;
+  /** Sempre presente: é o que separa um "Buraco na via" do outro. */
+  place: CardPlace;
   icon: string | null;
   iconGroup: IconGroup;
   badge: StatusBadgeStyle;
@@ -30,16 +37,20 @@ export interface RequestCardProps {
   children?: ReactNode;
 }
 
-/** Cartão da lista: ícone da categoria, tipo, endereço, selo e "protocolo · data". */
+/** Cartão da lista: ícone da categoria, tipo, lugar, selo e data. */
 export function RequestCard({ view, onPress, highlighted, action, children }: RequestCardProps) {
-  const a11y = [view.title, view.address, view.badge.label, view.meta].filter(Boolean).join(', ');
+  const a11y = [view.title, view.place.label, view.badge.label, view.meta]
+    .filter(Boolean)
+    .join(', ');
   const body = (
     <>
       <View style={styles.top}>
         <CategoryIcon icon={view.icon} group={view.iconGroup} />
         <View style={styles.texts}>
           <Text style={styles.type}>{view.title}</Text>
-          {view.address ? <Text style={styles.address}>{view.address}</Text> : null}
+          <Text style={[styles.place, !view.place.known && styles.placeUnknown]} numberOfLines={2}>
+            {view.place.label}
+          </Text>
         </View>
         {onPress ? <ChevronRight size={20} color={colors.textSecondary} /> : null}
       </View>
@@ -81,7 +92,8 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   texts: { flex: 1, gap: 2 },
   type: { fontFamily: fonts.bodySemibold, fontSize: 17, color: colors.textPrimary },
-  address: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
+  place: { fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: colors.textPrimary },
+  placeUnknown: { color: colors.textSecondary },
   bottom: {
     flexDirection: 'row',
     alignItems: 'center',

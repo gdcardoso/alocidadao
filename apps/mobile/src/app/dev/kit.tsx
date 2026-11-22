@@ -8,7 +8,8 @@ import { BottomSheet } from '../../ui/BottomSheet';
 import { PrimaryButton, SecondaryButton, TextButton } from '../../ui/Button';
 import { CategoryOption } from '../../ui/CategoryOption';
 import { Checkbox } from '../../ui/Checkbox';
-import { CityChip, FilterChip } from '../../ui/Chip';
+import { ChoiceBar } from '../../ui/ChoiceBar';
+import { CityChip } from '../../ui/Chip';
 import { CodeInput } from '../../ui/CodeInput';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { Footer } from '../../ui/Footer';
@@ -124,20 +125,16 @@ export default function Kit() {
 
         <Section title="Chips e selos">
           <CityChip label="Você está em São Paulo" />
-          <View style={styles.row}>
-            {[
-              ['all', 'Todas'],
-              ['active', 'Em andamento'],
-              ['done', 'Concluídas'],
-            ].map(([key, label]) => (
-              <FilterChip
-                key={key}
-                label={label!}
-                selected={filter === key}
-                onPress={() => setFilter(key!)}
-              />
-            ))}
-          </View>
+          <ChoiceBar
+            kind="filter"
+            choices={[
+              { key: 'all', label: 'Todas' },
+              { key: 'active', label: 'Em andamento' },
+              { key: 'done', label: 'Concluídas' },
+            ]}
+            value={filter}
+            onChange={setFilter}
+          />
           <View style={styles.wrap}>
             <StatusBadge status="open" />
             <StatusBadge status="in_progress" />

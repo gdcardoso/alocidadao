@@ -19,7 +19,8 @@ import { useCurrentPlace } from '../../../citizen/use-current-place';
 import { useQueuedRequests } from '../../../citizen/use-queued-requests';
 import { onOutboxSynced } from '../../../offline/outbox-service';
 import { SecondaryButton, TextButton } from '../../../ui/Button';
-import { CityChip, FilterChip } from '../../../ui/Chip';
+import { ChoiceBar, type Choice } from '../../../ui/ChoiceBar';
+import { CityChip } from '../../../ui/Chip';
 import { firstName } from '../../../ui/format';
 import { ModePill } from '../../../ui/ModePill';
 import { NewRequestAction } from '../../../ui/NewRequestAction';
@@ -28,7 +29,7 @@ import { RequestCard } from '../../../ui/RequestCard';
 import { Screen } from '../../../ui/Screen';
 import { fonts, radius, space, makeStyles, useColors } from '../../../ui/theme';
 
-const FILTERS: { key: RequestListFilter; label: string }[] = [
+const FILTERS: readonly Choice<RequestListFilter>[] = [
   { key: 'all', label: 'Todas' },
   { key: 'active', label: 'Em andamento' },
   { key: 'done', label: 'Concluídas' },
@@ -164,15 +165,14 @@ export default function MinhasSolicitacoes() {
         </View>
         {city ? <CityChip label={`Você está em ${city}`} /> : null}
       </View>
-      <View style={styles.filters} accessibilityRole="tablist">
-        {FILTERS.map((f) => (
-          <FilterChip
-            key={f.key}
-            label={f.label}
-            selected={filter === f.key}
-            onPress={() => setFilter(f.key)}
-          />
-        ))}
+      <View style={styles.filters}>
+        <ChoiceBar
+          kind="filter"
+          choices={FILTERS}
+          value={filter}
+          onChange={setFilter}
+          accessibilityLabel="Filtrar solicitações"
+        />
       </View>
     </View>
   );
@@ -307,13 +307,7 @@ const useStyles = makeStyles((colors) => ({
   },
   hello: { fontFamily: fonts.body, fontSize: 16, color: colors.textSecondary },
   title: { fontFamily: fonts.heading, fontSize: 24, color: colors.textPrimary },
-  filters: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingTop: 8,
-    paddingHorizontal: space.gutter,
-  },
+  filters: { paddingTop: 8, paddingHorizontal: space.gutter },
   item: { paddingHorizontal: space.gutter },
   separator: { height: 16 },
   state: { paddingHorizontal: space.gutter, paddingTop: 32, gap: 8, alignItems: 'center' },

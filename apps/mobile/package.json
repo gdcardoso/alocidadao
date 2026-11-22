@@ -9,6 +9,7 @@
     "@expo-google-fonts/source-sans-3": "^0.4.2",
     "@maplibre/maplibre-react-native": "^11.5.0",
     "@react-native-community/netinfo": "12.0.1",
+    "@react-native-segmented-control/segmented-control": "2.5.7",
     "expo": "~58.0.17",
     "expo-camera": "~58.0.12",
     "expo-constants": "~58.0.13",

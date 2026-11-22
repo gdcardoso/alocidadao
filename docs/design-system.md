@@ -134,7 +134,7 @@ Na categoria selecionada, o ícone continua visível e ganha um selo verde com c
 
 - Ritmo de 4/8: 8, 12, 16, 20 (margem lateral), 24–28 (entre seções).
 - Raios: caixa de seleção 6 · galeria 12 · dígitos do código, selos e quadrado de ícone 14 · campos 16 · cartões, opções e chips 20 · painel 28 · barra de abas 34. Botões em pílula (raio = metade da altura: 56 → 28, 52 → 26, 48 → 24); pílulas sobre foto 22–24. Avatares e marcadores em círculo.
-- Alvos de toque ≥ 48 de altura (botões e campos com 56); opções de categoria numa grade de 3 colunas, com 100 de altura e o ícone em cima do nome; com a fonte do sistema a partir de 130%, a grade passa a 2 colunas. Ficam abaixo de 48, como no Pencil: chips de filtro e "Ajustar" (40), Voltar/Fechar (44) e o botão de adicionar foto sobre a foto (32).
+- Alvos de toque ≥ 48 de altura (botões e campos com 56); opções de categoria numa grade de 3 colunas, com 100 de altura e o ícone em cima do nome; com a fonte do sistema a partir de 130%, a grade passa a 2 colunas. Desde a etapa 1 do adaptive, todo alvo chega a 48 de toque (44 no iOS), mesmo quando o desenho é menor: chips de 32, "Ajustar" de 40 e adicionar foto de 36 ganham a margem de toque.
 - Ícones: Lucide, traço uniforme, 20–24 nas ações; selos de 14–16 e ícone de estado vazio maior.
 - Sem sombras e gradientes na interface; separação por contorno e fundo. Exceções permitidas:
   - os fundos da marca (cidade e faixa verde e amarela), só na abertura do app e no login do painel;
@@ -172,13 +172,23 @@ Desde a etapa 1 do adaptive, as telas internas usam o **cabeçalho nativo** da p
   - **iOS:** a folha nativa (`pageSheet`), que fecha arrastando.
   - **Android:** o painel inferior do Material 3, com escurecimento, cantos superiores de 28 e alça de 32x4.
 
+## Escolha entre poucas opções
+
+`ui/ChoiceBar.tsx` serve para os filtros da lista (Todas, Em andamento, Concluídas) e para o Lista/Mapa do agente.
+
+- **iOS:** o controle segmentado nativo (`@react-native-segmented-control/segmented-control`), seguindo o tema do aparelho.
+- **Android, filtros:** chips de filtro do Material 3, com 32 de altura (48 de toque), raio 8 e contorno `border-input`. O marcado tem fundo `primary-soft`, sem contorno, e check.
+- **Android, Lista/Mapa:** botões segmentados do Material 3, com 40 de altura (48 de toque), em cápsula e com divisórias. O marcado tem fundo `primary-soft` e o check no lugar do ícone.
+
+Alvos de toque sobre a foto da Nova: o botão de adicionar foto tem 36 visíveis e 48 de toque, e fica sempre branco, porque está sobre a pílula escura. O "Ajustar" tem 40 visíveis e 48 de toque.
+
 ## Componentes do app do agente
 
 Telas em `docs/superpowers/specs/2026-10-24-telas-agente-pencil.md`; no app, em `apps/mobile/src/ui/agent/` e `apps/mobile/src/ui/ModePill.tsx`.
 
 - **Faixa offline** (A1): largura total, fundo `warning-soft`, ícone `wifi-off` 18 em `warning`, texto 15/600 em `warning-strong`. Some quando há rede. Nas telas de envio (A3/A4) o aviso fica no rodapé: "Funciona sem internet: enviamos quando conectar."
 - **Pílula de modo** (topo): padding 8/12, gap 6, raio 20, ícone 16, texto 14/600; toque chega a 44 com `hitSlop`. `Agente` (`hard-hat`): fundo `text-primary`, ícone e texto brancos. `Cidadão` (`user`): fundo `surface`, borda `border`, texto `text-primary` (sem desenho no Pencil).
-- **Controle segmentado** (Lista/Mapa da A1): trilho `border` de 48, padding 4, raio 24; segmento ativo `surface` com ícone e texto `text-primary`, inativo transparente em `text-secondary`. Segmentos com 40 de altura útil.
+- **Lista/Mapa (A1):** ver "Escolha entre poucas opções".
 - **Cartão de atividade** (A1): raio 20, fundo `surface`, borda `border` 1; a atividade nova tem borda `primary` 2 e o selo "Nova" (`primary`, texto branco 12). Tipo 17/600, endereço 15 em `text-secondary`, distância 15/600 em `primary` com `navigation`. Embaixo: selo de status, chip de relatos (fundo `bg`, `users` 14, texto 14) e o tempo (13).
 - **Selo de status do agente**: sem ícone (o rótulo é o sinal além da cor). Atribuída `border`/`text-secondary`; Em execução `primary-soft`/`primary`; Ajuste pedido `warning-soft`/`warning`; Aguardando revisão `success-soft`/`success`; Impedida `danger-soft`/`danger`.
 - **Cartão do gestor** (A2/A5): raio 20, padding 16, borda 1. Azul nas instruções (`primary-soft`, borda e título `primary`); âmbar no ajuste pedido (`warning-soft`, borda `warning`, título `warning-strong`). Texto 16 em `text-primary`, autor 14 em `text-secondary`.

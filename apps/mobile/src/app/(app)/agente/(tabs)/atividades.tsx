@@ -8,7 +8,7 @@ import { useSession } from '../../../../auth/use-session';
 import { SecondaryButton, TextButton } from '../../../../ui/Button';
 import { ModePill } from '../../../../ui/ModePill';
 import { OfflineBanner } from '../../../../ui/agent/OfflineBanner';
-import { SegmentedControl, type Segment } from '../../../../ui/agent/SegmentedControl';
+import { ChoiceBar, type Choice } from '../../../../ui/ChoiceBar';
 import { WorkOrderCard } from '../../../../ui/agent/WorkOrderCard';
 import { WorkOrderMap } from '../../../../ui/agent/WorkOrderMap';
 import { Screen } from '../../../../ui/Screen';
@@ -16,7 +16,7 @@ import { fonts, radius, space, makeStyles, useColors } from '../../../../ui/them
 
 type DisplayMode = 'list' | 'map';
 
-const SEGMENTS: readonly Segment<DisplayMode>[] = [
+const SEGMENTS: readonly Choice<DisplayMode>[] = [
   { key: 'list', label: 'Lista', icon: List },
   { key: 'map', label: 'Mapa', icon: MapIcon },
 ];
@@ -78,7 +78,13 @@ export default function MinhasAtividades() {
         <ModePill mode="agent" onPress={() => void setMode('citizen')} />
       </View>
       <View style={styles.segments}>
-        <SegmentedControl segments={SEGMENTS} value={view} onChange={setView} />
+        <ChoiceBar
+          kind="segmented"
+          choices={SEGMENTS}
+          value={view}
+          onChange={setView}
+          accessibilityLabel="Ver atividades em lista ou mapa"
+        />
       </View>
       {view === 'list' ? (
         <FlatList

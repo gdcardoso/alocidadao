@@ -512,10 +512,11 @@ export default function NovaSolicitacao() {
                       onPress={() => setCameraOpen(true)}
                       accessibilityRole="button"
                       accessibilityLabel="Adicionar foto"
+                      // 36 visível dentro da pílula de 44: a área de toque chega a 48.
                       hitSlop={6}
                       style={styles.addPhoto}
                     >
-                      <Plus size={18} color={colors.primary} />
+                      <Plus size={20} color={colors.primaryFill} />
                     </Pressable>
                   ) : null}
                 </View>
@@ -740,11 +741,12 @@ const useStyles = makeStyles((colors) => ({
     paddingRight: 6,
   },
   photosCount: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.onPrimary },
+  // Branco nos dois temas: fica sobre a pílula escura da foto.
   addPhoto: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.onPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },

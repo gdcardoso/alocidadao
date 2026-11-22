@@ -5,7 +5,7 @@
 ## Para quem e para quê
 
 - **Público:** o cidadão (todas as idades, na rua, sob sol, com uma mão), o agente de campo (muitas vezes sem internet) e o gestor de prefeitura que avalia a demo num iPhone ou num Android.
-- **Tipo de superfície:** *Operate* (o usuário vai lá para concluir uma tarefa).
+- **Tipo de superfície:** _Operate_ (o usuário vai lá para concluir uma tarefa).
 - **Critério:** quem usa iPhone ou Android todo dia não tropeça em nada que pareça de outro sistema.
 
 ## Resultado esperado

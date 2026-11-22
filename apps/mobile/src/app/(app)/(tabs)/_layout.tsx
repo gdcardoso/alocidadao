@@ -1,58 +1,32 @@
-import { router } from 'expo-router';
-import {
-  BottomTabBarHeightCallbackContext,
-  Tabs,
-  type BottomTabBarProps,
-} from 'expo-router/js-tabs';
-import { useContext } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { TabBar } from '../../../ui/TabBar';
+import { NativeTabs } from 'expo-router/native-tabs';
 import { useColors } from '../../../ui/theme';
 
-/** Nova solicitação (Task 9). */
-const NEW_REQUEST_ROUTE = '/(app)/nova';
-
-/** Abas das telas 4 e 8, com a barra flutuante do Pencil por cima do conteúdo. */
+/**
+ * Abas do cidadão (telas 4 e 8) com a barra nativa de cada sistema: Solicitações e Perfil. A
+ * ação Nova não é aba (o iOS reserva a barra para seções): fica na própria lista, ver
+ * `NewRequestAction`.
+ */
 export default function TabsLayout() {
   const colors = useColors();
   return (
-    <Tabs
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
-      tabBar={renderTabBar}
+    <NativeTabs
+      tintColor={colors.primary}
+      backgroundColor={colors.surface}
+      indicatorColor={colors.primarySoft}
+      iconColor={{ default: colors.textSecondary, selected: colors.primary }}
+      labelStyle={{
+        default: { color: colors.textSecondary },
+        selected: { color: colors.primary },
+      }}
     >
-      <Tabs.Screen name="solicitacoes" options={{ title: 'Solicitações' }} />
-      <Tabs.Screen name="perfil" options={{ title: 'Perfil' }} />
-    </Tabs>
+      <NativeTabs.Trigger name="solicitacoes" contentStyle={{ backgroundColor: colors.bg }}>
+        <NativeTabs.Trigger.Icon sf="list.bullet" md="list" />
+        <NativeTabs.Trigger.Label>Solicitações</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="perfil" contentStyle={{ backgroundColor: colors.bg }}>
+        <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} md="person" />
+        <NativeTabs.Trigger.Label>Perfil</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }
-
-const renderTabBar = (props: BottomTabBarProps) => <FloatingTabBar {...props} />;
-
-function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
-  // As telas leem a altura com useBottomTabBarHeight para o fim da lista não ficar embaixo.
-  const reportHeight = useContext(BottomTabBarHeightCallbackContext);
-  const current = state.routes[state.index]?.name;
-  const goTo = (name: string) => {
-    const route = state.routes.find((r) => r.name === name);
-    if (route) navigateToTab(route.key);
-  };
-  return (
-    <View
-      style={styles.floating}
-      pointerEvents="box-none"
-      onLayout={(e) => reportHeight?.(e.nativeEvent.layout.height)}
-    >
-      <TabBar
-        active={current === 'perfil' ? 'profile' : 'requests'}
-        onNavigate={(tab) => {
-          if (tab === 'new') router.push(NEW_REQUEST_ROUTE);
-          else goTo(tab === 'profile' ? 'perfil' : 'solicitacoes');
-        }}
-      />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  floating: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-});

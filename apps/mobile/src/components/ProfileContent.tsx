@@ -1,5 +1,4 @@
 import { router, type Href } from 'expo-router';
-import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import {
   ChevronRight,
   FileText,
@@ -32,7 +31,6 @@ import { fonts, radius, space, makeStyles, useColors } from '../ui/theme';
 export function ProfileContent() {
   const styles = useStyles();
   const { me, signOut, mode, setMode, isAgent } = useSession();
-  const tabBarHeight = useBottomTabBarHeight();
   const [leaving, setLeaving] = useState(false);
   const [pendingWarning, setPendingWarning] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -73,7 +71,7 @@ export function ProfileContent() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ paddingBottom: tabBarHeight + 24 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
             Perfil

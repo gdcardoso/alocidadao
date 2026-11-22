@@ -18,7 +18,6 @@ import { RequestCard } from '../../ui/RequestCard';
 import { Screen } from '../../ui/Screen';
 import { StatusBadge } from '../../ui/StatusBadge';
 import { StatusNotice } from '../../ui/StatusNotice';
-import { TabBar } from '../../ui/TabBar';
 import { TeamReport } from '../../ui/TeamReport';
 import { TextField } from '../../ui/TextField';
 import { Timeline } from '../../ui/Timeline';
@@ -250,7 +249,6 @@ export default function Kit() {
       <Footer>
         <PrimaryButton label="Sim, foi resolvido" icon={ThumbsUp} onPress={() => undefined} />
       </Footer>
-      <TabBar active="requests" onNavigate={() => undefined} />
 
       <BottomSheet visible={sheet} onClose={() => setSheet(false)}>
         <Text style={styles.h22}>Já existe uma solicitação aqui perto</Text>

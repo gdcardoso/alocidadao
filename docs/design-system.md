@@ -140,13 +140,19 @@ Na categoria selecionada, o ícone continua visível e ganha um selo verde com c
   - os fundos da marca (cidade e faixa verde e amarela), só na abertura do app e no login do painel;
   - o gradiente escuro sobre a foto da Nova solicitação (de `#0F172A00` a `#0F172AD9`), para a pílula de local e o contador terem contraste;
   - o escurecimento translúcido (`#0F172A8C`) atrás do painel que sobe de baixo (5b);
-  - a sombra externa da barra de abas flutuante (cidadão e agente): `#0F172A1F`, y 4, blur 20 (`tabBarShadow` no app).
 
-## Barra de abas
+## Barra de abas e ação Nova
 
-Barra flutuante em pílula (68 de altura, raio 34, fundo `#FFFFFFF2`, borda `border`), afastada das bordas da tela. Duas abas (Solicitações e Perfil) com rótulo de 12 e, no meio, o botão "Nova" (câmera) sempre destacado em `primary`. O ícone da aba ativa tem fundo `primary-soft`.
+Desde a etapa 1 do adaptive (22/11/2026), o app usa a **barra de abas nativa** de cada sistema (`NativeTabs` do expo-router): barra de abas do iOS e barra de navegação do Material no Android. O app só tematiza as cores: ícone e rótulo ativos em `primary`, inativos em `text-secondary`, fundo `surface` e, no Android, o indicador em `primary-soft`. Ícones das abas: SF Symbols no iOS e Material Symbols no Android.
 
-No modo agente, a mesma barra tem só duas abas, `Atividades` (`clipboard-list`) e `Perfil` (`user`), distribuídas por igual, sem o vão do botão central.
+- Cidadão: `Solicitações` (`list.bullet` / `list`) e `Perfil` (`person` / `person`).
+- Agente: `Atividades` (`list.clipboard` / `assignment`) e `Perfil`.
+
+A barra só tem seções. **Nova solicitação** é uma ação e fica na lista (`ui/NewRequestAction.tsx`):
+
+- **Android:** FAB estendido do Material no canto inferior direito, com 56 de altura e raio 16, câmera e "Nova", em `primaryFill`, com elevação de nível 3.
+- **iOS:** botão grande "Nova solicitação" com câmera, de 52 de altura e em cápsula, fixo acima da barra de abas, com margem de 20 nas laterais.
+- As duas versões usam a fonte do sistema. A lista deixa espaço no fim para o último cartão não ficar embaixo da ação.
 
 ## Componentes do app do agente
 

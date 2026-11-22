@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -8,7 +8,7 @@ import { SessionProvider } from '../auth/session-context';
 import { useSession } from '../auth/use-session';
 import { useNotificationTaps } from '../lib/use-notification-taps';
 import { useAppFonts } from '../ui/fonts';
-import { useColors } from '../ui/theme';
+import { useColors, useScheme } from '../ui/theme';
 
 // A abertura nativa (branca) fica até a tela 0 desenhar as imagens (AberturaOverlay).
 void SplashScreen.preventAutoHideAsync();
@@ -28,14 +28,31 @@ export default function RootLayout() {
   const fontsReady = useAppFonts();
 
   // A pilha só entra com as fontes (sem piscar a fonte do sistema); a tela 0 fica por cima.
+  // Tema da navegação (barras nativas, transições): o claro ou o escuro do sistema, com as
+  // cores do app.
+  const scheme = useScheme();
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.primary,
+      background: colors.bg,
+      card: colors.surface,
+      text: colors.textPrimary,
+      border: colors.border,
+    },
+  };
   return (
-    <SessionProvider>
-      <View style={{ flex: 1, backgroundColor: colors.surface }}>
-        {fontsReady ? <RootStack /> : null}
-        <Gate fontsReady={fontsReady} />
-      </View>
-      <StatusBar style="auto" />
-    </SessionProvider>
+    <ThemeProvider value={navTheme}>
+      <SessionProvider>
+        <View style={{ flex: 1, backgroundColor: colors.surface }}>
+          {fontsReady ? <RootStack /> : null}
+          <Gate fontsReady={fontsReady} />
+        </View>
+        <StatusBar style="auto" />
+      </SessionProvider>
+    </ThemeProvider>
   );
 }
 

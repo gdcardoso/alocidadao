@@ -1,7 +1,6 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { RequestCard as RequestCardData, RequestListFilter } from '@alocidadao/shared';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import { CircleAlert } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, RefreshControl, Text, View } from 'react-native';
@@ -23,6 +22,8 @@ import { SecondaryButton, TextButton } from '../../../ui/Button';
 import { CityChip, FilterChip } from '../../../ui/Chip';
 import { firstName } from '../../../ui/format';
 import { ModePill } from '../../../ui/ModePill';
+import { NewRequestAction } from '../../../ui/NewRequestAction';
+import { NEW_REQUEST_ACTION_SPACE } from '../../../ui/new-request-action-space';
 import { RequestCard } from '../../../ui/RequestCard';
 import { Screen } from '../../../ui/Screen';
 import { fonts, radius, space, makeStyles, useColors } from '../../../ui/theme';
@@ -32,6 +33,9 @@ const FILTERS: { key: RequestListFilter; label: string }[] = [
   { key: 'active', label: 'Em andamento' },
   { key: 'done', label: 'Concluídas' },
 ];
+
+/** Nova solicitação (Task 9). */
+const NEW_REQUEST_ROUTE = '/(app)/nova';
 
 type Row = { kind: 'queued'; model: QueuedCardModel } | { kind: 'request'; model: CardModel };
 
@@ -54,7 +58,6 @@ export default function MinhasSolicitacoes() {
   const { city } = useCurrentPlace();
   const queue = useQueuedRequests();
   const reloadQueue = queue.reload;
-  const tabBarHeight = useBottomTabBarHeight();
   const [filter, setFilter] = useState<RequestListFilter>('all');
   // Uma lista por filtro: trocar de filtro mostra a última enquanto atualiza.
   const [lists, setLists] = useState<Partial<Record<RequestListFilter, ListState>>>({});
@@ -222,7 +225,7 @@ export default function MinhasSolicitacoes() {
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         ListFooterComponent={rows.length > 0 ? (listState ?? undefined) : undefined}
-        contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight + 20 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: NEW_REQUEST_ACTION_SPACE }]}
         ItemSeparatorComponent={Separator}
         refreshControl={
           <RefreshControl
@@ -268,6 +271,7 @@ export default function MinhasSolicitacoes() {
           )
         }
       />
+      <NewRequestAction onPress={() => router.push(NEW_REQUEST_ROUTE)} />
     </Screen>
   );
 }

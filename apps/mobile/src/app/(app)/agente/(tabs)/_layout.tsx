@@ -1,52 +1,28 @@
-import {
-  BottomTabBarHeightCallbackContext,
-  Tabs,
-  type BottomTabBarProps,
-} from 'expo-router/js-tabs';
-import { useContext } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { TabBar } from '../../../../ui/TabBar';
+import { NativeTabs } from 'expo-router/native-tabs';
 import { useColors } from '../../../../ui/theme';
 
-/** Abas do agente (A1 e Perfil), com a barra flutuante de duas abas por cima do conteúdo. */
+/** Abas do agente (A1 e Perfil) com a barra nativa de cada sistema. */
 export default function AgentTabsLayout() {
   const colors = useColors();
   return (
-    <Tabs
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
-      tabBar={renderTabBar}
+    <NativeTabs
+      tintColor={colors.primary}
+      backgroundColor={colors.surface}
+      indicatorColor={colors.primarySoft}
+      iconColor={{ default: colors.textSecondary, selected: colors.primary }}
+      labelStyle={{
+        default: { color: colors.textSecondary },
+        selected: { color: colors.primary },
+      }}
     >
-      <Tabs.Screen name="atividades" options={{ title: 'Atividades' }} />
-      <Tabs.Screen name="perfil" options={{ title: 'Perfil' }} />
-    </Tabs>
+      <NativeTabs.Trigger name="atividades" contentStyle={{ backgroundColor: colors.bg }}>
+        <NativeTabs.Trigger.Icon sf="list.clipboard" md="assignment" />
+        <NativeTabs.Trigger.Label>Atividades</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="perfil" contentStyle={{ backgroundColor: colors.bg }}>
+        <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} md="person" />
+        <NativeTabs.Trigger.Label>Perfil</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }
-
-const renderTabBar = (props: BottomTabBarProps) => <FloatingTabBar {...props} />;
-
-function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
-  // As telas leem a altura com useBottomTabBarHeight para o fim da lista não ficar embaixo.
-  const reportHeight = useContext(BottomTabBarHeightCallbackContext);
-  const current = state.routes[state.index]?.name;
-  const goTo = (name: string) => {
-    const route = state.routes.find((r) => r.name === name);
-    if (route) navigateToTab(route.key);
-  };
-  return (
-    <View
-      style={styles.floating}
-      pointerEvents="box-none"
-      onLayout={(e) => reportHeight?.(e.nativeEvent.layout.height)}
-    >
-      <TabBar
-        variant="agent"
-        active={current === 'perfil' ? 'profile' : 'activities'}
-        onNavigate={(tab) => goTo(tab === 'profile' ? 'perfil' : 'atividades')}
-      />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  floating: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-});

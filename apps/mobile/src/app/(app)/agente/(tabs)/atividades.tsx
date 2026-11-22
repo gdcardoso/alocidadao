@@ -1,5 +1,4 @@
 import { router, type Href } from 'expo-router';
-import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import { CircleAlert, List, Map as MapIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
@@ -31,7 +30,6 @@ export default function MinhasAtividades() {
   const { setMode } = useSession();
   const { list, phase, refreshing, refresh, online, here, banner, team, removeSend } =
     useAgentWorkOrders();
-  const tabBarHeight = useBottomTabBarHeight();
   const [view, setView] = useState<DisplayMode>('list');
 
   const notices =
@@ -95,7 +93,7 @@ export default function MinhasAtividades() {
             </View>
           }
           ListEmptyComponent={state ?? undefined}
-          contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight + 20 }]}
+          contentContainerStyle={[styles.content, { paddingBottom: 20 }]}
           ItemSeparatorComponent={Separator}
           refreshControl={
             <RefreshControl
@@ -117,7 +115,7 @@ export default function MinhasAtividades() {
               items={list.items}
               here={here}
               online={online}
-              bottomInset={tabBarHeight}
+              bottomInset={0}
               onOpen={openWorkOrder}
             />
           )}

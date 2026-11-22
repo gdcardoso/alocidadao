@@ -46,8 +46,6 @@ const light = {
   photoOverlay: '#0F172AB3',
   photoGradientEnd: '#0F172AD9',
   glass: '#FFFFFFF2',
-  /** Sombra da barra de abas flutuante (y 4, blur 20). */
-  tabBarShadow: '#0F172A1F',
   galleryText: '#CBD5E1',
   sheetHandle: '#CBD5E1',
   // Galeria (7): fundo, bordas das fotos vizinhas, botão Fechar e indicadores.
@@ -98,7 +96,6 @@ const dark: ThemeColors = {
   photoOverlay: '#0F172AB3',
   photoGradientEnd: '#0F172AD9',
   glass: '#162032F2',
-  tabBarShadow: '#00000066',
   galleryText: '#CBD5E1',
   sheetHandle: '#475569',
   galleryBg: '#000000',

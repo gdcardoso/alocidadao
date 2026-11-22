@@ -1,5 +1,6 @@
 import { Camera } from 'lucide-react-native';
 import { Platform, Pressable, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { makeStyles, useColors } from './theme';
 
 export interface NewRequestActionProps {
@@ -17,8 +18,15 @@ export function NewRequestAction({ onPress }: NewRequestActionProps) {
   const styles = useStyles();
   const colors = useColors();
   const ios = Platform.OS === 'ios';
+  // iOS 26: a barra de abas flutua sobre o conteúdo e não informa a altura. A área segura da
+  // própria view (lida pelo SafeAreaView nativo) já inclui a barra, então o botão fica acima dela.
+  const Wrap = ios ? SafeAreaView : View;
   return (
-    <View style={ios ? styles.iosWrap : styles.fabWrap} pointerEvents="box-none">
+    <Wrap
+      {...(ios ? { edges: ['bottom' as const] } : {})}
+      style={ios ? styles.iosWrap : styles.fabWrap}
+      pointerEvents="box-none"
+    >
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
@@ -34,7 +42,7 @@ export function NewRequestAction({ onPress }: NewRequestActionProps) {
           {ios ? 'Nova solicitação' : 'Nova'}
         </Text>
       </Pressable>
-    </View>
+    </Wrap>
   );
 }
 
@@ -53,7 +61,7 @@ const useStyles = makeStyles((colors) => ({
     overflow: 'hidden',
   },
   fabLabel: { fontSize: 16, fontWeight: '500', color: colors.onPrimary },
-  iosWrap: { position: 'absolute', left: 20, right: 20, bottom: 12 },
+  iosWrap: { position: 'absolute', left: 20, right: 20, bottom: 0, paddingBottom: 12 },
   iosButton: {
     minHeight: 52,
     borderRadius: 26,

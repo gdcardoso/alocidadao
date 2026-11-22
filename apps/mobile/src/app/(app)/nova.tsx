@@ -8,20 +8,12 @@ import {
 import { randomUUID } from 'expo-crypto';
 import * as Location from 'expo-location';
 import { router, useFocusEffect, useNavigation, usePreventRemove, type Href } from 'expo-router';
-import {
-  HandHeart,
-  MapPin,
-  MessageSquarePlus,
-  Plus,
-  Send,
-  Trash2,
-  Users,
-  WifiOff,
-} from 'lucide-react-native';
+import { MapPin, MessageSquarePlus, Plus, Send, Trash2, WifiOff } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -35,6 +27,8 @@ import { OUTBOX_OWNER_KEY } from '../../auth/login-flow';
 import { sessionApi } from '../../auth/native-session';
 import { useSession } from '../../auth/use-session';
 import { takeAdjustedLocation } from '../../citizen/adjust-channel';
+import { offerSimilar, takeSimilarAnswer } from '../../citizen/similar-channel';
+import { SimilarPrompt } from '../../components/SimilarPrompt';
 import {
   MAX_DESCRIPTION_LENGTH,
   buildCreateInput,
@@ -44,9 +38,7 @@ import {
   decideFlow,
   formatAddress,
   draftPlaceText,
-  similarDistanceLabel,
   hasDraftData,
-  reportCountLabel,
   sendMode,
   type NewRequestDraft,
 } from '../../citizen/new-request';
@@ -65,21 +57,21 @@ import {
 } from '../../offline/sqlite-outbox-store';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { PrimaryButton, SecondaryButton } from '../../ui/Button';
-import { CategoryIcon } from '../../ui/CategoryIcon';
 import { CategoryOption } from '../../ui/CategoryOption';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { FieldLabel } from '../../ui/FieldLabel';
 import { Footer } from '../../ui/Footer';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Screen } from '../../ui/Screen';
-import { StatusBadge } from '../../ui/StatusBadge';
 import { TextField } from '../../ui/TextField';
 import { fonts, radius, space, makeStyles, useColors } from '../../ui/theme';
+import { useFontScale } from '../../ui/use-font-scale';
 import { useKeyboardHeight } from '../../ui/use-keyboard-height';
 
 const PERMISSION_ROUTE = '/(app)/permissao-local';
 const NOT_SERVED_ROUTE = '/(app)/nao-atende';
 const ADJUST_ROUTE = '/(app)/ajustar-local';
+const SIMILAR_ROUTE = '/(app)/solicitacao-parecida';
 // Fluxo do cidadão: volta sempre à lista do cidadão.
 const HOME_ROUTE = homeFor('citizen');
 
@@ -123,7 +115,8 @@ export default function NovaSolicitacao() {
   const colors = useColors();
   const { me } = useSession();
   const navigation = useNavigation();
-  const { width, fontScale } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const fontScale = useFontScale();
   const photoWidth = width - space.gutter * 2;
 
   const [draft, setDraft] = useState<NewRequestDraft>({
@@ -250,6 +243,19 @@ export default function NovaSolicitacao() {
       active = false;
     };
   }, [leave, locate]);
+
+  // Volta da folha de solicitação parecida (iOS) com a escolha; fechada sem escolha, nada muda.
+  // A escolha usa a versão mais recente do envio (o rascunho pode ter mudado).
+  const chooseSimilarRef = useRef<(chosen: SimilarOccurrence, support: boolean) => Promise<void>>(
+    async () => undefined,
+  );
+  useFocusEffect(
+    useCallback(() => {
+      const result = takeSimilarAnswer();
+      if (result && result.support !== null)
+        void chooseSimilarRef.current(result.similar, result.support);
+    }, []),
+  );
 
   // Volta do mapa com o ponto ajustado.
   useFocusEffect(
@@ -392,8 +398,14 @@ export default function NovaSolicitacao() {
       if (flow === 'not_served' && located?.status === 'not_served') {
         goNotServed(located.municipality);
       } else if (flow === 'pick_similar') {
-        // Com o painel aberto, nada é enviado até a escolha.
-        setSimilar(closestSimilar(found));
+        // Com o aviso aberto, nada é enviado até a escolha.
+        const closest = closestSimilar(found);
+        if (closest && Platform.OS === 'ios') {
+          offerSimilar(closest);
+          router.push(SIMILAR_ROUTE as Href);
+        } else {
+          setSimilar(closest);
+        }
       } else {
         await send(flow === 'submit' ? 'submit' : 'queue', online);
       }
@@ -405,10 +417,7 @@ export default function NovaSolicitacao() {
     }
   };
 
-  const chooseSimilar = async (support: boolean) => {
-    const chosen = similar;
-    setSimilar(null);
-    if (!chosen) return;
+  const chooseSimilar = async (chosen: SimilarOccurrence, support: boolean) => {
     setSending(true);
     setError(null);
     try {
@@ -420,6 +429,10 @@ export default function NovaSolicitacao() {
       setSending(false);
     }
   };
+
+  useEffect(() => {
+    chooseSimilarRef.current = chooseSimilar;
+  });
 
   const openAdjust = () => {
     if (!draft.gps || !draft.location) return;
@@ -648,47 +661,16 @@ export default function NovaSolicitacao() {
         onCaptured={(photo) => void addPhoto(photo.uri)}
       />
 
-      {/* 5b · Já existe uma solicitação aqui perto. */}
+      {/* 5b · Já existe uma solicitação aqui perto (Android; no iOS é a folha da rota). */}
       <BottomSheet visible={similar !== null} onClose={() => setSimilar(null)}>
         {similar ? (
-          <>
-            <View style={styles.sheetTexts}>
-              <Text style={styles.sheetTitle} accessibilityRole="header">
-                Já existe uma solicitação aqui perto
-              </Text>
-              <Text style={styles.sheetText}>
-                Se for o mesmo problema, entre nela: o pedido ganha força, e você acompanha o
-                atendimento e recebe os avisos como se tivesse aberto.
-              </Text>
-            </View>
-            <View style={styles.similarCard}>
-              <View style={styles.similarTop}>
-                <CategoryIcon icon={similar.icon} group={similar.iconGroup} />
-                <View style={styles.flex}>
-                  <Text style={styles.similarName}>{similar.categoryName}</Text>
-                  <Text style={styles.similarMeta}>{similarDistanceLabel(similar.distanceM)}</Text>
-                </View>
-              </View>
-              <View style={styles.similarChips}>
-                <View style={styles.reportChip}>
-                  <Users size={16} color={colors.textPrimary} />
-                  <Text style={styles.reportChipText}>{reportCountLabel(similar.reportCount)}</Text>
-                </View>
-                <StatusBadge status={similar.status === 'in_progress' ? 'in_progress' : 'open'} />
-              </View>
-            </View>
-            <View style={styles.sheetButtons}>
-              <PrimaryButton
-                label="É o mesmo, entrar nesta solicitação"
-                icon={HandHeart}
-                onPress={() => void chooseSimilar(true)}
-              />
-              <SecondaryButton
-                label="Não, é outro problema"
-                onPress={() => void chooseSimilar(false)}
-              />
-            </View>
-          </>
+          <SimilarPrompt
+            similar={similar}
+            onChoose={(support) => {
+              setSimilar(null);
+              void chooseSimilar(similar, support);
+            }}
+          />
         ) : null}
       </BottomSheet>
 
@@ -819,30 +801,4 @@ const useStyles = makeStyles((colors) => ({
     color: colors.textSecondary,
     flexShrink: 1,
   },
-  sheetTexts: { gap: 8 },
-  sheetTitle: { fontFamily: fonts.heading, fontSize: 22, color: colors.textPrimary },
-  sheetText: { fontFamily: fonts.body, fontSize: 16, color: colors.textSecondary },
-  similarCard: {
-    backgroundColor: colors.bg,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.borderInput,
-    padding: 16,
-    gap: 14,
-  },
-  similarTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  similarName: { fontFamily: fonts.bodySemibold, fontSize: 17, color: colors.textPrimary },
-  similarMeta: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-  similarChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  reportChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: radius.digit,
-    backgroundColor: colors.surface,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-  },
-  reportChipText: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.textPrimary },
-  sheetButtons: { gap: 12 },
 }));

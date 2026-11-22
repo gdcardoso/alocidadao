@@ -56,6 +56,8 @@ const light = {
   // Fundos da pilha de fotos.
   photoStackBack: '#94A3B8',
   photoStackMiddle: '#64748B',
+  /** Espaço da foto enquanto carrega ou quando não carregou. */
+  photoEmpty: '#CBD5E1',
   // Agente (A1/A5): texto âmbar escuro sobre `warning-soft`.
   warningStrong: '#78350F',
 };
@@ -104,6 +106,7 @@ const dark: ThemeColors = {
   galleryDot: '#FFFFFF66',
   photoStackBack: '#334155',
   photoStackMiddle: '#475569',
+  photoEmpty: '#1E293B',
   warningStrong: '#FCD9A0', // 10,3:1 sobre warningSoft
 };
 

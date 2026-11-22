@@ -4,7 +4,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { fonts, makeStyles, useColors } from './theme';
 
 export interface PhotoStackProps {
-  /** Primeira foto; sem ela, o espaço da foto fica em `#CBD5E1`. */
+  /** Primeira foto; sem ela, o espaço da foto fica em `photoEmpty`. */
   uri: string | null;
   count: number;
   onPress: () => void;
@@ -82,7 +82,7 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: 18,
     borderWidth: 2,
     borderColor: colors.surface,
-    backgroundColor: colors.galleryText,
+    backgroundColor: colors.photoEmpty,
     overflow: 'hidden',
   },
   image: { width: '100%', height: '100%' },

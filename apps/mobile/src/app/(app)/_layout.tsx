@@ -39,6 +39,16 @@ export default function AppLayout() {
       <Stack.Protected guard={mustAccept}>
         <Stack.Screen name="aceite" />
       </Stack.Protected>
+      {/* 5b no iOS: folha nativa com a altura do conteúdo (no Android é o painel da Nova). */}
+      <Stack.Screen
+        name="solicitacao-parecida"
+        options={{
+          presentation: 'formSheet',
+          sheetAllowedDetents: 'fitToContents',
+          sheetGrabberVisible: true,
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
     </Stack>
   );
 }

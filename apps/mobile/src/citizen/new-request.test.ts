@@ -158,6 +158,10 @@ describe('texts', () => {
     );
     expect(formatAddress({ street: null, streetNumber: null, district: 'Centro' })).toBe('Centro');
     expect(formatAddress({ street: null, streetNumber: null, district: null })).toBeNull();
+    // Geocodificador da Apple em Goiânia: a quadra vem como rua e como bairro.
+    expect(formatAddress({ street: 'QD 108', streetNumber: 'LT 22', district: 'QD 108' })).toBe(
+      'QD 108, LT 22',
+    );
     expect(formatCoordinates({ lat: -23.5505, lng: -46.6333 })).toBe('-23.55050, -46.63330');
     expect(draftPlaceText('Rua das Flores, 120', false)).toBe('Rua das Flores, 120');
     expect(draftPlaceText(null, false)).toBe('Buscando o endereço…');

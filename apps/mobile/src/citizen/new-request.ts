@@ -159,7 +159,11 @@ export function closestSimilar(list: readonly SimilarOccurrence[]): SimilarOccur
   );
 }
 
-/** "Rua das Flores, 120 — Centro", com o que o aparelho souber. */
+/**
+ * "Rua das Flores, 120 — Centro", com o que o aparelho souber. O bairro não se repete: em
+ * loteamentos de quadra, o geocodificador da Apple devolve a quadra como rua e como bairro
+ * (ex.: rua "QD 108", número "LT 22", bairro "QD 108").
+ */
 export function formatAddress(parts: {
   street: string | null;
   streetNumber: string | null;
@@ -170,8 +174,12 @@ export function formatAddress(parts: {
       ? `${parts.street}, ${parts.streetNumber}`
       : parts.street
     : null;
-  if (street && parts.district) return `${street} — ${parts.district}`;
-  return street ?? parts.district ?? null;
+  const district = parts.district?.trim() || null;
+  const repeated =
+    district !== null && !!parts.street?.toLowerCase().includes(district.toLowerCase());
+  if (street && district && !repeated) return `${street} — ${district}`;
+  if (street) return street;
+  return district;
 }
 
 /** Ponto sem endereço (o aparelho não achou a rua), na lista e no detalhe. */

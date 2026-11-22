@@ -1,7 +1,7 @@
 import { MapPin, Navigation } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { SecondaryButton } from '../Button';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, makeStyles, useColors } from '../theme';
 
 export interface LocationCardProps {
   address: string;
@@ -12,6 +12,8 @@ export interface LocationCardProps {
 
 /** Cartão "Local" da A2/A5: endereço, distância e o botão contorno "Abrir rota no mapa". */
 export function LocationCard({ address, distance, onOpenRoute }: LocationCardProps) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.card}>
       <View style={styles.row} accessible>
@@ -32,7 +34,7 @@ export function LocationCard({ address, distance, onOpenRoute }: LocationCardPro
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: {
     borderRadius: radius.card,
     padding: 16,
@@ -45,4 +47,4 @@ const styles = StyleSheet.create({
   texts: { flex: 1, gap: 2 },
   address: { fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.textPrimary },
   distance: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-});
+}));

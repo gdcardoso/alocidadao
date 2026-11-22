@@ -1,7 +1,7 @@
 import { ImageOff, Images } from 'lucide-react-native';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts } from './theme';
+import { fonts, makeStyles, useColors } from './theme';
 
 export interface PhotoStackProps {
   /** Primeira foto; sem ela, o espaço da foto fica em `#CBD5E1`. */
@@ -14,6 +14,8 @@ export interface PhotoStackProps {
 
 /** Pilha de fotos do Pencil (170x162): dois fundos, a foto com borda branca e o contador. */
 export function PhotoStack({ uri, count, onPress, accessibilityLabel }: PhotoStackProps) {
+  const styles = useStyles();
+  const colors = useColors();
   // Sem rede, a URL assinada pode ter vencido: fica o fundo da pilha com `image-off`.
   const [failed, setFailed] = useState<string | null>(null);
   const broken = uri !== null && failed === uri;
@@ -51,7 +53,7 @@ export function PhotoStack({ uri, count, onPress, accessibilityLabel }: PhotoSta
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   stack: { width: 170, height: 162 },
   back: {
     position: 'absolute',
@@ -100,4 +102,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   countText: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.onPrimary },
-});
+}));

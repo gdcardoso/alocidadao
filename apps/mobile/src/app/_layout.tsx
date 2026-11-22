@@ -8,7 +8,7 @@ import { SessionProvider } from '../auth/session-context';
 import { useSession } from '../auth/use-session';
 import { useNotificationTaps } from '../lib/use-notification-taps';
 import { useAppFonts } from '../ui/fonts';
-import { colors } from '../ui/theme';
+import { useColors } from '../ui/theme';
 
 // A abertura nativa (branca) fica até a tela 0 desenhar as imagens (AberturaOverlay).
 void SplashScreen.preventAutoHideAsync();
@@ -24,6 +24,7 @@ Notifications.setNotificationHandler({
 });
 
 export default function RootLayout() {
+  const colors = useColors();
   const fontsReady = useAppFonts();
 
   // A pilha só entra com as fontes (sem piscar a fonte do sistema); a tela 0 fica por cima.
@@ -33,7 +34,7 @@ export default function RootLayout() {
         {fontsReady ? <RootStack /> : null}
         <Gate fontsReady={fontsReady} />
       </View>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
     </SessionProvider>
   );
 }
@@ -49,6 +50,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
  * telas que ficaram proibidas e volta ao `index`, que redireciona.
  */
 function RootStack() {
+  const colors = useColors();
   const { status } = useSession();
   // Toque no push: abre a solicitação ou a atividade quando a sessão e o roteador estão prontos.
   useNotificationTaps();

@@ -1,9 +1,11 @@
 import { WifiOff } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, space } from '../theme';
+import { Text, View } from 'react-native';
+import { fonts, space, makeStyles, useColors } from '../theme';
 
 /** Faixa offline da A1 (largura total, `warning-soft`): `wifi-off` 18 + texto 15/600. */
 export function OfflineBanner({ text }: { text: string }) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.banner} accessible accessibilityRole="alert" accessibilityLabel={text}>
       <WifiOff size={18} color={colors.warning} />
@@ -12,7 +14,7 @@ export function OfflineBanner({ text }: { text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -22,4 +24,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warningSoft,
   },
   text: { flex: 1, fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.warningStrong },
-});
+}));

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from './theme';
+import { makeStyles } from './theme';
 
 export interface BottomSheetProps {
   visible: boolean;
@@ -15,6 +15,7 @@ export interface BottomSheetProps {
  * padding 12/20/32/20 com gap 20.
  */
 export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
     <Modal
@@ -43,7 +44,7 @@ export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   root: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
   sheet: {
     maxHeight: '90%',
@@ -62,4 +63,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sheetHandle,
   },
   content: { gap: 20 },
-});
+}));

@@ -1,7 +1,7 @@
 import { CODE_LENGTH } from '@alocidadao/shared';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, fonts, radius } from './theme';
+import { fonts, radius, makeStyles } from './theme';
 
 export interface CodeInputProps {
   value: string;
@@ -16,6 +16,7 @@ export interface CodeInputProps {
  * para o teclado numérico e o preenchimento automático do código funcionarem.
  */
 export function CodeInput({ value, onChange, autoFocus = false, invalid = false }: CodeInputProps) {
+  const styles = useStyles();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(autoFocus);
   const digits = value.slice(0, CODE_LENGTH).split('');
@@ -69,7 +70,7 @@ export function CodeInput({ value, onChange, autoFocus = false, invalid = false 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', gap: 8 },
   box: {
     flex: 1,
@@ -87,4 +88,4 @@ const styles = StyleSheet.create({
   cursor: { width: 2, height: 28, backgroundColor: colors.primary },
   // Fica sobre as caixas, transparente: o toque cai no campo e o leitor de tela o encontra.
   hiddenInput: { ...StyleSheet.absoluteFill, opacity: 0, color: 'transparent' },
-});
+}));

@@ -4,15 +4,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import { CircleAlert } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Image, RefreshControl, Text, View } from 'react-native';
 import { AGENT_ACCESS_ENDED_NOTICE } from '../../../auth/app-mode';
 import { sessionApi } from '../../../auth/native-session';
 import { useSession } from '../../../auth/use-session';
@@ -33,7 +25,7 @@ import { firstName } from '../../../ui/format';
 import { ModePill } from '../../../ui/ModePill';
 import { RequestCard } from '../../../ui/RequestCard';
 import { Screen } from '../../../ui/Screen';
-import { colors, fonts, radius, space } from '../../../ui/theme';
+import { fonts, radius, space, makeStyles, useColors } from '../../../ui/theme';
 
 const FILTERS: { key: RequestListFilter; label: string }[] = [
   { key: 'all', label: 'Todas' },
@@ -48,6 +40,8 @@ type ListState =
 
 /** Tela 4 · Minhas solicitações: a tela inicial de quem está logado. */
 export default function MinhasSolicitacoes() {
+  const styles = useStyles();
+  const colors = useColors();
   const { me, refreshMe, isAgent, setMode, agentAccessEnded, dismissAgentAccessEnded } =
     useSession();
   // Vínculo de agente encerrado: o aviso fica nesta tela enquanto ela existir e não volta (a
@@ -203,12 +197,14 @@ export default function MinhasSolicitacoes() {
     <View style={styles.state}>
       {filter === 'all' ? (
         // Primeiro uso: o símbolo da marca (decorativo; o título diz o que falta).
-        <Image
-          source={require('../../../../assets/simbolo.png')}
-          style={styles.emptySymbol}
-          accessible={false}
-          accessibilityIgnoresInvertColors
-        />
+        // Guia de marca: em fundo escuro, o símbolo vai num quadrado branco de cantos redondos.
+        <View style={styles.emptySymbolBox} accessible={false}>
+          <Image
+            source={require('../../../../assets/simbolo.png')}
+            style={styles.emptySymbol}
+            accessibilityIgnoresInvertColors
+          />
+        </View>
       ) : null}
       <Text style={styles.stateTitle}>{emptyTexts.title}</Text>
       <Text style={styles.stateText}>{emptyTexts.body}</Text>
@@ -277,10 +273,11 @@ export default function MinhasSolicitacoes() {
 }
 
 function Separator() {
+  const styles = useStyles();
   return <View style={styles.separator} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   content: { flexGrow: 1 },
   headerBlock: { gap: 8, paddingBottom: 16 },
   header: { paddingTop: 4, paddingHorizontal: space.gutter, paddingBottom: 8, gap: 8 },
@@ -316,7 +313,8 @@ const styles = StyleSheet.create({
   item: { paddingHorizontal: space.gutter },
   separator: { height: 16 },
   state: { paddingHorizontal: space.gutter, paddingTop: 32, gap: 8, alignItems: 'center' },
-  emptySymbol: { width: 88, height: 88, marginBottom: 16 },
+  emptySymbolBox: { marginBottom: 16, padding: 12, borderRadius: 24, backgroundColor: '#FFFFFF' },
+  emptySymbol: { width: 88, height: 88 },
   stateTitle: {
     fontFamily: fonts.heading,
     fontSize: 18,
@@ -332,4 +330,4 @@ const styles = StyleSheet.create({
   },
   reason: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.danger },
   remove: { alignSelf: 'flex-start', paddingHorizontal: 0 },
-});
+}));

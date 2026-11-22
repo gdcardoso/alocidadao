@@ -1,11 +1,11 @@
 import { LEGAL_DOCUMENTS, type LegalDocument } from '@alocidadao/shared';
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { PrimaryButton } from '../ui/Button';
 import { Footer } from '../ui/Footer';
 import { Header } from '../ui/Header';
 import { Screen } from '../ui/Screen';
-import { colors, fonts, space } from '../ui/theme';
+import { fonts, space, makeStyles } from '../ui/theme';
 import { markLegalRead } from './acceptance-store';
 
 export interface LegalDocumentViewProps {
@@ -16,6 +16,7 @@ export interface LegalDocumentViewProps {
 
 /** Tela de leitura de um documento legal: aviso, versão e seções; com "Li e concordo" se pedido. */
 export function LegalDocumentView({ slug, fromAcceptance }: LegalDocumentViewProps) {
+  const styles = useStyles();
   const document = LEGAL_DOCUMENTS[slug];
   return (
     <Screen>
@@ -61,7 +62,7 @@ export function LegalDocumentView({ slug, fromAcceptance }: LegalDocumentViewPro
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   content: { padding: space.gutterAuth, gap: 20 },
   notice: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.textSecondary },
   version: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
@@ -69,4 +70,4 @@ const styles = StyleSheet.create({
   heading: { fontFamily: fonts.heading, fontSize: 17, color: colors.textPrimary },
   text: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.textPrimary },
   list: { gap: 6 },
-});
+}));

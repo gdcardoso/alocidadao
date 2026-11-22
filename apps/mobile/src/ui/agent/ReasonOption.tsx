@@ -8,8 +8,8 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, fonts } from '../theme';
+import { Pressable, Text } from 'react-native';
+import { fonts, makeStyles, useColors } from '../theme';
 
 /** Ícone de cada motivo de impedimento (decisões do plano). */
 const IMPEDIMENT_REASON_ICONS: Record<ImpedimentReason, LucideIcon> = {
@@ -32,6 +32,8 @@ export interface ReasonOptionProps {
  * borda `primary` 2 e o ícone trocado por `circle-check`.
  */
 export function ReasonOption({ reason, label, selected, onPress }: ReasonOptionProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const Icon = selected ? CircleCheck : IMPEDIMENT_REASON_ICONS[reason];
   return (
     <Pressable
@@ -51,7 +53,7 @@ export function ReasonOption({ reason, label, selected, onPress }: ReasonOptionP
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   option: {
     minHeight: 56,
     flexDirection: 'row',
@@ -76,4 +78,4 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.bg },
   label: { flex: 1, fontFamily: fonts.body, fontSize: 16, color: colors.textPrimary },
   labelSelected: { fontFamily: fonts.bodySemibold, color: colors.primary },
-});
+}));

@@ -1,9 +1,9 @@
 import { Navigation, Users } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { workOrderCardLabel } from '../../agent/agent-screen';
 import type { AgentCardView } from '../../agent/agent-view';
 import { CategoryIcon } from '../CategoryIcon';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, makeStyles, useColors } from '../theme';
 
 export interface WorkOrderCardProps {
   view: AgentCardView;
@@ -15,6 +15,8 @@ export interface WorkOrderCardProps {
  * selo de status (sem ícone), o chip de relatos e o tempo. A nova tem borda `primary` 2.
  */
 export function WorkOrderCard({ view, onPress }: WorkOrderCardProps) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
@@ -62,7 +64,7 @@ export function WorkOrderCard({ view, onPress }: WorkOrderCardProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { borderRadius: radius.card, backgroundColor: colors.surface, padding: 16, gap: 12 },
   cardIdle: { borderWidth: 1, borderColor: colors.border },
   // Borda 2: o padding cai 1 para o conteúdo não mudar de lugar.
@@ -77,7 +79,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 8,
     borderRadius: 10,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryFill,
   },
   newText: { fontFamily: fonts.bodySemibold, fontSize: 12, color: colors.onPrimary },
   address: { fontFamily: fonts.body, fontSize: 15, color: colors.textSecondary },
@@ -97,4 +99,4 @@ const styles = StyleSheet.create({
   },
   reportsText: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
   time: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary, flexShrink: 1 },
-});
+}));

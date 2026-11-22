@@ -1,8 +1,8 @@
 import { Info } from 'lucide-react-native';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import type { AgentWorkOrderState } from '../../agent/use-agent-work-order';
 import { SecondaryButton } from '../Button';
-import { colors, fonts, space } from '../theme';
+import { fonts, space, makeStyles, useColors } from '../theme';
 
 export interface WorkOrderUnavailableProps {
   /** `ready` sem a tela pronta conta como carregando. */
@@ -26,6 +26,8 @@ export function WorkOrderUnavailable({
   onRetry,
   readOnlyNote,
 }: WorkOrderUnavailableProps) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.state}>
       {readOnlyNote ? (
@@ -57,7 +59,7 @@ export function WorkOrderUnavailable({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   state: { paddingHorizontal: space.gutter, paddingTop: 32, gap: 8, alignItems: 'center' },
   title: {
     fontFamily: fonts.heading,
@@ -80,4 +82,4 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: colors.textSecondary,
   },
-});
+}));

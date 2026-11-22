@@ -1,7 +1,7 @@
-import { HardHat, User } from 'lucide-react-native';
+import { HardHat, User, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AppMode } from '../auth/app-mode';
-import { colors, fonts } from './theme';
+import { fonts, useColors, type ColorToken } from './theme';
 
 export interface ModePillProps {
   /** Modo atual: o agente vê `Agente` (`hard-hat`); o cidadão com vínculo, `Cidadão` (`user`). */
@@ -16,24 +16,37 @@ const LOOKS = {
     icon: HardHat,
     label: 'Agente',
     a11y: 'Trocar para o modo cidadão',
-    bg: colors.textPrimary,
-    border: colors.textPrimary,
-    fg: colors.onPrimary,
+    bg: 'textPrimary',
+    border: 'textPrimary',
+    // `surface` e não branco: no escuro o fundo `text-primary` é claro.
+    fg: 'surface',
   },
   // Sem desenho no Pencil: a mesma pílula em `surface`, borda `border` e texto `text-primary`.
   citizen: {
     icon: User,
     label: 'Cidadão',
     a11y: 'Trocar para o modo agente',
-    bg: colors.surface,
-    border: colors.border,
-    fg: colors.textPrimary,
+    bg: 'surface',
+    border: 'border',
+    fg: 'textPrimary',
   },
-} as const;
+} as const satisfies Record<
+  AppMode,
+  {
+    icon: LucideIcon;
+    label: string;
+    a11y: string;
+    bg: ColorToken;
+    border: ColorToken;
+    fg: ColorToken;
+  }
+>;
 
 /** Pílula de modo do topo (padding 8/12, gap 6, raio 20; ícone 16, texto 14/600). */
 export function ModePill({ mode, onPress }: ModePillProps) {
-  const look = LOOKS[mode];
+  const colors = useColors();
+  const l = LOOKS[mode];
+  const look = { ...l, bg: colors[l.bg], border: colors[l.border], fg: colors[l.fg] };
   const Icon = look.icon;
   const body = (pressed: boolean) => (
     <View

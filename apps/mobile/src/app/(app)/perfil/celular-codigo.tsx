@@ -2,7 +2,7 @@ import { CODE_LENGTH, CODE_RESEND_SECONDS } from '@alocidadao/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Timer } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { profileRouteFor } from '../../../auth/app-mode';
 import { apiErrorCode, apiRetryAfterSeconds, formatCountdown } from '../../../auth/login-flow';
 import { sessionApi } from '../../../auth/native-session';
@@ -14,12 +14,14 @@ import { CodeInput } from '../../../ui/CodeInput';
 import { FormError, FormLayout, FormLink, FormText, FormTitle } from '../../../ui/FormLayout';
 import { formatPhoneBR } from '../../../ui/format';
 import { Header } from '../../../ui/Header';
-import { colors, fonts } from '../../../ui/theme';
+import { fonts, makeStyles, useColors } from '../../../ui/theme';
 
 type Params = { phone: string; challengeId: string; resendInSeconds?: string };
 
 /** Perfil · código do novo número: igual à tela 2, com a troca no lugar do login. */
 export default function CodigoNovoCelular() {
+  const styles = useStyles();
+  const colors = useColors();
   const params = useLocalSearchParams<Params>();
   const { refreshMe, mode } = useSession();
   const [challengeId, setChallengeId] = useState(params.challengeId);
@@ -125,7 +127,7 @@ export default function CodigoNovoCelular() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   content: { gap: 28 },
   codeBlock: { gap: 12 },
   resend: {
@@ -138,4 +140,4 @@ const styles = StyleSheet.create({
   resendText: { fontFamily: fonts.body, fontSize: 16, color: colors.textSecondary },
   resendLink: { fontFamily: fonts.bodySemibold, color: colors.primary },
   pressed: { opacity: 0.6 },
-});
+}));

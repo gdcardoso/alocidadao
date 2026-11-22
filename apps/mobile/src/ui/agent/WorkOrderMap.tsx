@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { mapBounds } from '../../agent/agent-screen';
 import type { AgentCardView } from '../../agent/agent-view';
 import { CategoryIcon } from '../CategoryIcon';
-import { colors, fonts, space } from '../theme';
+import { fonts, space, makeStyles, useColors } from '../theme';
 import { WorkOrderCard } from './WorkOrderCard';
 
 /** Estilo do mapa: OpenFreeMap, como no "Ajustar local". */
@@ -30,6 +30,8 @@ export interface WorkOrderMapProps {
  * pino mostra o cartão da atividade; tocar no cartão abre o detalhe. Sem rede, só o aviso.
  */
 export function WorkOrderMap({ items, here, online, bottomInset, onOpen }: WorkOrderMapProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = items.find((item) => item.id === selectedId) ?? null;
   // No Android o toque no pino também chega ao mapa logo depois: esse não limpa a escolha.
@@ -121,7 +123,7 @@ export function WorkOrderMap({ items, here, online, bottomInset, onOpen }: WorkO
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   box: { flex: 1, backgroundColor: colors.border },
   // Pino: o círculo da categoria (44) com aro `surface`; o selecionado ganha aro `text-primary`.
   pin: { padding: 3, borderRadius: 25, backgroundColor: colors.surface },
@@ -148,4 +150,4 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
-});
+}));

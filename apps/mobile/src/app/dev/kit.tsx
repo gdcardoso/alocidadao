@@ -2,7 +2,7 @@ import type { RequestCard as RequestCardData } from '@alocidadao/shared';
 import { Redirect, router } from 'expo-router';
 import { Hand, HandHeart, Send, ThumbsUp } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { toCardModel, toQueuedCardModel } from '../../citizen/requests-view';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { PrimaryButton, SecondaryButton, TextButton } from '../../ui/Button';
@@ -22,7 +22,7 @@ import { TabBar } from '../../ui/TabBar';
 import { TeamReport } from '../../ui/TeamReport';
 import { TextField } from '../../ui/TextField';
 import { Timeline } from '../../ui/Timeline';
-import { colors, fonts, space } from '../../ui/theme';
+import { fonts, space, makeStyles } from '../../ui/theme';
 
 // Vitrine dos componentes do Pencil, só em desenvolvimento: confere fontes, cores e tamanhos
 // no aparelho sem passar pelas telas. Os dados são os exemplos do Pencil.
@@ -47,6 +47,7 @@ const CATEGORIES = [
 ] as const;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -56,6 +57,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default function Kit() {
+  const styles = useStyles();
   const [phone, setPhone] = useState('(11) 98765-4321');
   const [code, setCode] = useState('482');
   const [terms, setTerms] = useState(true);
@@ -277,7 +279,7 @@ export default function Kit() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   content: { padding: space.gutter, gap: space.section, paddingBottom: 40 },
   section: { gap: 12 },
   sectionTitle: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.textSecondary },
@@ -287,4 +289,4 @@ const styles = StyleSheet.create({
   h24: { fontFamily: fonts.heading, fontSize: 24, color: colors.textPrimary },
   h22: { fontFamily: fonts.heading, fontSize: 22, color: colors.textPrimary },
   body: { fontFamily: fonts.body, fontSize: 16, color: colors.textSecondary },
-});
+}));

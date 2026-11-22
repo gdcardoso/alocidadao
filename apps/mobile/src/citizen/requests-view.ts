@@ -6,7 +6,6 @@ import { statusBadge, type StatusBadgeStyle } from '../ui/category';
 import { formatShortDate } from '../ui/format';
 import type { CardPlace } from '../ui/RequestCard';
 import { UNKNOWN_PLACE } from './new-request';
-import { colors } from '../ui/theme';
 
 // Modelos dos cartões da tela 4 (testável em Node, com os ícones do lucide simulados).
 
@@ -112,15 +111,15 @@ export interface QueuedCardModel {
 const WAITING_BADGE: StatusBadgeStyle = {
   label: 'Aguardando internet',
   icon: WifiOff,
-  bg: colors.warningSoft,
-  fg: colors.warning,
+  bg: 'warningSoft',
+  fg: 'warning',
 };
 
 const NOT_SENT_BADGE: StatusBadgeStyle = {
   label: 'Não enviada',
   icon: CircleX,
-  bg: colors.dangerSoft,
-  fg: colors.danger,
+  bg: 'dangerSoft',
+  fg: 'danger',
 };
 
 /** Texto do motivo: o título da 5c, ou o tipo que a prefeitura não atende mais. */

@@ -1,7 +1,7 @@
 import { Info, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { colors, fonts } from '../theme';
+import { Text, TextInput, View, type TextInputProps } from 'react-native';
+import { fonts, makeStyles, useColors } from '../theme';
 
 // Peças comuns da A3 e da A4.
 
@@ -12,6 +12,7 @@ export interface SectionLabelProps {
 
 /** Rótulo de seção da A3/A4: Lexend 17/600 + "obrigatório"/"opcional" (14) à direita. */
 export function SectionLabel({ label, requirement }: SectionLabelProps) {
+  const styles = useStyles();
   return (
     <View style={styles.labelRow}>
       <Text style={styles.label} accessibilityRole="header">
@@ -28,6 +29,7 @@ export function SectionLabel({ label, requirement }: SectionLabelProps) {
 
 /** Rótulo com um texto livre à direita (`obrigatório · 1 de 3`). */
 export function SectionLabelWithHint({ label, hint }: { label: string; hint: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.labelRow}>
       <Text style={styles.label} accessibilityRole="header">
@@ -44,6 +46,8 @@ export interface NoteFieldProps extends Omit<TextInputProps, 'style' | 'multilin
 
 /** Campo multilinha do Pencil: altura 110, raio 20, padding 16, foco com borda `primary` 2. */
 export function NoteField({ onFocus, onBlur, ...input }: NoteFieldProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const [focused, setFocused] = useState(false);
   const borderWidth = focused ? 2 : 1;
   return (
@@ -77,6 +81,8 @@ export function NoteField({ onFocus, onBlur, ...input }: NoteFieldProps) {
 
 /** Informação (ícone `info` 18 + texto 15 `text-secondary`). */
 export function InfoNote({ text }: { text: string }) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.info} accessible accessibilityRole="text">
       <Info size={18} color={colors.textSecondary} style={styles.infoIcon} />
@@ -87,6 +93,8 @@ export function InfoNote({ text }: { text: string }) {
 
 /** Aviso do rodapé das telas de envio do agente. */
 export function OfflineHint() {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.offline} accessible accessibilityRole="text">
       <WifiOff size={16} color={colors.textSecondary} />
@@ -95,7 +103,7 @@ export function OfflineHint() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   labelRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -137,4 +145,4 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
-});
+}));

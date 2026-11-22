@@ -1,16 +1,8 @@
 import type { ReactNode } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Footer } from './Footer';
 import { Screen } from './Screen';
-import { colors, fonts, space } from './theme';
+import { fonts, space, makeStyles } from './theme';
 import { useKeyboardHeight } from './use-keyboard-height';
 
 export interface FormLayoutProps {
@@ -25,6 +17,7 @@ export interface FormLayoutProps {
 
 /** Base das telas de cadastro (1, 2, 3): conteúdo com rolagem e rodapé acima do teclado. */
 export function FormLayout({ header, children, footer, contentStyle }: FormLayoutProps) {
+  const styles = useStyles();
   // No lugar do KeyboardAvoidingView, que ignora o teclado já aberto quando a tela monta.
   const keyboardHeight = useKeyboardHeight();
   return (
@@ -46,6 +39,7 @@ export function FormLayout({ header, children, footer, contentStyle }: FormLayou
 
 /** Título (Lexend 26/600) e apoio (16, `text-secondary`) das telas de cadastro. */
 export function FormTitle({ title, children }: { title: string; children?: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.titleBlock}>
       <Text style={styles.title} accessibilityRole="header">
@@ -58,11 +52,13 @@ export function FormTitle({ title, children }: { title: string; children?: React
 
 /** Texto de apoio abaixo do título. */
 export function FormText({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return <Text style={styles.text}>{children}</Text>;
 }
 
 /** Mensagem de erro da tela (14/600, `danger`), lida pelo leitor de tela quando aparece. */
 export function FormError({ message }: { message: string | null }) {
+  const styles = useStyles();
   if (!message) return null;
   return (
     <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
@@ -73,6 +69,7 @@ export function FormError({ message }: { message: string | null }) {
 
 /** Link de texto (16/600, `primary`) alinhado ao texto, com área de toque de 44. */
 export function FormLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -85,7 +82,7 @@ export function FormLink({ label, onPress }: { label: string; onPress: () => voi
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   flex: { flex: 1 },
   content: { padding: space.gutterAuth, gap: 24, flexGrow: 1 },
   titleBlock: { gap: 8 },
@@ -95,4 +92,4 @@ const styles = StyleSheet.create({
   linkPressed: { opacity: 0.6 },
   linkText: { fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.primary },
   error: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.danger },
-});
+}));

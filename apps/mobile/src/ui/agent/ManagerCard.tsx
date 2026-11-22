@@ -1,13 +1,15 @@
 import { ClipboardPen, Undo2 } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { ManagerCardView } from '../../agent/detail-view';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, makeStyles, useColors } from '../theme';
 
 /**
  * Cartão do gestor no topo do detalhe: instruções (A2, `primary-soft` com borda `primary`) ou
  * pedido de ajuste (A5, `warning-soft` com borda `warning` e título `warningStrong`).
  */
 export function ManagerCard({ view }: { view: ManagerCardView }) {
+  const styles = useStyles();
+  const colors = useColors();
   const rework = view.tone === 'rework';
   const Icon = rework ? Undo2 : ClipboardPen;
   return (
@@ -27,7 +29,7 @@ export function ManagerCard({ view }: { view: ManagerCardView }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { borderRadius: radius.card, padding: 16, gap: 8, borderWidth: 1 },
   instructions: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   rework: { backgroundColor: colors.warningSoft, borderColor: colors.warning },
@@ -36,4 +38,4 @@ const styles = StyleSheet.create({
   text: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23, color: colors.textPrimary },
   muted: { color: colors.textSecondary },
   author: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-});
+}));

@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { Fragment, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { sessionApi } from '../auth/native-session';
 import { useSession } from '../auth/use-session';
 import { countPendingUploads } from '../citizen/pending-uploads';
@@ -23,13 +23,14 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { FormError } from '../ui/FormLayout';
 import { formatPhoneBR, initials } from '../ui/format';
 import { Screen } from '../ui/Screen';
-import { colors, fonts, radius, space } from '../ui/theme';
+import { fonts, radius, space, makeStyles, useColors } from '../ui/theme';
 
 /**
  * Conteúdo do Perfil (tela 8), usado pelas abas do cidadão e do agente: conta, links, troca de
  * modo (só para quem tem vínculo de agente) e sessão.
  */
 export function ProfileContent() {
+  const styles = useStyles();
   const { me, signOut, mode, setMode, isAgent } = useSession();
   const tabBarHeight = useBottomTabBarHeight();
   const [leaving, setLeaving] = useState(false);
@@ -199,6 +200,7 @@ export function ProfileContent() {
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const styles = useStyles();
   // Linhas condicionais (`null`) não contam: sem elas, nada de divisória sobrando.
   const items = (Array.isArray(children) ? children : [children]).filter(Boolean);
   return (
@@ -237,6 +239,8 @@ function Row({
   busy?: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
+  const colors = useColors();
   const a11y = [label, value, action].filter(Boolean).join(', ');
   return (
     <Pressable
@@ -258,7 +262,7 @@ function Row({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   header: { paddingVertical: 8, paddingHorizontal: space.gutter, gap: 14 },
   title: { fontFamily: fonts.heading, fontSize: 24, color: colors.textPrimary },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -306,4 +310,4 @@ const styles = StyleSheet.create({
   danger: { gap: 8 },
   deleteButton: { minHeight: 52, borderRadius: 26 },
   dev: { gap: 4 },
-});
+}));

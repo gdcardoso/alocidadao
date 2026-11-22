@@ -1,6 +1,6 @@
 import { ArrowLeft, X } from 'lucide-react-native';
-import { Pressable, StyleSheet } from 'react-native';
-import { colors } from './theme';
+import { Pressable } from 'react-native';
+import { makeStyles, useColors } from './theme';
 
 export interface NavButtonProps {
   kind: 'back' | 'close';
@@ -9,6 +9,8 @@ export interface NavButtonProps {
 
 /** Voltar ou Fechar: círculo de 44, `surface`, borda `border`, ícone 20. */
 export function NavButton({ kind, onPress }: NavButtonProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const Icon = kind === 'back' ? ArrowLeft : X;
   return (
     <Pressable
@@ -23,7 +25,7 @@ export function NavButton({ kind, onPress }: NavButtonProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   button: {
     width: 44,
     height: 44,
@@ -35,4 +37,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: { backgroundColor: colors.bg },
-});
+}));

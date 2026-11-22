@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cameraErrorMessage, type PhotoResult } from '../lib/photo';
 import { compressPhoto, deleteFile, fileSize } from '../lib/photo-native';
 import { PrimaryButton } from '../ui/Button';
-import { colors, fonts } from '../ui/theme';
+import { fonts, makeStyles, useColors } from '../ui/theme';
 
 /** Foto reduzida no aparelho, com as medidas da original (o Laboratório compara as duas). */
 export interface CapturedPhoto extends PhotoResult {
@@ -27,6 +27,8 @@ const DENIED_TEXT =
  * `onCaptured`. Quem chama decide quantas fotos aceita.
  */
 export function PhotoCapture({ visible, onClose, onCaptured }: PhotoCaptureProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
@@ -131,7 +133,7 @@ export function PhotoCapture({ visible, onClose, onCaptured }: PhotoCaptureProps
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   root: { flex: 1, backgroundColor: '#000000' },
   close: {
     position: 'absolute',
@@ -173,4 +175,4 @@ const styles = StyleSheet.create({
     marginHorizontal: 24,
     textAlign: 'center',
   },
-});
+}));

@@ -1,12 +1,12 @@
 import type { IconGroup } from '@alocidadao/shared';
 import { ChevronRight } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { PrimaryButton } from './Button';
 import { CategoryIcon } from './CategoryIcon';
 import type { StatusBadgeStyle } from './category';
 import { Badge } from './StatusBadge';
-import { colors, fonts, radius } from './theme';
+import { fonts, radius, makeStyles, useColors } from './theme';
 
 /** Onde fica o problema, a segunda linha do cartão. `known: false` quando não há endereço. */
 export interface CardPlace {
@@ -39,6 +39,8 @@ export interface RequestCardProps {
 
 /** Cartão da lista: ícone da categoria, tipo, lugar, selo e data. */
 export function RequestCard({ view, onPress, highlighted, action, children }: RequestCardProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const a11y = [view.title, view.place.label, view.badge.label, view.meta]
     .filter(Boolean)
     .join(', ');
@@ -84,7 +86,7 @@ export function RequestCard({ view, onPress, highlighted, action, children }: Re
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: { borderRadius: radius.card, backgroundColor: colors.surface, padding: 16, gap: 14 },
   cardIdle: { borderWidth: 1, borderColor: colors.border },
   cardAction: { borderWidth: 2, borderColor: colors.warning, padding: 15 },
@@ -102,4 +104,4 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   meta: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
-});
+}));

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { apiErrorMessage, phoneFromInput } from '../../auth/login-flow';
 import { api } from '../../lib/api';
 import { isPhoneHintAvailable, pickPhoneHint } from '../../lib/phone-hint';
@@ -8,10 +8,12 @@ import { PrimaryButton } from '../../ui/Button';
 import { FormLayout } from '../../ui/FormLayout';
 import { maskPhoneInput } from '../../ui/format';
 import { TextField } from '../../ui/TextField';
-import { colors, fonts } from '../../ui/theme';
+import { fonts, makeStyles, useScheme } from '../../ui/theme';
 
 /** Tela 1 · Entrar: celular com +55 fixo; o código vai pelo WhatsApp. */
 export default function Entrar() {
+  const styles = useStyles();
+  const scheme = useScheme();
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -63,7 +65,12 @@ export default function Entrar() {
     >
       <View style={styles.brand}>
         <Image
-          source={require('../../../assets/logo.png')}
+          // No escuro, a logo negativa (guia de marca: a logo nunca é recolorida).
+          source={
+            scheme === 'dark'
+              ? require('../../../assets/logo-negativa.png')
+              : require('../../../assets/logo.png')
+          }
           resizeMode="contain"
           style={styles.logo}
           accessibilityLabel="Alô Cidadão"
@@ -95,9 +102,9 @@ export default function Entrar() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   content: { paddingTop: 40, gap: 32 },
   brand: { gap: 16 },
   logo: { width: 240, height: 104 },
   tagline: { fontFamily: fonts.body, fontSize: 17, color: colors.textSecondary },
-});
+}));

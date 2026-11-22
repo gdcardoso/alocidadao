@@ -1,15 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { toAgentDetail } from '../../../../../agent/detail-view';
 import { useAgentWorkOrder } from '../../../../../agent/use-agent-work-order';
 import { Header } from '../../../../../ui/Header';
 import { Screen } from '../../../../../ui/Screen';
 import { ReportList } from '../../../../../ui/agent/ReportList';
-import { colors, fonts, space } from '../../../../../ui/theme';
+import { fonts, space, makeStyles, useColors } from '../../../../../ui/theme';
 
 /** Relatos dos cidadãos: todos os relatos da ocorrência ("Ver os N relatos" da A2/A5). */
 export default function RelatosDosCidadaos() {
+  const styles = useStyles();
+  const colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, here, now } = useAgentWorkOrder(id);
   const detail = state.phase === 'ready' ? state.detail : null;
@@ -43,7 +45,7 @@ export default function RelatosDosCidadaos() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   content: { paddingTop: 8, paddingHorizontal: space.gutter, paddingBottom: 24 },
   state: { paddingHorizontal: space.gutter, paddingTop: 32, alignItems: 'center' },
   stateText: {
@@ -52,4 +54,4 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
   },
-});
+}));

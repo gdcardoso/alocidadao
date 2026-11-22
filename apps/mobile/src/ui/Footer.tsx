@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from './theme';
+import { makeStyles } from './theme';
 
 export interface FooterProps {
   children: ReactNode;
@@ -14,6 +14,7 @@ export interface FooterProps {
 
 /** Rodapé fixo com os botões da tela. Respeita a área segura de baixo. */
 export function Footer({ children, variant = 'bar' }: FooterProps) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const bar = variant === 'bar';
   const base = bar ? 28 : 36;
@@ -29,7 +30,7 @@ export function Footer({ children, variant = 'bar' }: FooterProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   bar: {
     backgroundColor: colors.surface,
     borderTopWidth: 1,
@@ -39,4 +40,4 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   plain: { paddingTop: 0, paddingHorizontal: 24, gap: 12 },
-});
+}));

@@ -2,18 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { MoveHorizontal, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import {
-  FlatList,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { FlatList, Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { parseGalleryPhotos } from '../../citizen/detail-view';
 import { Screen } from '../../ui/Screen';
-import { colors, fonts } from '../../ui/theme';
+import { fonts, makeStyles, useColors } from '../../ui/theme';
 
 /** Foto do Pencil: 334x420, com as bordas das vizinhas aparecendo. */
 const PHOTO_WIDTH = 334;
@@ -23,6 +15,8 @@ const GAP = 8;
 
 /** Tela 7 · Galeria de fotos: recebe as fotos (JSON) e o índice inicial por parâmetro. */
 export default function Galeria() {
+  const styles = useStyles();
+  const colors = useColors();
   const params = useLocalSearchParams<{ photos?: string; index?: string }>();
   const photos = useMemo(() => parseGalleryPhotos(params.photos), [params.photos]);
   const start = Math.min(Math.max(Number(params.index) || 0, 0), Math.max(photos.length - 1, 0));
@@ -113,7 +107,7 @@ export default function Galeria() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -149,4 +143,4 @@ const styles = StyleSheet.create({
   caption: { fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.onPrimary },
   meta: { fontFamily: fonts.body, fontSize: 14, color: colors.galleryText, flexShrink: 1 },
   hint: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-});
+}));

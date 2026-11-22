@@ -24,7 +24,6 @@ import {
   Image,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
   useWindowDimensions,
@@ -75,7 +74,7 @@ import { Header } from '../../ui/Header';
 import { Screen } from '../../ui/Screen';
 import { StatusBadge } from '../../ui/StatusBadge';
 import { TextField } from '../../ui/TextField';
-import { colors, fonts, radius, space } from '../../ui/theme';
+import { fonts, radius, space, makeStyles, useColors } from '../../ui/theme';
 import { useKeyboardHeight } from '../../ui/use-keyboard-height';
 
 const PERMISSION_ROUTE = '/(app)/permissao-local';
@@ -120,6 +119,8 @@ async function addressFor(point: GeoPoint): Promise<string | null> {
 
 /** Tela 5 · Nova solicitação, com o painel 5b de relato parecido. */
 export default function NovaSolicitacao() {
+  const styles = useStyles();
+  const colors = useColors();
   const { me } = useSession();
   const navigation = useNavigation();
   const { width, fontScale } = useWindowDimensions();
@@ -708,7 +709,7 @@ export default function NovaSolicitacao() {
 
 const PHOTO_HEIGHT = 230;
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   flex: { flex: 1 },
   content: { paddingTop: 8, paddingHorizontal: space.gutter, paddingBottom: 24, gap: 24 },
   photo: {
@@ -842,4 +843,4 @@ const styles = StyleSheet.create({
   },
   reportChipText: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.textPrimary },
   sheetButtons: { gap: 12 },
-});
+}));

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { colors } from '../ui/theme';
+import { makeStyles } from '../ui/theme';
 import { aberturaLogoFrame } from './abertura-timing';
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
  * amarela embaixo) e a logo centralizada na posição relativa da moldura 390x844. Sem texto.
  */
 export function AberturaView({ onImagesReady }: Props) {
+  const styles = useStyles();
   const { width, height } = useWindowDimensions();
   const logo = aberturaLogoFrame(width, height);
   // Conta as imagens carregadas para avisar só quando as duas estiverem prontas.
@@ -42,8 +43,8 @@ export function AberturaView({ onImagesReady }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.surface },
   background: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   logo: { position: 'absolute' },
-});
+}));

@@ -6,10 +6,11 @@ import {
 import { useContext } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { TabBar } from '../../../../ui/TabBar';
-import { colors } from '../../../../ui/theme';
+import { useColors } from '../../../../ui/theme';
 
 /** Abas do agente (A1 e Perfil), com a barra flutuante de duas abas por cima do conteúdo. */
 export default function AgentTabsLayout() {
+  const colors = useColors();
   return (
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}

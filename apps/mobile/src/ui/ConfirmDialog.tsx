@@ -1,6 +1,6 @@
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, Text, View } from 'react-native';
 import { PrimaryButton, SecondaryButton } from './Button';
-import { colors, fonts } from './theme';
+import { fonts, makeStyles } from './theme';
 
 export interface ConfirmDialogProps {
   visible: boolean;
@@ -30,6 +30,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const styles = useStyles();
   return (
     <Modal
       visible={visible}
@@ -60,7 +61,7 @@ export function ConfirmDialog({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   root: {
     flex: 1,
     justifyContent: 'center',
@@ -71,4 +72,4 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.heading, fontSize: 22, color: colors.textPrimary },
   message: { fontFamily: fonts.body, fontSize: 16, color: colors.textSecondary },
   buttons: { gap: 12, marginTop: 12 },
-});
+}));

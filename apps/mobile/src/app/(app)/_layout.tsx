@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import { needsTermsAcceptance } from '../../legal/terms-route';
 import { useSession } from '../../auth/use-session';
 import { useOutboxSync } from '../../offline/use-outbox-sync';
-import { colors } from '../../ui/theme';
+import { useColors } from '../../ui/theme';
 
 // Abrindo direto numa tela interna (ex.: link de push), as abas ficam embaixo para o Voltar.
 // O Expo Router lê esta constante do arquivo do layout. A âncora `(tabs)` só existe no modo
@@ -15,6 +15,7 @@ export const unstable_settings = { initialRouteName: '(tabs)' };
  * abas do outro modo ficam proibidas: trocar de modo tira da pilha as telas do modo anterior.
  */
 export default function AppLayout() {
+  const colors = useColors();
   const { mode, me } = useSession();
   // Conta que ainda não aceitou os Termos só enxerga a tela de aceite.
   const mustAccept = needsTermsAcceptance(me);

@@ -1,7 +1,7 @@
 import { useState, type ComponentRef, type Ref } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import { FieldLabel } from './FieldLabel';
-import { colors, fonts, radius } from './theme';
+import { fonts, radius, makeStyles, useColors } from './theme';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label: string;
@@ -28,6 +28,8 @@ export function TextField({
   ref,
   ...input
 }: TextFieldProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const [focused, setFocused] = useState(false);
   const borderColor = error ? colors.danger : focused ? colors.primary : colors.borderInput;
   const borderWidth = focused || error ? 2 : 1;
@@ -76,7 +78,7 @@ export function TextField({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   container: { gap: 8 },
   box: {
     minHeight: 56,
@@ -99,4 +101,4 @@ const styles = StyleSheet.create({
   inputMultiline: { textAlignVertical: 'top', paddingVertical: 0 },
   help: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
   error: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.danger },
-});
+}));

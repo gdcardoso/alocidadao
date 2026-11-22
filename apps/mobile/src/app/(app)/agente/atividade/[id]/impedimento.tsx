@@ -5,7 +5,7 @@ import {
 } from '@alocidadao/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Camera, Send } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { MAX_IMPEDIMENT_NOTE, canSendImpediment } from '../../../../../agent/finish-form';
 import { useFinishScreen } from '../../../../../agent/use-finish-screen';
 import { PhotoCapture } from '../../../../../components/photo-capture';
@@ -19,13 +19,15 @@ import { InfoNote, NoteField, OfflineHint, SectionLabel } from '../../../../../u
 import { PhotoThumbs } from '../../../../../ui/agent/PhotoThumbs';
 import { ReasonOption } from '../../../../../ui/agent/ReasonOption';
 import { WorkOrderUnavailable } from '../../../../../ui/agent/WorkOrderUnavailable';
-import { DISABLED_OPACITY, colors, fonts, space } from '../../../../../ui/theme';
+import { DISABLED_OPACITY, fonts, space, makeStyles, useColors } from '../../../../../ui/theme';
 import { useKeyboardHeight } from '../../../../../ui/use-keyboard-height';
 
 const TITLE = 'Não consigo resolver';
 
 /** A4 · Não consigo resolver: relata o impedimento e a atividade volta ao gestor. */
 export default function NaoConsigoResolver() {
+  const styles = useStyles();
+  const colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const form = useFinishScreen(id, { prefillNote: false });
   const keyboardHeight = useKeyboardHeight();
@@ -157,7 +159,7 @@ export default function NaoConsigoResolver() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   flex: { flex: 1 },
   // Pencil: padding 8/20/24/20, gap 24.
   content: {
@@ -185,4 +187,4 @@ const styles = StyleSheet.create({
   photoButtonPressed: { backgroundColor: colors.primarySoft },
   disabled: { opacity: DISABLED_OPACITY },
   photoButtonText: { fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.primary },
-});
+}));

@@ -4,7 +4,7 @@ import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { CircleX, ThumbsDown, ThumbsUp } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { homeFor } from '../../../auth/app-mode';
 import { sessionApi } from '../../../auth/native-session';
 import { useSession } from '../../../auth/use-session';
@@ -26,7 +26,7 @@ import { Screen } from '../../../ui/Screen';
 import { StatusNotice } from '../../../ui/StatusNotice';
 import { TeamReport } from '../../../ui/TeamReport';
 import { Timeline } from '../../../ui/Timeline';
-import { colors, fonts, radius, space } from '../../../ui/theme';
+import { fonts, radius, space, makeStyles, useColors } from '../../../ui/theme';
 
 // Fluxo do cidadão: volta sempre à lista do cidadão.
 const HOME_ROUTE = homeFor('citizen');
@@ -42,6 +42,8 @@ const photosLabel = (n: number) => (n === 1 ? '1 foto' : `${n} fotos`);
 
 /** Telas 6a–6d · Detalhe da solicitação. */
 export default function DetalheSolicitacao() {
+  const styles = useStyles();
+  const colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { refreshMe } = useSession();
   const [state, setState] = useState<LoadState>({ phase: 'loading' });
@@ -260,6 +262,7 @@ export default function DetalheSolicitacao() {
 
 /** "Sua foto" e, depois da conclusão, "Depois do atendimento"; cada pilha abre a galeria. */
 function BeforeAfter({ model }: { model: DetailModel }) {
+  const styles = useStyles();
   if (model.before.length === 0 && !model.after) return null;
   const gallery = toGalleryPhotos(model);
   const open = (index: number) =>
@@ -290,7 +293,7 @@ function BeforeAfter({ model }: { model: DetailModel }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   content: {
     paddingTop: 8,
     paddingHorizontal: space.gutter,
@@ -333,4 +336,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 8,
   },
-});
+}));

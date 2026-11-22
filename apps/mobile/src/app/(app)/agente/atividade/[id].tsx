@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Camera, CircleCheck, Info, OctagonAlert, Play } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { toAgentDetail, type AgentDetailView } from '../../../../agent/detail-view';
 import { useAgentWorkOrder } from '../../../../agent/use-agent-work-order';
 import { homeFor } from '../../../../auth/app-mode';
@@ -22,7 +22,7 @@ import { LocationCard } from '../../../../ui/agent/LocationCard';
 import { ManagerCard } from '../../../../ui/agent/ManagerCard';
 import { ReportList } from '../../../../ui/agent/ReportList';
 import { WorkOrderUnavailable } from '../../../../ui/agent/WorkOrderUnavailable';
-import { colors, fonts, space } from '../../../../ui/theme';
+import { fonts, space, makeStyles, useColors } from '../../../../ui/theme';
 
 const HOME_ROUTE = homeFor('agent');
 const GALLERY_ROUTE = '/(app)/galeria';
@@ -34,6 +34,8 @@ const backToList = () => (router.canGoBack() ? router.back() : router.replace(HO
 
 /** A2 · Detalhe da atividade e A5 · Ajuste pedido pelo gestor. */
 export default function DetalheAtividade() {
+  const styles = useStyles();
+  const colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { me } = useSession();
   const { items: queue } = useOutbox();
@@ -179,6 +181,8 @@ function DetailFooter({
   onComplete,
   onImpediment,
 }: DetailFooterProps) {
+  const styles = useStyles();
+  const colors = useColors();
   if (view.footer === null || view.primaryLabel === null) return null;
   const icon =
     view.footer === 'start'
@@ -210,7 +214,7 @@ function DetailFooter({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   // Pencil: padding 8/20/24/20, gap 22.
   content: {
     paddingTop: 8,
@@ -232,4 +236,4 @@ const styles = StyleSheet.create({
   moreText: { fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.primary },
   pressed: { opacity: 0.6 },
   error: { fontFamily: fonts.body, fontSize: 15, color: colors.danger, textAlign: 'center' },
-});
+}));

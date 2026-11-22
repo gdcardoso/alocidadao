@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import { CircleAlert, List, Map as MapIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
 import type { AgentQueueNotice } from '../../../../agent/agent-view';
 import { useAgentWorkOrders } from '../../../../agent/use-agent-work-orders';
 import { useSession } from '../../../../auth/use-session';
@@ -13,7 +13,7 @@ import { SegmentedControl, type Segment } from '../../../../ui/agent/SegmentedCo
 import { WorkOrderCard } from '../../../../ui/agent/WorkOrderCard';
 import { WorkOrderMap } from '../../../../ui/agent/WorkOrderMap';
 import { Screen } from '../../../../ui/Screen';
-import { colors, fonts, radius, space } from '../../../../ui/theme';
+import { fonts, radius, space, makeStyles, useColors } from '../../../../ui/theme';
 
 type DisplayMode = 'list' | 'map';
 
@@ -26,6 +26,8 @@ const openWorkOrder = (id: string) => router.push(`/(app)/agente/atividade/${id}
 
 /** A1 · Minhas atividades: a tela inicial do modo agente, em lista ou mapa. */
 export default function MinhasAtividades() {
+  const styles = useStyles();
+  const colors = useColors();
   const { setMode } = useSession();
   const { list, phase, refreshing, refresh, online, here, banner, team, removeSend } =
     useAgentWorkOrders();
@@ -127,6 +129,8 @@ export default function MinhasAtividades() {
 
 /** Envio que o servidor não aplicou: aviso `danger-soft` com "Remover envio". */
 function Notice({ notice, onRemove }: { notice: AgentQueueNotice; onRemove: () => void }) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.notice}>
       <View style={styles.noticeRow} accessible accessibilityRole="alert">
@@ -144,10 +148,11 @@ function Notice({ notice, onRemove }: { notice: AgentQueueNotice; onRemove: () =
 }
 
 function Separator() {
+  const styles = useStyles();
   return <View style={styles.separator} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   // Pencil: padding 14/20/8/20, textos à esquerda e pílula à direita.
   header: {
     flexDirection: 'row',
@@ -193,4 +198,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 8,
   },
-});
+}));

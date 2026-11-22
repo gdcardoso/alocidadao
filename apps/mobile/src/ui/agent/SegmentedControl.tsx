@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts } from '../theme';
+import { Pressable, Text, View } from 'react-native';
+import { fonts, makeStyles, useColors } from '../theme';
 
 export interface Segment<K extends string> {
   key: K;
@@ -23,6 +23,8 @@ export function SegmentedControl<K extends string>({
   value,
   onChange,
 }: SegmentedControlProps<K>) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.track} accessibilityRole="tablist">
       {segments.map(({ key, label, icon: Icon }) => {
@@ -48,7 +50,7 @@ export function SegmentedControl<K extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   track: {
     flexDirection: 'row',
     minHeight: 48,
@@ -68,4 +70,4 @@ const styles = StyleSheet.create({
   },
   selected: { backgroundColor: colors.surface },
   label: { fontFamily: fonts.bodySemibold, fontSize: 15, flexShrink: 1 },
-});
+}));

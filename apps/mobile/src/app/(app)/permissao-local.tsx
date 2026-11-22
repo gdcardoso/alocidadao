@@ -2,17 +2,19 @@ import * as Location from 'expo-location';
 import { router, type Href } from 'expo-router';
 import { MapPin } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, ScrollView, Text, View } from 'react-native';
 import { PrimaryButton } from '../../ui/Button';
 import { Footer } from '../../ui/Footer';
 import { Header } from '../../ui/Header';
 import { Screen } from '../../ui/Screen';
-import { colors, fonts } from '../../ui/theme';
+import { fonts, makeStyles, useColors } from '../../ui/theme';
 
 const NEW_REQUEST_ROUTE = '/(app)/nova';
 
 /** Pede a localização antes da Nova solicitação (o Pencil não desenhou: segue os tokens). */
 export default function PermissaoLocal() {
+  const styles = useStyles();
+  const colors = useColors();
   // Negada para sempre: só as configurações do aparelho liberam.
   const [blocked, setBlocked] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -84,7 +86,7 @@ export default function PermissaoLocal() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   content: { padding: 24, gap: 16 },
   iconCircle: {
     width: 72,
@@ -97,4 +99,4 @@ const styles = StyleSheet.create({
   },
   title: { fontFamily: fonts.heading, fontSize: 24, color: colors.textPrimary },
   body: { fontFamily: fonts.body, fontSize: 16, color: colors.textSecondary },
-});
+}));

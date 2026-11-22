@@ -17,7 +17,7 @@ import {
   Trees,
   type LucideIcon,
 } from 'lucide-react-native';
-import { colors } from './theme';
+import type { ColorToken } from './palette';
 
 /** Ícones do catálogo da demo, pelo nome Lucide gravado na categoria. */
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
@@ -37,15 +37,16 @@ export function categoryIcon(name: string | null): LucideIcon {
   return (name && CATEGORY_ICONS[name]) || CircleEllipsis;
 }
 
+/** Papéis do tema (ver palette.ts): o componente resolve a cor do tema atual. */
 export interface ColorPair {
-  bg: string;
-  fg: string;
+  bg: ColorToken;
+  fg: ColorToken;
 }
 
 const GROUP_COLORS: Record<IconGroup, ColorPair> = {
-  infrastructure: { bg: colors.primary, fg: colors.onPrimary },
-  environment: { bg: colors.brandGreen, fg: colors.onBrandGreen },
-  public_services: { bg: colors.brandYellow, fg: colors.onBrandYellow },
+  infrastructure: { bg: 'primaryFill', fg: 'onPrimary' },
+  environment: { bg: 'brandGreen', fg: 'onBrandGreen' },
+  public_services: { bg: 'brandYellow', fg: 'onBrandYellow' },
 };
 
 /** Fundo e cor do ícone conforme o grupo da categoria. */
@@ -59,13 +60,13 @@ export interface StatusBadgeStyle extends ColorPair {
 }
 
 const BADGES: Record<RequestStatus, Omit<StatusBadgeStyle, 'label'>> = {
-  open: { icon: Inbox, bg: colors.border, fg: colors.textSecondary },
-  in_progress: { icon: HardHat, bg: colors.primarySoft, fg: colors.primary },
-  awaiting_confirmation: { icon: CircleAlert, bg: colors.warningSoft, fg: colors.warning },
-  completed: { icon: CircleCheck, bg: colors.successSoft, fg: colors.success },
+  open: { icon: Inbox, bg: 'border', fg: 'textSecondary' },
+  in_progress: { icon: HardHat, bg: 'primarySoft', fg: 'primary' },
+  awaiting_confirmation: { icon: CircleAlert, bg: 'warningSoft', fg: 'warning' },
+  completed: { icon: CircleCheck, bg: 'successSoft', fg: 'success' },
   // O Pencil não desenha cancelada: selo neutro, como aberta.
-  cancelled: { icon: Ban, bg: colors.border, fg: colors.textSecondary },
-  rejected: { icon: CircleX, bg: colors.dangerSoft, fg: colors.danger },
+  cancelled: { icon: Ban, bg: 'border', fg: 'textSecondary' },
+  rejected: { icon: CircleX, bg: 'dangerSoft', fg: 'danger' },
 };
 
 /** Selo de status da lista. Na lista, o pedido de confirmação fala com o cidadão. */

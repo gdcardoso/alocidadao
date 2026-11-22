@@ -1,6 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { NavButton } from './IconButton';
-import { colors, fonts } from './theme';
+import { fonts, makeStyles } from './theme';
 
 export interface HeaderProps {
   /** Voltar (`arrow-left`) ou Fechar (`x`). Sem ele, só o título. */
@@ -17,6 +17,7 @@ export interface HeaderProps {
 
 /** Cabeçalho das telas internas: padding 0/16/8/16, gap 12. */
 export function Header({ nav, onNavPress, title, subtitle, align = 'left' }: HeaderProps) {
+  const styles = useStyles();
   const button = nav && onNavPress ? <NavButton kind={nav} onPress={onNavPress} /> : null;
   if (align === 'center') {
     return (
@@ -46,7 +47,7 @@ export function Header({ nav, onNavPress, title, subtitle, align = 'left' }: Hea
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -67,4 +68,4 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: colors.textPrimary,
   },
-});
+}));

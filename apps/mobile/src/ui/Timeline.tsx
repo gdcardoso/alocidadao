@@ -1,6 +1,6 @@
 import { Check, X } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts } from './theme';
+import { Text, View } from 'react-native';
+import { fonts, makeStyles, useColors } from './theme';
 
 /**
  * Estado de cada etapa: `done` (verde com check), `current` (contorno `primary` com ponto),
@@ -24,6 +24,8 @@ const STATE_LABELS: Record<TimelineStepState, string> = {
 };
 
 function Marker({ state }: { state: TimelineStepState }) {
+  const styles = useStyles();
+  const colors = useColors();
   switch (state) {
     case 'done':
       return (
@@ -56,6 +58,8 @@ function Marker({ state }: { state: TimelineStepState }) {
 
 /** Linha do tempo do detalhe: trilho de 24 com marcador e linha de 2. */
 export function Timeline({ steps }: { steps: TimelineStep[] }) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View>
       {steps.map((step, index) => {
@@ -84,7 +88,7 @@ export function Timeline({ steps }: { steps: TimelineStep[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', gap: 14 },
   rail: { width: 24, alignItems: 'center' },
   marker: {
@@ -96,8 +100,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.surface,
   },
-  markerDone: { backgroundColor: colors.success, borderColor: colors.success },
-  markerRejected: { backgroundColor: colors.danger, borderColor: colors.danger },
+  markerDone: { backgroundColor: colors.successFill, borderColor: colors.successFill },
+  markerRejected: { backgroundColor: colors.dangerFill, borderColor: colors.dangerFill },
   markerCurrent: { borderColor: colors.primary },
   markerWaiting: { borderColor: colors.warning },
   markerFuture: { borderColor: colors.borderInput },
@@ -107,4 +111,4 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.textPrimary },
   titleMuted: { color: colors.textSecondary },
   detail: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-});
+}));

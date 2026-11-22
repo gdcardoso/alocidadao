@@ -2,7 +2,7 @@ import type { IconGroup } from '@alocidadao/shared';
 import { createElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { categoryIcon, groupColors } from './category';
-import { radius } from './theme';
+import { radius, useColors } from './theme';
 
 export interface CategoryIconProps {
   icon: string | null;
@@ -13,7 +13,10 @@ export interface CategoryIconProps {
 
 /** Ícone da categoria sobre a cor do grupo. Decorativo: o nome da categoria vem ao lado. */
 export function CategoryIcon({ icon, group, shape = 'square' }: CategoryIconProps) {
-  const { bg, fg } = groupColors(group);
+  const colors = useColors();
+  const pair = groupColors(group);
+  const bg = colors[pair.bg];
+  const fg = colors[pair.fg];
   return (
     <View
       style={[

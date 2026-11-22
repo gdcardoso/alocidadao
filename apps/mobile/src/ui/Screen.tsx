@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { colors } from './theme';
+import { useColors } from './theme';
 
 export interface ScreenProps {
   children: ReactNode;
@@ -13,9 +13,13 @@ export interface ScreenProps {
 }
 
 /** Base de toda tela: fundo `bg` e área segura. */
-export function Screen({ children, edges = ['top'], background = colors.bg, style }: ScreenProps) {
+export function Screen({ children, edges = ['top'], background, style }: ScreenProps) {
+  const colors = useColors();
   return (
-    <SafeAreaView edges={edges} style={[styles.screen, { backgroundColor: background }, style]}>
+    <SafeAreaView
+      edges={edges}
+      style={[styles.screen, { backgroundColor: background ?? colors.bg }, style]}
+    >
       {children}
     </SafeAreaView>
   );

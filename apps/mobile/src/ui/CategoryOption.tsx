@@ -1,8 +1,8 @@
 import type { IconGroup } from '@alocidadao/shared';
 import { Check } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { CategoryIcon } from './CategoryIcon';
-import { colors, fonts, radius } from './theme';
+import { fonts, radius, makeStyles, useColors } from './theme';
 
 export interface CategoryOptionProps {
   name: string;
@@ -17,6 +17,8 @@ export interface CategoryOptionProps {
  * `primary-soft`, borda `primary` 2 e selo verde com `check` no canto do ícone.
  */
 export function CategoryOption({ name, icon, group, selected, onPress }: CategoryOptionProps) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
@@ -38,7 +40,7 @@ export function CategoryOption({ name, icon, group, selected, onPress }: Categor
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   option: {
     flex: 1,
     minHeight: 100,
@@ -59,7 +61,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: colors.success,
+    backgroundColor: colors.successFill,
     borderWidth: 2,
     borderColor: colors.surface,
     alignItems: 'center',
@@ -72,4 +74,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   nameSelected: { fontFamily: fonts.bodySemibold, color: colors.primary },
-});
+}));

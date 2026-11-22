@@ -1,6 +1,6 @@
 import { Camera, X } from 'lucide-react-native';
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { colors, fonts, space } from '../theme';
+import { Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { fonts, space, makeStyles, useColors } from '../theme';
 
 export interface PhotoThumbsProps {
   photos: readonly string[];
@@ -22,6 +22,8 @@ const COLUMNS = 3;
  * estreita as três miniaturas encolhem para caber numa linha.
  */
 export function PhotoThumbs({ photos, max, onRemove, onAdd, disabled = false }: PhotoThumbsProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const { width } = useWindowDimensions();
   const size = Math.min(
     THUMB,
@@ -68,7 +70,7 @@ export function PhotoThumbs({ photos, max, onRemove, onAdd, disabled = false }: 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
   thumb: { borderRadius: 16, overflow: 'hidden', backgroundColor: colors.galleryText },
   image: { width: '100%', height: '100%' },
@@ -90,7 +92,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  removePressed: { backgroundColor: colors.textPrimary },
+  removePressed: { backgroundColor: colors.galleryBg },
   add: {
     borderRadius: 16,
     borderWidth: 1.5,
@@ -108,4 +110,4 @@ const styles = StyleSheet.create({
     color: colors.primary,
     textAlign: 'center',
   },
-});
+}));

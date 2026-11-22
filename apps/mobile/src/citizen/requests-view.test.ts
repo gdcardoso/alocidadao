@@ -1,6 +1,5 @@
 import type { RequestCard } from '@alocidadao/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { colors } from '../ui/theme';
 
 // O lucide-react-native puxa o react-native, que não roda no Node: cada ícone vira o próprio nome.
 vi.mock('lucide-react-native', () => {
@@ -106,8 +105,8 @@ describe('requests view', () => {
     expect(queued.badge).toEqual({
       label: 'Aguardando internet',
       icon: 'WifiOff',
-      bg: colors.warningSoft,
-      fg: colors.warning,
+      bg: 'warningSoft',
+      fg: 'warning',
     });
     expect(queued.meta).toBe('Hoje, 08:12');
     expect(queued.place).toEqual({ label: UNKNOWN_PLACE, known: false });

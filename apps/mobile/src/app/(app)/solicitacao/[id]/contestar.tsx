@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, Send, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { createSessionTransport, sessionApi } from '../../../../auth/native-session';
 import { useSession } from '../../../../auth/use-session';
 import { NO_NETWORK_MESSAGE, actionFailure } from '../../../../citizen/detail-view';
@@ -15,7 +15,7 @@ import { FieldLabel } from '../../../../ui/FieldLabel';
 import { FormError, FormLayout, FormTitle } from '../../../../ui/FormLayout';
 import { Header } from '../../../../ui/Header';
 import { TextField } from '../../../../ui/TextField';
-import { colors } from '../../../../ui/theme';
+import { makeStyles, useColors } from '../../../../ui/theme';
 
 const MIN_COMMENT = 3;
 const MAX_COMMENT = 1000;
@@ -25,6 +25,8 @@ const MAX_COMMENT = 1000;
  * Exige rede; as fotos sobem pela mesma rota de upload da Nova solicitação.
  */
 export default function Contestar() {
+  const styles = useStyles();
+  const colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { refreshMe } = useSession();
   const [comment, setComment] = useState('');
@@ -154,7 +156,7 @@ export default function Contestar() {
 
 const THUMB = 96;
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   photos: { gap: 12 },
   thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   thumb: {
@@ -177,4 +179,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   add: { alignSelf: 'flex-start' },
-});
+}));

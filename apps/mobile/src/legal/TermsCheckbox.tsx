@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import { Checkbox } from '../ui/Checkbox';
-import { colors, fonts } from '../ui/theme';
+import { fonts, makeStyles } from '../ui/theme';
 import { useLegalReadSignal } from './acceptance-store';
 
 const LABEL = 'Li e aceito os Termos de Uso e estou ciente da Política de Privacidade.';
@@ -16,6 +16,7 @@ export interface TermsCheckboxProps {
  * marca a caixa ao voltar.
  */
 export function TermsCheckbox({ checked, onChange }: TermsCheckboxProps) {
+  const styles = useStyles();
   useLegalReadSignal(() => onChange(true));
   return (
     <Checkbox
@@ -47,7 +48,7 @@ export function TermsCheckbox({ checked, onChange }: TermsCheckboxProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   label: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
   link: { fontFamily: fonts.bodySemibold, color: colors.primary, textDecorationLine: 'underline' },
-});
+}));

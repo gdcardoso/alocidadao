@@ -1,13 +1,13 @@
 import { MapPinCheck, MapPinOff, MapPinX } from 'lucide-react-native';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { LocationBandView } from '../../agent/finish-form';
-import { colors, fonts } from '../theme';
+import { fonts, useColors, type ColorToken } from '../theme';
 
 const TONES = {
-  success: { bg: colors.successSoft, icon: colors.success, text: colors.success },
-  warning: { bg: colors.warningSoft, icon: colors.warning, text: colors.warningStrong },
-  neutral: { bg: colors.openNotice, icon: colors.textSecondary, text: colors.textSecondary },
-} as const;
+  success: { bg: 'successSoft', icon: 'success', text: 'success' },
+  warning: { bg: 'warningSoft', icon: 'warning', text: 'warningStrong' },
+  neutral: { bg: 'openNotice', icon: 'textSecondary', text: 'textSecondary' },
+} as const satisfies Record<string, Record<'bg' | 'icon' | 'text', ColorToken>>;
 
 const ICONS = { 'map-pin-check': MapPinCheck, 'map-pin-x': MapPinX, 'map-pin-off': MapPinOff };
 
@@ -16,7 +16,9 @@ const ICONS = { 'map-pin-check': MapPinCheck, 'map-pin-x': MapPinX, 'map-pin-off
  * sem posição em `warning-soft`; lendo a posição, neutra com o indicador.
  */
 export function LocationBand({ view }: { view: LocationBandView }) {
-  const tone = TONES[view.tone];
+  const colors = useColors();
+  const t = TONES[view.tone];
+  const tone = { bg: colors[t.bg], icon: colors[t.icon], text: colors[t.text] };
   const Icon = view.icon === 'loading' ? null : ICONS[view.icon];
   return (
     <View

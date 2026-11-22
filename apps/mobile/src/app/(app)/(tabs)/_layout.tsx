@@ -7,13 +7,14 @@ import {
 import { useContext } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { TabBar } from '../../../ui/TabBar';
-import { colors } from '../../../ui/theme';
+import { useColors } from '../../../ui/theme';
 
 /** Nova solicitação (Task 9). */
 const NEW_REQUEST_ROUTE = '/(app)/nova';
 
 /** Abas das telas 4 e 8, com a barra flutuante do Pencil por cima do conteúdo. */
 export default function TabsLayout() {
+  const colors = useColors();
   return (
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}

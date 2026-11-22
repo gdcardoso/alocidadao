@@ -1,9 +1,10 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { ReportView } from '../../agent/detail-view';
-import { colors, fonts, radius } from '../theme';
+import { fonts, radius, makeStyles } from '../theme';
 
 /** Relatos dos cidadãos em cartão com linhas divididas (sem nome: anônimos para o agente). */
 export function ReportList({ reports }: { reports: readonly ReportView[] }) {
+  const styles = useStyles();
   return (
     <View style={styles.card}>
       {reports.map((report, index) => (
@@ -22,7 +23,7 @@ export function ReportList({ reports }: { reports: readonly ReportView[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   card: {
     borderRadius: radius.card,
     backgroundColor: colors.surface,
@@ -35,4 +36,4 @@ const styles = StyleSheet.create({
   text: { fontFamily: fonts.body, fontSize: 16, color: colors.textPrimary },
   empty: { color: colors.textSecondary },
   date: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-});
+}));

@@ -8,7 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors, DISABLED_OPACITY, fonts } from './theme';
+import { DISABLED_OPACITY, fonts, useColors } from './theme';
 
 interface BaseButtonProps {
   label: string;
@@ -94,27 +94,28 @@ export interface PrimaryButtonProps extends BaseButtonProps {
 
 /** Botão principal: pílula `primary`, texto `on-primary`. */
 export function PrimaryButton({ variant = 'default', ...props }: PrimaryButtonProps) {
+  const colors = useColors();
   const palette: Palette =
     variant === 'danger'
       ? {
-          bg: colors.danger,
-          pressedBg: colors.danger,
-          border: colors.danger,
+          bg: colors.dangerFill,
+          pressedBg: colors.dangerFill,
+          border: colors.dangerFill,
           borderWidth: 0,
           fg: colors.onPrimary,
         }
       : variant === 'warning'
         ? {
-            bg: colors.warning,
-            pressedBg: colors.warningStrong,
-            border: colors.warning,
+            bg: colors.warningFill,
+            pressedBg: colors.warningFillPressed,
+            border: colors.warningFill,
             borderWidth: 0,
             fg: colors.onPrimary,
           }
         : {
-            bg: colors.primary,
+            bg: colors.primaryFill,
             pressedBg: colors.primaryStrong,
-            border: colors.primary,
+            border: colors.primaryFill,
             borderWidth: 0,
             fg: colors.onPrimary,
           };
@@ -131,6 +132,7 @@ export interface SecondaryButtonProps extends BaseButtonProps {
 
 /** Botão secundário: fundo `surface` e contorno de 1,5. */
 export function SecondaryButton({ variant = 'default', ...props }: SecondaryButtonProps) {
+  const colors = useColors();
   const fg =
     variant === 'danger'
       ? colors.danger
@@ -159,6 +161,7 @@ export interface TextButtonProps extends Omit<BaseButtonProps, 'size'> {
 
 /** Botão só de texto: 48 de altura, texto `primary` 16/600. */
 export function TextButton({ variant = 'default', ...props }: TextButtonProps) {
+  const colors = useColors();
   const palette: Palette = {
     bg: 'transparent',
     pressedBg: colors.primarySoft,

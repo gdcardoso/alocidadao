@@ -89,6 +89,23 @@ Usados nas telas sem virar token da marca (no app ficam nomeados em `apps/mobile
 | `#94A3B8`, `#64748B` | Fundos da pilha de fotos                                     |
 | `#78350F`            | Virou o token `warning-strong` (`warningStrong` no app)      |
 
+### Modo escuro (app mobile)
+
+O app segue o tema do aparelho (`userInterfaceStyle: automatic`). Os valores ficam em `apps/mobile/src/ui/palette.ts`. Nos componentes, as cores vêm dos hooks `useColors()` e `makeStyles()` de `ui/theme.ts`, nunca de constantes fixas. Os modelos de tela guardam o **nome do papel** (`'warningSoft'`), e o componente resolve a cor do tema.
+
+- `primary`, `success`, `warning` e `danger` são cores de texto, ícone e contorno. No escuro, elas clareiam: `#6AA6F0`, `#4CC38A`, `#F0A040` e `#F87171`. Todas passam 4,5:1 sobre a superfície escura.
+- Os preenchimentos com branco por cima usam os papéis `primaryFill`, `successFill`, `warningFill` e `dangerFill`. Valem para botões, círculos de categoria, marcadores, o selo "Nova" e o botão Nova. Esses papéis são **iguais nos dois temas**: a marca continua nos botões.
+- Base do escuro:
+  - fundo `#0B1120` e superfície `#162032`;
+  - texto `#F1F5F9` e secundário `#B6C2D2`;
+  - borda decorativa `#26334A` e contorno de campo `#6B7A90` (3,7:1);
+  - `primarySoft` `#173458` e `warningStrong` `#FCD9A0`.
+- **Marca no escuro:**
+  - a entrada usa a logo negativa (`assets/logo-negativa.png`);
+  - o símbolo vai num quadrado branco de cantos arredondados;
+  - a abertura continua clara (decisão em aberto na etapa 1 do adaptive).
+- Pílula "Agente": fundo `text-primary` com texto `surface`. A combinação se inverte sozinha no escuro.
+
 ### Categorias
 
 O guia agrupa os ícones em três cores. Cada categoria pertence a um grupo, e o ícone aparece num círculo cheio da cor do grupo:

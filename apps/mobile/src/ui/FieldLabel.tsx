@@ -1,5 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts } from './theme';
+import { Text, View } from 'react-native';
+import { fonts, makeStyles } from './theme';
 
 export interface FieldLabelProps {
   label: string;
@@ -11,6 +11,7 @@ export interface FieldLabelProps {
 
 /** Rótulo de campo com a marcação "obrigatório"/"opcional" do Pencil. */
 export function FieldLabel({ label, requirement, section = false }: FieldLabelProps) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <Text style={[styles.label, section && styles.section]}>{label}</Text>
@@ -23,7 +24,7 @@ export function FieldLabel({ label, requirement, section = false }: FieldLabelPr
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -39,4 +40,4 @@ const styles = StyleSheet.create({
   },
   section: { fontFamily: fonts.heading, fontSize: 18 },
   requirement: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-});
+}));

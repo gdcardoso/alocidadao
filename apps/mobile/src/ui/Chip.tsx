@@ -1,6 +1,6 @@
 import { MapPin } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts } from './theme';
+import { Pressable, Text, View } from 'react-native';
+import { fonts, makeStyles, useColors } from './theme';
 
 export interface FilterChipProps {
   label: string;
@@ -10,6 +10,8 @@ export interface FilterChipProps {
 
 /** Chip de filtro: 40 de altura, raio 20; selecionado em `text-primary` com texto branco. */
 export function FilterChip({ label, selected, onPress }: FilterChipProps) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
@@ -31,6 +33,8 @@ export interface CityChipProps {
 
 /** Chip de cidade ("Você está em São Paulo"): só informação. */
 export function CityChip({ label }: CityChipProps) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <View style={styles.city}>
       <MapPin size={16} color={colors.primary} />
@@ -39,7 +43,7 @@ export function CityChip({ label }: CityChipProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   filter: {
     minHeight: 40,
     borderRadius: 20,
@@ -69,4 +73,4 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     flexShrink: 1,
   },
-});
+}));

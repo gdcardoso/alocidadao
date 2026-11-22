@@ -1,7 +1,7 @@
 import { Camera, ClipboardList, List, User, type LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts } from './theme';
+import { fonts, makeStyles, useColors } from './theme';
 
 export type TabKey = 'requests' | 'new' | 'activities' | 'profile';
 
@@ -26,6 +26,8 @@ function Tab({
   grow?: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
+  const colors = useColors();
   const color = active ? colors.primary : colors.textSecondary;
   return (
     <Pressable
@@ -46,6 +48,8 @@ function Tab({
  * sempre destacada em `primary`. No agente (A1), as duas abas dividem a barra por igual.
  */
 export function TabBar({ variant = 'citizen', active, onNavigate }: TabBarProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   if (variant === 'agent') {
     return (
@@ -101,7 +105,7 @@ export function TabBar({ variant = 'citizen', active, onNavigate }: TabBarProps)
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   outer: { paddingHorizontal: 16, paddingTop: 0 },
   bar: {
     minHeight: 68,
@@ -134,7 +138,7 @@ const styles = StyleSheet.create({
   newButton: {
     minHeight: 52,
     borderRadius: 26,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryFill,
     paddingHorizontal: 18,
     flexDirection: 'row',
     alignItems: 'center',
@@ -142,4 +146,4 @@ const styles = StyleSheet.create({
   },
   newPressed: { backgroundColor: colors.primaryStrong },
   newLabel: { fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.onPrimary },
-});
+}));

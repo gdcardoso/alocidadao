@@ -1,6 +1,5 @@
 import { REQUEST_STATUSES } from '@alocidadao/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { colors } from './theme';
 
 // O lucide-react-native puxa o react-native, que não roda no Node: cada ícone vira o próprio nome.
 vi.mock('lucide-react-native', () => {
@@ -25,6 +24,7 @@ vi.mock('lucide-react-native', () => {
 });
 
 const { categoryIcon, groupColors, statusBadge } = await import('./category');
+const { palettes } = await import('./palette');
 
 describe('category', () => {
   it('maps the demo catalog icons', () => {
@@ -40,11 +40,11 @@ describe('category', () => {
   });
 
   it('group colors follow the Pencil', () => {
-    expect(groupColors('infrastructure')).toEqual({ bg: colors.primary, fg: colors.onPrimary });
-    expect(groupColors('environment')).toEqual({ bg: colors.brandGreen, fg: colors.onBrandGreen });
+    expect(groupColors('infrastructure')).toEqual({ bg: 'primaryFill', fg: 'onPrimary' });
+    expect(groupColors('environment')).toEqual({ bg: 'brandGreen', fg: 'onBrandGreen' });
     expect(groupColors('public_services')).toEqual({
-      bg: colors.brandYellow,
-      fg: colors.onBrandYellow,
+      bg: 'brandYellow',
+      fg: 'onBrandYellow',
     });
   });
 
@@ -53,38 +53,39 @@ describe('category', () => {
       const badge = statusBadge(status);
       expect(badge.label.length).toBeGreaterThan(0);
       expect(badge.icon).toBeTruthy();
-      expect(badge.bg).toMatch(/^#/);
-      expect(badge.fg).toMatch(/^#/);
+      // Papéis do tema: existem nas duas paletas.
+      expect(palettes.light[badge.bg]).toMatch(/^#/);
+      expect(palettes.dark[badge.fg]).toMatch(/^#/);
     }
     expect(statusBadge('open')).toEqual({
       label: 'Aberta',
       icon: 'Inbox',
-      bg: colors.border,
-      fg: colors.textSecondary,
+      bg: 'border',
+      fg: 'textSecondary',
     });
     expect(statusBadge('in_progress')).toEqual({
       label: 'Em atendimento',
       icon: 'HardHat',
-      bg: colors.primarySoft,
-      fg: colors.primary,
+      bg: 'primarySoft',
+      fg: 'primary',
     });
     expect(statusBadge('awaiting_confirmation')).toEqual({
       label: 'Aguardando sua confirmação',
       icon: 'CircleAlert',
-      bg: colors.warningSoft,
-      fg: colors.warning,
+      bg: 'warningSoft',
+      fg: 'warning',
     });
     expect(statusBadge('completed')).toEqual({
       label: 'Concluída',
       icon: 'CircleCheck',
-      bg: colors.successSoft,
-      fg: colors.success,
+      bg: 'successSoft',
+      fg: 'success',
     });
     expect(statusBadge('rejected')).toEqual({
       label: 'Recusada',
       icon: 'CircleX',
-      bg: colors.dangerSoft,
-      fg: colors.danger,
+      bg: 'dangerSoft',
+      fg: 'danger',
     });
     expect(statusBadge('cancelled').label).toBe('Cancelada');
   });

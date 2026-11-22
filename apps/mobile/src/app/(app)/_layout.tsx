@@ -3,6 +3,7 @@ import { needsTermsAcceptance } from '../../legal/terms-route';
 import { useSession } from '../../auth/use-session';
 import { useOutboxSync } from '../../offline/use-outbox-sync';
 import { useColors } from '../../ui/theme';
+import { stackHeaderOptions } from '../../ui/stack-header-options';
 
 // Abrindo direto numa tela interna (ex.: link de push), as abas ficam embaixo para o Voltar.
 // O Expo Router lê esta constante do arquivo do layout. A âncora `(tabs)` só existe no modo
@@ -23,7 +24,12 @@ export default function AppLayout() {
   // menos antes do aceite dos Termos: a API recusaria tudo.
   useOutboxSync(!mustAccept);
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack
+      screenOptions={{
+        ...stackHeaderOptions(colors),
+        contentStyle: { backgroundColor: colors.bg },
+      }}
+    >
       <Stack.Protected guard={mode === 'citizen' && !mustAccept}>
         <Stack.Screen name="(tabs)" />
       </Stack.Protected>

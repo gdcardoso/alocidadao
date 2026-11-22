@@ -20,7 +20,7 @@ import { isOnline } from '../../../lib/net-info';
 import { PrimaryButton, SecondaryButton } from '../../../ui/Button';
 import { ConfirmDialog } from '../../../ui/ConfirmDialog';
 import { Footer } from '../../../ui/Footer';
-import { Header } from '../../../ui/Header';
+import { ScreenHeader } from '../../../ui/ScreenHeader';
 import { PhotoStack } from '../../../ui/PhotoStack';
 import { Screen } from '../../../ui/Screen';
 import { StatusNotice } from '../../../ui/StatusNotice';
@@ -79,8 +79,6 @@ export default function DetalheSolicitacao() {
     }, [load]),
   );
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(HOME_ROUTE as Href));
-
   /** Mostra o erro da ação; sessão recusada volta ao login. */
   const fail = (error: unknown) => {
     const failure = actionFailure(error);
@@ -124,7 +122,7 @@ export default function DetalheSolicitacao() {
   if (state.phase !== 'ready') {
     return (
       <Screen>
-        <Header nav="back" onNavPress={back} />
+        <ScreenHeader fallbackHref={HOME_ROUTE as Href} />
         <View style={styles.state}>
           {state.phase === 'loading' ? (
             <ActivityIndicator
@@ -166,7 +164,11 @@ export default function DetalheSolicitacao() {
   const model = toDetailModel(state.detail);
   return (
     <Screen>
-      <Header nav="back" onNavPress={back} title={model.title} subtitle={model.subtitle} />
+      <ScreenHeader
+        title={model.title}
+        subtitle={model.subtitle}
+        fallbackHref={HOME_ROUTE as Href}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         <StatusNotice
           tone={model.notice.tone}

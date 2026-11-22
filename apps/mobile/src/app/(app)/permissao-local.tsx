@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, ScrollView, Text, View } from 'react-native';
 import { PrimaryButton } from '../../ui/Button';
 import { Footer } from '../../ui/Footer';
-import { Header } from '../../ui/Header';
+import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Screen } from '../../ui/Screen';
 import { fonts, makeStyles, useColors } from '../../ui/theme';
 
@@ -62,7 +62,7 @@ export default function PermissaoLocal() {
 
   return (
     <Screen>
-      <Header nav="close" onNavPress={() => router.back()} />
+      <ScreenHeader nav="close" onClose={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.iconCircle}>
           <MapPin size={34} color={colors.primary} />

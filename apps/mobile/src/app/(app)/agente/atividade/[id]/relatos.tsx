@@ -1,9 +1,9 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { toAgentDetail } from '../../../../../agent/detail-view';
 import { useAgentWorkOrder } from '../../../../../agent/use-agent-work-order';
-import { Header } from '../../../../../ui/Header';
+import { ScreenHeader } from '../../../../../ui/ScreenHeader';
 import { Screen } from '../../../../../ui/Screen';
 import { ReportList } from '../../../../../ui/agent/ReportList';
 import { fonts, space, makeStyles, useColors } from '../../../../../ui/theme';
@@ -22,12 +22,7 @@ export default function RelatosDosCidadaos() {
 
   return (
     <Screen>
-      <Header
-        nav="back"
-        onNavPress={() => router.back()}
-        title="Relatos dos cidadãos"
-        subtitle={view?.subtitle}
-      />
+      <ScreenHeader title="Relatos dos cidadãos" subtitle={view?.subtitle} />
       {view ? (
         <ScrollView contentContainerStyle={styles.content}>
           <ReportList reports={view.reports.all} />

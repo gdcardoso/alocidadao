@@ -70,7 +70,7 @@ import { CategoryOption } from '../../ui/CategoryOption';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { FieldLabel } from '../../ui/FieldLabel';
 import { Footer } from '../../ui/Footer';
-import { Header } from '../../ui/Header';
+import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Screen } from '../../ui/Screen';
 import { StatusBadge } from '../../ui/StatusBadge';
 import { TextField } from '../../ui/TextField';
@@ -451,7 +451,7 @@ export default function NovaSolicitacao() {
 
   return (
     <Screen>
-      <Header nav="close" onNavPress={close} title="Nova solicitação" align="center" />
+      <ScreenHeader title="Nova solicitação" nav="close" onClose={close} />
       <View style={[styles.flex, { paddingBottom: keyboardHeight }]}>
         <ScrollView
           ref={formScroll}

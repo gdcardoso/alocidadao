@@ -13,7 +13,7 @@ import { isOnline } from '../../../../lib/net-info';
 import { PrimaryButton, SecondaryButton } from '../../../../ui/Button';
 import { FieldLabel } from '../../../../ui/FieldLabel';
 import { FormError, FormLayout, FormTitle } from '../../../../ui/FormLayout';
-import { Header } from '../../../../ui/Header';
+import { ScreenHeader } from '../../../../ui/ScreenHeader';
 import { TextField } from '../../../../ui/TextField';
 import { makeStyles, useColors } from '../../../../ui/theme';
 
@@ -80,7 +80,7 @@ export default function Contestar() {
   return (
     <>
       <FormLayout
-        header={<Header nav="back" onNavPress={() => router.back()} />}
+        header={<ScreenHeader />}
         footer={
           <>
             <FormError message={error} />

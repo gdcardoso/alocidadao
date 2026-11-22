@@ -8,7 +8,7 @@ import { api } from '../../lib/api';
 import { PrimaryButton, TextButton } from '../../ui/Button';
 import { CodeInput } from '../../ui/CodeInput';
 import { FormError, FormLayout, FormLink, FormText, FormTitle } from '../../ui/FormLayout';
-import { Header } from '../../ui/Header';
+import { ScreenHeader } from '../../ui/ScreenHeader';
 
 type Params = { recoveryChallengeId: string; maskedEmail: string; signupToken: string };
 
@@ -46,7 +46,7 @@ export default function ConfirmarEmail() {
 
   return (
     <FormLayout
-      header={<Header nav="back" onNavPress={() => router.back()} />}
+      header={<ScreenHeader />}
       contentStyle={styles.content}
       footer={
         <PrimaryButton

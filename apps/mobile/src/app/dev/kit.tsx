@@ -1,5 +1,5 @@
 import type { RequestCard as RequestCardData } from '@alocidadao/shared';
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { Hand, HandHeart, Send, ThumbsUp } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -12,7 +12,7 @@ import { CityChip, FilterChip } from '../../ui/Chip';
 import { CodeInput } from '../../ui/CodeInput';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { Footer } from '../../ui/Footer';
-import { Header } from '../../ui/Header';
+import { ScreenHeader } from '../../ui/ScreenHeader';
 import { PhotoStack } from '../../ui/PhotoStack';
 import { RequestCard } from '../../ui/RequestCard';
 import { Screen } from '../../ui/Screen';
@@ -69,12 +69,7 @@ export default function Kit() {
 
   return (
     <Screen>
-      <Header
-        nav="back"
-        onNavPress={() => router.back()}
-        title="Kit de componentes"
-        subtitle="Somente em desenvolvimento"
-      />
+      <ScreenHeader title="Kit de componentes" subtitle="Somente em desenvolvimento" />
       <ScrollView contentContainerStyle={styles.content}>
         <Section title="Tipografia">
           <Text style={styles.h26}>Digite o código</Text>

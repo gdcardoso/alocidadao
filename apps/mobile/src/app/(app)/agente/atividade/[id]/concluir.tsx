@@ -14,7 +14,7 @@ import { PrimaryButton } from '../../../../../ui/Button';
 import { ConfirmDialog } from '../../../../../ui/ConfirmDialog';
 import { Footer } from '../../../../../ui/Footer';
 import { FormError } from '../../../../../ui/FormLayout';
-import { Header } from '../../../../../ui/Header';
+import { ScreenHeader } from '../../../../../ui/ScreenHeader';
 import { Screen } from '../../../../../ui/Screen';
 import {
   InfoNote,
@@ -42,7 +42,7 @@ export default function ConcluirAtendimento() {
   if (!detail || !view || form.readOnly) {
     return (
       <Screen>
-        <Header nav="close" onNavPress={form.close} title={TITLE} />
+        <ScreenHeader title={TITLE} nav="close" onClose={form.close} />
         <WorkOrderUnavailable
           phase={form.readOnly ? 'gone' : form.state.phase}
           onBack={form.close}
@@ -58,11 +58,11 @@ export default function ConcluirAtendimento() {
   return (
     <Screen>
       <View style={[styles.flex, { paddingBottom: keyboardHeight }]}>
-        <Header
-          nav="close"
-          onNavPress={form.close}
+        <ScreenHeader
           title={TITLE}
           subtitle={`${detail.categoryName} · ${view.location.address}`}
+          nav="close"
+          onClose={form.close}
         />
         <ScrollView
           style={styles.flex}

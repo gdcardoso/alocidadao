@@ -8,6 +8,7 @@ import { SessionProvider } from '../auth/session-context';
 import { useSession } from '../auth/use-session';
 import { useNotificationTaps } from '../lib/use-notification-taps';
 import { useAppFonts } from '../ui/fonts';
+import { stackHeaderOptions } from '../ui/stack-header-options';
 import { useColors, useScheme } from '../ui/theme';
 
 // A abertura nativa (branca) fica até a tela 0 desenhar as imagens (AberturaOverlay).
@@ -72,7 +73,12 @@ function RootStack() {
   // Toque no push: abre a solicitação ou a atividade quando a sessão e o roteador estão prontos.
   useNotificationTaps();
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack
+      screenOptions={{
+        ...stackHeaderOptions(colors),
+        contentStyle: { backgroundColor: colors.bg },
+      }}
+    >
       <Stack.Screen name="index" />
       <Stack.Protected guard={status === 'loading'}>
         <Stack.Screen name="abertura" options={{ animation: 'none' }} />

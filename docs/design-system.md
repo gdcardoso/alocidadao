@@ -154,6 +154,15 @@ A barra só tem seções. **Nova solicitação** é uma ação e fica na lista (
 - **iOS:** botão grande "Nova solicitação" com câmera, de 52 de altura e em cápsula, fixo acima da barra de abas, com margem de 20 nas laterais.
 - As duas versões usam a fonte do sistema. A lista deixa espaço no fim para o último cartão não ficar embaixo da ação.
 
+## Cabeçalho e voltar
+
+Desde a etapa 1 do adaptive, as telas internas usam o **cabeçalho nativo** da pilha, pelo `ui/ScreenHeader.tsx`. O cabeçalho próprio (círculo de 44 com seta) saiu.
+
+- **Voltar:** é o do sistema. No Android, seta no app bar, com o gesto e o botão de voltar e a prévia do gesto ligada (`predictiveBackGestureEnabled`). No iOS, chevron "Voltar" e o deslizar da borda. Quando a tela abre sem nada atrás (por exemplo, pelo push), um voltar de reserva leva para o início.
+- **Fechar uma tarefa** (Nova, Concluir, Impedimento, permissão de local, cidade não atendida): X no Android e "Cancelar" no iOS. Quando a tarefa tem dados, o gesto de voltar também pede a confirmação de descartar.
+- **Título:** fonte do sistema. Com subtítulo (protocolo, categoria e endereço), o título fica à esquerda no Android e centralizado no iOS. Os títulos grandes das telas de cadastro e de perfil continuam no corpo, em Lexend.
+- **Cores:** fundo `bg`, sem linha embaixo. No Android, os ícones do app bar ficam na cor do texto; no iOS, as ações ficam em `primary`.
+
 ## Componentes do app do agente
 
 Telas em `docs/superpowers/specs/2026-10-24-telas-agente-pencil.md`; no app, em `apps/mobile/src/ui/agent/` e `apps/mobile/src/ui/ModePill.tsx`.

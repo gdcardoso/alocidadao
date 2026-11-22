@@ -7,7 +7,7 @@ import { api } from '../../lib/api';
 import { TermsCheckbox } from '../../legal/TermsCheckbox';
 import { PrimaryButton } from '../../ui/Button';
 import { FormError, FormLayout, FormText, FormTitle } from '../../ui/FormLayout';
-import { Header } from '../../ui/Header';
+import { ScreenHeader } from '../../ui/ScreenHeader';
 import { TextField } from '../../ui/TextField';
 
 const MIN_NAME_LENGTH = 2;
@@ -62,7 +62,7 @@ export default function QuaseLa() {
 
   return (
     <FormLayout
-      header={<Header nav="back" onNavPress={() => router.back()} />}
+      header={<ScreenHeader />}
       footer={
         <>
           <FormError message={error} />

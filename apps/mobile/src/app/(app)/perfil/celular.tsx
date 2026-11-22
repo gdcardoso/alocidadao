@@ -6,7 +6,7 @@ import { phoneChangeErrorMessage } from '../../../citizen/profile-view';
 import { PrimaryButton } from '../../../ui/Button';
 import { FormLayout, FormText, FormTitle } from '../../../ui/FormLayout';
 import { maskPhoneInput } from '../../../ui/format';
-import { Header } from '../../../ui/Header';
+import { ScreenHeader } from '../../../ui/ScreenHeader';
 import { TextField } from '../../../ui/TextField';
 
 /** Perfil · Trocar número: o novo celular recebe um código, como no login (telas 1 e 2). */
@@ -40,7 +40,7 @@ export default function TrocarCelular() {
 
   return (
     <FormLayout
-      header={<Header nav="back" onNavPress={() => router.back()} />}
+      header={<ScreenHeader />}
       footer={
         <PrimaryButton
           label="Continuar"

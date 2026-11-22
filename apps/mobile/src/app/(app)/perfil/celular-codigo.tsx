@@ -13,7 +13,7 @@ import { PrimaryButton } from '../../../ui/Button';
 import { CodeInput } from '../../../ui/CodeInput';
 import { FormError, FormLayout, FormLink, FormText, FormTitle } from '../../../ui/FormLayout';
 import { formatPhoneBR } from '../../../ui/format';
-import { Header } from '../../../ui/Header';
+import { ScreenHeader } from '../../../ui/ScreenHeader';
 import { fonts, makeStyles, useColors } from '../../../ui/theme';
 
 type Params = { phone: string; challengeId: string; resendInSeconds?: string };
@@ -76,7 +76,7 @@ export default function CodigoNovoCelular() {
 
   return (
     <FormLayout
-      header={<Header nav="back" onNavPress={backToPhone} />}
+      header={<ScreenHeader />}
       contentStyle={styles.content}
       footer={
         <PrimaryButton

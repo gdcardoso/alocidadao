@@ -16,7 +16,7 @@ import { setAdjustedLocation } from '../../citizen/adjust-channel';
 import { circleRing, limitAdjust } from '../../citizen/new-request';
 import { PrimaryButton } from '../../ui/Button';
 import { Footer } from '../../ui/Footer';
-import { Header } from '../../ui/Header';
+import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Screen } from '../../ui/Screen';
 import { fonts, makeStyles, useColors } from '../../ui/theme';
 
@@ -78,7 +78,7 @@ export default function AjustarLocal() {
 
   return (
     <Screen>
-      <Header nav="back" onNavPress={() => router.back()} title="Ajustar local" />
+      <ScreenHeader title="Ajustar local" />
       <View style={styles.mapBox}>
         <MapView
           style={StyleSheet.absoluteFill}

@@ -16,7 +16,7 @@
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/icone-adaptativo.png"
       },
-      "predictiveBackGestureEnabled": false,
+      "predictiveBackGestureEnabled": true,
       "package": "br.com.alocidadao.app"
     },
     "web": {

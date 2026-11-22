@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { PrimaryButton } from '../ui/Button';
 import { Footer } from '../ui/Footer';
-import { Header } from '../ui/Header';
+import { ScreenHeader } from '../ui/ScreenHeader';
 import { Screen } from '../ui/Screen';
 import { fonts, space, makeStyles } from '../ui/theme';
 import { markLegalRead } from './acceptance-store';
@@ -20,7 +20,7 @@ export function LegalDocumentView({ slug, fromAcceptance }: LegalDocumentViewPro
   const document = LEGAL_DOCUMENTS[slug];
   return (
     <Screen>
-      <Header nav="back" onNavPress={() => router.back()} title={document.title} />
+      <ScreenHeader title={document.title} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.notice}>{document.notice}</Text>
         <Text style={styles.version}>Versão {document.version}</Text>

@@ -7,7 +7,7 @@ import { sessionApi } from '../../auth/native-session';
 import { notServedTexts } from '../../citizen/new-request';
 import { PrimaryButton, SecondaryButton, TextButton } from '../../ui/Button';
 import { Footer } from '../../ui/Footer';
-import { Header } from '../../ui/Header';
+import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Screen } from '../../ui/Screen';
 import { fonts, radius, makeStyles, useColors } from '../../ui/theme';
 
@@ -50,7 +50,7 @@ export default function NaoAtende() {
 
   return (
     <Screen>
-      <Header nav="close" onNavPress={() => (router.canGoBack() ? router.back() : goHome())} />
+      <ScreenHeader nav="close" onClose={() => (router.canGoBack() ? router.back() : goHome())} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.iconCircle}>
           <MapPinOff size={34} color={colors.textSecondary} />

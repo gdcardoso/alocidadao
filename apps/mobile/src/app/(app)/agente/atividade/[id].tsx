@@ -15,7 +15,7 @@ import { submitWorkOrderAction } from '../../../../offline/outbox-service';
 import { useOutbox } from '../../../../offline/use-outbox-sync';
 import { PrimaryButton, SecondaryButton } from '../../../../ui/Button';
 import { Footer } from '../../../../ui/Footer';
-import { Header } from '../../../../ui/Header';
+import { ScreenHeader } from '../../../../ui/ScreenHeader';
 import { PhotoStack } from '../../../../ui/PhotoStack';
 import { Screen } from '../../../../ui/Screen';
 import { LocationCard } from '../../../../ui/agent/LocationCard';
@@ -54,7 +54,7 @@ export default function DetalheAtividade() {
   if (!detail || !view) {
     return (
       <Screen>
-        <Header nav="back" onNavPress={backToList} />
+        <ScreenHeader fallbackHref={HOME_ROUTE as Href} />
         <WorkOrderUnavailable
           phase={state.phase}
           onBack={backToList}
@@ -104,7 +104,7 @@ export default function DetalheAtividade() {
 
   return (
     <Screen>
-      <Header nav="back" onNavPress={backToList} title={view.title} subtitle={view.subtitle} />
+      <ScreenHeader title={view.title} subtitle={view.subtitle} fallbackHref={HOME_ROUTE as Href} />
       <ScrollView contentContainerStyle={styles.content}>
         {view.readOnlyNote ? (
           <View style={styles.note} accessible accessibilityRole="text">

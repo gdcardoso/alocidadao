@@ -163,6 +163,15 @@ Desde a etapa 1 do adaptive, as telas internas usam o **cabeçalho nativo** da p
 - **Título:** fonte do sistema. Com subtítulo (protocolo, categoria e endereço), o título fica à esquerda no Android e centralizado no iOS. Os títulos grandes das telas de cadastro e de perfil continuam no corpo, em Lexend.
 - **Cores:** fundo `bg`, sem linha embaixo. No Android, os ícones do app bar ficam na cor do texto; no iOS, as ações ficam em `primary`.
 
+## Diálogos e painéis
+
+- **Confirmação** (`ui/ConfirmDialog.tsx`: descartar, cancelar, sair e excluir conta):
+  - **iOS:** o alerta nativo, com o confirmar em vermelho quando a ação é destrutiva. O alerta fecha ao tocar, então a ação em andamento aparece num indicador sobre a tela.
+  - **Android:** o diálogo do Material 3, com raio 28, padding 24, título de 24, mensagem de 16 e botões de texto à direita (cancelar em `primary`, destrutivo em `danger`). O carregando aparece no próprio botão. Não usamos o `Alert` do Android porque o tema nativo do app ainda é o AppCompat, e o diálogo que ele entrega é o antigo (botões em caixa alta, sem a cor da marca).
+- **Painel que sobe de baixo** (`ui/BottomSheet.tsx`, aviso de solicitação parecida):
+  - **iOS:** a folha nativa (`pageSheet`), que fecha arrastando.
+  - **Android:** o painel inferior do Material 3, com escurecimento, cantos superiores de 28 e alça de 32x4.
+
 ## Componentes do app do agente
 
 Telas em `docs/superpowers/specs/2026-10-24-telas-agente-pencil.md`; no app, em `apps/mobile/src/ui/agent/` e `apps/mobile/src/ui/ModePill.tsx`.

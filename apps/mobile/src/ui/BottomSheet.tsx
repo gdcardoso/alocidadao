@@ -1,22 +1,41 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles } from './theme';
 
 export interface BottomSheetProps {
   visible: boolean;
-  /** Toque no fundo escurecido ou botão Voltar do Android. */
+  /** Toque no fundo escurecido, arrasto da folha (iOS) ou botão Voltar do Android. */
   onClose: () => void;
   children: ReactNode;
 }
 
 /**
- * Painel inferior (5b): escurecimento `#0F172A8C`, cantos superiores 28, alça 40x5 e
- * padding 12/20/32/20 com gap 20.
+ * Painel que sobe de baixo (5b), no padrão de cada sistema (etapa 1 do adaptive):
+ * - iOS: a folha nativa (`pageSheet`), que fecha arrastando para baixo.
+ * - Android: o painel inferior do Material 3, com escurecimento, cantos superiores de 28 e a
+ *   alça de 32x4.
  */
 export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  if (Platform.OS === 'ios') {
+    return (
+      <Modal
+        visible={visible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={onClose}
+      >
+        <ScrollView
+          style={styles.iosSheet}
+          contentContainerStyle={[styles.iosContent, { paddingBottom: 32 + insets.bottom }]}
+        >
+          {children}
+        </ScrollView>
+      </Modal>
+    );
+  }
   return (
     <Modal
       visible={visible}
@@ -51,16 +70,19 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.surface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingTop: 12,
+    paddingTop: 16,
     paddingHorizontal: 20,
     gap: 20,
   },
+  // Alça do Material 3: 32x4.
   handle: {
     alignSelf: 'center',
-    width: 40,
-    height: 5,
-    borderRadius: 3,
+    width: 32,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: colors.sheetHandle,
   },
   content: { gap: 20 },
+  iosSheet: { flex: 1, backgroundColor: colors.surface },
+  iosContent: { paddingTop: 28, paddingHorizontal: 20, gap: 20 },
 }));

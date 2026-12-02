@@ -5,6 +5,7 @@ import { PLANS } from './backoffice.js';
 import { ICON_GROUPS, MEMBERSHIP_STATUSES, TENANT_STATUSES, type IconGroup } from './enums.js';
 import { geoPointSchema } from './geo.js';
 import { PANEL_ROLES } from './panel.js';
+import { departmentKindSchema } from './workflow.js';
 
 export const NAME_MIN = 2;
 export const TEAM_NAME_MAX = 80;
@@ -178,6 +179,8 @@ export const categoryRowSchema = z.object({
   iconGroup: iconGroupSchema,
   departmentId: z.uuid(),
   departmentName: z.string(),
+  workflowId: z.uuid().nullable().default(null),
+  workflowName: z.string().nullable().default(null),
   defaultDeadlineDays: z.number().int(),
   clusterRadiusM: z.number(),
   active: z.boolean(),
@@ -210,6 +213,9 @@ export type CategoryUpdateBody = z.infer<typeof categoryUpdateBodySchema>;
 export const departmentRowSchema = z.object({
   id: z.uuid(),
   name: z.string(),
+  kind: departmentKindSchema.default('regular'),
+  active: z.boolean().default(true),
+  description: z.string().nullable().default(null),
   categoryCount: z.number().int(),
   teamCount: z.number().int(),
   managerCount: z.number().int(),

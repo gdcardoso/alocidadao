@@ -24,10 +24,17 @@ describe('notificationText', () => {
     ['request_contested', 'Solicitação 2026-000123: contestada pelo cidadão'],
     ['occurrence_new', 'Solicitação 2026-000123: nova, aguardando análise'],
     ['request_cancelled', 'Solicitação 2026-000123: cancelada pelo cidadão'],
+    ['workflow_step_entered', 'Solicitação 2026-000123: encaminhada para o seu posto'],
   ];
 
   it.each(cases)('returns the text of %s', (kind, text) => {
     expect(notificationText(kind, '2026-000123')).toBe(text);
+  });
+
+  it('includes the step name for workflow_step_entered when provided', () => {
+    expect(
+      notificationText('workflow_step_entered', '2026-000123', { stepName: 'Vistoria técnica' }),
+    ).toBe('Solicitação 2026-000123: encaminhada para Vistoria técnica');
   });
 
   it('says whether the completed work order has photos', () => {
@@ -63,8 +70,8 @@ describe('push title and completion e-mail', () => {
 });
 
 describe('notification kind groups', () => {
-  it('has the 11 kinds', () => {
-    expect(NOTIFICATION_KINDS).toHaveLength(11);
+  it('has the 12 kinds', () => {
+    expect(NOTIFICATION_KINDS).toHaveLength(12);
   });
 
   it('splits the kinds into three groups without overlap', () => {

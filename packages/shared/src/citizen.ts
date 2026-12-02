@@ -121,7 +121,14 @@ export const requestDetailSchema = z.object({
     })
     .nullable(),
   rejection: z.object({ reason: z.string().nullable(), at: z.iso.datetime() }).nullable(),
-  timeline: z.array(z.object({ status: requestStatusSchema, at: z.iso.datetime() })),
+  timeline: z.array(
+    z.object({
+      status: requestStatusSchema,
+      at: z.iso.datetime(),
+      stationName: z.string().nullable().optional(),
+      publicComment: z.string().nullable().optional(),
+    }),
+  ),
 });
 export type RequestDetail = z.infer<typeof requestDetailSchema>;
 

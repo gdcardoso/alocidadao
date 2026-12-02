@@ -41,7 +41,9 @@ afterAll(async () => {
 });
 
 describe('migração do propósito das fotos', () => {
-  it('migração preenche o propósito das fotos existentes', async () => {
+  it(
+    'migração preenche o propósito das fotos existentes',
+    async () => {
     folder = await migrationsUpTo(LAST_BEFORE_PURPOSE);
     await resetTestDatabase(url, folder);
 
@@ -121,5 +123,7 @@ describe('migração do propósito das fotos', () => {
     } finally {
       await after.end();
     }
-  });
+    },
+    30_000,
+  );
 });

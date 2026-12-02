@@ -344,6 +344,34 @@
       "when": 1794854793911,
       "tag": "0048_device_details",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796150000001,
+      "tag": "0049_workflow_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796150000002,
+      "tag": "0050_workflow_rls_and_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796150000003,
+      "tag": "0051_workflow_data_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796150000004,
+      "tag": "0052_workflow_notifications_and_timers",
+      "breakpoints": true
     }
   ]
 }

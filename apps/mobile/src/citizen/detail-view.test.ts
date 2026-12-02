@@ -311,6 +311,33 @@ describe('toDetailModel', () => {
       { title: 'Cancelada', detail: '21 out, 09:00', state: 'rejected' },
     ]);
   });
+
+  it('shows visible station forwarding steps without exposing internal workflow details', () => {
+    const forwardedAt = '2026-10-20T15:30:00.000Z'; // 20 out, 12:30
+    const model = toDetailModel(
+      detail({
+        status: 'in_progress',
+        statusChangedAt: ASSIGNED,
+        timeline: [
+          { status: 'open', at: OPENED },
+          {
+            status: 'open',
+            at: forwardedAt,
+            stationName: 'Secretaria de Obras',
+          },
+          { status: 'in_progress', at: ASSIGNED },
+        ],
+      }),
+      NOW,
+    );
+    expect(model.steps[0]).toEqual({ title: 'Aberta', detail: '20 out, 08:12', state: 'done' });
+    expect(model.steps[1]).toEqual({
+      title: 'Encaminhada para Secretaria de Obras',
+      detail: '20 out, 12:30',
+      state: 'done',
+    });
+    expect(model.steps[2]?.title).toBe('Em atendimento');
+  });
 });
 
 describe('gallery and actions', () => {

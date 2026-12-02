@@ -184,10 +184,19 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
         }
       : { title: 'Aberta', detail: formatDayTime(openedAt), state: 'done' };
 
+  const stationSteps: TimelineStep[] = detail.timeline
+    .filter((event) => Boolean(event.stationName))
+    .map((event) => ({
+      title: `Encaminhada para ${event.stationName}`,
+      detail: joinDot(formatDayTime(event.at), event.publicComment ?? null),
+      state: 'done',
+    }));
+
   // Recusada e cancelada terminam ali: as etapas seguintes não acontecem.
   if (status === 'rejected') {
     return [
       opened,
+      ...stationSteps,
       {
         title: 'Recusada',
         detail: formatDayTime(detail.rejection?.at ?? at('rejected')),
@@ -198,6 +207,7 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
   if (status === 'cancelled') {
     return [
       opened,
+      ...stationSteps,
       { title: 'Cancelada', detail: formatDayTime(at('cancelled')), state: 'rejected' },
     ];
   }
@@ -236,7 +246,7 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
         ? { title: 'Sua confirmação', detail: formatDayTime(at('completed')), state: 'done' }
         : { title: 'Sua confirmação', detail: 'Depois da conclusão', state: 'future' };
 
-  return [opened, attended, execution, confirmation];
+  return [opened, ...stationSteps, attended, execution, confirmation];
 }
 
 export interface DetailOptions {

@@ -39,3 +39,7 @@ export const DEPARTMENT_NAME_CONSTRAINT = 'departments_tenant_id_name_unique';
 
 /** Um município só tem uma prefeitura (`tenants.ibge_code`). */
 export const TENANT_IBGE_CONSTRAINT = 'tenants_ibge_code_unique';
+
+/** Nomes únicos de workflows (por prefeitura) e templates (globais). */
+export const WORKFLOW_NAME_CONSTRAINT = 'workflows_tenant_id_name_unique';
+export const WORKFLOW_TEMPLATE_NAME_CONSTRAINT = 'workflow_templates_name_unique';

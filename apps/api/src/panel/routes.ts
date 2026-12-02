@@ -99,6 +99,7 @@ import {
   rescheduleWorkOrder,
 } from './work-order-actions.js';
 import { loadImpedimentDetail, loadReviewDetail, loadWorkQueue } from './work-orders.js';
+import { registerPanelWorkflowRoutes } from './workflow-routes.js';
 
 export interface PanelDeps {
   /** Banco como app_user (RLS). */
@@ -370,13 +371,19 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
       preHandler: panelAuth,
       schema: {
         params: occurrenceParamsSchema,
+        querystring: z.object({ departmentId: z.uuid().optional() }),
         response: { 200: teamOptionsResponseSchema, ...panelErrors, 404: apiErrorSchema },
       },
     },
     async (request, reply) => {
       const identity = await requirePanelMember(db, request, reply);
       if (!identity) return reply;
-      const options = await loadTeamOptions(db, identity, request.params.id);
+      const options = await loadTeamOptions(
+        db,
+        identity,
+        request.params.id,
+        request.query.departmentId,
+      );
       if (!options) return reply.code(404).send({ code: 'occurrence_not_found' });
       return options;
     },
@@ -788,4 +795,5 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
 
   registerAdminRoutes(instance, { db, email, invites });
   registerPanelInviteRoutes(instance, { db, email, invites });
+  registerPanelWorkflowRoutes(instance, { db });
 }

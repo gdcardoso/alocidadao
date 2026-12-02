@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createDatabase, schema } from '@alocidadao/db';
+import { EMPTY_TRANSITION_REQUIREMENTS } from '@alocidadao/shared';
 import { eq, sql } from 'drizzle-orm';
 import Fastify from 'fastify';
 import {
@@ -102,10 +103,13 @@ type Call = { method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; url: string; payload?
 type Scenario = { call: Call; personal: string[] };
 
 /**
- * Enviar o código não altera dados (só emite o desafio, com limite de envio por e-mail): não grava
- * auditoria. A recuperação com esse código é que grava `account.recover`.
+ * Rotas de escrita que não alteram dados persistidos (emissão de desafio ou validação pura de
+ * grafo): não gravam auditoria.
  */
-const NOT_AUDITED = ['POST /backoffice/frozen-accounts/recovery-code'];
+const NOT_AUDITED = [
+  'POST /backoffice/frozen-accounts/recovery-code',
+  'POST /backoffice/tenants/:id/workflows/:workflowId/validate',
+];
 
 /** Para cada rota de escrita, monta os dados e devolve uma chamada válida. */
 const SCENARIOS: Record<string, (staffId: string) => Promise<Scenario>> = {
@@ -302,7 +306,374 @@ const SCENARIOS: Record<string, (staffId: string) => Promise<Scenario>> = {
       personal: [frozen.cpf, frozen.email],
     };
   },
+  'POST /backoffice/tenants/:id/stations': async () => {
+    const tenantId = await fx.createTenant('active');
+    return {
+      call: {
+        method: 'POST',
+        url: `/backoffice/tenants/${tenantId}/stations`,
+        payload: { name: 'Posto Auditado', kind: 'regular', description: null },
+      },
+      personal: [],
+    };
+  },
+  'PATCH /backoffice/tenants/:id/stations/:stationId': async () => {
+    const seed = await fx.seedPanelTenant();
+    return {
+      call: {
+        method: 'PATCH',
+        url: `/backoffice/tenants/${seed.tenantId}/stations/${seed.worksId}`,
+        payload: { name: 'Obras Auditada' },
+      },
+      personal: [],
+    };
+  },
+  'POST /backoffice/tenants/:id/workflows': async () => {
+    const seed = await fx.seedPanelTenant();
+    return {
+      call: {
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+        payload: { name: 'Fluxo Auditado', description: null },
+      },
+      personal: [],
+    };
+  },
+  'POST /backoffice/tenants/:id/workflows/:workflowId/draft': async (staffId) => {
+    const seed = await fx.seedPanelTenant();
+    const headers = await staffAuthHeader(appDb.db, staffId);
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+        headers,
+        payload: { name: 'Fluxo Draft' },
+      })
+    ).json<{ id: string }>();
+    await app.inject({
+      method: 'PUT',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/draft`,
+      headers,
+      payload: minimalWorkflowGraph(seed.worksId),
+    });
+    await app.inject({
+      method: 'POST',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/publish`,
+      headers,
+    });
+    return {
+      call: {
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/draft`,
+      },
+      personal: [],
+    };
+  },
+  'PUT /backoffice/tenants/:id/workflows/:workflowId/draft': async (staffId) => {
+    const seed = await fx.seedPanelTenant();
+    const headers = await staffAuthHeader(appDb.db, staffId);
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+        headers,
+        payload: { name: 'Fluxo Edit Draft' },
+      })
+    ).json<{ id: string }>();
+    return {
+      call: {
+        method: 'PUT',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/draft`,
+        payload: minimalWorkflowGraph(seed.worksId),
+      },
+      personal: [],
+    };
+  },
+  'POST /backoffice/tenants/:id/workflows/:workflowId/publish': async (staffId) => {
+    const seed = await fx.seedPanelTenant();
+    const headers = await staffAuthHeader(appDb.db, staffId);
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+        headers,
+        payload: { name: 'Fluxo Publicar' },
+      })
+    ).json<{ id: string }>();
+    await app.inject({
+      method: 'PUT',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/draft`,
+      headers,
+      payload: minimalWorkflowGraph(seed.worksId),
+    });
+    return {
+      call: {
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/publish`,
+      },
+      personal: [],
+    };
+  },
+  'DELETE /backoffice/tenants/:id/workflows/:workflowId/draft': async (staffId) => {
+    const seed = await fx.seedPanelTenant();
+    const headers = await staffAuthHeader(appDb.db, staffId);
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+        headers,
+        payload: { name: 'Fluxo Descartar' },
+      })
+    ).json<{ id: string }>();
+    return {
+      call: {
+        method: 'DELETE',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/draft`,
+      },
+      personal: [],
+    };
+  },
+  'PATCH /backoffice/tenants/:id/categories/:categoryId/workflow': async (staffId) => {
+    const seed = await fx.seedPanelTenant();
+    const headers = await staffAuthHeader(appDb.db, staffId);
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+        headers,
+        payload: { name: 'Fluxo Categoria' },
+      })
+    ).json<{ id: string }>();
+    await app.inject({
+      method: 'PUT',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/draft`,
+      headers,
+      payload: minimalWorkflowGraph(seed.worksId),
+    });
+    await app.inject({
+      method: 'POST',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/publish`,
+      headers,
+    });
+    return {
+      call: {
+        method: 'PATCH',
+        url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/workflow`,
+        payload: { workflowId: created.id },
+      },
+      personal: [],
+    };
+  },
+  'POST /backoffice/tenants/:id/workflows/:workflowId/migrate-instances': async (staffId) => {
+    const seed = await fx.seedPanelTenant();
+    const headers = await staffAuthHeader(appDb.db, staffId);
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+        headers,
+        payload: { name: 'Fluxo Migrar' },
+      })
+    ).json<{ id: string }>();
+    await app.inject({
+      method: 'PUT',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/draft`,
+      headers,
+      payload: minimalWorkflowGraph(seed.worksId),
+    });
+    const pub1 = (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/publish`,
+        headers,
+      })
+    ).json<{ versions: Array<{ id: string; status: string }> }>();
+    const v1Id = pub1.versions.find((v) => v.status === 'published')!.id;
+    await app.inject({
+      method: 'POST',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/draft`,
+      headers,
+    });
+    const pub2 = (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/publish`,
+        headers,
+      })
+    ).json<{ versions: Array<{ id: string; status: string }> }>();
+    const v2Id = pub2.versions.find((v) => v.status === 'published')!.id;
+    return {
+      call: {
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/migrate-instances`,
+        payload: { fromVersionId: v1Id, toVersionId: v2Id, stepMapping: {} },
+      },
+      personal: [],
+    };
+  },
+  'POST /backoffice/workflow-templates': async () => ({
+    call: {
+      method: 'POST',
+      url: '/backoffice/workflow-templates',
+      payload: {
+        name: `Template Auditado ${randomUUID().slice(0, 8)}`,
+        description: null,
+        suggestedCategory: null,
+      },
+    },
+    personal: [],
+  }),
+  'PATCH /backoffice/workflow-templates/:templateId': async (staffId) => {
+    const headers = await staffAuthHeader(appDb.db, staffId);
+    const tpl = (
+      await app.inject({
+        method: 'POST',
+        url: '/backoffice/workflow-templates',
+        headers,
+        payload: { name: `Template Editar ${randomUUID().slice(0, 8)}` },
+      })
+    ).json<{ id: string }>();
+    return {
+      call: {
+        method: 'PATCH',
+        url: `/backoffice/workflow-templates/${tpl.id}`,
+        payload: { name: `Template Editado ${randomUUID().slice(0, 8)}` },
+      },
+      personal: [],
+    };
+  },
+  'POST /backoffice/workflow-templates/:templateId/versions': async (staffId) => {
+    const headers = await staffAuthHeader(appDb.db, staffId);
+    const tpl = (
+      await app.inject({
+        method: 'POST',
+        url: '/backoffice/workflow-templates',
+        headers,
+        payload: { name: `Template Versão ${randomUUID().slice(0, 8)}` },
+      })
+    ).json<{ id: string }>();
+    return {
+      call: {
+        method: 'POST',
+        url: `/backoffice/workflow-templates/${tpl.id}/versions`,
+        payload: minimalTemplateGraph(),
+      },
+      personal: [],
+    };
+  },
+  'POST /backoffice/tenants/:id/workflows/from-template': async (staffId) => {
+    const seed = await fx.seedPanelTenant();
+    const headers = await staffAuthHeader(appDb.db, staffId);
+    const tpl = (
+      await app.inject({
+        method: 'POST',
+        url: '/backoffice/workflow-templates',
+        headers,
+        payload: { name: `Template Aplicar ${randomUUID().slice(0, 8)}` },
+      })
+    ).json<{ id: string }>();
+    const v2 = (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/workflow-templates/${tpl.id}/versions`,
+        headers,
+        payload: minimalTemplateGraph(),
+      })
+    ).json<{ versions: Array<{ id: string }> }>();
+    return {
+      call: {
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows/from-template`,
+        payload: {
+          templateVersionId: v2.versions[0]!.id,
+          name: 'Fluxo de Template',
+          roleMapping: { Central: seed.worksId },
+          publishImmediately: false,
+        },
+      },
+      personal: [],
+    };
+  },
 };
+
+function minimalWorkflowGraph(stationId: string) {
+  return {
+    steps: [
+      {
+        key: 'triagem',
+        name: 'Triagem',
+        stepType: 'review' as const,
+        departmentId: stationId,
+        publicStatus: 'open' as const,
+        isInitial: true,
+        sortOrder: 0,
+      },
+      {
+        key: 'concluida',
+        name: 'Concluída',
+        stepType: 'final' as const,
+        departmentId: null,
+        publicStatus: 'completed' as const,
+        isInitial: false,
+        sortOrder: 1,
+      },
+    ],
+    transitions: [
+      {
+        key: 'concluir',
+        label: 'Concluir',
+        fromStepKey: 'triagem',
+        toStepKey: 'concluida',
+        trigger: 'manual' as const,
+        allowedActors: ['manager' as const],
+        requirements: EMPTY_TRANSITION_REQUIREMENTS,
+        sortOrder: 0,
+      },
+    ],
+  };
+}
+
+function minimalTemplateGraph() {
+  return {
+    steps: [
+      {
+        key: 'triagem',
+        name: 'Triagem',
+        stepType: 'review' as const,
+        stationRole: 'Central',
+        publicStatus: 'open' as const,
+        slaDays: null,
+        isInitial: true,
+        visibleToCitizen: false,
+        sortOrder: 0,
+      },
+      {
+        key: 'concluida',
+        name: 'Concluída',
+        stepType: 'final' as const,
+        stationRole: null,
+        publicStatus: 'completed' as const,
+        slaDays: null,
+        isInitial: false,
+        visibleToCitizen: false,
+        sortOrder: 1,
+      },
+    ],
+    transitions: [
+      {
+        key: 'concluir',
+        label: 'Concluir',
+        fromStepKey: 'triagem',
+        toStepKey: 'concluida',
+        trigger: 'manual' as const,
+        allowedActors: ['manager' as const],
+        requirements: EMPTY_TRANSITION_REQUIREMENTS,
+        visibleToCitizen: false,
+        sortOrder: 0,
+      },
+    ],
+  };
+}
 
 const ALLOWED_DETAIL_KEYS = ['route', 'ibgeCode', 'reason'];
 

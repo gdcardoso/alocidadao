@@ -10,7 +10,7 @@ import {
 } from '@alocidadao/shared';
 import { and, asc, count, desc, eq, ne, sql, type SQL } from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
-import { departmentScope, panelDbContext, type PanelIdentity } from './member.js';
+import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
 
 const {
   categories,
@@ -103,7 +103,7 @@ export async function findScopedWorkOrder(
       and(
         eq(workOrders.tenantId, identity.tenantId),
         eq(workOrders.id, id),
-        departmentScope(identity),
+        occurrenceDepartmentScope(identity),
       ),
     );
   const [row] = options.lock ? await query.for('update', { of: workOrders }) : await query;
@@ -126,7 +126,7 @@ export async function loadWorkQueue(
   const where = and(
     eq(workOrders.tenantId, tenantId),
     eq(workOrders.status, status),
-    departmentScope(identity),
+    occurrenceDepartmentScope(identity),
   );
   return withContext(db, panelDbContext(identity), async (tx) => {
     const [total] = await tx

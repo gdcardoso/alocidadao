@@ -169,7 +169,7 @@ describe('nova prefeitura', () => {
     ]);
   });
 
-  it('default catalog creates 3 departments and 9 categories', async () => {
+  it('default catalog creates central station, 3 departments and 9 categories', async () => {
     const staffId = await fx.newStaff('admin');
     const code = await addMunicipality('Cidade Catalogo');
     const { id } = (await create(staffId, body(code))).json();
@@ -180,8 +180,10 @@ describe('nova prefeitura', () => {
     expect(rows.depts.map((d) => d.name).toSorted()).toEqual([
       'Meio ambiente',
       'Obras',
+      'Prefeitura',
       'Serviços',
     ]);
+    expect(rows.depts.find((d) => d.name === 'Prefeitura')?.kind).toBe('central');
     expect(rows.cats).toHaveLength(9);
     const hole = rows.cats.find((c) => c.name === 'Buraco na via')!;
     const spec = DEFAULT_CATALOG.find((c) => c.name === 'Buraco na via')!;
@@ -194,7 +196,7 @@ describe('nova prefeitura', () => {
     expect(rows.depts.find((d) => d.id === hole.departmentId)!.name).toBe('Obras');
   });
 
-  it('tenant without catalog has no categories', async () => {
+  it('tenant without catalog has central station and no categories', async () => {
     const staffId = await fx.newStaff('admin');
     const code = await addMunicipality('Cidade Vazia');
     const { id } = (await create(staffId, body(code, { copyDefaultCatalog: false }))).json();
@@ -202,7 +204,9 @@ describe('nova prefeitura', () => {
       depts: await tx.select().from(departments).where(eq(departments.tenantId, id)),
       cats: await tx.select().from(categories).where(eq(categories.tenantId, id)),
     }));
-    expect(rows.depts).toEqual([]);
+    expect(rows.depts.map((d) => ({ name: d.name, kind: d.kind }))).toEqual([
+      { name: 'Prefeitura', kind: 'central' },
+    ]);
     expect(rows.cats).toEqual([]);
   });
 

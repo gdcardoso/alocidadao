@@ -19,6 +19,7 @@ import { requireAuth } from '../auth/plugin.js';
 import { requireTenantMember } from '../auth/tenant-context.js';
 import { PHOTO_KEY_CONSTRAINT, isUniqueViolation, violatedConstraint } from '../db-errors.js';
 import type { Storage } from '../storage/s3.js';
+import { triggerFieldWorkflowHook } from '../workflow/engine.js';
 import type { AgentDeps } from './routes.js';
 
 const { workOrders, occurrences, teamMembers, statusEvents, clientActions, photos } = schema;
@@ -185,6 +186,17 @@ async function applyAction(
         distanceM,
       },
     });
+    if (isComplete || isImpediment) {
+      await triggerFieldWorkflowHook(tx, {
+        tenantId,
+        occurrenceId: order.occurrenceId,
+        trigger: isComplete ? 'field_complete' : 'field_impediment',
+        actorUserId: userId,
+        comment: isImpediment
+          ? (input.impedimentReason ?? input.note ?? null)
+          : (input.note ?? null),
+      });
+    }
     const result: WorkOrderActionResult = {
       workOrderId: order.id,
       status: target,

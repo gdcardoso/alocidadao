@@ -8,7 +8,7 @@ import {
   type TriageResponse,
 } from '@alocidadao/shared';
 import { sql } from 'drizzle-orm';
-import { departmentScope, panelDbContext, type PanelIdentity } from './member.js';
+import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
 import { sqlList, statusSinceSql } from './occurrences.js';
 
 /**
@@ -99,7 +99,7 @@ export async function loadTriage(
         WHERE occurrences.tenant_id = ${tenantId}
           AND occurrences.status = 'triage'
           AND ${query.categoryId ? sql`occurrences.category_id = ${query.categoryId}` : sql`true`}
-          AND ${departmentScope(identity) ?? sql`true`}
+          AND ${occurrenceDepartmentScope(identity) ?? sql`true`}
           AND ${query.onlySuggestions ? sql`nearby.n > 0` : sql`true`}
       ) triage
       ORDER BY status_since_ms, occurrence_id

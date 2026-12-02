@@ -19,11 +19,25 @@ import {
   type SplitResponse,
   type WorkOrderStatus,
 } from '@alocidadao/shared';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import {
+  closeWorkflowOnMerge,
+  startOccurrenceWorkflow,
+  syncWorkflowTransition,
+} from '../workflow/engine.js';
 import { panelDbContext, type PanelIdentity } from './member.js';
 import { findScopedOccurrence, todayInSaoPaulo, type ScopedOccurrence } from './occurrences.js';
 
-const { occurrences, occurrenceSeparations, requests, statusEvents, teams, workOrders } = schema;
+const {
+  occurrences,
+  occurrenceSeparations,
+  occurrenceWorkflows,
+  requests,
+  statusEvents,
+  teams,
+  workOrders,
+  workflowSteps,
+} = schema;
 
 /** Recusa de uma ação do painel: o status HTTP e o código do corpo `{ code }`. */
 export type ActionError = {
@@ -210,19 +224,40 @@ export function assignOccurrence(
   return run(db, identity, async (tx) => {
     const occurrence = await lockOccurrence(tx, identity, occurrenceId);
     if (!occurrence) return NOT_FOUND;
-    if (
-      !applyOccurrenceAction(occurrence.status, 'assign', identity.role).ok ||
-      (await findActiveWorkOrder(tx, occurrence.id))
-    ) {
+    if (await findActiveWorkOrder(tx, occurrence.id)) return UNAVAILABLE;
+
+    // Também permite atribuir equipe quando a ocorrência já chegou a uma etapa `field`
+    // (ex.: encaminhada de outro posto) sem atividade ativa ainda.
+    const [activeInst] = await tx
+      .select({
+        currentDepartmentId: occurrenceWorkflows.currentDepartmentId,
+        stepType: workflowSteps.stepType,
+      })
+      .from(occurrenceWorkflows)
+      .innerJoin(workflowSteps, eq(workflowSteps.id, occurrenceWorkflows.currentStepId))
+      .where(
+        and(
+          eq(occurrenceWorkflows.tenantId, identity.tenantId),
+          eq(occurrenceWorkflows.occurrenceId, occurrence.id),
+          isNull(occurrenceWorkflows.closedAt),
+        ),
+      )
+      .limit(1);
+
+    const canAssignFromTriage = applyOccurrenceAction(
+      occurrence.status,
+      'assign',
+      identity.role,
+    ).ok;
+    const isFieldStepAwaitingTeam =
+      occurrence.status === 'in_progress' && activeInst?.stepType === 'field';
+    if (!canAssignFromTriage && !isFieldStepAwaitingTeam) {
       return UNAVAILABLE;
     }
 
-    const team = await findEligibleTeam(
-      tx,
-      identity,
-      body.teamId,
-      occurrence.category.departmentId,
-    );
+    const eligibleDepartmentId =
+      activeInst?.currentDepartmentId ?? occurrence.category.departmentId;
+    const team = await findEligibleTeam(tx, identity, body.teamId, eligibleDepartmentId);
     if (!team) return unprocessable('team_not_eligible');
     if (body.dueDate < todayInSaoPaulo()) return unprocessable('due_date_in_past');
 
@@ -244,8 +279,16 @@ export function assignOccurrence(
       toStatus: order!.status,
       actorUserId: identity.userId,
     });
-    await moveOccurrence(tx, identity, occurrence, 'assign');
-    await moveRequests(tx, identity, occurrence.id, 'assign');
+    if (canAssignFromTriage) {
+      await moveOccurrence(tx, identity, occurrence, 'assign');
+      await moveRequests(tx, identity, occurrence.id, 'assign');
+      await syncWorkflowTransition(tx, {
+        tenantId: identity.tenantId,
+        occurrenceId: occurrence.id,
+        transitionKey: 'atribuir',
+        actorUserId: identity.userId,
+      });
+    }
     return { ok: { occurrenceId: occurrence.id, workOrderId: order!.id } };
   });
 }
@@ -289,6 +332,13 @@ export function rejectOccurrence(
       }
     }
     await moveRequests(tx, identity, occurrence.id, 'reject', reason);
+    await syncWorkflowTransition(tx, {
+      tenantId: identity.tenantId,
+      occurrenceId: occurrence.id,
+      transitionKey: 'recusar',
+      actorUserId: identity.userId,
+      comment: reason,
+    });
     return { ok: null };
   });
 }
@@ -345,6 +395,7 @@ export function mergeOccurrences(
       set: { mergedIntoId: survivor.id },
       details: { mergedIntoId: survivor.id },
     });
+    await closeWorkflowOnMerge(tx, identity.tenantId, absorbed.id, survivor.id, identity.userId);
     await tx
       .update(requests)
       .set({ occurrenceId: survivor.id, updatedAt: new Date() })
@@ -434,6 +485,13 @@ export function splitOccurrence(
       tenantId: identity.tenantId,
       occurrenceId: created!.id,
       toStatus: created!.status,
+      actorUserId: identity.userId,
+      details: { splitFrom: occurrence.id },
+    });
+    await startOccurrenceWorkflow(tx, {
+      tenantId: identity.tenantId,
+      occurrenceId: created!.id,
+      categoryId: occurrence.categoryId,
       actorUserId: identity.userId,
       details: { splitFrom: occurrence.id },
     });

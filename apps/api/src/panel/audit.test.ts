@@ -147,9 +147,14 @@ describe('auditoria do modo suporte', () => {
     expect(response.statusCode).toBe(200);
     const created = await app.inject({
       method: 'POST',
-      url: '/panel/departments',
+      url: '/panel/teams',
       headers: await panelAuthHeader(appDb.db, adminId, seed.tenantId),
-      payload: { name: 'Trânsito' },
+      payload: {
+        name: 'Equipe B',
+        departmentId: seed.worksId,
+        baseAddress: null,
+        baseLocation: null,
+      },
     });
     expect(created.statusCode).toBe(201);
 

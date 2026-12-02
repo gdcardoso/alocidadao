@@ -495,19 +495,22 @@ export async function loadAgentInvite(
 type DepartmentQueryRow = {
   id: string;
   name: string;
+  kind: DepartmentRow['kind'];
+  active: boolean;
+  description: string | null;
   category_count: number;
   team_count: number;
   manager_count: number;
 };
 
-/** Setores no alcance, com as contagens; `departmentId` limita a um só. */
+/** Postos no alcance, com as contagens; `departmentId` limita a um só. */
 export async function queryDepartments(
   tx: Transaction,
   identity: PanelIdentity,
   departmentId?: string,
 ): Promise<DepartmentRow[]> {
   const result = await tx.execute<DepartmentQueryRow>(sql`
-    SELECT d.id, d.name,
+    SELECT d.id, d.name, d.kind, d.active, d.description,
       (SELECT count(*) FROM categories c
         WHERE c.tenant_id = d.tenant_id AND c.department_id = d.id)::int AS category_count,
       (SELECT count(*) FROM teams t
@@ -525,6 +528,9 @@ export async function queryDepartments(
   return result.rows.map((row) => ({
     id: row.id,
     name: row.name,
+    kind: row.kind,
+    active: row.active,
+    description: row.description,
     categoryCount: Number(row.category_count),
     teamCount: Number(row.team_count),
     managerCount: Number(row.manager_count),

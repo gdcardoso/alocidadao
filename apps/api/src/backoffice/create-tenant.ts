@@ -231,6 +231,14 @@ async function createTenant(
   }
   await tx.insert(memberships).values({ tenantId, userId, role: 'tenant_admin', status: 'active' });
 
+  const CENTRAL_STATION_NAME = 'Prefeitura';
+  await tx.insert(departments).values({
+    tenantId,
+    name: CENTRAL_STATION_NAME,
+    kind: 'central',
+    description: 'Posto central da prefeitura',
+  });
+
   if (body.copyDefaultCatalog) {
     const names = [...new Set(DEFAULT_CATALOG.map((c) => c.department))];
     const created = await tx

@@ -178,7 +178,7 @@ describe('panel member', () => {
     });
     const counts = await get('/panel/counts', headers);
     expect(counts.statusCode).toBe(200);
-    expect(counts.json()).toEqual({ triage: 0, awaitingReview: 0, impeded: 0 });
+    expect(counts.json()).toEqual({ triage: 0, awaitingReview: 0, impeded: 0, stationQueue: 0 });
   });
 
   it('field agent is 403 not_a_member on panel routes', async () => {
@@ -271,15 +271,30 @@ describe('panel context and counts', () => {
       await panelAuthHeader(appDb.db, managerId, tenantId),
     );
     expect(manager.statusCode).toBe(200);
-    expect(manager.json<PanelCounts>()).toEqual({ triage: 2, awaitingReview: 1, impeded: 2 });
+    expect(manager.json<PanelCounts>()).toEqual({
+      triage: 2,
+      awaitingReview: 1,
+      impeded: 2,
+      stationQueue: 0,
+    });
 
     const adminId = await createUser('Admin Contador');
     await link(tenantId, adminId, 'tenant_admin');
     const admin = await get('/panel/counts', await panelAuthHeader(appDb.db, adminId, tenantId));
-    expect(admin.json<PanelCounts>()).toEqual({ triage: 5, awaitingReview: 3, impeded: 3 });
+    expect(admin.json<PanelCounts>()).toEqual({
+      triage: 5,
+      awaitingReview: 3,
+      impeded: 3,
+      stationQueue: 0,
+    });
 
     const loneId = await newManager(tenantId, 'Gestor Vazio');
     const lone = await get('/panel/counts', await panelAuthHeader(appDb.db, loneId, tenantId));
-    expect(lone.json<PanelCounts>()).toEqual({ triage: 0, awaitingReview: 0, impeded: 0 });
+    expect(lone.json<PanelCounts>()).toEqual({
+      triage: 0,
+      awaitingReview: 0,
+      impeded: 0,
+      stationQueue: 0,
+    });
   });
 });

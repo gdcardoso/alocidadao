@@ -1,6 +1,6 @@
 import { schema, withContext, type Database, type DbContext } from '@alocidadao/db';
 import { PANEL_ROLES, type PanelRole, type PlatformRole } from '@alocidadao/shared';
-import { and, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { requireTenantHeader, requireTenantMember } from '../auth/tenant-context.js';
 import { loadPlatformRole } from '../backoffice/staff.js';
@@ -133,6 +133,31 @@ async function requireSupportTenant(
  */
 export function departmentScope({ departmentIds }: PanelIdentity): SQL | undefined {
   return departmentIds === null ? undefined : inArray(categories.departmentId, departmentIds);
+}
+
+/**
+ * Filtro do alcance sobre ocorrências considerando o posto atual do workflow (`current_department_id`),
+ * com fallback para `categories.department_id` quando não há instância ativa (ocorrências encerradas
+ * ou criadas direto em fixtures). Exige `occurrences` e `categories` sem apelido na consulta.
+ */
+export function occurrenceDepartmentScope({ departmentIds }: PanelIdentity): SQL | undefined {
+  if (departmentIds === null) return undefined;
+  if (departmentIds.length === 0) return sql`false`;
+  const ids = sql.join(
+    departmentIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  return sql`coalesce(
+    (
+      select ow.current_department_id
+      from occurrence_workflows ow
+      where ow.tenant_id = occurrences.tenant_id
+        and ow.occurrence_id = occurrences.id
+        and ow.closed_at is null
+      limit 1
+    ),
+    categories.department_id
+  ) in (${ids})`;
 }
 
 /**

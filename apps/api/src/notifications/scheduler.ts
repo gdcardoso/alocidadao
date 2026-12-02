@@ -1,4 +1,9 @@
-import { AUTO_CONFIRM_BATCH, autoConfirmRequests, cleanupNotifications } from '@alocidadao/db';
+import {
+  AUTO_CONFIRM_BATCH,
+  autoConfirmRequests,
+  cleanupNotifications,
+  processWorkflowAutoTransitions,
+} from '@alocidadao/db';
 import { dispatchNotifications, type DispatchDeps } from './dispatcher.js';
 
 export interface SchedulerOptions {
@@ -99,6 +104,18 @@ export function startScheduler(
         failures.ok('auto-confirm', 'Confirmação automática');
       } catch (error) {
         failures.failed('auto-confirm', 'Falha na confirmação automática', error);
+      }
+      try {
+        let moved = 0;
+        for (let i = 0; i < MAX_AUTO_CONFIRM_CALLS; i++) {
+          const count = await processWorkflowAutoTransitions(db);
+          moved += count;
+          if (count < AUTO_CONFIRM_BATCH) break;
+        }
+        if (moved > 0) log.info({ moved }, 'Ocorrências avançadas por prazo do workflow');
+        failures.ok('workflow-auto', 'Transições automáticas do workflow');
+      } catch (error) {
+        failures.failed('workflow-auto', 'Falha nas transições automáticas do workflow', error);
       }
       try {
         await cleanupNotifications(db);

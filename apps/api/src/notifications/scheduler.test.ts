@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
   claimNotifications: vi.fn(async () => []),
   autoConfirmRequests: vi.fn(async () => 0),
+  processWorkflowAutoTransitions: vi.fn(async () => 0),
   cleanupNotifications: vi.fn(async () => {}),
 }));
 
@@ -30,6 +31,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   db.claimNotifications.mockReset().mockResolvedValue([]);
   db.autoConfirmRequests.mockReset().mockResolvedValue(0);
+  db.processWorkflowAutoTransitions.mockReset().mockResolvedValue(0);
   db.cleanupNotifications.mockReset().mockResolvedValue();
 });
 

@@ -5,8 +5,6 @@ import {
   categoryCreateBodySchema,
   categoryRowSchema,
   categoryUpdateBodySchema,
-  departmentBodySchema,
-  departmentRowSchema,
   managerCreateBodySchema,
   managerRowSchema,
   managerUpdateBodySchema,
@@ -15,8 +13,6 @@ import {
   type CategoryCreateBody,
   type CategoryRow,
   type CategoryUpdateBody,
-  type DepartmentBody,
-  type DepartmentRow,
   type ManagerCreateBody,
   type ManagerRow,
   type ManagerUpdateBody,
@@ -40,14 +36,14 @@ import type { InviteLinks } from '../messaging/invites.js';
 import { sendInvite, type InviteTarget } from '../invites/send.js';
 import { Refusal, run, runOrRefuse } from './actions.js';
 import { panelDbContext, requirePanelAdmin, type PanelIdentity } from './member.js';
-import { queryDepartments, queryTenant } from './teams.js';
+import { queryTenant } from './teams.js';
 
 const { categories, departmentManagers, departments, memberships } = schema;
 
 type AdminError =
   | {
       status: 404;
-      code: 'manager_not_found' | 'category_not_found' | 'department_not_found';
+      code: 'manager_not_found' | 'category_not_found';
     }
   | { status: 409; code: 'email_mismatch'; maskedEmail: string }
   | {
@@ -72,7 +68,6 @@ const runAdmin = <T>(db: Database, identity: PanelIdentity, fn: (tx: Transaction
 
 const MANAGER_NOT_FOUND = { status: 404, code: 'manager_not_found' } as const;
 const CATEGORY_NOT_FOUND = { status: 404, code: 'category_not_found' } as const;
-const DEPARTMENT_NOT_FOUND = { status: 404, code: 'department_not_found' } as const;
 const DEPARTMENT_NOT_ELIGIBLE = { status: 422, code: 'department_not_found' } as const;
 const CANNOT_CHANGE_SELF = { status: 422, code: 'cannot_change_self' } as const;
 
@@ -372,6 +367,8 @@ type CategoryQueryRow = {
   icon_group: CategoryRow['iconGroup'];
   department_id: string;
   department_name: string;
+  workflow_id: string | null;
+  workflow_name: string | null;
   default_deadline_days: number;
   cluster_radius_m: number;
   active: boolean;
@@ -384,9 +381,11 @@ async function queryCategories(
 ): Promise<CategoryRow[]> {
   const result = await tx.execute<CategoryQueryRow>(sql`
     SELECT c.id, c.name, c.icon, c.icon_group, c.department_id, d.name AS department_name,
+      c.workflow_id, w.name AS workflow_name,
       c.default_deadline_days, c.cluster_radius_m, c.active
     FROM categories c
     JOIN departments d ON d.tenant_id = c.tenant_id AND d.id = c.department_id
+    LEFT JOIN workflows w ON w.tenant_id = c.tenant_id AND w.id = c.workflow_id
     WHERE c.tenant_id = ${identity.tenantId}
       AND ${categoryId ? sql`c.id = ${categoryId}` : sql`true`}
     ORDER BY lower(c.name), c.name, c.id
@@ -398,6 +397,8 @@ async function queryCategories(
     iconGroup: row.icon_group,
     departmentId: row.department_id,
     departmentName: row.department_name,
+    workflowId: row.workflow_id,
+    workflowName: row.workflow_name,
     defaultDeadlineDays: Number(row.default_deadline_days),
     clusterRadiusM: Number(row.cluster_radius_m),
     active: row.active,
@@ -442,44 +443,6 @@ export function updateCategory(
         .set(body)
         .where(and(eq(categories.tenantId, identity.tenantId), eq(categories.id, categoryId)));
       return (await queryCategories(tx, identity, categoryId))[0]!;
-    }),
-  );
-}
-
-// ── Setores ──
-
-export function createDepartment(
-  db: Database,
-  identity: PanelIdentity,
-  body: DepartmentBody,
-): Promise<AdminResult<DepartmentRow>> {
-  return guard(() =>
-    runAdmin(db, identity, async (tx) => {
-      const [created] = await tx
-        .insert(departments)
-        .values({ tenantId: identity.tenantId, name: body.name })
-        .returning({ id: departments.id });
-      return (await queryDepartments(tx, identity, created!.id))[0]!;
-    }),
-  );
-}
-
-export function renameDepartment(
-  db: Database,
-  identity: PanelIdentity,
-  departmentId: string,
-  body: DepartmentBody,
-): Promise<AdminResult<DepartmentRow>> {
-  return guard(() =>
-    runAdmin(db, identity, async (tx) => {
-      if ((await queryDepartments(tx, identity, departmentId)).length === 0) {
-        throw new Refusal(DEPARTMENT_NOT_FOUND);
-      }
-      await tx
-        .update(departments)
-        .set({ name: body.name })
-        .where(and(eq(departments.tenantId, identity.tenantId), eq(departments.id, departmentId)));
-      return (await queryDepartments(tx, identity, departmentId))[0]!;
     }),
   );
 }
@@ -612,40 +575,6 @@ export function registerAdminRoutes(
       const identity = await requirePanelAdmin(db, request, reply);
       if (!identity) return reply;
       const result = await updateCategory(db, identity, request.params.id, request.body);
-      if ('error' in result) return sendAdminError(reply, result);
-      return result.ok;
-    },
-  );
-
-  app.post(
-    '/panel/departments',
-    {
-      preHandler,
-      schema: { body: departmentBodySchema, response: { 201: departmentRowSchema, ...errors } },
-    },
-    async (request, reply) => {
-      const identity = await requirePanelAdmin(db, request, reply);
-      if (!identity) return reply;
-      const result = await createDepartment(db, identity, request.body);
-      if ('error' in result) return sendAdminError(reply, result);
-      return reply.code(201).send(result.ok);
-    },
-  );
-
-  app.patch(
-    '/panel/departments/:id',
-    {
-      preHandler,
-      schema: {
-        params: idParams,
-        body: departmentBodySchema,
-        response: { 200: departmentRowSchema, ...errors },
-      },
-    },
-    async (request, reply) => {
-      const identity = await requirePanelAdmin(db, request, reply);
-      if (!identity) return reply;
-      const result = await renameDepartment(db, identity, request.params.id, request.body);
       if ('error' in result) return sendAdminError(reply, result);
       return result.ok;
     },

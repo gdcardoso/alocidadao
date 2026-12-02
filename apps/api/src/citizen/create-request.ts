@@ -8,6 +8,7 @@ import {
 } from '@alocidadao/db';
 import {
   CLUSTERABLE_OCCURRENCE_STATUSES,
+  PUBLIC_STATUS_TO_OCCURRENCE_STATUS,
   apiErrorSchema,
   createRequestInputSchema,
   createRequestResponseSchema,
@@ -15,7 +16,7 @@ import {
   type CreateRequestResponse,
   type RequestStatus,
 } from '@alocidadao/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -23,9 +24,19 @@ import { asActiveUser, enterTenant, INACTIVE } from '../auth/active-user.js';
 import { requireAuth } from '../auth/plugin.js';
 import { PHOTO_KEY_CONSTRAINT, isUniqueViolation, violatedConstraint } from '../db-errors.js';
 import { isOwnRequestPhotoKey, type Storage } from '../storage/s3.js';
+import { startOccurrenceWorkflow } from '../workflow/engine.js';
 import type { CitizenDeps } from './routes.js';
 
-const { categories, occurrences, requests, photos, statusEvents, clientActions } = schema;
+const {
+  categories,
+  occurrences,
+  occurrenceWorkflows,
+  workflowSteps,
+  requests,
+  photos,
+  statusEvents,
+  clientActions,
+} = schema;
 
 /** Tipo gravado em `client_actions` para a criação de solicitação. */
 const CREATE_REQUEST_KIND = 'create_request';
@@ -149,7 +160,21 @@ async function createRequest(
       return { kind: 'occurrence_unavailable' };
     }
     occurrenceId = input.occurrenceId;
-    status = occurrence.status === 'in_progress' ? 'in_progress' : 'open';
+    const [activeStep] = await tx
+      .select({ publicStatus: workflowSteps.publicStatus })
+      .from(occurrenceWorkflows)
+      .innerJoin(workflowSteps, eq(workflowSteps.id, occurrenceWorkflows.currentStepId))
+      .where(
+        and(
+          eq(occurrenceWorkflows.tenantId, tenantId),
+          eq(occurrenceWorkflows.occurrenceId, occurrenceId),
+          isNull(occurrenceWorkflows.closedAt),
+        ),
+      )
+      .orderBy(desc(occurrenceWorkflows.updatedAt))
+      .limit(1);
+    status =
+      activeStep?.publicStatus ?? (occurrence.status === 'in_progress' ? 'in_progress' : 'open');
   } else {
     // Sempre uma ocorrência nova, mesmo com outra parecida perto: agrupar é com o gestor.
     const [occurrence] = await tx
@@ -162,7 +187,20 @@ async function createRequest(
       })
       .returning({ id: occurrences.id });
     occurrenceId = occurrence!.id;
-    status = 'open';
+    const started = await startOccurrenceWorkflow(tx, {
+      tenantId,
+      occurrenceId,
+      categoryId: input.categoryId,
+      actorUserId: userId,
+    });
+    status = started.step.publicStatus;
+    const derivedOccurrenceStatus = PUBLIC_STATUS_TO_OCCURRENCE_STATUS[status];
+    if (derivedOccurrenceStatus !== 'triage') {
+      await tx
+        .update(occurrences)
+        .set({ status: derivedOccurrenceStatus })
+        .where(eq(occurrences.id, occurrenceId));
+    }
   }
 
   const occurredAt = new Date(input.occurredAt);

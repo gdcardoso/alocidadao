@@ -9,7 +9,8 @@ import {
   type WorkOrderAction,
   type WorkOrderResult,
 } from '@alocidadao/shared';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { syncWorkflowTransition } from '../workflow/engine.js';
 import {
   dueAtFor,
   findEligibleTeam,
@@ -24,7 +25,7 @@ import type { PanelIdentity } from './member.js';
 import { todayInSaoPaulo } from './occurrences.js';
 import { findScopedWorkOrder, type ScopedWorkOrder } from './work-orders.js';
 
-const { photos, statusEvents, workOrders } = schema;
+const { occurrenceWorkflows, photos, statusEvents, workOrders } = schema;
 
 const NOT_FOUND = { error: { status: 404, code: 'work_order_not_found' } } as const;
 const unavailable = (order: Pick<ScopedWorkOrder, 'status'>) =>
@@ -138,6 +139,13 @@ export function publishWorkOrder(
     if (!moved) return unavailable(order);
     await moveOccurrence(tx, identity, occurrence, 'publish');
     await moveRequests(tx, identity, order.occurrenceId, 'publish');
+    await syncWorkflowTransition(tx, {
+      tenantId: identity.tenantId,
+      occurrenceId: order.occurrenceId,
+      transitionKey: 'publicar',
+      actorUserId: identity.userId,
+      comment: body.publicNote,
+    });
     return { ok: { workOrderId: order.id, status: 'completed' as const } };
   });
 }
@@ -168,6 +176,13 @@ export async function requestReworkInTx(
   }
   const details: ReworkDetails = { reasons: body.reasons, discardedPhotoIds: ids };
   await moveWorkOrder(tx, identity, order, 'request_rework', { comment: body.message, details });
+  await syncWorkflowTransition(tx, {
+    tenantId: identity.tenantId,
+    occurrenceId: order.occurrenceId,
+    transitionKey: 'pedir_ajuste',
+    actorUserId: identity.userId,
+    comment: body.message,
+  });
   return { ok: { workOrderId: order.id, status: 'rework_requested' as const } };
 }
 
@@ -197,6 +212,13 @@ export async function rescheduleInTx(
     comment: input.comment,
   });
   if (!moved) return unavailable(order);
+  await syncWorkflowTransition(tx, {
+    tenantId: identity.tenantId,
+    occurrenceId: order.occurrenceId,
+    transitionKey: 'reagendar',
+    actorUserId: identity.userId,
+    comment: input.comment,
+  });
   return { ok: { workOrderId: order.id, status: 'assigned' as const } };
 }
 
@@ -241,7 +263,19 @@ export function reassignWorkOrder(
     if (order.status !== 'impeded') return unavailable(order);
 
     if (body.teamId === order.teamId) return unprocessable('same_team');
-    const team = await findEligibleTeam(tx, identity, body.teamId, order.category.departmentId);
+    const [activeInst] = await tx
+      .select({ currentDepartmentId: occurrenceWorkflows.currentDepartmentId })
+      .from(occurrenceWorkflows)
+      .where(
+        and(
+          eq(occurrenceWorkflows.tenantId, identity.tenantId),
+          eq(occurrenceWorkflows.occurrenceId, order.occurrenceId),
+          isNull(occurrenceWorkflows.closedAt),
+        ),
+      )
+      .limit(1);
+    const eligibleDept = activeInst?.currentDepartmentId ?? order.category.departmentId;
+    const team = await findEligibleTeam(tx, identity, body.teamId, eligibleDept);
     if (!team) return unprocessable('team_not_eligible');
     if (body.dueDate < todayInSaoPaulo()) return unprocessable('due_date_in_past');
 
@@ -266,6 +300,13 @@ export function reassignWorkOrder(
       workOrderId: created!.id,
       toStatus: 'assigned',
       actorUserId: identity.userId,
+    });
+    await syncWorkflowTransition(tx, {
+      tenantId: identity.tenantId,
+      occurrenceId: order.occurrenceId,
+      transitionKey: 'reatribuir',
+      actorUserId: identity.userId,
+      comment: `Reatribuída a ${team.name}`,
     });
     return { ok: { workOrderId: created!.id, status: 'assigned' as const } };
   });

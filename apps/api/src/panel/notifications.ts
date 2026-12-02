@@ -51,7 +51,11 @@ export async function loadNotifications(
         .filter((row) => (PANEL_NOTIFICATION_KINDS as readonly string[]).includes(row.kind))
         .map((row) => {
           const kind = row.kind as (typeof PANEL_NOTIFICATION_KINDS)[number];
-          const details = row.details as { withPhotos?: boolean } | null;
+          const details = row.details as {
+            withPhotos?: boolean;
+            stepName?: string;
+            departmentName?: string;
+          } | null;
           return {
             id: row.id,
             kind,

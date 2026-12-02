@@ -62,7 +62,12 @@ beforeEach(() => {
     role: 'tenant_admin',
     departments: [],
   });
-  vi.mocked(api.panelCounts).mockResolvedValue({ triage: 0, awaitingReview: 0, impeded: 0 });
+  vi.mocked(api.panelCounts).mockResolvedValue({
+    triage: 0,
+    awaitingReview: 0,
+    impeded: 0,
+    stationQueue: 0,
+  });
   vi.mocked(api.panelOccurrences).mockResolvedValue({ total: 0, items: [] });
   vi.mocked(api.backofficeContext).mockResolvedValue({
     user: { id: 'u', name: 'Lucas Prado' },

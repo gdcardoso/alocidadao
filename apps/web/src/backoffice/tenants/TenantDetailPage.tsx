@@ -22,7 +22,9 @@ import { CategoriesTab } from './tabs/CategoriesTab';
 import { CitizensTab } from './tabs/CitizensTab';
 import { ContractTab } from './tabs/ContractTab';
 import { ManagersTab } from './tabs/ManagersTab';
+import { StationsTab } from './tabs/StationsTab';
 import { TeamsTab } from './tabs/TeamsTab';
+import { WorkflowsTab } from './tabs/WorkflowsTab';
 import { TENANT_TABS, tabFromSearch, tabSearch, type TenantTab } from './tenant-tabs';
 import { TenantStatusActions } from './TenantStatusActions';
 import { TenantStatusBadge } from './TenantStatusBadge';
@@ -205,6 +207,8 @@ export function TenantDetailPage() {
         {activeTab === 'managers' ? (
           <ManagersTab tenant={tenant} isAdmin={isAdmin} onOpenPanel={enterAt} />
         ) : null}
+        {activeTab === 'stations' ? <StationsTab tenant={tenant} isAdmin={isAdmin} /> : null}
+        {activeTab === 'workflows' ? <WorkflowsTab tenant={tenant} isAdmin={isAdmin} /> : null}
         {activeTab === 'categories' ? (
           <CategoriesTab tenant={tenant} isAdmin={isAdmin} onOpenPanel={enterAt} />
         ) : null}

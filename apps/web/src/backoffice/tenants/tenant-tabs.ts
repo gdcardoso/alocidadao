@@ -1,7 +1,15 @@
 import type { TenantDetail } from '@alocidadao/shared';
 
 export type TenantTab =
-  'overview' | 'contract' | 'teams' | 'managers' | 'categories' | 'citizens' | 'audit';
+  | 'overview'
+  | 'contract'
+  | 'teams'
+  | 'managers'
+  | 'stations'
+  | 'workflows'
+  | 'categories'
+  | 'citizens'
+  | 'audit';
 
 export interface TenantTabDef {
   key: TenantTab;
@@ -17,6 +25,8 @@ export const TENANT_TABS: readonly TenantTabDef[] = [
   { key: 'contract', param: 'contrato', label: 'Contrato', adminOnly: false },
   { key: 'teams', param: 'equipes', label: 'Equipes e agentes', adminOnly: false },
   { key: 'managers', param: 'gestores', label: 'Gestores', adminOnly: false },
+  { key: 'stations', param: 'postos', label: 'Postos', adminOnly: false },
+  { key: 'workflows', param: 'workflows', label: 'Workflows', adminOnly: false },
   { key: 'categories', param: 'categorias', label: 'Categorias', adminOnly: false },
   { key: 'citizens', param: 'cidadaos', label: 'Cidadãos', adminOnly: false },
   { key: 'audit', param: 'auditoria', label: 'Auditoria', adminOnly: true },

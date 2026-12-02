@@ -152,10 +152,22 @@ beforeEach(() => {
   agentsList.mockResolvedValue({ items: [joao, marcos, carla] });
   departments.mockResolvedValue({
     items: [
-      { id: deptObras, name: 'Obras', categoryCount: 1, teamCount: 2, managerCount: 1 },
+      {
+        id: deptObras,
+        name: 'Obras',
+        kind: 'regular',
+        active: true,
+        description: null,
+        categoryCount: 1,
+        teamCount: 2,
+        managerCount: 1,
+      },
       {
         id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
         name: 'Limpeza Urbana',
+        kind: 'regular',
+        active: true,
+        description: null,
         categoryCount: 1,
         teamCount: 0,
         managerCount: 0,

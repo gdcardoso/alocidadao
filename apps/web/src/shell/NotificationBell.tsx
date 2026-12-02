@@ -24,6 +24,8 @@ function destinationOf(item: PanelNotification): string {
     case 'request_contested':
     case 'request_cancelled':
       return `/solicitacoes?ocorrencia=${item.occurrenceId}`;
+    case 'workflow_step_entered':
+      return `/fila?ocorrencia=${item.occurrenceId}`;
   }
 }
 

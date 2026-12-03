@@ -40,9 +40,7 @@ afterAll(async () => {
 });
 
 describe('migração de dados para workflow padrão', () => {
-  it(
-    'cria posto central, workflow padrão v1 e instâncias para ocorrências existentes',
-    async () => {
+  it('cria posto central, workflow padrão v1 e instâncias para ocorrências existentes', async () => {
     folder = await migrationsUpTo(LAST_BEFORE_WORKFLOW);
     await resetTestDatabase(url, folder);
 
@@ -145,7 +143,5 @@ describe('migração de dados para workflow padrão', () => {
     } finally {
       await after.end();
     }
-    },
-    30_000,
-  );
+  }, 30_000);
 });

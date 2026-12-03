@@ -1,6 +1,6 @@
 import { isValidCpf } from '@alocidadao/shared';
 import type { PanelChallengeResponse } from '@alocidadao/shared';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Download } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { api } from '../api';
@@ -15,6 +15,8 @@ import styles from './LoginPage.module.css';
 
 const HOME_PATH = '/mapa';
 const BACKOFFICE_PATH = '/backoffice/prefeituras';
+/** APK de homologação servido pelo Caddy no mesmo domínio do painel (volume `apk`). */
+const APK_URL = '/app/alocidadao-homolog.apk';
 
 const emptyCode = (): string[] => Array.from({ length: CODE_LENGTH }, () => '');
 
@@ -139,9 +141,16 @@ export function LoginPage() {
             transparência.
           </p>
         </div>
-        <p className={styles.restricted}>
-          Acesso restrito a servidores cadastrados pela prefeitura.
-        </p>
+        <div className={styles.footer}>
+          <p className={styles.restricted}>
+            Acesso restrito a servidores cadastrados pela prefeitura.
+          </p>
+          {/* Provisório: enquanto o app não está na loja, o APK é baixado direto daqui. */}
+          <a className={styles.apkLink} href={APK_URL} download>
+            <Download size={16} aria-hidden />
+            Baixar o app para Android (APK)
+          </a>
+        </div>
       </aside>
 
       <main className={styles.formSide}>

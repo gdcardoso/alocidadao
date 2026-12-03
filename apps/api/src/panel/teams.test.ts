@@ -428,7 +428,16 @@ describe('equipes e agentes na API', () => {
     const manager = await call('GET', '/panel/departments', base.managerId, base.tenantId);
     const items = departmentsResponseSchema.parse(manager.json()).items;
     expect(items).toEqual([
-      { id: base.worksId, name: 'Obras', categoryCount: 1, teamCount: 1, managerCount: 1 },
+      {
+        id: base.worksId,
+        name: 'Obras',
+        kind: 'regular',
+        active: true,
+        description: null,
+        categoryCount: 1,
+        teamCount: 1,
+        managerCount: 1,
+      },
     ]);
   });
 });

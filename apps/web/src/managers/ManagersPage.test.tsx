@@ -30,7 +30,16 @@ const deptObras = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const deptLimpeza = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 
 function dept(id: string, name: string): DepartmentRow {
-  return { id, name, categoryCount: 1, teamCount: 1, managerCount: 1 };
+  return {
+    id,
+    name,
+    kind: 'regular',
+    active: true,
+    description: null,
+    categoryCount: 1,
+    teamCount: 1,
+    managerCount: 1,
+  };
 }
 
 function manager(overrides: Partial<ManagerRow>): ManagerRow {

@@ -3,7 +3,6 @@ import { createDatabase, schema, withContext } from '@alocidadao/db';
 import {
   categoriesResponseSchema,
   categoryRowSchema,
-  departmentRowSchema,
   managerRowSchema,
   managersResponseSchema,
   type LocateResponse,
@@ -16,7 +15,7 @@ import { panelFixtures } from '../test/panel-fixtures.js';
 import { appAuthHeader, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 
-const { categories, departmentManagers, memberships, teams, users } = schema;
+const { categories, departmentManagers, memberships, users } = schema;
 
 const owner = createDatabase(API_TEST_OWNER_URL);
 const appDb = createDatabase(API_TEST_APP_URL);
@@ -131,8 +130,6 @@ describe('gestores, categorias e setores na API', () => {
         },
       ],
       ['PATCH', `/panel/categories/${base.potholeId}`, { active: false }],
-      ['POST', '/panel/departments', { name: 'Parques' }],
-      ['PATCH', `/panel/departments/${base.worksId}`, { name: 'Parques' }],
     ];
     for (const [method, url, payload] of calls) {
       const response = await call(method, url, base.managerId, base.tenantId, payload);
@@ -632,77 +629,19 @@ describe('gestores, categorias e setores na API', () => {
     expect(unknown.json()).toEqual({ code: 'department_not_found' });
   });
 
-  it('admin creates a department and a repeated name is 409', async () => {
+  it('department writes are not exposed in /panel (managed in backoffice)', async () => {
     const base = await seedBase();
     const created = await call('POST', '/panel/departments', base.adminId, base.tenantId, {
       name: 'Parques',
     });
-    expect(created.statusCode).toBe(201);
-    expect(departmentRowSchema.parse(created.json())).toMatchObject({
-      name: 'Parques',
-      categoryCount: 0,
-      teamCount: 0,
-      managerCount: 0,
-    });
-    const repeated = await call('POST', '/panel/departments', base.adminId, base.tenantId, {
-      name: 'Parques',
-    });
-    expect(repeated.statusCode).toBe(409);
-    expect(repeated.json()).toEqual({ code: 'department_name_taken' });
-    const renamed = await call(
-      'PATCH',
-      `/panel/departments/${base.lightsId}`,
-      base.adminId,
-      base.tenantId,
-      {
-        name: 'Obras',
-      },
-    );
-    expect(renamed.statusCode).toBe(409);
-    expect(renamed.json()).toEqual({ code: 'department_name_taken' });
-    const missing = await call(
-      'PATCH',
-      `/panel/departments/${randomUUID()}`,
-      base.adminId,
-      base.tenantId,
-      {
-        name: 'Qualquer',
-      },
-    );
-    expect(missing.statusCode).toBe(404);
-    expect(missing.json()).toEqual({ code: 'department_not_found' });
-  });
-
-  it('department rename keeps categories and teams', async () => {
-    const base = await seedBase();
-    const teamId = await fx.addTeam(base.tenantId, {
-      departmentId: base.worksId,
-      name: 'Equipe Norte',
-    });
-    const response = await call(
+    expect(created.statusCode).toBe(404);
+    const updated = await call(
       'PATCH',
       `/panel/departments/${base.worksId}`,
       base.adminId,
       base.tenantId,
-      {
-        name: 'Obras e Vias',
-      },
+      { name: 'Obras e Vias' },
     );
-    expect(response.statusCode).toBe(200);
-    expect(departmentRowSchema.parse(response.json())).toMatchObject({
-      id: base.worksId,
-      name: 'Obras e Vias',
-      categoryCount: 1,
-      teamCount: 1,
-      managerCount: 1,
-    });
-    const [team] = await withContext(owner.db, { tenantId: base.tenantId }, (tx) =>
-      tx.select().from(teams).where(eq(teams.id, teamId)),
-    );
-    expect(team!.departmentId).toBe(base.worksId);
-    const [category] = await withContext(owner.db, { tenantId: base.tenantId }, (tx) =>
-      tx.select().from(categories).where(eq(categories.id, base.potholeId)),
-    );
-    expect(category!.departmentId).toBe(base.worksId);
+    expect(updated.statusCode).toBe(404);
   });
 });

@@ -47,13 +47,26 @@ import {
   type InviteResendResponse,
   categoriesResponseSchema,
   categoryRowSchema,
-  departmentRowSchema,
   departmentsResponseSchema,
   impedimentDetailSchema,
   inProgressResponseSchema,
   managerRowSchema,
   managersResponseSchema,
+  migrateInstancesResponseSchema,
+  occurrenceWorkflowSchema,
+  panelWorkflowReadOnlySchema,
+  reclassifyResponseSchema,
   staffManagersResponseSchema,
+  stationQueueResponseSchema,
+  stationRowSchema,
+  stationsResponseSchema,
+  versionActiveStepsResponseSchema,
+  workflowDetailSchema,
+  workflowTemplateDetailSchema,
+  workflowTemplatesResponseSchema,
+  workflowTransitionResponseSchema,
+  workflowValidationResultSchema,
+  workflowsResponseSchema,
   categoryOptionsResponseSchema,
   neighborhoodsResponseSchema,
   tenantProfileSchema,
@@ -96,12 +109,12 @@ import {
   type AgentRow,
   type AgentUpdateBody,
   type AgentsResponse,
+  type ApplyTemplateBody,
   type CategoriesResponse,
   type CategoryCreateBody,
   type CategoryRow,
   type CategoryUpdateBody,
-  type DepartmentBody,
-  type DepartmentRow,
+  type CategoryWorkflowUpdateBody,
   type DepartmentsResponse,
   type ImpedimentDetail,
   type InProgressQuery,
@@ -110,7 +123,32 @@ import {
   type ManagerRow,
   type ManagerUpdateBody,
   type ManagersResponse,
+  type MigrateInstancesBody,
+  type MigrateInstancesResponse,
+  type OccurrenceWorkflow,
+  type PanelWorkflowReadOnly,
+  type ReclassifyBody,
+  type ReclassifyResponse,
   type StaffManagersResponse,
+  type StationCreateBody,
+  type StationQueueQuery,
+  type StationQueueResponse,
+  type StationRow,
+  type StationUpdateBody,
+  type StationsResponse,
+  type VersionActiveStepsResponse,
+  type WorkflowCreateBody,
+  type WorkflowDetail,
+  type WorkflowDraftSaveBody,
+  type WorkflowTemplateCreateBody,
+  type WorkflowTemplateDetail,
+  type WorkflowTemplateUpdateBody,
+  type WorkflowTemplateVersionCreateBody,
+  type WorkflowTemplatesResponse,
+  type WorkflowTransitionBody,
+  type WorkflowTransitionResponse,
+  type WorkflowValidationResult,
+  type WorkflowsResponse,
   type PublishBody,
   type ReassignBody,
   type RequestListQuery,
@@ -733,6 +771,252 @@ export function createApiClient({
       await send('POST', '/backoffice/frozen-accounts/release-cpf', body, options);
     },
 
+    // Backoffice: Postos, Workflows, Templates e Migração entre versões
+
+    backofficeTenantStations: async (
+      tenantId: string,
+      options?: RequestOptions,
+    ): Promise<StationsResponse> =>
+      stationsResponseSchema.parse(
+        await send('GET', tenantPath(tenantId, 'stations'), undefined, options),
+      ),
+
+    backofficeCreateStation: async (
+      tenantId: string,
+      body: StationCreateBody,
+      options?: RequestOptions,
+    ): Promise<StationRow> =>
+      stationRowSchema.parse(await send('POST', tenantPath(tenantId, 'stations'), body, options)),
+
+    backofficeUpdateStation: async (
+      tenantId: string,
+      stationId: string,
+      body: StationUpdateBody,
+      options?: RequestOptions,
+    ): Promise<StationRow> =>
+      stationRowSchema.parse(
+        await send(
+          'PATCH',
+          tenantPath(tenantId, `stations/${encodeURIComponent(stationId)}`),
+          body,
+          options,
+        ),
+      ),
+
+    backofficeTenantWorkflows: async (
+      tenantId: string,
+      options?: RequestOptions,
+    ): Promise<WorkflowsResponse> =>
+      workflowsResponseSchema.parse(
+        await send('GET', tenantPath(tenantId, 'workflows'), undefined, options),
+      ),
+
+    backofficeCreateWorkflow: async (
+      tenantId: string,
+      body: WorkflowCreateBody,
+      options?: RequestOptions,
+    ): Promise<WorkflowDetail> =>
+      workflowDetailSchema.parse(
+        await send('POST', tenantPath(tenantId, 'workflows'), body, options),
+      ),
+
+    backofficeWorkflow: async (
+      tenantId: string,
+      workflowId: string,
+      options?: RequestOptions,
+    ): Promise<WorkflowDetail> =>
+      workflowDetailSchema.parse(
+        await send(
+          'GET',
+          tenantPath(tenantId, `workflows/${encodeURIComponent(workflowId)}`),
+          undefined,
+          options,
+        ),
+      ),
+
+    backofficeCreateWorkflowDraft: async (
+      tenantId: string,
+      workflowId: string,
+      options?: RequestOptions,
+    ): Promise<WorkflowDetail> =>
+      workflowDetailSchema.parse(
+        await send(
+          'POST',
+          tenantPath(tenantId, `workflows/${encodeURIComponent(workflowId)}/draft`),
+          undefined,
+          options,
+        ),
+      ),
+
+    backofficeSaveWorkflowDraft: async (
+      tenantId: string,
+      workflowId: string,
+      body: WorkflowDraftSaveBody,
+      options?: RequestOptions,
+    ): Promise<WorkflowDetail> =>
+      workflowDetailSchema.parse(
+        await send(
+          'PUT',
+          tenantPath(tenantId, `workflows/${encodeURIComponent(workflowId)}/draft`),
+          body,
+          options,
+        ),
+      ),
+
+    backofficeValidateWorkflow: async (
+      tenantId: string,
+      workflowId: string,
+      options?: RequestOptions,
+    ): Promise<WorkflowValidationResult> =>
+      workflowValidationResultSchema.parse(
+        await send(
+          'POST',
+          tenantPath(tenantId, `workflows/${encodeURIComponent(workflowId)}/validate`),
+          undefined,
+          options,
+        ),
+      ),
+
+    backofficePublishWorkflow: async (
+      tenantId: string,
+      workflowId: string,
+      options?: RequestOptions,
+    ): Promise<WorkflowDetail> =>
+      workflowDetailSchema.parse(
+        await send(
+          'POST',
+          tenantPath(tenantId, `workflows/${encodeURIComponent(workflowId)}/publish`),
+          undefined,
+          options,
+        ),
+      ),
+
+    backofficeDiscardWorkflowDraft: async (
+      tenantId: string,
+      workflowId: string,
+      options?: RequestOptions,
+    ): Promise<void> => {
+      await send(
+        'DELETE',
+        tenantPath(tenantId, `workflows/${encodeURIComponent(workflowId)}/draft`),
+        undefined,
+        options,
+      );
+    },
+
+    backofficeSetCategoryWorkflow: async (
+      tenantId: string,
+      categoryId: string,
+      body: CategoryWorkflowUpdateBody,
+      options?: RequestOptions,
+    ): Promise<CategoryRow> =>
+      categoryRowSchema.parse(
+        await send(
+          'PATCH',
+          tenantPath(tenantId, `categories/${encodeURIComponent(categoryId)}/workflow`),
+          body,
+          options,
+        ),
+      ),
+
+    backofficeWorkflowTemplates: async (
+      options?: RequestOptions,
+    ): Promise<WorkflowTemplatesResponse> =>
+      workflowTemplatesResponseSchema.parse(
+        await send('GET', '/backoffice/workflow-templates', undefined, options),
+      ),
+
+    backofficeCreateWorkflowTemplate: async (
+      body: WorkflowTemplateCreateBody,
+      options?: RequestOptions,
+    ): Promise<WorkflowTemplateDetail> =>
+      workflowTemplateDetailSchema.parse(
+        await send('POST', '/backoffice/workflow-templates', body, options),
+      ),
+
+    backofficeWorkflowTemplate: async (
+      templateId: string,
+      options?: RequestOptions,
+    ): Promise<WorkflowTemplateDetail> =>
+      workflowTemplateDetailSchema.parse(
+        await send(
+          'GET',
+          `/backoffice/workflow-templates/${encodeURIComponent(templateId)}`,
+          undefined,
+          options,
+        ),
+      ),
+
+    backofficeUpdateWorkflowTemplate: async (
+      templateId: string,
+      body: WorkflowTemplateUpdateBody,
+      options?: RequestOptions,
+    ): Promise<WorkflowTemplateDetail> =>
+      workflowTemplateDetailSchema.parse(
+        await send(
+          'PATCH',
+          `/backoffice/workflow-templates/${encodeURIComponent(templateId)}`,
+          body,
+          options,
+        ),
+      ),
+
+    backofficePublishWorkflowTemplateVersion: async (
+      templateId: string,
+      body: WorkflowTemplateVersionCreateBody,
+      options?: RequestOptions,
+    ): Promise<WorkflowTemplateDetail> =>
+      workflowTemplateDetailSchema.parse(
+        await send(
+          'POST',
+          `/backoffice/workflow-templates/${encodeURIComponent(templateId)}/versions`,
+          body,
+          options,
+        ),
+      ),
+
+    backofficeApplyWorkflowTemplate: async (
+      tenantId: string,
+      body: ApplyTemplateBody,
+      options?: RequestOptions,
+    ): Promise<WorkflowDetail> =>
+      workflowDetailSchema.parse(
+        await send('POST', tenantPath(tenantId, 'workflows/from-template'), body, options),
+      ),
+
+    backofficeWorkflowVersionActiveSteps: async (
+      tenantId: string,
+      workflowId: string,
+      versionId: string,
+      options?: RequestOptions,
+    ): Promise<VersionActiveStepsResponse> =>
+      versionActiveStepsResponseSchema.parse(
+        await send(
+          'GET',
+          tenantPath(
+            tenantId,
+            `workflows/${encodeURIComponent(workflowId)}/versions/${encodeURIComponent(versionId)}/active-steps`,
+          ),
+          undefined,
+          options,
+        ),
+      ),
+
+    backofficeMigrateWorkflowInstances: async (
+      tenantId: string,
+      workflowId: string,
+      body: MigrateInstancesBody,
+      options?: RequestOptions,
+    ): Promise<MigrateInstancesResponse> =>
+      migrateInstancesResponseSchema.parse(
+        await send(
+          'POST',
+          tenantPath(tenantId, `workflows/${encodeURIComponent(workflowId)}/migrate-instances`),
+          body,
+          options,
+        ),
+      ),
+
     panelContext: async (tenantId: string, options?: RequestOptions): Promise<PanelContext> =>
       panelContextSchema.parse(
         await send('GET', '/panel/context', undefined, { ...options, tenantId }),
@@ -817,10 +1101,71 @@ export function createApiClient({
     panelTeams: async (
       tenantId: string,
       id: string,
-      options?: RequestOptions,
+      options?: RequestOptions & { departmentId?: string },
     ): Promise<TeamOptionsResponse> =>
       teamOptionsResponseSchema.parse(
-        await send('GET', panelPath(id, 'teams'), undefined, { ...options, tenantId }),
+        await send(
+          'GET',
+          `${panelPath(id, 'teams')}${panelQuery({ departmentId: options?.departmentId })}`,
+          undefined,
+          { ...options, tenantId },
+        ),
+      ),
+
+    panelOccurrenceWorkflow: async (
+      tenantId: string,
+      id: string,
+      options?: RequestOptions,
+    ): Promise<OccurrenceWorkflow> =>
+      occurrenceWorkflowSchema.parse(
+        await send('GET', panelPath(id, 'workflow'), undefined, { ...options, tenantId }),
+      ),
+
+    panelExecuteWorkflowTransition: async (
+      tenantId: string,
+      id: string,
+      body: WorkflowTransitionBody,
+      options?: RequestOptions,
+    ): Promise<WorkflowTransitionResponse> =>
+      workflowTransitionResponseSchema.parse(
+        await send('POST', panelPath(id, 'workflow/transitions'), body, { ...options, tenantId }),
+      ),
+
+    panelReclassifyOccurrence: async (
+      tenantId: string,
+      id: string,
+      body: ReclassifyBody,
+      options?: RequestOptions,
+    ): Promise<ReclassifyResponse> =>
+      reclassifyResponseSchema.parse(
+        await send('POST', panelPath(id, 'reclassify'), body, { ...options, tenantId }),
+      ),
+
+    panelStationQueue: async (
+      tenantId: string,
+      stationId: string,
+      params: Partial<StationQueueQuery> = {},
+      options?: RequestOptions,
+    ): Promise<StationQueueResponse> =>
+      stationQueueResponseSchema.parse(
+        await send(
+          'GET',
+          `/panel/stations/${encodeURIComponent(stationId)}/queue${panelQuery({ ...params })}`,
+          undefined,
+          { ...options, tenantId },
+        ),
+      ),
+
+    panelWorkflow: async (
+      tenantId: string,
+      workflowId: string,
+      options?: RequestOptions,
+    ): Promise<PanelWorkflowReadOnly> =>
+      panelWorkflowReadOnlySchema.parse(
+        await send('GET', `/panel/workflows/${encodeURIComponent(workflowId)}`, undefined, {
+          ...options,
+          tenantId,
+        }),
       ),
 
     panelTriage: async (
@@ -1091,28 +1436,6 @@ export function createApiClient({
     ): Promise<DepartmentsResponse> =>
       departmentsResponseSchema.parse(
         await send('GET', '/panel/departments', undefined, { ...options, tenantId }),
-      ),
-
-    panelCreateDepartment: async (
-      tenantId: string,
-      body: DepartmentBody,
-      options?: RequestOptions,
-    ): Promise<DepartmentRow> =>
-      departmentRowSchema.parse(
-        await send('POST', '/panel/departments', body, { ...options, tenantId }),
-      ),
-
-    panelUpdateDepartment: async (
-      tenantId: string,
-      id: string,
-      body: DepartmentBody,
-      options?: RequestOptions,
-    ): Promise<DepartmentRow> =>
-      departmentRowSchema.parse(
-        await send('PATCH', `/panel/departments/${encodeURIComponent(id)}`, body, {
-          ...options,
-          tenantId,
-        }),
       ),
 
     panelManagers: async (tenantId: string, options?: RequestOptions): Promise<ManagersResponse> =>

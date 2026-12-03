@@ -116,6 +116,17 @@ export async function autoConfirmRequests(db: Executor): Promise<number> {
   return rows[0]!.confirmed;
 }
 
+/**
+ * Executa até `AUTO_CONFIRM_BATCH` transições automáticas de workflow vencidas (`auto_after_days`),
+ * devolvendo quantas instâncias avançaram. Chamar de novo enquanto devolver o tamanho do lote.
+ */
+export async function processWorkflowAutoTransitions(db: Executor): Promise<number> {
+  const { rows } = await db.execute<{ moved: number }>(
+    sql`select process_workflow_auto_transitions() as moved`,
+  );
+  return rows[0]!.moved;
+}
+
 /** Apaga avisos do sino com mais de 90 dias e linhas finalizadas da fila com mais de 30 dias. */
 export async function cleanupNotifications(db: Executor): Promise<void> {
   await db.execute(sql`select notification_cleanup()`);

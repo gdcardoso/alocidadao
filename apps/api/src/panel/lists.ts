@@ -13,7 +13,12 @@ import {
   type WorkOrderStatus,
 } from '@alocidadao/shared';
 import { sql } from 'drizzle-orm';
-import { departmentScope, panelDbContext, type PanelIdentity } from './member.js';
+import {
+  departmentScope,
+  occurrenceDepartmentScope,
+  panelDbContext,
+  type PanelIdentity,
+} from './member.js';
 import { neighborhoodCondition, searchCondition, sqlList, statusSinceSql } from './occurrences.js';
 
 /**
@@ -86,7 +91,7 @@ export async function loadInProgress(
           AND ${query.categoryId ? sql`occurrences.category_id = ${query.categoryId}` : sql`true`}
           AND ${neighborhoodCondition(query.neighborhood) ?? sql`true`}
           AND ${query.workOrderStatus ? sql`wo.status = ${query.workOrderStatus}` : sql`true`}
-          AND ${departmentScope(identity) ?? sql`true`}
+          AND ${occurrenceDepartmentScope(identity) ?? sql`true`}
       ) list
       ORDER BY due_at_ms ASC NULLS LAST, status_since_ms, occurrence_id
       LIMIT ${IN_PROGRESS_LIMIT}
@@ -141,7 +146,7 @@ export async function loadRequestList(
           : sql`requests.created_at >= now() - make_interval(days => ${query.days})`
       }
       AND ${text ?? sql`true`}
-      AND ${departmentScope(identity) ?? sql`true`}
+      AND ${occurrenceDepartmentScope(identity) ?? sql`true`}
   `;
   const { rows, total } = await withContext(db, panelDbContext(identity), async (tx) => {
     const counted = await tx.execute<{ total: string }>(sql`SELECT count(*) AS total ${from}`);

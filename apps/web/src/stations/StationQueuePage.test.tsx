@@ -1,0 +1,115 @@
+import type { PanelContext, StationQueueResponse } from '@alocidadao/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../api';
+import { createPanelSession } from '../session/panel-session';
+import { SessionProvider } from '../session/SessionProvider';
+import { PanelValueContext } from '../shell/use-panel';
+import { ToastProvider } from '../ui/Toast';
+import { StationQueuePage } from './StationQueuePage';
+
+vi.mock('../api', () => ({
+  api: {
+    panelStationQueue: vi.fn(),
+    panelOccurrence: vi.fn(),
+    panelOccurrenceWorkflow: vi.fn(),
+  },
+}));
+
+const stationQueue = vi.mocked(api.panelStationQueue);
+
+const tenantId = '11111111-1111-4111-8111-111111111111';
+const centralId = '22222222-2222-4222-8222-222222222222';
+const obrasId = '33333333-3333-4333-8333-333333333333';
+const occId = '44444444-4444-4444-8444-444444444444';
+
+const context: PanelContext = {
+  tenant: { id: tenantId, displayName: 'Prefeitura Teste', status: 'active', bounds: null },
+  user: { id: '55555555-5555-4555-8555-555555555555', name: 'Ana Gestora' },
+  role: 'manager',
+  departments: [
+    { id: centralId, name: 'Central 156' },
+    { id: obrasId, name: 'Obras' },
+  ],
+};
+
+const sampleQueue: StationQueueResponse = {
+  stationId: centralId,
+  stationName: 'Central 156',
+  total: 1,
+  items: [
+    {
+      occurrenceId: occId,
+      protocol: '2026-000999',
+      categoryId: '66666666-6666-4666-8666-666666666666',
+      categoryName: 'Buraco na via',
+      icon: 'construction',
+      iconGroup: 'infrastructure',
+      address: 'Av. Principal, 45',
+      workflowName: 'Buraco 3 Postos',
+      stepId: '77777777-7777-4777-8777-777777777777',
+      stepKey: 'triagem_central',
+      stepName: 'Triagem na Central',
+      stepType: 'review',
+      stepDueAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+      enteredAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+      requestCount: 2,
+      activeWorkOrder: null,
+    },
+  ],
+};
+
+function renderQueue() {
+  const session = createPanelSession({
+    client: {
+      panelRefresh: vi.fn(async () => ({ accessToken: 't', accessExpiresInSeconds: 900 })),
+      panelLogout: vi.fn(async () => undefined),
+    },
+  });
+  session.signIn({ accessToken: 't', accessExpiresInSeconds: 900 });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider session={session}>
+        <PanelValueContext.Provider value={{ tenantId, context, counts: undefined, support: null }}>
+          <ToastProvider>
+            <MemoryRouter initialEntries={['/fila']}>
+              <Routes>
+                <Route path="/fila" element={<StationQueuePage />} />
+              </Routes>
+            </MemoryRouter>
+          </ToastProvider>
+        </PanelValueContext.Provider>
+      </SessionProvider>
+    </QueryClientProvider>,
+  );
+  return userEvent.setup();
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  stationQueue.mockResolvedValue(sampleQueue);
+});
+
+describe('StationQueuePage', () => {
+  it('loads the default station queue and allows switching station', async () => {
+    const user = renderQueue();
+    expect(await screen.findByText('Triagem na Central')).toBeVisible();
+    expect(screen.getByText('Av. Principal, 45')).toBeVisible();
+    expect(stationQueue).toHaveBeenCalledWith(tenantId, centralId, {});
+
+    stationQueue.mockResolvedValueOnce({
+      stationId: obrasId,
+      stationName: 'Obras',
+      total: 0,
+      items: [],
+    });
+
+    await user.selectOptions(screen.getByLabelText('Posto'), obrasId);
+    expect(await screen.findByText(/Nenhuma ocorrência na fila deste posto/)).toBeVisible();
+    expect(stationQueue).toHaveBeenLastCalledWith(tenantId, obrasId, {});
+  });
+});

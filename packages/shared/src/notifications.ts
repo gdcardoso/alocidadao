@@ -13,6 +13,7 @@ export const NOTIFICATION_KINDS = [
   'request_contested',
   'occurrence_new',
   'request_cancelled',
+  'workflow_step_entered',
 ] as const;
 
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
@@ -39,16 +40,17 @@ export const PANEL_NOTIFICATION_KINDS = [
   'request_contested',
   'occurrence_new',
   'request_cancelled',
+  'workflow_step_entered',
 ] as const satisfies readonly NotificationKind[];
 
 /** Título de todo push. */
 export const PUSH_TITLE = 'Alô Cidadão';
 
-/** Texto do aviso. `details.withPhotos` só conta para `work_order_completed`. */
+/** Texto do aviso. `details.withPhotos` vale para `work_order_completed`; `stepName` para `workflow_step_entered`. */
 export function notificationText(
   kind: NotificationKind,
   protocol: string,
-  details?: { withPhotos?: boolean },
+  details?: { withPhotos?: boolean; stepName?: string; departmentName?: string },
 ): string {
   switch (kind) {
     case 'request_in_progress':
@@ -75,6 +77,10 @@ export function notificationText(
       return `Solicitação ${protocol}: nova, aguardando análise`;
     case 'request_cancelled':
       return `Solicitação ${protocol}: cancelada pelo cidadão`;
+    case 'workflow_step_entered':
+      return details?.stepName
+        ? `Solicitação ${protocol}: encaminhada para ${details.stepName}`
+        : `Solicitação ${protocol}: encaminhada para o seu posto`;
   }
 }
 

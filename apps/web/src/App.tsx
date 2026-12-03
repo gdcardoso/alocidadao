@@ -5,8 +5,11 @@ import { TenantDetailPage } from './backoffice/tenants/TenantDetailPage';
 import { CityInterestPage } from './backoffice/interest/CityInterestPage';
 import { SitePage } from './backoffice/site/SitePage';
 import { StaffPage } from './backoffice/staff/StaffPage';
+import { WorkflowTemplateEditorPage } from './backoffice/templates/WorkflowTemplateEditorPage';
+import { WorkflowTemplatesPage } from './backoffice/templates/WorkflowTemplatesPage';
 import { NewTenantPage } from './backoffice/tenants/NewTenantPage';
 import { TenantsPage } from './backoffice/tenants/TenantsPage';
+import { WorkflowEditorPage } from './backoffice/workflows/WorkflowEditorPage';
 import { LoginPage } from './auth/LoginPage';
 import { CategoriesPage } from './categories/CategoriesPage';
 import { DepartmentsPage } from './categories/DepartmentsPage';
@@ -19,6 +22,7 @@ import { ManagersPage } from './managers/ManagersPage';
 import { TenantProfilePage } from './profile/TenantProfilePage';
 import { RequestsPage } from './lists/RequestsPage';
 import { ReviewPage } from './review/ReviewPage';
+import { StationQueuePage } from './stations/StationQueuePage';
 import { TeamsPage } from './teams/TeamsPage';
 import { TriagePage } from './triage/TriagePage';
 import { TermsGate } from './legal/TermsGate';
@@ -39,6 +43,7 @@ export default function App() {
         <Route element={<TermsGate />}>
           <Route element={<PanelLayout />}>
             <Route path="/mapa" element={<MapPage />} />
+            <Route path="/fila" element={<StationQueuePage />} />
             <Route path="/triagem" element={<TriagePage />} />
             <Route path="/revisao" element={<ReviewPage />} />
             <Route path="/impedimentos" element={<ImpedimentsPage />} />
@@ -63,6 +68,9 @@ export default function App() {
             <Route path="prefeituras" element={<TenantsPage />} />
             <Route path="prefeituras/nova" element={<NewTenantPage />} />
             <Route path="prefeituras/:id" element={<TenantDetailPage />} />
+            <Route path="prefeituras/:id/workflows/:workflowId" element={<WorkflowEditorPage />} />
+            <Route path="templates" element={<WorkflowTemplatesPage />} />
+            <Route path="templates/:templateId" element={<WorkflowTemplateEditorPage />} />
             <Route path="interesse" element={<CityInterestPage />} />
             <Route path="equipe" element={<StaffPage />} />
             <Route path="site" element={<SitePage />} />

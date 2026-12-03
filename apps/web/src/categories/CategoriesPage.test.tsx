@@ -13,8 +13,6 @@ vi.mock('../api', () => ({
     panelCreateCategory: vi.fn(),
     panelUpdateCategory: vi.fn(),
     panelDepartments: vi.fn(),
-    panelCreateDepartment: vi.fn(),
-    panelUpdateDepartment: vi.fn(),
   },
 }));
 
@@ -22,8 +20,6 @@ const categories = vi.mocked(api.panelCategories);
 const createCategory = vi.mocked(api.panelCreateCategory);
 const updateCategory = vi.mocked(api.panelUpdateCategory);
 const departments = vi.mocked(api.panelDepartments);
-const createDepartment = vi.mocked(api.panelCreateDepartment);
-const updateDepartment = vi.mocked(api.panelUpdateDepartment);
 
 const deptObras = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const deptLimpeza = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
@@ -36,6 +32,8 @@ function category(overrides: Partial<CategoryRow>): CategoryRow {
     iconGroup: 'infrastructure',
     departmentId: deptObras,
     departmentName: 'Obras',
+    workflowId: null,
+    workflowName: null,
     defaultDeadlineDays: 3,
     clusterRadiusM: 15,
     active: true,
@@ -56,13 +54,22 @@ const animal = category({
   active: false,
 });
 
-function dept(id: string, name: string, counts: [number, number, number]): DepartmentRow {
+function dept(
+  id: string,
+  name: string,
+  counts: [number, number, number],
+  overrides: Partial<DepartmentRow> = {},
+): DepartmentRow {
   return {
     id,
     name,
+    kind: 'regular',
+    active: true,
+    description: null,
     categoryCount: counts[0],
     teamCount: counts[1],
     managerCount: counts[2],
+    ...overrides,
   };
 }
 
@@ -174,44 +181,20 @@ describe('CategoriesPage', () => {
 });
 
 describe('DepartmentsPage', () => {
-  it('departments tab lists counts and renames', async () => {
-    updateDepartment.mockResolvedValue(dept(deptObras, 'Obras Públicas', [1, 2, 1]));
-    const user = renderAdminPage(<DepartmentsPage />, '/categorias/setores');
+  it('departments tab is read-only and shows central badge and counts', async () => {
+    departments.mockResolvedValueOnce({
+      items: [
+        dept(deptObras, 'Obras', [1, 2, 1], { description: 'Manutenção viária' }),
+        dept(deptLimpeza, 'Prefeitura', [1, 0, 0], { kind: 'central' }),
+      ],
+    });
+    renderAdminPage(<DepartmentsPage />, '/categorias/setores');
     const rows = await screen.findAllByRole('row');
-    // por nome: Limpeza Urbana, Obras
-    expect(within(rows[1]!).getByText('Limpeza Urbana')).toBeInTheDocument();
-    const obras = within(rows[2]!).getAllByRole('cell');
-    expect(obras.map((cell) => cell.textContent?.replace(/^⋯$/, ''))).toContain('2');
-    expect(screen.getByRole('columnheader', { name: 'Setor' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Ações de Obras' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Renomear' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Renomear setor' });
-    const name = within(dialog).getByLabelText('Nome');
-    expect(name).toHaveValue('Obras');
-    await user.clear(name);
-    await user.type(name, 'Obras Públicas');
-    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
-    expect(updateDepartment).toHaveBeenCalledWith(tenantId, deptObras, { name: 'Obras Públicas' });
-    expect(await screen.findByText('Setor salvo.')).toBeInTheDocument();
-  });
-
-  it('new department shows the name taken error and then creates', async () => {
-    createDepartment.mockRejectedValueOnce(new ApiError(409, { code: 'department_name_taken' }));
-    const user = renderAdminPage(<DepartmentsPage />, '/categorias/setores');
-    await user.click(await screen.findByRole('button', { name: 'Novo setor' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Novo setor' });
-    await user.type(within(dialog).getByLabelText('Nome'), 'Obras');
-    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
-    expect(
-      await within(dialog).findByText('Já existe um setor com este nome.'),
-    ).toBeInTheDocument();
-    createDepartment.mockResolvedValueOnce(
-      dept('ffffffff-ffff-4fff-8fff-ffffffffffff', 'Praças', [0, 0, 0]),
-    );
-    await user.clear(within(dialog).getByLabelText('Nome'));
-    await user.type(within(dialog).getByLabelText('Nome'), 'Praças');
-    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
-    expect(createDepartment).toHaveBeenLastCalledWith(tenantId, { name: 'Praças' });
-    expect(await screen.findByText('Setor criado.')).toBeInTheDocument();
+    // Central aparece primeiro, depois ordem alfabética.
+    expect(within(rows[1]!).getByText('Prefeitura')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Central')).toBeInTheDocument();
+    expect(within(rows[2]!).getByText('Obras')).toBeInTheDocument();
+    expect(within(rows[2]!).getByText('Manutenção viária')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Novo setor' })).not.toBeInTheDocument();
   });
 });

@@ -25,11 +25,12 @@ import {
   type PanelSearchResponse,
   type TeamOptionsResponse,
 } from '@alocidadao/shared';
-import { and, asc, count, desc, eq, ilike, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
-import { departmentScope, panelDbContext, type PanelIdentity } from './member.js';
+import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
 
-const { categories, departments, occurrences, requests, teams, workOrders } = schema;
+const { categories, departments, occurrenceWorkflows, occurrences, requests, teams, workOrders } =
+  schema;
 
 /** Máximo de pontos devolvidos pelo mapa; `total` traz a contagem real. */
 export const MAP_POINTS_LIMIT = 5000;
@@ -155,7 +156,7 @@ export async function loadOccurrenceMap(
     query.days === null
       ? undefined
       : sql`${occurrences.createdAt} >= now() - make_interval(days => ${query.days})`,
-    departmentScope(identity),
+    occurrenceDepartmentScope(identity),
   );
   return withContext(db, panelDbContext(identity), async (tx) => {
     const [total] = await tx
@@ -210,7 +211,7 @@ export async function loadOccurrenceSummary(
     query.days === null
       ? undefined
       : sql`${occurrences.createdAt} >= now() - make_interval(days => ${query.days})`,
-    departmentScope(identity),
+    occurrenceDepartmentScope(identity),
   );
   return withContext(db, panelDbContext(identity), async (tx) => {
     const [row] = await tx
@@ -303,7 +304,7 @@ export async function searchOccurrences(
           ne(requests.status, 'cancelled'),
           ne(occurrences.status, 'merged'),
           match,
-          departmentScope(identity),
+          occurrenceDepartmentScope(identity),
         ),
       )
       .orderBy(occurrences.id, asc(requests.createdAt), asc(requests.id))
@@ -364,7 +365,7 @@ export async function findScopedOccurrence(
         eq(occurrences.tenantId, identity.tenantId),
         eq(occurrences.id, occurrenceId),
         options.includeMerged ? undefined : ne(occurrences.status, 'merged'),
-        departmentScope(identity),
+        occurrenceDepartmentScope(identity),
       ),
     );
   const [row] = options.lock ? await query.for('update', { of: occurrences }) : await query;
@@ -476,11 +477,47 @@ export async function loadTeamOptions(
   db: Database,
   identity: PanelIdentity,
   occurrenceId: string,
+  requestedDepartmentId?: string,
 ): Promise<TeamOptionsResponse | undefined> {
   const { tenantId } = identity;
   return withContext(db, panelDbContext(identity), async (tx) => {
     const occurrence = await findScopedOccurrence(tx, identity, occurrenceId);
     if (!occurrence) return undefined;
+
+    let targetDepartmentId = occurrence.category.departmentId;
+    let targetDepartmentName = occurrence.category.departmentName;
+
+    if (requestedDepartmentId) {
+      const [dept] = await tx
+        .select({ id: departments.id, name: departments.name })
+        .from(departments)
+        .where(and(eq(departments.tenantId, tenantId), eq(departments.id, requestedDepartmentId)))
+        .limit(1);
+      if (dept) {
+        targetDepartmentId = dept.id;
+        targetDepartmentName = dept.name;
+      }
+    } else {
+      const [inst] = await tx
+        .select({
+          departmentId: occurrenceWorkflows.currentDepartmentId,
+          departmentName: departments.name,
+        })
+        .from(occurrenceWorkflows)
+        .leftJoin(departments, eq(departments.id, occurrenceWorkflows.currentDepartmentId))
+        .where(
+          and(
+            eq(occurrenceWorkflows.tenantId, tenantId),
+            eq(occurrenceWorkflows.occurrenceId, occurrenceId),
+            isNull(occurrenceWorkflows.closedAt),
+          ),
+        )
+        .limit(1);
+      if (inst?.departmentId && inst.departmentName) {
+        targetDepartmentId = inst.departmentId;
+        targetDepartmentName = inst.departmentName;
+      }
+    }
 
     const distance = sql<number | null>`round(ST_Distance(
       ${teams.baseLocation}::geography,
@@ -511,9 +548,7 @@ export async function loadTeamOptions(
         baseDistanceM: distance,
       })
       .from(teams)
-      .where(
-        and(eq(teams.tenantId, tenantId), eq(teams.departmentId, occurrence.category.departmentId)),
-      )
+      .where(and(eq(teams.tenantId, tenantId), eq(teams.departmentId, targetDepartmentId)))
       .orderBy(sql`${distance} asc nulls last`, asc(teams.name), asc(teams.id));
 
     const items = rows.map((row) => ({
@@ -523,7 +558,7 @@ export async function loadTeamOptions(
     return {
       suggestedTeamId: items.find((team) => team.baseDistanceM !== null)?.id ?? null,
       defaultDueDate: addDays(todayInSaoPaulo(), occurrence.category.defaultDeadlineDays),
-      departmentName: occurrence.category.departmentName,
+      departmentName: targetDepartmentName,
       items,
     };
   });

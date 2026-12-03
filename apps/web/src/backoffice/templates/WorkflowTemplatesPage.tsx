@@ -1,0 +1,248 @@
+import {
+  WORKFLOW_DESCRIPTION_MAX,
+  WORKFLOW_NAME_MAX,
+  type WorkflowTemplateSummary,
+} from '@alocidadao/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { GitBranch, Plus } from 'lucide-react';
+import { useId, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { api } from '../../api';
+import { errorCode } from '../../occurrence/use-occurrence-actions';
+import { useSession } from '../../session/SessionProvider';
+import { generalErrorMessage } from '../../teams/team-errors';
+import { Badge } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
+import { Dialog } from '../../ui/Dialog';
+import fields from '../../ui/Field.module.css';
+import { useToast } from '../../ui/Toast';
+import sharedTabStyles from '../tenants/tabs/ReadOnlyTab.module.css';
+import wfTabStyles from '../tenants/tabs/WorkflowsTab.module.css';
+import { useBackofficeContext } from '../use-backoffice-context';
+
+function CreateTemplateDialog({ onClose }: { onClose: () => void }) {
+  const { session } = useSession();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const id = useId();
+  const [name, setName] = useState('');
+  const [suggestedCategory, setSuggestedCategory] = useState('');
+  const [description, setDescription] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [generalError, setGeneralError] = useState<string | null>(null);
+
+  const create = useMutation({
+    mutationFn: () =>
+      session.withAuth(() =>
+        api.backofficeCreateWorkflowTemplate({
+          name: name.trim(),
+          description: description.trim() || null,
+          suggestedCategory: suggestedCategory.trim() || null,
+        }),
+      ),
+    onSuccess: async (detail) => {
+      await queryClient.invalidateQueries({ queryKey: ['backoffice', 'workflow-templates'] });
+      toast.show('Template criado.');
+      onClose();
+      void navigate(`/backoffice/templates/${detail.id}`);
+    },
+    onError: (error) => {
+      if (errorCode(error) === 'template_name_taken') {
+        setNameError('Já existe um template com este nome.');
+      } else {
+        setGeneralError(generalErrorMessage(error));
+      }
+    },
+  });
+
+  return (
+    <Dialog
+      title="Novo template de workflow"
+      subtitle="Modelos reutilizáveis com papéis de posto que podem ser aplicados em qualquer prefeitura."
+      onClose={onClose}
+      footer={
+        <>
+          {generalError ? (
+            <p className={`${fields.error} ${fields.footerError}`} role="alert">
+              {generalError}
+            </p>
+          ) : null}
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            size="sm"
+            disabled={name.trim().length < 2 || create.isPending}
+            onClick={() => create.mutate()}
+          >
+            Criar e editar
+          </Button>
+        </>
+      }
+    >
+      <div className={fields.field}>
+        <div className={fields.labelRow}>
+          <label htmlFor={`${id}-name`} className={fields.label}>
+            Nome do template
+          </label>
+          <span className={fields.hint}>obrigatório</span>
+        </div>
+        <input
+          id={`${id}-name`}
+          className={fields.input}
+          value={name}
+          maxLength={WORKFLOW_NAME_MAX}
+          placeholder="Ex.: Buraco na via (3 postos)"
+          aria-invalid={nameError !== null}
+          onChange={(e) => {
+            setName(e.target.value);
+            setNameError(null);
+          }}
+        />
+        {nameError ? <p className={fields.error}>{nameError}</p> : null}
+      </div>
+
+      <div className={fields.field}>
+        <div className={fields.labelRow}>
+          <label htmlFor={`${id}-cat`} className={fields.label}>
+            Categoria sugerida
+          </label>
+          <span className={fields.hint}>opcional</span>
+        </div>
+        <input
+          id={`${id}-cat`}
+          className={fields.input}
+          value={suggestedCategory}
+          maxLength={80}
+          placeholder="Ex.: Buraco na via, Poda de árvore"
+          onChange={(e) => setSuggestedCategory(e.target.value)}
+        />
+      </div>
+
+      <div className={fields.field}>
+        <div className={fields.labelRow}>
+          <label htmlFor={`${id}-desc`} className={fields.label}>
+            Descrição
+          </label>
+          <span className={fields.hint}>opcional</span>
+        </div>
+        <textarea
+          id={`${id}-desc`}
+          className={fields.textarea}
+          rows={3}
+          maxLength={WORKFLOW_DESCRIPTION_MAX}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+      </div>
+    </Dialog>
+  );
+}
+
+/** Catálogo global de templates de workflow no Backoffice (Fase 4). */
+export function WorkflowTemplatesPage() {
+  const { session } = useSession();
+  const context = useBackofficeContext();
+  const isAdmin = context.data?.platformRole === 'admin';
+  const [creating, setCreating] = useState(false);
+
+  const query = useQuery({
+    queryKey: ['backoffice', 'workflow-templates'],
+    queryFn: () => session.withAuth(() => api.backofficeWorkflowTemplates()),
+  });
+
+  const items: WorkflowTemplateSummary[] = query.data?.items ?? [];
+
+  return (
+    <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <header className={sharedTabStyles.header}>
+        <div>
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, fontWeight: 600 }}>
+            Templates de workflow
+          </h1>
+          <p className={sharedTabStyles.hint}>
+            Fluxos modelo com papéis de posto que podem ser aplicados a qualquer prefeitura com
+            mapeamento dos postos locais.
+          </p>
+        </div>
+        {isAdmin ? (
+          <Button
+            size="sm"
+            icon={<Plus size={16} aria-hidden="true" />}
+            onClick={() => setCreating(true)}
+          >
+            Novo template
+          </Button>
+        ) : null}
+      </header>
+
+      {query.isError ? (
+        <div role="alert" className={sharedTabStyles.error}>
+          <span>Não foi possível carregar o catálogo de templates.</span>
+          <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
+            Tentar de novo
+          </Button>
+        </div>
+      ) : query.data ? (
+        items.length === 0 ? (
+          <p className={sharedTabStyles.state}>Nenhum template cadastrado ainda.</p>
+        ) : (
+          <div className={wfTabStyles.grid}>
+            {items.map((tpl) => (
+              <article key={tpl.id} className={wfTabStyles.card}>
+                <div className={wfTabStyles.cardTop}>
+                  <div>
+                    <h2 className={wfTabStyles.cardTitle}>{tpl.name}</h2>
+                    {tpl.description ? (
+                      <p className={wfTabStyles.cardDesc}>{tpl.description}</p>
+                    ) : null}
+                  </div>
+                  <div className={wfTabStyles.badges}>
+                    {tpl.latestVersionNumber !== null ? (
+                      <Badge tone="success">v{tpl.latestVersionNumber}</Badge>
+                    ) : null}
+                    {tpl.suggestedCategory ? (
+                      <Badge tone="primary">{tpl.suggestedCategory}</Badge>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div>
+                  <div className={wfTabStyles.sectionLabel}>Papéis de posto necessários</div>
+                  {tpl.stationRoles.length === 0 ? (
+                    <p className={sharedTabStyles.muted} style={{ fontSize: 13, marginTop: 4 }}>
+                      Nenhum papel de posto definido.
+                    </p>
+                  ) : (
+                    <div className={wfTabStyles.chips}>
+                      {tpl.stationRoles.map((role) => (
+                        <span key={role} className={wfTabStyles.chip}>
+                          {role}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className={wfTabStyles.cardFooter}>
+                  <Link to={`/backoffice/templates/${tpl.id}`}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<GitBranch size={15} aria-hidden="true" />}
+                    >
+                      {isAdmin ? 'Abrir editor' : 'Visualizar'}
+                    </Button>
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        )
+      ) : null}
+
+      {creating ? <CreateTemplateDialog onClose={() => setCreating(false)} /> : null}
+    </div>
+  );
+}

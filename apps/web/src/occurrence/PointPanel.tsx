@@ -4,20 +4,25 @@ import {
   MAX_SUGGESTIONS,
   PANEL_OCCURRENCE_STATUS_LABELS,
   WORK_ORDER_STATUS_LABELS,
+  WORKFLOW_STEP_TYPE_LABELS,
+  type AvailableWorkflowTransition,
   type DeadlineStatus,
   type OccurrenceDetail,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowRightLeft,
   CalendarClock,
   Check,
   CircleX,
+  GitBranch,
   HardHat,
   Hourglass,
   ImageIcon,
   Merge,
   Radius,
   Split,
+  Tags,
   UserCheck,
   Users,
   X,
@@ -36,16 +41,22 @@ import { Button } from '../ui/Button';
 import { CategorySquare } from '../ui/CategorySquare';
 import { useToast } from '../ui/Toast';
 import styles from './PointPanel.module.css';
+import { ReclassifyDialog } from './ReclassifyDialog';
 import { RejectDialog } from './RejectDialog';
 import { SplitDialog } from './SplitDialog';
+import { StepTimeline } from './StepTimeline';
+import { TransitionDialog } from './TransitionDialog';
 import {
   errorCode,
   OCCURRENCE_CHANGED_MESSAGE,
   occurrenceKey,
+  occurrenceWorkflowKey,
   useOccurrenceActions,
   type OccurrenceAction,
   type OccurrenceActionResult,
 } from './use-occurrence-actions';
+import { WorkflowDiagramDialog } from './WorkflowDiagramDialog';
+import wfStyles from './WorkflowSection.module.css';
 
 const DEADLINE_TONES: Record<DeadlineStatus, BadgeTone> = {
   none: 'warning',
@@ -111,14 +122,29 @@ export function PointPanel({
   const hintId = useId();
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState(false);
-  const [dialog, setDialog] = useState<'split' | 'reject' | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [dialog, setDialog] = useState<
+    | { kind: 'split' }
+    | { kind: 'reject' }
+    | { kind: 'diagram' }
+    | { kind: 'reclassify' }
+    | { kind: 'transition'; transition: AvailableWorkflowTransition }
+    | null
+  >(null);
   const now = useNow();
 
   const query = useQuery({
     queryKey: occurrenceKey(occurrenceId),
     queryFn: () => session.withAuth(() => api.panelOccurrence(tenantId, occurrenceId)),
   });
+  const hasWorkflowEndpoint = typeof api.panelOccurrenceWorkflow === 'function';
+  const workflowQuery = useQuery({
+    queryKey: occurrenceWorkflowKey(occurrenceId),
+    queryFn: () => session.withAuth(() => api.panelOccurrenceWorkflow(tenantId, occurrenceId)),
+    enabled: hasWorkflowEndpoint && Boolean(query.data),
+  });
   const detail = query.data;
+  const workflow = workflowQuery.data;
   // A ocorrência sumiu do alcance (outro gestor juntou ou ela mudou de setor): fecha com o
   // aviso, mesmo com o detalhe antigo ainda no cache.
   const gone = errorCode(query.error) === 'occurrence_not_found';
@@ -218,6 +244,69 @@ export function PointPanel({
       </header>
 
       <div className={styles.content}>
+        {workflow ? (
+          <section className={wfStyles.box} aria-label="Andamento no workflow">
+            <div className={wfStyles.top}>
+              <div>
+                <div className={wfStyles.wfName}>
+                  {workflow.workflowName} · v{workflow.versionNumber}
+                </div>
+                <div className={wfStyles.stepTitle}>{workflow.currentStep.name}</div>
+              </div>
+              <Badge tone={workflow.currentStep.stepType === 'field' ? 'warning' : 'primary'}>
+                {WORKFLOW_STEP_TYPE_LABELS[workflow.currentStep.stepType]}
+              </Badge>
+            </div>
+            <div className={wfStyles.meta}>
+              {workflow.currentStep.departmentName ? (
+                <Badge tone="subtle">Posto: {workflow.currentStep.departmentName}</Badge>
+              ) : null}
+              {workflow.stepDueAt ? (
+                <Badge
+                  tone={
+                    new Date(workflow.stepDueAt).getTime() < now.getTime() ? 'danger' : 'subtle'
+                  }
+                  icon={<CalendarClock size={14} />}
+                >
+                  {deadlineTag(workflow.stepDueAt, now)}
+                </Badge>
+              ) : null}
+            </div>
+            <div className={wfStyles.inlineActions}>
+              <button
+                type="button"
+                className={wfStyles.linkBtn}
+                onClick={() => setDialog({ kind: 'diagram' })}
+              >
+                <GitBranch size={14} aria-hidden="true" />
+                Ver desenho do workflow
+              </button>
+              {workflow.closedAt === null ? (
+                <button
+                  type="button"
+                  className={wfStyles.linkBtn}
+                  onClick={() => setDialog({ kind: 'reclassify' })}
+                >
+                  <Tags size={14} aria-hidden="true" />
+                  Reclassificar
+                </button>
+              ) : null}
+              {workflow.history.length > 0 ? (
+                <button
+                  type="button"
+                  className={wfStyles.linkBtn}
+                  onClick={() => setShowHistory((v) => !v)}
+                >
+                  {showHistory
+                    ? 'Ocultar histórico'
+                    : `Histórico de etapas (${workflow.history.length})`}
+                </button>
+              ) : null}
+            </div>
+            {showHistory ? <StepTimeline history={workflow.history} /> : null}
+          </section>
+        ) : null}
+
         <h3 className={styles.sectionTitle}>Relatos neste ponto</h3>
         <ul className={styles.reports}>
           {requests.map((request) => (
@@ -303,71 +392,150 @@ export function PointPanel({
         ))}
       </div>
 
-      {inTriage ? (
-        <footer className={styles.footer}>
-          <Button
-            fullWidth
-            icon={<UserCheck size={18} />}
-            disabled={hasUnchecked}
-            aria-describedby={hasUnchecked ? hintId : undefined}
-            onClick={() => onAssign(detail)}
-          >
-            Atribuir a uma equipe
-          </Button>
-          {hasUnchecked ? (
-            <p id={hintId} className={styles.hint}>
-              Separe os relatos desmarcados antes de atribuir.
-            </p>
-          ) : null}
-          <div className={styles.footerRow}>
-            <Button
-              variant="secondary"
-              size="md"
-              className={styles.grow}
-              icon={<Split size={16} />}
-              disabled={!canSplit || busy}
-              onClick={() => setDialog('split')}
-            >
-              Separar desmarcados
-            </Button>
-            <Button
-              variant="danger-outline"
-              size="md"
-              className={styles.grow}
-              icon={<CircleX size={16} />}
-              disabled={busy}
-              onClick={() => setDialog('reject')}
-            >
-              Recusar
-            </Button>
-          </div>
-        </footer>
-      ) : null}
+      {(() => {
+        const dynamicTransitions = workflow?.availableTransitions ?? [];
+        const hasCustomTransitions = dynamicTransitions.some(
+          (t) => !(inTriage && (t.key === 'atribuir' || t.key === 'recusar')),
+        );
+        if (hasCustomTransitions) {
+          return (
+            <footer className={styles.footer}>
+              {detail.activeWorkOrder ? (
+                <p className={styles.assigned}>
+                  <HardHat size={16} aria-hidden="true" />
+                  {`Atribuída a ${detail.activeWorkOrder.teamName} · ${
+                    WORK_ORDER_STATUS_LABELS[detail.activeWorkOrder.status]
+                  }`}
+                </p>
+              ) : null}
+              {workflow?.needsFieldAssignment ? (
+                <Button
+                  fullWidth
+                  icon={<UserCheck size={18} />}
+                  disabled={hasUnchecked || busy}
+                  onClick={() => onAssign(detail)}
+                >
+                  Atribuir a uma equipe
+                </Button>
+              ) : null}
+              <div className={wfStyles.transitions}>
+                {dynamicTransitions.map((transition, index) => (
+                  <Button
+                    key={transition.id}
+                    variant={
+                      transition.toStepType === 'final' && transition.key.includes('recus')
+                        ? 'danger-outline'
+                        : index === 0
+                          ? 'primary'
+                          : 'secondary'
+                    }
+                    size="md"
+                    fullWidth
+                    icon={<ArrowRightLeft size={16} />}
+                    disabled={busy || (inTriage && hasUnchecked)}
+                    onClick={() => setDialog({ kind: 'transition', transition })}
+                  >
+                    {transition.label}
+                  </Button>
+                ))}
+              </div>
+              {inTriage && hasUnchecked ? (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  icon={<Split size={16} />}
+                  disabled={!canSplit || busy}
+                  onClick={() => setDialog({ kind: 'split' })}
+                >
+                  Separar desmarcados
+                </Button>
+              ) : null}
+            </footer>
+          );
+        }
 
-      {inProgress ? (
-        <footer className={styles.footer}>
-          {detail.activeWorkOrder ? (
-            <p className={styles.assigned}>
-              <HardHat size={16} aria-hidden="true" />
-              {`Atribuída a ${detail.activeWorkOrder.teamName} · ${
-                WORK_ORDER_STATUS_LABELS[detail.activeWorkOrder.status]
-              }`}
-            </p>
-          ) : null}
-          <Button
-            variant="danger-outline"
-            size="md"
-            fullWidth
-            icon={<CircleX size={16} />}
-            disabled={busy}
-            onClick={() => setDialog('reject')}
-          >
-            Recusar
-          </Button>
-        </footer>
-      ) : null}
+        if (inTriage) {
+          return (
+            <footer className={styles.footer}>
+              <Button
+                fullWidth
+                icon={<UserCheck size={18} />}
+                disabled={hasUnchecked}
+                aria-describedby={hasUnchecked ? hintId : undefined}
+                onClick={() => onAssign(detail)}
+              >
+                Atribuir a uma equipe
+              </Button>
+              {hasUnchecked ? (
+                <p id={hintId} className={styles.hint}>
+                  Separe os relatos desmarcados antes de atribuir.
+                </p>
+              ) : null}
+              <div className={styles.footerRow}>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  className={styles.grow}
+                  icon={<Split size={16} />}
+                  disabled={!canSplit || busy}
+                  onClick={() => setDialog({ kind: 'split' })}
+                >
+                  Separar desmarcados
+                </Button>
+                <Button
+                  variant="danger-outline"
+                  size="md"
+                  className={styles.grow}
+                  icon={<CircleX size={16} />}
+                  disabled={busy}
+                  onClick={() => setDialog({ kind: 'reject' })}
+                >
+                  Recusar
+                </Button>
+              </div>
+            </footer>
+          );
+        }
 
-      {dialog === 'split' ? (
+        if (inProgress) {
+          return (
+            <footer className={styles.footer}>
+              {detail.activeWorkOrder ? (
+                <p className={styles.assigned}>
+                  <HardHat size={16} aria-hidden="true" />
+                  {`Atribuída a ${detail.activeWorkOrder.teamName} · ${
+                    WORK_ORDER_STATUS_LABELS[detail.activeWorkOrder.status]
+                  }`}
+                </p>
+              ) : workflow?.needsFieldAssignment ? (
+                <Button
+                  fullWidth
+                  icon={<UserCheck size={18} />}
+                  disabled={busy}
+                  onClick={() => onAssign(detail)}
+                >
+                  Atribuir a uma equipe
+                </Button>
+              ) : null}
+              <Button
+                variant="danger-outline"
+                size="md"
+                fullWidth
+                icon={<CircleX size={16} />}
+                disabled={busy}
+                onClick={() => setDialog({ kind: 'reject' })}
+              >
+                Recusar
+              </Button>
+            </footer>
+          );
+        }
+
+        return null;
+      })()}
+
+      {dialog?.kind === 'split' ? (
         <SplitDialog
           count={uncheckedIds.length}
           pending={busy}
@@ -375,12 +543,41 @@ export function PointPanel({
           onConfirm={() => void run({ kind: 'split', occurrenceId, requestIds: uncheckedIds })}
         />
       ) : null}
-      {dialog === 'reject' ? (
+      {dialog?.kind === 'reject' ? (
         <RejectDialog
           detail={detail}
           pending={busy}
           onCancel={() => setDialog(null)}
           onConfirm={(reason) => void run({ kind: 'reject', occurrenceId, reason })}
+        />
+      ) : null}
+      {dialog?.kind === 'diagram' && workflow ? (
+        <WorkflowDiagramDialog workflow={workflow} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.kind === 'reclassify' ? (
+        <ReclassifyDialog
+          detail={detail}
+          pending={busy}
+          onCancel={() => setDialog(null)}
+          onConfirm={(categoryId, reason) =>
+            void run({ kind: 'reclassify', occurrenceId, categoryId, reason })
+          }
+        />
+      ) : null}
+      {dialog?.kind === 'transition' ? (
+        <TransitionDialog
+          detail={detail}
+          transition={dialog.transition}
+          pending={busy}
+          onCancel={() => setDialog(null)}
+          onConfirm={(body) =>
+            void run({
+              kind: 'transition',
+              occurrenceId,
+              body,
+              label: dialog.transition.label,
+            })
+          }
         />
       ) : null}
     </aside>

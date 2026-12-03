@@ -1075,6 +1075,7 @@ export async function seedDev(db: Database, options: SeedDevOptions = {}): Promi
       const keep = [...demoOrders.map((order) => order.occurrenceId), ...triageIds];
       await retireStrayOccurrences(tx, { tenantId: base.tenantId, ...staff }, keep);
     }
+    await ensureDemoWorkflowInstances(tx, base.tenantId);
     await skipSeedNotifications(tx);
     return {
       tenantId: base.tenantId,
@@ -1085,6 +1086,76 @@ export async function seedDev(db: Database, options: SeedDevOptions = {}): Promi
       panelWorkOrderIds,
     };
   });
+}
+
+/**
+ * Garante o posto central da prefeitura demo e sincroniza as instâncias de workflow das
+ * ocorrências da demo que ainda não possuem registro em `occurrence_workflows`.
+ */
+async function ensureDemoWorkflowInstances(tx: Transaction, tenantId: string): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO departments (tenant_id, name, kind, description)
+    SELECT ${tenantId}, 'Prefeitura', 'central', 'Posto central da prefeitura'
+    WHERE NOT EXISTS (
+      SELECT 1 FROM departments d WHERE d.tenant_id = ${tenantId} AND d.kind = 'central'
+    )
+    ON CONFLICT (tenant_id, name) DO UPDATE SET kind = 'central'
+  `);
+  await tx.execute(sql`SELECT provision_tenant_default_workflow(${tenantId}::uuid)`);
+  await tx.execute(sql`
+    INSERT INTO occurrence_workflows
+      (tenant_id, occurrence_id, version_id, current_step_id, current_department_id, step_due_at, entered_at, closed_at, updated_at)
+    SELECT
+      o.tenant_id,
+      o.id,
+      wv.id,
+      ws.id,
+      CASE WHEN ws.use_category_department THEN c.department_id ELSE ws.department_id END,
+      CASE
+        WHEN ws.step_type = 'final' OR ws.sla_days IS NULL THEN NULL
+        ELSE o.updated_at + make_interval(days => ws.sla_days)
+      END,
+      o.updated_at,
+      CASE WHEN ws.step_type = 'final' THEN o.updated_at ELSE NULL END,
+      o.updated_at
+    FROM occurrences o
+    JOIN categories c ON c.tenant_id = o.tenant_id AND c.id = o.category_id
+    JOIN workflows w ON w.tenant_id = o.tenant_id AND w.is_default = true
+    JOIN workflow_versions wv
+      ON wv.tenant_id = w.tenant_id AND wv.workflow_id = w.id AND wv.status = 'published'
+    LEFT JOIN LATERAL (
+      SELECT wo.status
+      FROM work_orders wo
+      WHERE wo.tenant_id = o.tenant_id
+        AND wo.occurrence_id = o.id
+        AND wo.status NOT IN ('completed', 'cancelled')
+      ORDER BY wo.created_at DESC, wo.id DESC
+      LIMIT 1
+    ) active_wo ON true
+    JOIN workflow_steps ws
+      ON ws.tenant_id = wv.tenant_id
+      AND ws.version_id = wv.id
+      AND ws.key = CASE o.status
+        WHEN 'triage' THEN 'triagem'
+        WHEN 'in_progress' THEN
+          CASE active_wo.status
+            WHEN 'awaiting_review' THEN 'revisao'
+            WHEN 'impeded' THEN 'impedimento'
+            ELSE 'execucao'
+          END
+        WHEN 'awaiting_confirmation' THEN 'confirmacao'
+        WHEN 'completed' THEN 'concluida'
+        WHEN 'rejected' THEN 'recusada'
+        WHEN 'cancelled' THEN 'cancelada'
+        ELSE 'triagem'
+      END
+    WHERE o.tenant_id = ${tenantId}
+      AND o.status <> 'merged'
+      AND NOT EXISTS (
+        SELECT 1 FROM occurrence_workflows ow
+        WHERE ow.tenant_id = o.tenant_id AND ow.occurrence_id = o.id
+      )
+  `);
 }
 
 /**

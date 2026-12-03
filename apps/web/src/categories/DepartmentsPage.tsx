@@ -1,53 +1,54 @@
 import type { DepartmentRow } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
-import { useState } from 'react';
 import { api } from '../api';
 import { departmentsKey } from '../managers/managers-keys';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { generalErrorMessage } from '../teams/team-errors';
-import { Button } from '../ui/Button';
+import { Badge } from '../ui/Badge';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
-import { RowMenu } from '../ui/RowMenu';
 import { Tabs } from '../ui/Tabs';
 import { TopBar } from '../ui/TopBar';
 import { CATEGORY_TABS } from './category-tabs';
-import { DepartmentDialog } from './DepartmentDialog';
 import styles from './Categories.module.css';
 
-type Dialogs = { kind: 'create' } | { kind: 'rename'; department: DepartmentRow };
-
-/** W7 · aba Setores: contagens por setor, novo setor e renomear. */
+/** W7 · aba Setores / Postos (somente leitura: postos são configurados pela equipe Alô Cidadão). */
 export function DepartmentsPage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
-  const [dialog, setDialog] = useState<Dialogs | null>(null);
 
   const query = useQuery({
     queryKey: departmentsKey(tenantId),
     queryFn: () => session.withAuth(() => api.panelDepartments(tenantId)),
   });
-  const rows = (query.data?.items ?? []).toSorted((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const rows = (query.data?.items ?? []).toSorted((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'central' ? -1 : 1;
+    return a.name.localeCompare(b.name, 'pt-BR');
+  });
 
   const columns: DataTableColumn<DepartmentRow>[] = [
-    { key: 'name', header: 'Setor', width: 320, render: (row) => <strong>{row.name}</strong> },
-    { key: 'categories', header: 'Categorias', width: 140, render: (r) => r.categoryCount },
-    { key: 'teams', header: 'Equipes', width: 140, render: (r) => r.teamCount },
-    { key: 'managers', header: 'Gestores', width: 140, render: (r) => r.managerCount },
     {
-      key: 'actions',
-      header: '⋯',
-      width: 60,
+      key: 'name',
+      header: 'Setor / posto',
+      width: 340,
       render: (row) => (
-        <RowMenu
-          label={row.name}
-          items={[
-            { label: 'Renomear', onSelect: () => setDialog({ kind: 'rename', department: row }) },
-          ]}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <strong className={row.active ? '' : styles.off}>{row.name}</strong>
+            {row.kind === 'central' ? <Badge tone="primary">Central</Badge> : null}
+            {!row.active ? <Badge tone="muted">Inativo</Badge> : null}
+          </div>
+          {row.description ? (
+            <span className={styles.state} style={{ fontSize: 13 }}>
+              {row.description}
+            </span>
+          ) : null}
+        </div>
       ),
     },
+    { key: 'categories', header: 'Categorias', width: 120, render: (r) => r.categoryCount },
+    { key: 'teams', header: 'Equipes', width: 120, render: (r) => r.teamCount },
+    { key: 'managers', header: 'Gestores', width: 120, render: (r) => r.managerCount },
   ];
 
   return (
@@ -55,20 +56,14 @@ export function DepartmentsPage() {
       <TopBar
         title="Categorias"
         subtitle="O que o cidadão pode escolher ao registrar uma solicitação"
-        actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Plus size={16} aria-hidden="true" />}
-            onClick={() => setDialog({ kind: 'create' })}
-          >
-            Novo setor
-          </Button>
-        }
       />
       <Tabs items={CATEGORY_TABS} />
       <div className={styles.area}>
         <div className={styles.list}>
+          <p className={styles.state}>
+            Os postos e setores são gerenciados pela equipe Alô Cidadão para manter a integridade
+            dos workflows.
+          </p>
           {query.isError ? (
             <p className={styles.state} role="alert">
               {generalErrorMessage(query.error)}
@@ -83,10 +78,6 @@ export function DepartmentsPage() {
           ) : null}
         </div>
       </div>
-      {dialog?.kind === 'create' ? <DepartmentDialog onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === 'rename' ? (
-        <DepartmentDialog department={dialog.department} onClose={() => setDialog(null)} />
-      ) : null}
     </div>
   );
 }

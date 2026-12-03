@@ -47,6 +47,7 @@ export const panelCountsSchema = z.object({
   triage: z.number().int(),
   awaitingReview: z.number().int(),
   impeded: z.number().int(),
+  stationQueue: z.number().int().default(0),
 });
 export type PanelCounts = z.infer<typeof panelCountsSchema>;
 

@@ -1,4 +1,12 @@
-import { Building2, Globe, MapPinned, ScrollText, ShieldUser, type LucideIcon } from 'lucide-react';
+import {
+  Building2,
+  Globe,
+  LayoutTemplate,
+  MapPinned,
+  ScrollText,
+  ShieldUser,
+  type LucideIcon,
+} from 'lucide-react';
 
 export interface BackofficeMenuItem {
   to: string;
@@ -11,6 +19,7 @@ export interface BackofficeMenuItem {
 /** Itens do menu escuro do backoffice (componente `mQMT4` do Pencil). */
 export const BACKOFFICE_MENU: BackofficeMenuItem[] = [
   { to: '/backoffice/prefeituras', label: 'Prefeituras', icon: Building2 },
+  { to: '/backoffice/templates', label: 'Templates', icon: LayoutTemplate },
   { to: '/backoffice/interesse', label: 'Interesse por cidade', icon: MapPinned },
   { to: '/backoffice/equipe', label: 'Equipe Alô Cidadão', icon: ShieldUser, adminOnly: true },
   { to: '/backoffice/site', label: 'Site', icon: Globe, adminOnly: true },

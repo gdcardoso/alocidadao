@@ -17,8 +17,11 @@ import { registerFrozenAccountRoutes } from './frozen-accounts.js';
 import { requirePlatformStaff } from './staff.js';
 import { registerNeighborhoodRoutes } from './neighborhoods.js';
 import { registerStaffRoutes } from './staff-routes.js';
+import { registerBackofficeStationRoutes } from './stations.js';
 import { registerTenantListRoutes } from './tenant-lists.js';
 import { registerTenantRoutes } from './tenants.js';
+import { registerBackofficeWorkflowTemplateRoutes } from './workflow-templates.js';
+import { registerBackofficeWorkflowRoutes } from './workflows.js';
 
 const { tenants, users } = schema;
 
@@ -102,6 +105,9 @@ export function registerBackofficeRoutes(instance: FastifyInstance, deps: Backof
 
   registerTenantRoutes(instance, { db, email, invites, preHandler });
   registerTenantListRoutes(instance, { db, preHandler });
+  registerBackofficeStationRoutes(instance, { db, preHandler });
+  registerBackofficeWorkflowRoutes(instance, { db, preHandler });
+  registerBackofficeWorkflowTemplateRoutes(instance, { db, preHandler });
   registerCitizenRoutes(instance, { db, preHandler });
   registerNeighborhoodRoutes(instance, { db, preHandler });
   registerCreateTenantRoutes(instance, { db, email, invites, preHandler });

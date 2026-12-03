@@ -1,9 +1,10 @@
 import { schema, withContext, type Database } from '@alocidadao/db';
 import type { PanelContext, PanelCounts } from '@alocidadao/shared';
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
-import { departmentScope, panelDbContext, type PanelIdentity } from './member.js';
+import { and, asc, count, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
 
-const { tenants, users, departments, categories, occurrences, workOrders } = schema;
+const { tenants, users, departments, categories, occurrences, occurrenceWorkflows, workOrders } =
+  schema;
 
 /** Prefeitura (com o limite), a pessoa, o papel e os setores do alcance. */
 export async function loadPanelContext(
@@ -69,7 +70,7 @@ export async function loadPanelContext(
  */
 export async function loadPanelCounts(db: Database, identity: PanelIdentity): Promise<PanelCounts> {
   const { tenantId } = identity;
-  const scope = departmentScope(identity);
+  const scope = occurrenceDepartmentScope(identity);
   return withContext(db, panelDbContext(identity), async (tx) => {
     const [triage] = await tx
       .select({ n: count() })
@@ -91,10 +92,29 @@ export async function loadPanelCounts(db: Database, identity: PanelIdentity): Pr
           scope,
         ),
       );
+    const stationFilter =
+      identity.departmentIds === null
+        ? isNotNull(occurrenceWorkflows.currentDepartmentId)
+        : identity.departmentIds.length === 0
+          ? sql`false`
+          : inArray(occurrenceWorkflows.currentDepartmentId, identity.departmentIds);
+    const [queue] = await tx
+      .select({ n: count() })
+      .from(occurrenceWorkflows)
+      .innerJoin(occurrences, eq(occurrences.id, occurrenceWorkflows.occurrenceId))
+      .where(
+        and(
+          eq(occurrenceWorkflows.tenantId, tenantId),
+          isNull(occurrenceWorkflows.closedAt),
+          ne(occurrences.status, 'merged'),
+          stationFilter,
+        ),
+      );
     return {
       triage: triage!.n,
       awaitingReview: Number(orders!.awaitingReview),
       impeded: Number(orders!.impeded),
+      stationQueue: queue!.n,
     };
   });
 }

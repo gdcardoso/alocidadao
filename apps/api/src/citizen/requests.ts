@@ -33,13 +33,18 @@ import { asActiveUser, enterTenant, INACTIVE } from '../auth/active-user.js';
 import { requireAuth } from '../auth/plugin.js';
 import { PHOTO_KEY_CONSTRAINT, isUniqueViolation, violatedConstraint } from '../db-errors.js';
 import type { Storage } from '../storage/s3.js';
+import { triggerCitizenWorkflowHook } from '../workflow/engine.js';
 import { photosExist } from './create-request.js';
 import type { CitizenDeps } from './routes.js';
 
 const {
   requests,
   categories,
+  departments,
   occurrences,
+  occurrenceStepEvents,
+  workflowSteps,
+  workflowTransitions,
   photos,
   statusEvents,
   clientActions,
@@ -244,6 +249,50 @@ async function loadDetail(
     .where(eq(statusEvents.requestId, requestId))
     .orderBy(asc(statusEvents.createdAt), asc(statusEvents.id));
 
+  // Passagens de posto marcadas explicitamente como visíveis ao cidadão na etapa destino.
+  const visibleStepEvents = await tx
+    .select({
+      status: workflowSteps.publicStatus,
+      at: occurrenceStepEvents.createdAt,
+      stationName: departments.name,
+      comment: occurrenceStepEvents.comment,
+      transitionVisible: workflowTransitions.visibleToCitizen,
+    })
+    .from(occurrenceStepEvents)
+    .innerJoin(workflowSteps, eq(workflowSteps.id, occurrenceStepEvents.toStepId))
+    .innerJoin(departments, eq(departments.id, occurrenceStepEvents.toDepartmentId))
+    .leftJoin(workflowTransitions, eq(workflowTransitions.id, occurrenceStepEvents.transitionId))
+    .where(
+      and(
+        eq(occurrenceStepEvents.occurrenceId, row.occurrenceId),
+        eq(workflowSteps.visibleToCitizen, true),
+      ),
+    )
+    .orderBy(asc(occurrenceStepEvents.createdAt), asc(occurrenceStepEvents.id));
+
+  const timeline: RequestDetail['timeline'] = [
+    ...events.map((event) => ({
+      kind: 0 as const,
+      time: event.at.getTime(),
+      item: {
+        status: event.status as RequestStatus,
+        at: event.at.toISOString(),
+      },
+    })),
+    ...visibleStepEvents.map((event) => ({
+      kind: 1 as const,
+      time: event.at.getTime(),
+      item: {
+        status: event.status,
+        at: event.at.toISOString(),
+        stationName: event.stationName,
+        ...(event.transitionVisible && event.comment ? { publicComment: event.comment } : {}),
+      },
+    })),
+  ]
+    .toSorted((a, b) => a.time - b.time || a.kind - b.kind)
+    .map((entry) => entry.item);
+
   let rejection: RequestDetail['rejection'] = null;
   if (row.status === 'rejected') {
     const rejectedAt = events.findLast((event) => event.status === 'rejected')?.at;
@@ -264,10 +313,7 @@ async function loadDetail(
     team: team ? { name: team.name } : null,
     completion,
     rejection,
-    timeline: events.map((event) => ({
-      status: event.status as RequestStatus,
-      at: event.at.toISOString(),
-    })),
+    timeline,
   };
 }
 
@@ -420,10 +466,23 @@ async function runAction(
     // Sem outra solicitação ativa, a ocorrência deixa de ter motivo para existir.
     if (others.every((row) => FINAL_REQUEST_STATUSES.includes(row.status))) {
       await moveOccurrence(tx, tenantId, occurrence, 'cancel', userId);
+      await triggerCitizenWorkflowHook(tx, {
+        tenantId,
+        occurrenceId: occurrence.id,
+        action: 'cancel',
+        actorUserId: userId,
+        comment,
+      });
     }
   } else if (action === 'confirm') {
     if (!others.some((row) => row.status === 'awaiting_confirmation')) {
       await moveOccurrence(tx, tenantId, occurrence, 'close', userId);
+      await triggerCitizenWorkflowHook(tx, {
+        tenantId,
+        occurrenceId: occurrence.id,
+        action: 'confirm',
+        actorUserId: userId,
+      });
     }
   } else {
     // Quem ainda aguardava volta a acompanhar o problema, com um aviso que não traz o
@@ -451,6 +510,13 @@ async function runAction(
       );
     }
     await moveOccurrence(tx, tenantId, occurrence, 'reopen', userId);
+    await triggerCitizenWorkflowHook(tx, {
+      tenantId,
+      occurrenceId: occurrence.id,
+      action: 'contest',
+      actorUserId: userId,
+      comment,
+    });
   }
 
   const card = await loadCard(tx, requestId);

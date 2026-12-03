@@ -1,5 +1,5 @@
 import { ApiError } from '@alocidadao/api-client';
-import type { OccurrenceDetail } from '@alocidadao/shared';
+import type { OccurrenceDetail, WorkflowTransitionBody } from '@alocidadao/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -9,6 +9,8 @@ import { useToast } from '../ui/Toast';
 
 /** Chave do detalhe da ocorrência (painel do ponto). */
 export const occurrenceKey = (id: string) => ['occurrence', id] as const;
+/** Chave do estado de workflow da ocorrência. */
+export const occurrenceWorkflowKey = (id: string) => ['occurrence-workflow', id] as const;
 
 export type OccurrenceAction =
   | { kind: 'merge'; occurrenceId: string; otherOccurrenceId: string }
@@ -22,6 +24,18 @@ export type OccurrenceAction =
       teamName: string;
       dueDate: string;
       instructions: string | null;
+    }
+  | {
+      kind: 'transition';
+      occurrenceId: string;
+      body: WorkflowTransitionBody;
+      label: string;
+    }
+  | {
+      kind: 'reclassify';
+      occurrenceId: string;
+      categoryId: string;
+      reason: string | null;
     };
 
 export type OccurrenceActionResult =
@@ -29,7 +43,9 @@ export type OccurrenceActionResult =
   | { kind: 'dismiss' }
   | { kind: 'split'; newOccurrenceId: string }
   | { kind: 'reject' }
-  | { kind: 'assign'; workOrderId: string };
+  | { kind: 'assign'; workOrderId: string }
+  | { kind: 'transition'; currentStepName: string; workOrderId: string | null }
+  | { kind: 'reclassify'; workflowChanged: boolean; currentStepName: string };
 
 /**
  * Desfecho de uma ação: `done` deu certo; `stale` a ocorrência mudou (ou sumiu) e os dados
@@ -100,6 +116,29 @@ export function useOccurrenceActions(tenantId: string) {
           const { workOrderId } = await session.withAuth(() => api.panelAssign(tenantId, id, body));
           return { kind: 'assign', workOrderId };
         }
+        case 'transition': {
+          const res = await session.withAuth(() =>
+            api.panelExecuteWorkflowTransition(tenantId, id, action.body),
+          );
+          return {
+            kind: 'transition',
+            currentStepName: res.currentStepName,
+            workOrderId: res.workOrderId,
+          };
+        }
+        case 'reclassify': {
+          const res = await session.withAuth(() =>
+            api.panelReclassifyOccurrence(tenantId, id, {
+              categoryId: action.categoryId,
+              ...(action.reason ? { reason: action.reason } : {}),
+            }),
+          );
+          return {
+            kind: 'reclassify',
+            workflowChanged: res.workflowChanged,
+            currentStepName: res.currentStepName,
+          };
+        }
       }
     },
   });
@@ -117,7 +156,14 @@ export function useOccurrenceActions(tenantId: string) {
           refetchType: absorbed.includes(id) ? 'none' : 'active',
         }),
       ),
+      ...ids.map((id) =>
+        queryClient.invalidateQueries({
+          queryKey: occurrenceWorkflowKey(id),
+          refetchType: absorbed.includes(id) ? 'none' : 'active',
+        }),
+      ),
       queryClient.invalidateQueries({ queryKey: ['occurrences'] }),
+      queryClient.invalidateQueries({ queryKey: ['station-queue'] }),
       queryClient.invalidateQueries({ queryKey: ['triage'] }),
       queryClient.invalidateQueries({ queryKey: ['in-progress'] }),
       queryClient.invalidateQueries({ queryKey: ['requests'] }),
@@ -132,10 +178,18 @@ export function useOccurrenceActions(tenantId: string) {
     } catch (error) {
       const code = errorCode(error);
       if (code === 'not_a_member') return { status: 'failed' }; // o painel troca de página
-      if (code === 'occurrence_unavailable' || code === 'occurrence_not_found') {
+      if (
+        code === 'occurrence_unavailable' ||
+        code === 'occurrence_not_found' ||
+        code === 'transition_not_available'
+      ) {
         toast.show(OCCURRENCE_CHANGED_MESSAGE);
         void refresh(action);
         return { status: 'stale' };
+      }
+      if (code === 'forbidden_transition') {
+        toast.show('Você não tem permissão para executar esta transição neste posto.');
+        return { status: 'failed' };
       }
       if (code === 'both_have_work_orders') {
         toast.show(BOTH_HAVE_WORK_ORDERS_MESSAGE);
@@ -165,6 +219,16 @@ export function useOccurrenceActions(tenantId: string) {
     if (result.kind === 'reject') toast.show('Ocorrência recusada.');
     if (result.kind === 'assign' && action.kind === 'assign') {
       toast.show(`Atribuída a ${action.teamName}.`);
+    }
+    if (result.kind === 'transition') {
+      toast.show(`Movida para ${result.currentStepName}.`);
+    }
+    if (result.kind === 'reclassify') {
+      toast.show(
+        result.workflowChanged
+          ? `Categoria alterada. Novo fluxo iniciado em ${result.currentStepName}.`
+          : 'Categoria atualizada.',
+      );
     }
     void refresh(action, result);
     return { status: 'done', result };

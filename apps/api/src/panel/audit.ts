@@ -32,6 +32,8 @@ export const PANEL_AUDIT_ACTIONS: Record<string, StaffAuditAction> = {
   'POST /panel/occurrences/:id/merge': 'occurrence.merge',
   'POST /panel/occurrences/:id/dismiss-suggestion': 'occurrence.dismiss_suggestion',
   'POST /panel/occurrences/:id/split': 'occurrence.split',
+  'POST /panel/occurrences/:id/workflow/transitions': 'occurrence.transition',
+  'POST /panel/occurrences/:id/reclassify': 'occurrence.reclassify',
   'POST /panel/work-orders/:id/publish': 'work_order.publish',
   'POST /panel/work-orders/:id/rework': 'work_order.rework',
   'POST /panel/work-orders/:id/reassign': 'work_order.reassign',
@@ -46,8 +48,6 @@ export const PANEL_AUDIT_ACTIONS: Record<string, StaffAuditAction> = {
   'PATCH /panel/managers/:userId': 'manager.update',
   'POST /panel/categories': 'category.create',
   'PATCH /panel/categories/:id': 'category.update',
-  'POST /panel/departments': 'department.create',
-  'PATCH /panel/departments/:id': 'department.update',
 };
 
 /**

@@ -4,6 +4,7 @@ import {
   ClipboardCheck,
   HardHat,
   Inbox,
+  Layers,
   List,
   Map as MapIcon,
   OctagonAlert,
@@ -34,6 +35,12 @@ export const MENU_GROUPS: MenuGroup[] = [
   {
     heading: 'Filas',
     items: [
+      {
+        to: '/fila',
+        label: 'Fila do posto',
+        icon: Layers,
+        counter: { key: 'stationQueue', tone: 'primary' },
+      },
       {
         to: '/triagem',
         label: 'Triagem',

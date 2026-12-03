@@ -2,6 +2,7 @@ import {
   ACCOUNT_STATUSES,
   COMMERCIAL_STATUSES,
   DEFAULT_CLUSTER_RADIUS_M,
+  DEPARTMENT_KINDS,
   ICON_GROUPS,
   MEMBERSHIP_STATUSES,
   OCCURRENCE_STATUSES,
@@ -12,8 +13,18 @@ import {
   TENANT_ROLES,
   TENANT_STATUSES,
   WORK_ORDER_STATUSES,
+  WORKFLOW_EVENT_KINDS,
+  WORKFLOW_STEP_TYPES,
+  WORKFLOW_TRANSITION_TRIGGERS,
+  WORKFLOW_VERSION_STATUSES,
 } from '@alocidadao/shared';
-import type { AppDevice, SessionDevice } from '@alocidadao/shared';
+import type {
+  AppDevice,
+  SessionDevice,
+  StepPosition,
+  TransitionRequirements,
+  WorkflowTemplateDefinition,
+} from '@alocidadao/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -69,6 +80,14 @@ export const platformRole = pgEnum('platform_role', PLATFORM_ROLES);
 export const commercialStatus = pgEnum('commercial_status', COMMERCIAL_STATUSES);
 /** Tipo de convite por e-mail: gestão (admin e gestor), agente e equipe interna. */
 export const inviteKind = pgEnum('invite_kind', ['panel', 'agent', 'staff']);
+export const departmentKind = pgEnum('department_kind', DEPARTMENT_KINDS);
+export const workflowVersionStatus = pgEnum('workflow_version_status', WORKFLOW_VERSION_STATUSES);
+export const workflowStepType = pgEnum('workflow_step_type', WORKFLOW_STEP_TYPES);
+export const workflowTransitionTrigger = pgEnum(
+  'workflow_transition_trigger',
+  WORKFLOW_TRANSITION_TRIGGERS,
+);
+export const workflowEventKind = pgEnum('workflow_event_kind', WORKFLOW_EVENT_KINDS);
 
 // ── Tabelas globais (sem tenant_id) ────────────────────────────────────────
 
@@ -323,6 +342,33 @@ export const ibgeNeighborhoods = pgTable(
   ],
 );
 
+/** Workflows-modelo globais do catálogo da plataforma (sem tenant_id). */
+export const workflowTemplates = pgTable('workflow_templates', {
+  id: id(),
+  name: text('name').notNull().unique(),
+  description: text('description'),
+  suggestedCategory: text('suggested_category'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Versões imutáveis de um workflow-modelo; postos referenciados por papel em `definition`. */
+export const workflowTemplateVersions = pgTable(
+  'workflow_template_versions',
+  {
+    id: id(),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => workflowTemplates.id, { onDelete: 'cascade' }),
+    versionNumber: integer('version_number').notNull(),
+    definition: jsonb('definition').$type<WorkflowTemplateDefinition>().notNull(),
+    publishedBy: uuid('published_by').references(() => users.id),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique().on(t.templateId, t.versionNumber)],
+);
+
 // ── Tabelas da prefeitura ──────────────────────────────────────────────────
 
 export const memberships = pgTable(
@@ -346,9 +392,158 @@ export const departments = pgTable(
     id: id(),
     tenantId: tenantId(),
     name: text('name').notNull(),
+    /** `central` identifica o posto central da prefeitura (gabinete/ouvidoria). */
+    kind: departmentKind('kind').notNull().default('regular'),
+    active: boolean('active').notNull().default(true),
+    description: text('description'),
     createdAt: createdAt(),
   },
-  (t) => [unique().on(t.tenantId, t.id), unique().on(t.tenantId, t.name)],
+  (t) => [
+    unique().on(t.tenantId, t.id),
+    unique().on(t.tenantId, t.name),
+    uniqueIndex('departments_one_central_per_tenant_idx')
+      .on(t.tenantId)
+      .where(sql`${t.kind} = 'central'`),
+  ],
+);
+
+/** Workflows configuráveis da prefeitura; escrita exclusiva de `platform_admin`. */
+export const workflows = pgTable(
+  'workflows',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    description: text('description'),
+    /** Workflow padrão da prefeitura, usado por categorias sem workflow explícito. */
+    isDefault: boolean('is_default').notNull().default(false),
+    sourceTemplateVersionId: uuid('source_template_version_id').references(
+      () => workflowTemplateVersions.id,
+    ),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique().on(t.tenantId, t.id),
+    unique().on(t.tenantId, t.name),
+    uniqueIndex('workflows_one_default_per_tenant_idx')
+      .on(t.tenantId)
+      .where(sql`${t.isDefault} = true`),
+  ],
+);
+
+/** Versões de um workflow: no máximo um `draft` e uma `published` por workflow. */
+export const workflowVersions = pgTable(
+  'workflow_versions',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    workflowId: uuid('workflow_id').notNull(),
+    versionNumber: integer('version_number').notNull(),
+    status: workflowVersionStatus('status').notNull().default('draft'),
+    publishedBy: uuid('published_by').references(() => users.id),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique().on(t.tenantId, t.id),
+    unique().on(t.tenantId, t.workflowId, t.versionNumber),
+    foreignKey({
+      columns: [t.tenantId, t.workflowId],
+      foreignColumns: [workflows.tenantId, workflows.id],
+    }),
+    uniqueIndex('workflow_versions_one_draft_idx')
+      .on(t.tenantId, t.workflowId)
+      .where(sql`${t.status} = 'draft'`),
+    uniqueIndex('workflow_versions_one_published_idx')
+      .on(t.tenantId, t.workflowId)
+      .where(sql`${t.status} = 'published'`),
+  ],
+);
+
+/** Etapas de uma versão de workflow; imutáveis depois da publicação (guarda por trigger). */
+export const workflowSteps = pgTable(
+  'workflow_steps',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    versionId: uuid('version_id').notNull(),
+    key: text('key').notNull(),
+    name: text('name').notNull(),
+    stepType: workflowStepType('step_type').notNull(),
+    departmentId: uuid('department_id'),
+    /** Somente no workflow padrão: resolve o posto a partir de `categories.department_id`. */
+    useCategoryDepartment: boolean('use_category_department').notNull().default(false),
+    publicStatus: requestStatus('public_status').notNull(),
+    slaDays: integer('sla_days'),
+    isInitial: boolean('is_initial').notNull().default(false),
+    visibleToCitizen: boolean('visible_to_citizen').notNull().default(false),
+    position: jsonb('position').$type<StepPosition>(),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [
+    unique().on(t.tenantId, t.id),
+    unique().on(t.tenantId, t.versionId, t.key),
+    foreignKey({
+      columns: [t.tenantId, t.versionId],
+      foreignColumns: [workflowVersions.tenantId, workflowVersions.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.tenantId, t.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }),
+    index().on(t.tenantId, t.versionId),
+    index().on(t.tenantId, t.departmentId),
+    check('workflow_steps_sla_days_check', sql`${t.slaDays} is null or ${t.slaDays} > 0`),
+    check(
+      'workflow_steps_station_type_check',
+      sql`${t.stepType} not in ('citizen', 'final') or (${t.departmentId} is null and not ${t.useCategoryDepartment})`,
+    ),
+  ],
+);
+
+/** Transições de saída entre etapas de uma versão; imutáveis depois da publicação. */
+export const workflowTransitions = pgTable(
+  'workflow_transitions',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    versionId: uuid('version_id').notNull(),
+    fromStepId: uuid('from_step_id').notNull(),
+    toStepId: uuid('to_step_id').notNull(),
+    key: text('key').notNull(),
+    label: text('label').notNull(),
+    trigger: workflowTransitionTrigger('trigger').notNull().default('manual'),
+    allowedActors: text('allowed_actors').array().notNull(),
+    requirements: jsonb('requirements')
+      .$type<TransitionRequirements>()
+      .notNull()
+      .default({ comment: false, reason: false, photo: false, team: false, dueDate: false }),
+    visibleToCitizen: boolean('visible_to_citizen').notNull().default(false),
+    autoAfterDays: integer('auto_after_days'),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [
+    unique().on(t.tenantId, t.id),
+    unique().on(t.tenantId, t.versionId, t.fromStepId, t.key),
+    foreignKey({
+      columns: [t.tenantId, t.versionId],
+      foreignColumns: [workflowVersions.tenantId, workflowVersions.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.tenantId, t.fromStepId],
+      foreignColumns: [workflowSteps.tenantId, workflowSteps.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.tenantId, t.toStepId],
+      foreignColumns: [workflowSteps.tenantId, workflowSteps.id],
+    }).onDelete('cascade'),
+    index().on(t.tenantId, t.versionId, t.fromStepId),
+    check(
+      'workflow_transitions_auto_after_days_check',
+      sql`${t.autoAfterDays} is null or ${t.autoAfterDays} > 0`,
+    ),
+  ],
 );
 
 export const departmentManagers = pgTable(
@@ -415,6 +610,8 @@ export const categories = pgTable(
     id: id(),
     tenantId: tenantId(),
     departmentId: uuid('department_id').notNull(),
+    /** Workflow vinculado pela plataforma; nulo usa o workflow padrão da prefeitura. */
+    workflowId: uuid('workflow_id'),
     name: text('name').notNull(),
     icon: text('icon'),
     iconGroup: iconGroup('icon_group').notNull().default('infrastructure'),
@@ -431,6 +628,10 @@ export const categories = pgTable(
     foreignKey({
       columns: [t.tenantId, t.departmentId],
       foreignColumns: [departments.tenantId, departments.id],
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.workflowId],
+      foreignColumns: [workflows.tenantId, workflows.id],
     }),
     check('categories_cluster_radius_m_check', sql`${t.clusterRadiusM} between 1 and 500`),
   ],
@@ -851,4 +1052,104 @@ export const siteContact = pgTable(
     updatedBy: uuid('updated_by').references(() => users.id),
   },
   (t) => [check('site_contact_single_row_check', sql`${t.id} = 1`)],
+);
+
+/** Instância de workflow rodando sobre uma ocorrência (no máximo uma ativa por ocorrência). */
+export const occurrenceWorkflows = pgTable(
+  'occurrence_workflows',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    occurrenceId: uuid('occurrence_id').notNull(),
+    versionId: uuid('version_id').notNull(),
+    currentStepId: uuid('current_step_id').notNull(),
+    currentDepartmentId: uuid('current_department_id'),
+    stepDueAt: timestamp('step_due_at', { withTimezone: true }),
+    enteredAt: timestamp('entered_at', { withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique().on(t.tenantId, t.id),
+    foreignKey({
+      columns: [t.tenantId, t.occurrenceId],
+      foreignColumns: [occurrences.tenantId, occurrences.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.tenantId, t.versionId],
+      foreignColumns: [workflowVersions.tenantId, workflowVersions.id],
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.currentStepId],
+      foreignColumns: [workflowSteps.tenantId, workflowSteps.id],
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.currentDepartmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }),
+    uniqueIndex('occurrence_workflows_one_active_idx')
+      .on(t.tenantId, t.occurrenceId)
+      .where(sql`${t.closedAt} is null`),
+    index('occurrence_workflows_station_queue_idx')
+      .on(t.tenantId, t.currentDepartmentId, t.stepDueAt)
+      .where(sql`${t.closedAt} is null`),
+    index('occurrence_workflows_version_active_idx')
+      .on(t.tenantId, t.versionId, t.currentStepId)
+      .where(sql`${t.closedAt} is null`),
+  ],
+);
+
+/** Trilha imutável (somente inserção) de etapas percorridas por uma ocorrência. */
+export const occurrenceStepEvents = pgTable(
+  'occurrence_step_events',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    instanceId: uuid('instance_id').notNull(),
+    occurrenceId: uuid('occurrence_id').notNull(),
+    fromStepId: uuid('from_step_id'),
+    toStepId: uuid('to_step_id'),
+    fromDepartmentId: uuid('from_department_id'),
+    toDepartmentId: uuid('to_department_id'),
+    transitionId: uuid('transition_id'),
+    transitionKey: text('transition_key'),
+    eventKind: workflowEventKind('event_kind').notNull(),
+    actorUserId: uuid('actor_user_id').references(() => users.id),
+    comment: text('comment'),
+    visibleToCitizen: boolean('visible_to_citizen').notNull().default(false),
+    details: jsonb('details'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tenantId, t.instanceId],
+      foreignColumns: [occurrenceWorkflows.tenantId, occurrenceWorkflows.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.tenantId, t.occurrenceId],
+      foreignColumns: [occurrences.tenantId, occurrences.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.tenantId, t.fromStepId],
+      foreignColumns: [workflowSteps.tenantId, workflowSteps.id],
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.toStepId],
+      foreignColumns: [workflowSteps.tenantId, workflowSteps.id],
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.fromDepartmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.toDepartmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }),
+    foreignKey({
+      columns: [t.tenantId, t.transitionId],
+      foreignColumns: [workflowTransitions.tenantId, workflowTransitions.id],
+    }),
+    index('occurrence_step_events_occurrence_idx').on(t.tenantId, t.occurrenceId, t.createdAt),
+    index('occurrence_step_events_instance_idx').on(t.tenantId, t.instanceId, t.createdAt),
+  ],
 );

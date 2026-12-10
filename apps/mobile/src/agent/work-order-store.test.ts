@@ -53,6 +53,21 @@ describe('AgentWorkOrderStore', () => {
     expect((await store.list()).map((c) => c.id)).toEqual([wo(2)]);
   });
 
+  it('keeps only the tenants of me.agentTenants and clears all without any', async () => {
+    const { store } = await newStore();
+    await store.replaceTenant(TENANT_A, [makeCard({ id: wo(1) })]);
+    await store.replaceTenant(TENANT_B, [makeCard({ id: wo(2), tenantId: TENANT_B })]);
+    await store.markSeen(wo(1), '2026-10-24T10:00:00.000Z');
+
+    await store.keepOnlyAgentTenants([TENANT_B]);
+    expect((await store.list()).map((c) => c.id)).toEqual([wo(2)]);
+
+    // Vínculo encerrado em todas as prefeituras: nada da prefeitura fica no aparelho.
+    await store.keepOnlyAgentTenants([]);
+    expect(await store.list()).toEqual([]);
+    expect((await store.seenKeys()).size).toBe(0);
+  });
+
   it('remembers opened work orders by id and assignment', async () => {
     const { store } = await newStore();
     await store.markSeen(wo(1), '2026-10-24T10:00:00.000Z');

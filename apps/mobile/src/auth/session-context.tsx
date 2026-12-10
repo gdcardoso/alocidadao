@@ -2,10 +2,11 @@ import { ApiError } from '@alocidadao/api-client';
 import type { MeResponse, SessionTokens } from '@alocidadao/shared';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AgentWorkOrderStore } from '../agent/work-order-store';
 import { registerDevice } from '../lib/register-device';
 import { secureStore } from '../lib/secure-store';
 import { removeOutboxItemsWhere } from '../offline/outbox-service';
-import { clearOfflineData } from '../offline/sqlite-outbox-store';
+import { clearOfflineData, openAppDatabase } from '../offline/sqlite-outbox-store';
 import {
   APP_MODE_KEY,
   CITIZEN_HOME_ROUTE,
@@ -145,6 +146,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // `me` atualizado sem vínculo de agente, no modo agente: volta ao modo cidadão com o aviso.
   useEffect(() => {
     if (status !== 'signedIn') return;
+    // Atividades guardadas de prefeituras em que a pessoa não é mais agente (desligada ou
+    // prefeitura fora do sistema) saem do aparelho, mesmo sem a tela do agente abrir de novo.
+    if (me) {
+      const tenantIds = me.agentTenants.map((tenant) => tenant.tenantId);
+      void openAppDatabase()
+        .then((db) => new AgentWorkOrderStore(db).keepOnlyAgentTenants(tenantIds))
+        .catch((error: unknown) =>
+          console.warn('Falha ao apagar as atividades de prefeituras encerradas', error),
+        );
+    }
     // Sem vínculo, as ações recusadas por isso não aparecem em lugar nenhum: saem da fila.
     if (me && !hasAgentRole(me)) {
       void removeOutboxItemsWhere((items) => endedAgentItemIds(me, items)).catch((error: unknown) =>

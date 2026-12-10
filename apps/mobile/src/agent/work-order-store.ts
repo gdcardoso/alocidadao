@@ -55,6 +55,16 @@ export class AgentWorkOrderStore {
     });
   }
 
+  /**
+   * Deixa no aparelho só as atividades das prefeituras em que a pessoa ainda é agente
+   * (`me.agentTenants`). Sem nenhuma, apaga tudo, inclusive as já abertas: quem saiu da
+   * prefeitura, ou cuja prefeitura saiu do sistema, não guarda mais dados dela.
+   */
+  async keepOnlyAgentTenants(tenantIds: readonly string[]): Promise<void> {
+    if (tenantIds.length === 0) await this.clear();
+    else await this.keepTenants(tenantIds);
+  }
+
   /** Apaga as prefeituras em que o agente não está mais. */
   async keepTenants(tenantIds: readonly string[]): Promise<void> {
     await this.db.runAsync(

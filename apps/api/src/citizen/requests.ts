@@ -50,6 +50,7 @@ const {
   clientActions,
   workOrders,
   teams,
+  tenants,
 } = schema;
 
 /** Validade dos links das fotos mostradas ao cidadão. */
@@ -83,7 +84,30 @@ type ActionOutcome =
   | { kind: 'client_action_conflict' }
   | { kind: 'photo_missing' }
   | { kind: 'photo_already_used' }
-  | { kind: 'storage_not_configured' };
+  | { kind: 'storage_not_configured' }
+  | { kind: 'tenant_suspended' };
+
+/** Prefeitura suspensa (saiu do Alô Cidadão): nome e central para o aviso; ativa, null. */
+async function serviceEndedOf(
+  tx: Transaction,
+  tenantId: string,
+): Promise<{ tenantName: string; centralPhone: string | null } | null> {
+  const [tenant] = await tx
+    .select({ tenantName: tenants.displayName, centralPhone: tenants.centralPhone })
+    .from(tenants)
+    .where(and(eq(tenants.id, tenantId), eq(tenants.status, 'suspended')));
+  return tenant ?? null;
+}
+
+/** Das prefeituras dadas, as suspensas. `tenants` tem leitura livre. */
+async function suspendedTenantIds(tx: Transaction, tenantIds: string[]): Promise<Set<string>> {
+  if (tenantIds.length === 0) return new Set();
+  const rows = await tx
+    .select({ id: tenants.id })
+    .from(tenants)
+    .where(and(inArray(tenants.id, [...new Set(tenantIds)]), eq(tenants.status, 'suspended')));
+  return new Set(rows.map((row) => row.id));
+}
 
 /**
  * Roda `fn` na prefeitura da solicitação, só se ela é do usuário. Não existe leitura de
@@ -116,17 +140,20 @@ const cardColumns = {
   statusChangedAt: requests.statusChangedAt,
 };
 
-function toCard(row: {
-  id: string;
-  protocol: string;
-  status: RequestStatus;
-  categoryName: string;
-  icon: string | null;
-  iconGroup: RequestCard['iconGroup'];
-  address: string | null;
-  createdAt: Date;
-  statusChangedAt: Date;
-}): RequestCard {
+function toCard(
+  row: {
+    id: string;
+    protocol: string;
+    status: RequestStatus;
+    categoryName: string;
+    icon: string | null;
+    iconGroup: RequestCard['iconGroup'];
+    address: string | null;
+    createdAt: Date;
+    statusChangedAt: Date;
+  },
+  serviceEnded: boolean,
+): RequestCard {
   return {
     id: row.id,
     protocol: row.protocol,
@@ -137,17 +164,22 @@ function toCard(row: {
     address: row.address,
     createdAt: row.createdAt.toISOString(),
     statusChangedAt: row.statusChangedAt.toISOString(),
+    serviceEnded,
   };
 }
 
 /** Cartão da solicitação, lido na prefeitura do contexto. */
-async function loadCard(tx: Transaction, requestId: string): Promise<RequestCard> {
+async function loadCard(
+  tx: Transaction,
+  tenantId: string,
+  requestId: string,
+): Promise<RequestCard> {
   const [row] = await tx
     .select(cardColumns)
     .from(requests)
     .innerJoin(categories, eq(categories.id, requests.categoryId))
     .where(eq(requests.id, requestId));
-  return toCard(row!);
+  return toCard(row!, (await serviceEndedOf(tx, tenantId)) !== null);
 }
 
 async function photoViews<Row extends { storageKey: string; createdAt: Date }>(
@@ -171,6 +203,7 @@ async function photoViews<Row extends { storageKey: string; createdAt: Date }>(
 async function loadDetail(
   tx: Transaction,
   storage: Storage,
+  tenantId: string,
   requestId: string,
 ): Promise<RequestDetail> {
   const [request] = await tx
@@ -302,8 +335,10 @@ async function loadDetail(
     };
   }
 
+  const serviceEnded = await serviceEndedOf(tx, tenantId);
   return {
-    ...toCard(row),
+    ...toCard(row, serviceEnded !== null),
+    serviceEnded,
     description: row.description,
     // geometry em modo xy: x = longitude, y = latitude.
     location: { lat: row.location.y, lng: row.location.x },
@@ -419,6 +454,12 @@ async function runAction(
   const replay = await findStoredAction(tx, body.clientActionId, userId, requestId, action);
   if (replay) return replay;
 
+  // Prefeitura fora do Alô Cidadão: ninguém atende a contestação nem precisa da confirmação.
+  // Cancelar continua, porque só fecha o que é do cidadão.
+  if (action !== 'cancel' && (await serviceEndedOf(tx, tenantId))) {
+    return { kind: 'tenant_suspended' };
+  }
+
   const photoKeys = 'photoKeys' in body ? body.photoKeys : [];
   const comment = 'comment' in body ? body.comment : null;
   if (photoKeys.length > 0) {
@@ -519,7 +560,7 @@ async function runAction(
     });
   }
 
-  const card = await loadCard(tx, requestId);
+  const card = await loadCard(tx, tenantId, requestId);
   await tx.insert(clientActions).values({
     id: body.clientActionId,
     tenantId,
@@ -568,6 +609,7 @@ async function respond(reply: FastifyReply, pending: Promise<PerformOutcome>) {
     case 'invalid_status':
     case 'client_action_conflict':
     case 'photo_already_used':
+    case 'tenant_suspended':
       return reply.code(409).send({ code: outcome.kind });
     case 'photo_missing':
       return reply.code(422).send({ code: outcome.kind });
@@ -593,9 +635,16 @@ export function registerRequestRoutes(instance: FastifyInstance, deps: CitizenDe
     async (request, reply) => {
       const { userId } = request.auth!;
       const statuses = requestFilterStatuses(request.query.filter);
-      const rows = await asActiveUser(db, userId, (tx) => listOwnRequests(tx, statuses));
-      if (rows === INACTIVE) return reply.code(401).send({ code: 'unauthorized' });
-      return rows.map(toCard);
+      const listed = await asActiveUser(db, userId, async (tx) => {
+        const rows = await listOwnRequests(tx, statuses);
+        const suspended = await suspendedTenantIds(
+          tx,
+          rows.map((row) => row.tenantId),
+        );
+        return rows.map((row) => toCard(row, suspended.has(row.tenantId)));
+      });
+      if (listed === INACTIVE) return reply.code(401).send({ code: 'unauthorized' });
+      return listed;
     },
   );
 
@@ -616,8 +665,8 @@ export function registerRequestRoutes(instance: FastifyInstance, deps: CitizenDe
     async (request, reply) => {
       const { userId } = request.auth!;
       if (!storage) return reply.code(503).send({ code: 'storage_not_configured' });
-      const detail = await withOwnRequest(db, userId, request.params.id, (tx) =>
-        loadDetail(tx, storage, request.params.id),
+      const detail = await withOwnRequest(db, userId, request.params.id, (tx, tenantId) =>
+        loadDetail(tx, storage, tenantId, request.params.id),
       );
       if (detail === INACTIVE) return reply.code(401).send({ code: 'unauthorized' });
       if (detail === NOT_FOUND) return reply.code(404).send({ code: 'request_not_found' });

@@ -6,6 +6,7 @@ import { statusBadge, type StatusBadgeStyle } from '../ui/category';
 import { formatShortDate } from '../ui/format';
 import type { CardPlace } from '../ui/RequestCard';
 import { UNKNOWN_PLACE } from './new-request';
+import { serviceEndedFor } from './service-ended';
 
 // Modelos dos cartões da tela 4 (testável em Node, com os ícones do lucide simulados).
 
@@ -55,6 +56,8 @@ export function emptyListTexts(filter: RequestListFilter): { title: string; body
 export const requestHref = (id: string) => `/(app)/solicitacao/${id}`;
 
 export function toCardModel(card: RequestCard, now: Date = new Date()): CardModel {
+  const ended = serviceEndedFor(card.status, card.serviceEnded);
+  const date = formatShortDate(card.createdAt, now);
   return {
     key: card.id,
     title: card.categoryName,
@@ -62,8 +65,9 @@ export function toCardModel(card: RequestCard, now: Date = new Date()): CardMode
     icon: card.icon,
     iconGroup: card.iconGroup,
     badge: statusBadge(card.status),
-    meta: formatShortDate(card.createdAt, now),
-    needsAction: card.status === 'awaiting_confirmation',
+    meta: ended ? `${date} · Prefeitura fora do Alô Cidadão` : date,
+    // Prefeitura fora do Alô Cidadão: não há mais confirmação a pedir.
+    needsAction: card.status === 'awaiting_confirmation' && !ended,
     href: requestHref(card.id),
   };
 }

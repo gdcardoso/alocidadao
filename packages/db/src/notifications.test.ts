@@ -1404,6 +1404,25 @@ describe('fila, aparelhos e confirmação automática', () => {
     expect(await eventsOf(recentOccurrence)).toEqual([]);
   });
 
+  it('confirmação automática espera a prefeitura suspensa ser reativada', async () => {
+    const occurrenceId = await newOccurrence('awaiting_confirmation');
+    const request = await awaiting(occurrenceId, ago(8 * DAY_MS));
+    const setStatus = (status: 'active' | 'suspended') =>
+      owner.update(tenants).set({ status }).where(eq(tenants.id, town.tenantId));
+
+    await setStatus('suspended');
+    try {
+      await autoConfirmRequests(app);
+      expect((await requestStatus(request.id)).status).toBe('awaiting_confirmation');
+      expect(await eventsOf(occurrenceId)).toEqual([]);
+    } finally {
+      await setStatus('active');
+    }
+
+    await autoConfirmRequests(app);
+    expect((await requestStatus(request.id)).status).toBe('completed');
+  });
+
   it('confirmação automática processa em lotes de 100', async () => {
     const batch = 100;
     const occurrenceId = await newOccurrence('awaiting_confirmation');

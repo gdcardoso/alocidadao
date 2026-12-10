@@ -88,6 +88,11 @@ export const requestCardSchema = z.object({
   address: z.string().nullable(),
   createdAt: z.iso.datetime(),
   statusChangedAt: z.iso.datetime(),
+  /**
+   * A prefeitura saiu do Alô Cidadão (suspensa): a solicitação fica só para leitura. Opcional
+   * para o app ler respostas e cache de antes do campo.
+   */
+  serviceEnded: z.boolean().optional(),
 });
 export type RequestCard = z.infer<typeof requestCardSchema>;
 
@@ -121,6 +126,11 @@ export const requestDetailSchema = z.object({
     })
     .nullable(),
   rejection: z.object({ reason: z.string().nullable(), at: z.iso.datetime() }).nullable(),
+  /** Prefeitura suspensa: nome e telefone da central para o aviso. Opcional, como no cartão. */
+  serviceEnded: z
+    .object({ tenantName: z.string(), centralPhone: z.string().nullable() })
+    .nullable()
+    .optional(),
   timeline: z.array(
     z.object({
       status: requestStatusSchema,

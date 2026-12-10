@@ -66,6 +66,16 @@ describe('requests view', () => {
     }
   });
 
+  it('request of a tenant that left the service loses the highlight and says so', () => {
+    const ended = toCardModel(card({ status: 'awaiting_confirmation', serviceEnded: true }), NOW);
+    expect(ended.needsAction).toBe(false);
+    expect(ended.meta).toBe('Hoje, 08:12 · Prefeitura fora do Alô Cidadão');
+    // Já encerrada: aparece como sempre.
+    expect(toCardModel(card({ status: 'completed', serviceEnded: true }), NOW).meta).toBe(
+      'Hoje, 08:12',
+    );
+  });
+
   it('meta is the short date only; the protocol stays on the detail', () => {
     expect(toCardModel(card(), NOW).meta).toBe('Hoje, 08:12');
     expect(toCardModel(card({ createdAt: '2026-10-18T13:00:00.000Z' }), NOW).meta).toBe('18 out');

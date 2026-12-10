@@ -688,3 +688,111 @@ describe('POST /citizen/requests/:id actions', () => {
     expect(conflict.json()).toEqual({ code: 'client_action_conflict' });
   });
 });
+
+describe('prefeitura suspensa', () => {
+  /** Prefeitura própria do teste, para suspender sem afetar os outros casos. */
+  async function seedTenant(centralPhone: string | null) {
+    const [tenant] = await owner.db
+      .insert(tenants)
+      .values({
+        name: 'Município Suspenso',
+        displayName: 'Prefeitura de Suspensa',
+        city: 'Suspensa',
+        state: 'MG',
+        ibgeCode: `96${String(randomInt(0, 100_000)).padStart(5, '0')}`,
+        status: 'active',
+        centralPhone,
+      })
+      .returning({ id: tenants.id });
+    const [department] = await owner.db
+      .insert(departments)
+      .values({ tenantId: tenant!.id, name: 'Obras' })
+      .returning({ id: departments.id });
+    const [category] = await owner.db
+      .insert(categories)
+      .values({ tenantId: tenant!.id, departmentId: department!.id, name: 'Buraco na via' })
+      .returning({ id: categories.id });
+    return { tenantId: tenant!.id, categoryId: category!.id };
+  }
+
+  const setStatus = (tenantId: string, status: 'active' | 'suspended') =>
+    owner.db.update(tenants).set({ status }).where(eq(tenants.id, tenantId));
+
+  it('list and detail say the service ended; confirm and contest are refused', async () => {
+    const citizen = await createCitizen();
+    const tenant = await seedTenant('(62) 3524-1000');
+    const seeded = await seedOccurrence(
+      'awaiting_confirmation',
+      [{ citizenId: citizen.id, status: 'awaiting_confirmation' }],
+      tenant,
+    );
+    const elsewhere = await seedOccurrence('triage', [{ citizenId: citizen.id, status: 'open' }]);
+    const requestId = seeded.requestIds[0]!;
+    await setStatus(tenant.tenantId, 'suspended');
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/citizen/requests?filter=all',
+      headers: citizen.headers,
+    });
+    const cards = list.json<unknown[]>().map((card) => requestCardSchema.parse(card));
+    expect(cards.find((card) => card.id === requestId)?.serviceEnded).toBe(true);
+    expect(cards.find((card) => card.id === elsewhere.requestIds[0])?.serviceEnded).toBe(false);
+
+    const detail = requestDetailSchema.parse((await getDetail(requestId, citizen)).json());
+    expect(detail.serviceEnded).toEqual({
+      tenantName: 'Prefeitura de Suspensa',
+      centralPhone: '(62) 3524-1000',
+    });
+    const active = requestDetailSchema.parse(
+      (await getDetail(elsewhere.requestIds[0]!, citizen)).json(),
+    );
+    expect(active.serviceEnded).toBeNull();
+
+    const confirm = await act(requestId, 'confirm', citizen);
+    expect(confirm.statusCode).toBe(409);
+    expect(confirm.json()).toEqual({ code: 'tenant_suspended' });
+    const contest = await act(requestId, 'contest', citizen, {
+      clientActionId: randomUUID(),
+      comment: 'Continua do mesmo jeito',
+      photoKeys: [],
+    });
+    expect(contest.statusCode).toBe(409);
+    expect(contest.json()).toEqual({ code: 'tenant_suspended' });
+    expect(await requestStatus(requestId)).toBe('awaiting_confirmation');
+
+    // Reativada, tudo volta ao normal.
+    await setStatus(tenant.tenantId, 'active');
+    const reactivated = await act(requestId, 'confirm', citizen);
+    expect(reactivated.statusCode).toBe(200);
+    expect(requestCardSchema.parse(reactivated.json())).toMatchObject({
+      status: 'completed',
+      serviceEnded: false,
+    });
+  });
+
+  it('cancel still works and the detail has no central phone when none is set', async () => {
+    const citizen = await createCitizen();
+    const tenant = await seedTenant(null);
+    const seeded = await seedOccurrence(
+      'triage',
+      [{ citizenId: citizen.id, status: 'open' }],
+      tenant,
+    );
+    const requestId = seeded.requestIds[0]!;
+    await setStatus(tenant.tenantId, 'suspended');
+
+    const detail = requestDetailSchema.parse((await getDetail(requestId, citizen)).json());
+    expect(detail.serviceEnded).toEqual({
+      tenantName: 'Prefeitura de Suspensa',
+      centralPhone: null,
+    });
+
+    const cancel = await act(requestId, 'cancel', citizen);
+    expect(cancel.statusCode).toBe(200);
+    expect(requestCardSchema.parse(cancel.json())).toMatchObject({
+      status: 'cancelled',
+      serviceEnded: true,
+    });
+  });
+});

@@ -7,6 +7,7 @@ import {
 } from '@alocidadao/shared';
 import {
   Ban,
+  Building2,
   Calendar,
   CircleAlert,
   CircleCheck,
@@ -22,6 +23,7 @@ import type { TimelineStep } from '../ui/Timeline';
 import { formatAgo, formatDateTime, formatDayTime, formatElapsed } from '../ui/format';
 import { NetworkError } from '../offline/outbox';
 import { UNKNOWN_PLACE } from './new-request';
+import { serviceEndedFor } from './service-ended';
 
 // Modelo das telas 6a–6d e da galeria (7), sem nada nativo (testável em Node).
 
@@ -99,7 +101,28 @@ const CREATED_NOTICE: DetailNotice = {
   text: 'A prefeitura já recebeu seu pedido. Acompanhe o andamento por esta tela: você recebe um aviso a cada mudança.',
 };
 
+function serviceEndedNotice({
+  tenantName,
+  centralPhone,
+}: {
+  tenantName: string;
+  centralPhone: string | null;
+}): DetailNotice {
+  const next = centralPhone
+    ? `Para acompanhar, ligue para a central: ${centralPhone}.`
+    : 'Para acompanhar, procure a prefeitura.';
+  return {
+    tone: 'open',
+    icon: Building2,
+    title: 'A prefeitura não atende mais pelo Alô Cidadão',
+    text: `A ${tenantName} não atende mais pelo Alô Cidadão. ${next}`,
+  };
+}
+
 function notice(detail: RequestDetail, now: Date, justCreated: boolean): DetailNotice {
+  if (detail.serviceEnded && serviceEndedFor(detail.status, true)) {
+    return serviceEndedNotice(detail.serviceEnded);
+  }
   if (justCreated && detail.status === 'open') return CREATED_NOTICE;
   switch (detail.status) {
     case 'open':
@@ -260,6 +283,7 @@ export function toDetailModel(
   { justCreated = false }: DetailOptions = {},
 ): DetailModel {
   const created = justCreated && detail.status === 'open';
+  const ended = serviceEndedFor(detail.status, detail.serviceEnded != null);
   const place = detail.address?.trim() || UNKNOWN_PLACE;
   const facts: DetailFact[] = [{ icon: MapPin, label: 'Local', value: place }];
   if (detail.description.trim()) {
@@ -279,7 +303,7 @@ export function toDetailModel(
     steps: steps(detail, now),
     footer: created
       ? 'created'
-      : detail.status === 'awaiting_confirmation'
+      : detail.status === 'awaiting_confirmation' && !ended
         ? 'confirm_contest'
         : null,
     canCancel: detail.status === 'open',
@@ -333,6 +357,7 @@ export function parseGalleryPhotos(raw: unknown): GalleryPhoto[] {
 /** Cancelar, confirmar e contestar exigem rede: não entram na fila. */
 export const NO_NETWORK_MESSAGE = 'Sem internet. Tente de novo quando conectar.';
 const STATUS_CHANGED_MESSAGE = 'A situação desta solicitação mudou. Confira de novo.';
+const SERVICE_ENDED_MESSAGE = 'A prefeitura não atende mais pelo Alô Cidadão.';
 const FALLBACK_MESSAGE = 'Algo deu errado. Tente de novo.';
 
 /** Erros do envio que vêm do aparelho sem resposta do servidor (o resto é resposta dele). */
@@ -348,9 +373,9 @@ export function actionFailure(error: unknown): ActionFailure {
   if (error instanceof ApiError) {
     if (error.status === 401) return { kind: 'session' };
     const code = (error.body as { code?: unknown } | null)?.code;
-    return message(
-      error.status === 409 && code === 'invalid_status' ? STATUS_CHANGED_MESSAGE : FALLBACK_MESSAGE,
-    );
+    if (error.status === 409 && code === 'invalid_status') return message(STATUS_CHANGED_MESSAGE);
+    if (error.status === 409 && code === 'tenant_suspended') return message(SERVICE_ENDED_MESSAGE);
+    return message(FALLBACK_MESSAGE);
   }
   if (error instanceof NetworkError) {
     if (SESSION_CODES.includes(error.message)) return { kind: 'session' };

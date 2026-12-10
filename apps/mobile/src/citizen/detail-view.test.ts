@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('lucide-react-native', () => {
   const names = [
     'Ban',
+    'Building2',
     'Calendar',
     'CircleAlert',
     'CircleCheck',
@@ -219,6 +220,44 @@ describe('toDetailModel', () => {
     );
   });
 
+  it('tenant that left the service shows the central phone and no confirm footer', () => {
+    const model = toDetailModel(
+      detail({
+        status: 'awaiting_confirmation',
+        serviceEnded: { tenantName: 'Prefeitura de Goiânia', centralPhone: '(62) 3524-1000' },
+      }),
+      NOW,
+    );
+    expect(model.notice).toMatchObject({
+      title: 'A prefeitura não atende mais pelo Alô Cidadão',
+      text: 'A Prefeitura de Goiânia não atende mais pelo Alô Cidadão. Para acompanhar, ligue para a central: (62) 3524-1000.',
+    });
+    expect(model.footer).toBeNull();
+
+    const open = toDetailModel(
+      detail({
+        status: 'open',
+        serviceEnded: { tenantName: 'Prefeitura de Goiânia', centralPhone: null },
+      }),
+      NOW,
+    );
+    expect(open.notice.text).toBe(
+      'A Prefeitura de Goiânia não atende mais pelo Alô Cidadão. Para acompanhar, procure a prefeitura.',
+    );
+    // Cancelar continua: só fecha o que é do cidadão.
+    expect(open.canCancel).toBe(true);
+
+    // Já encerrada: o aviso do status continua.
+    const done = toDetailModel(
+      detail({
+        status: 'completed',
+        serviceEnded: { tenantName: 'Prefeitura de Goiânia', centralPhone: null },
+      }),
+      NOW,
+    );
+    expect(done.notice.title).toBe('Problema resolvido');
+  });
+
   it('rejected shows reason and two steps', () => {
     const at = '2026-10-20T19:05:00.000Z'; // 20 out, 16:05
     const model = toDetailModel(
@@ -377,6 +416,10 @@ describe('gallery and actions', () => {
     expect(actionFailure(new ApiError(409, { code: 'invalid_status' }))).toEqual({
       kind: 'message',
       message: 'A situação desta solicitação mudou. Confira de novo.',
+    });
+    expect(actionFailure(new ApiError(409, { code: 'tenant_suspended' }))).toEqual({
+      kind: 'message',
+      message: 'A prefeitura não atende mais pelo Alô Cidadão.',
     });
     expect(actionFailure(new ApiError(500, null))).toEqual(fallback);
     // O servidor respondeu: não é falta de internet.

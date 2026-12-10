@@ -68,6 +68,9 @@ describe('login flow', () => {
     expect(errorMessage('email_in_use')).toBe(
       'Este e-mail já está em uso. Deixe em branco ou use outro.',
     );
+    expect(errorMessage('link_not_allowed')).toBe(
+      'Não foi possível usar essa conta. Volte e use outro e-mail.',
+    );
     expect(errorMessage('phone_code_not_configured')).toBe(
       'Não foi possível enviar o código agora. Tente mais tarde.',
     );

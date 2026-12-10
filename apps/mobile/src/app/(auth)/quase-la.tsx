@@ -14,7 +14,10 @@ const MIN_NAME_LENGTH = 2;
 // Mesma regra de e-mail que a API aplica no cadastro.
 const emailSchema = signupBodySchema.shape.email;
 
-/** Tela 3 · Quase lá: nome, e-mail opcional e aceite dos Termos para criar a conta. */
+/**
+ * Tela 3 · Quase lá: nome, e-mail opcional e aceite dos Termos para criar a conta. Com o
+ * e-mail de uma conta do painel sem celular, segue para "Você já tem uma conta".
+ */
 export default function QuaseLa() {
   const { signupToken } = useLocalSearchParams<{ signupToken: string }>();
   const { signIn } = useSession();
@@ -41,13 +44,25 @@ export default function QuaseLa() {
     setError(null);
     setEmailError(null);
     try {
-      const { session } = await api.signup({
+      const result = await api.signup({
         signupToken,
         name: trimmedName,
         ...(trimmedEmail ? { email: trimmedEmail } : {}),
         acceptedTermsVersion: TERMS_VERSION,
       });
-      await signIn(session);
+      if ('session' in result) {
+        await signIn(result.session);
+        return;
+      }
+      // E-mail de uma conta do painel sem celular: confirma o código para usar a mesma conta.
+      router.push({
+        pathname: '/(auth)/ligar-conta',
+        params: {
+          challengeId: result.challengeId,
+          maskedEmail: result.maskedEmail,
+          signupToken,
+        },
+      });
     } catch (e) {
       const code = apiErrorCode(e);
       if (code === 'signup_token_invalid') {

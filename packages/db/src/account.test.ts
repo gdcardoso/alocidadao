@@ -1,12 +1,14 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   activateInvitations,
   changePhone,
   deleteAccount,
+  findLinkableAccount,
   findUserByPhone,
   freezeStaleAccount,
+  linkPhone,
   sessionForRefresh,
 } from './auth.js';
 import { createDatabase, geoPoint, withContext, type Database } from './client.js';
@@ -374,5 +376,112 @@ describe('convites', () => {
       field_agent: 'active',
       manager: 'inactive',
     });
+  });
+});
+
+describe('ligar o celular à conta do painel', () => {
+  const TERMS = '2026-11-04';
+  const panelEmail = () => `painel-${randomUUID()}@exemplo.com`;
+  // Conta do painel: CPF, sem celular.
+  const newCpf = () => `31${String(randomInt(0, 1_000_000_000)).padStart(9, '0')}`;
+
+  async function account(values: Partial<typeof users.$inferInsert> = {}) {
+    const email = values.email ?? panelEmail();
+    const id = await createUser(owner.db, {
+      name: 'Gestora do painel',
+      cpf: newCpf(),
+      email,
+      ...values,
+    });
+    return { id, email };
+  }
+
+  async function row(id: string) {
+    const [user] = await owner.db
+      .select({
+        name: users.name,
+        phone: users.phone,
+        termsVersion: users.termsVersion,
+        termsAcceptedAt: users.termsAcceptedAt,
+      })
+      .from(users)
+      .where(eq(users.id, id));
+    return user!;
+  }
+
+  it('acha conta ativa sem celular, sem diferença de maiúsculas', async () => {
+    const { id, email } = await account();
+    expect(await findLinkableAccount(app.db, `  ${email.toUpperCase()} `)).toEqual({ id, email });
+  });
+
+  it('não acha conta com celular, congelada ou excluída', async () => {
+    const withPhone = await account({ phone: '+5511965000401' });
+    const frozen = await account({ accountStatus: 'frozen' });
+    const deleted = await account({ deletedAt: new Date() });
+    expect(await findLinkableAccount(app.db, withPhone.email)).toBeNull();
+    expect(await findLinkableAccount(app.db, frozen.email)).toBeNull();
+    expect(await findLinkableAccount(app.db, deleted.email)).toBeNull();
+    expect(await findLinkableAccount(app.db, panelEmail())).toBeNull();
+  });
+
+  it('grava celular e termos e mantém o nome', async () => {
+    const { id, email } = await account();
+    const linked = await withContext(app.db, { userId: id }, (tx) =>
+      linkPhone(tx, { phone: '+5511965000402', email: email.toUpperCase(), termsVersion: TERMS }),
+    );
+    expect(linked).toBe(true);
+    const user = await row(id);
+    expect(user).toMatchObject({
+      name: 'Gestora do painel',
+      phone: '+5511965000402',
+      termsVersion: TERMS,
+    });
+    expect(user.termsAcceptedAt).not.toBeNull();
+    expect(await findUserByPhone(app.db, '+5511965000402', randomUUID())).toMatchObject({ id });
+  });
+
+  it('mantém a data do aceite quando a versão já era a mesma', async () => {
+    const acceptedAt = daysAgo(10);
+    const { id, email } = await account({ termsVersion: TERMS, termsAcceptedAt: acceptedAt });
+    await withContext(app.db, { userId: id }, (tx) =>
+      linkPhone(tx, { phone: '+5511965000403', email, termsVersion: TERMS }),
+    );
+    expect((await row(id)).termsAcceptedAt).toEqual(acceptedAt);
+  });
+
+  it('recusa conta que já tem celular, trocou de e-mail ou foi congelada', async () => {
+    const withPhone = await account({ phone: '+5511965000404' });
+    const otherEmail = await account();
+    const frozen = await account({ accountStatus: 'frozen' });
+    const link = (id: string, email: string, phone: string) =>
+      withContext(app.db, { userId: id }, (tx) =>
+        linkPhone(tx, { phone, email, termsVersion: TERMS }),
+      );
+    expect(await link(withPhone.id, withPhone.email, '+5511965000405')).toBe(false);
+    expect(await link(otherEmail.id, panelEmail(), '+5511965000406')).toBe(false);
+    expect(await link(frozen.id, frozen.email, '+5511965000407')).toBe(false);
+    expect((await row(withPhone.id)).phone).toBe('+5511965000404');
+    expect((await row(otherEmail.id)).phone).toBeNull();
+  });
+
+  it('número de outra conta ativa falha', async () => {
+    await createUser(owner.db, { name: 'Dona do número', phone: '+5511965000408' });
+    const { id, email } = await account();
+    const error = await dbError(
+      withContext(app.db, { userId: id }, (tx) =>
+        linkPhone(tx, { phone: '+5511965000408', email, termsVersion: TERMS }),
+      ),
+    );
+    expect(error.code).toBe('23505');
+  });
+
+  it('exige usuário no contexto', async () => {
+    const { email } = await account();
+    const error = await dbError(
+      withContext(app.db, {}, (tx) =>
+        linkPhone(tx, { phone: '+5511965000409', email, termsVersion: TERMS }),
+      ),
+    );
+    expect(error.message).toMatch(/usuário/);
   });
 });

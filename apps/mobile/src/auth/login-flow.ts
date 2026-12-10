@@ -43,6 +43,7 @@ const MESSAGES: Record<string, string> = {
   code_locked: 'Muitas tentativas. Peça um novo código.',
   phone_in_use: 'Este número já tem uma conta. Volte e entre de novo.',
   email_in_use: 'Este e-mail já está em uso. Deixe em branco ou use outro.',
+  link_not_allowed: 'Não foi possível usar essa conta. Volte e use outro e-mail.',
   phone_code_not_configured: 'Não foi possível enviar o código agora. Tente mais tarde.',
   phone_code_not_sent: 'Não foi possível enviar o código agora. Tente de novo em instantes.',
   email_managed_by_admin: 'O e-mail da sua conta do painel é alterado pelo administrador.',

@@ -117,6 +117,20 @@ export async function findUserByCpf(db: Executor, cpf: string): Promise<PanelLog
 }
 
 /**
+ * Conta ativa sem celular com este e-mail (a do painel), que pode receber o celular no
+ * cadastro do app depois do código no e-mail. Null se não há ou se ela já tem celular.
+ */
+export async function findLinkableAccount(
+  db: Executor,
+  email: string,
+): Promise<{ id: string; email: string } | null> {
+  const { rows } = await db.execute<{ id: string; email: string }>(
+    sql`select * from auth_find_linkable_account(${email})`,
+  );
+  return rows[0] ?? null;
+}
+
+/**
  * Sessão válida para o hash do token de renovação, ou null. Marca o uso da sessão,
  * renova o prazo do painel e a última atividade da conta.
  */
@@ -152,6 +166,22 @@ export async function clearPushForDeadSession(db: Executor, tokenHash: string): 
  */
 export async function changePhone(tx: Transaction, phone: string): Promise<void> {
   await tx.execute(sql`select account_change_phone(${phone})`);
+}
+
+/**
+ * Grava o celular na própria conta sem celular, depois de a API conferir o código enviado ao
+ * `email` dela, e registra o aceite dos termos. False se a conta deixou de poder receber o
+ * celular (ganhou um, trocou de e-mail, foi congelada ou excluída). Número de outra conta
+ * ativa falha com 23505.
+ */
+export async function linkPhone(
+  tx: Transaction,
+  input: { phone: string; email: string; termsVersion: string },
+): Promise<boolean> {
+  const { rows } = await tx.execute<{ linked: boolean }>(
+    sql`select account_link_phone(${input.phone}, ${input.email}, ${input.termsVersion}) as linked`,
+  );
+  return rows[0]!.linked;
 }
 
 /**

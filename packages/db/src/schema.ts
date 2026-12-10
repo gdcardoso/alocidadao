@@ -156,7 +156,7 @@ export const verificationCodes = pgTable(
     /** Gerado na API: entra no hash do código. */
     id: uuid('id').primaryKey(),
     purpose: text('purpose', {
-      enum: ['phone_login', 'phone_change', 'panel_login', 'account_recovery'],
+      enum: ['phone_login', 'phone_change', 'panel_login', 'account_recovery', 'account_link'],
     }).notNull(),
     /** Telefone (E.164) ou e-mail para onde o código foi. */
     target: text('target').notNull(),
@@ -171,7 +171,7 @@ export const verificationCodes = pgTable(
     index().on(t.purpose, t.target, t.createdAt),
     check(
       'verification_codes_purpose_check',
-      sql`${t.purpose} in ('phone_login', 'phone_change', 'panel_login', 'account_recovery')`,
+      sql`${t.purpose} in ('phone_login', 'phone_change', 'panel_login', 'account_recovery', 'account_link')`,
     ),
   ],
 );

@@ -99,6 +99,7 @@ import {
   requestCardSchema,
   requestDetailSchema,
   sessionResponseSchema,
+  signupResponseSchema,
   splitResponseSchema,
   teamOptionsResponseSchema,
   triageResponseSchema,
@@ -201,6 +202,7 @@ import {
   type PhoneVerifyBody,
   type PhoneVerifyResponse,
   type RecoveryVerifyBody,
+  type LinkVerifyBody,
   type RefreshResponse,
   type RejectBody,
   type RequestActionBody,
@@ -209,6 +211,7 @@ import {
   type RequestListFilter,
   type SessionResponse,
   type SignupBody,
+  type SignupResponse,
   type SimilarOccurrence,
   type SimilarQuery,
   type SplitBody,
@@ -419,8 +422,12 @@ export function createApiClient({
     phoneVerify: async (body: PhoneVerifyBody): Promise<PhoneVerifyResponse> =>
       phoneVerifyResponseSchema.parse(await post('/auth/phone/verify', body)),
 
-    signup: async (body: SignupBody): Promise<SessionResponse> =>
-      sessionResponseSchema.parse(await post('/auth/signup', body)),
+    /** Conta criada (`session`) ou e-mail de conta do painel a ligar (`status: 'email_link'`). */
+    signup: async (body: SignupBody): Promise<SignupResponse> =>
+      signupResponseSchema.parse(await post('/auth/signup', body)),
+
+    linkVerify: async (body: LinkVerifyBody): Promise<SessionResponse> =>
+      sessionResponseSchema.parse(await post('/auth/link/verify', body)),
 
     recoveryVerify: async (body: RecoveryVerifyBody): Promise<SessionResponse> =>
       sessionResponseSchema.parse(await post('/auth/recovery/verify', body)),

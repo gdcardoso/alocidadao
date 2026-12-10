@@ -5,6 +5,7 @@ import {
   maskEmail,
   type ChallengeResponse,
   type DeviceInfo,
+  type EmailLinkResponse,
   type PhoneVerifyResponse,
   type SessionResponse,
 } from '@alocidadao/shared';
@@ -103,6 +104,33 @@ async function accountStatusOf(userId: string) {
     .from(users)
     .where(eq(users.id, userId));
   return user!.status;
+}
+
+/** Conta só do painel: CPF e e-mail, sem celular. */
+const newCpf = () => `32${String(randomInt(0, 1_000_000_000)).padStart(9, '0')}`;
+const panelEmail = () => `painel-${randomUUID()}@exemplo.com`;
+
+async function createPanelUser(values: Partial<typeof users.$inferInsert> = {}) {
+  const address = values.email ?? panelEmail();
+  const [user] = await owner.db
+    .insert(users)
+    .values({ name: 'Gestora do Painel', cpf: newCpf(), email: address, ...values })
+    .returning();
+  return { id: user!.id, email: address };
+}
+
+async function linkVerify(challengeId: string, signupToken: string, code = '123456') {
+  return app.inject({
+    method: 'POST',
+    url: '/auth/link/verify',
+    payload: { challengeId, code, signupToken, acceptedTermsVersion: TERMS_VERSION },
+  });
+}
+
+async function newSignupToken(phone = newPhone()) {
+  const verified = await signInByPhone(phone, newDevice());
+  if (verified.status !== 'needs_profile') throw new Error(`status ${verified.status}`);
+  return verified.signupToken;
 }
 
 beforeAll(async () => {
@@ -733,5 +761,115 @@ describe('app auth routes', () => {
     } finally {
       await limited.close();
     }
+  });
+});
+
+describe('ligar o celular à conta do painel', () => {
+  it('signup with the e-mail of a panel account without phone sends a link code', async () => {
+    const panel = await createPanelUser({ platformRole: 'admin' });
+    const phone = newPhone();
+    const signupToken = await newSignupToken(phone);
+
+    const res = await signup(signupToken, 'Nome do App', panel.email.toUpperCase());
+    expect(res.statusCode).toBe(202);
+    const body = res.json<EmailLinkResponse>();
+    expect(body).toMatchObject({ status: 'email_link', maskedEmail: maskEmail(panel.email) });
+    expect(emailsSent.at(-1)?.to).toBe(panel.email);
+    // Nada foi criado com o celular.
+    expect(await owner.db.select().from(users).where(eq(users.phone, phone))).toEqual([]);
+
+    const linked = await linkVerify(body.challengeId, signupToken);
+    expect(linked.statusCode).toBe(200);
+    const { session } = linked.json<SessionResponse>();
+    expect(await userIdOf(session.accessToken)).toBe(panel.id);
+
+    const [user] = await owner.db.select().from(users).where(eq(users.id, panel.id));
+    expect(user).toMatchObject({ name: 'Gestora do Painel', phone, termsVersion: TERMS_VERSION });
+    expect(user!.termsAcceptedAt).not.toBeNull();
+
+    // Daqui em diante, o celular entra direto na mesma conta. Recua o código anterior para
+    // não esbarrar na espera de 60 s entre envios ao mesmo número.
+    await owner.db
+      .update(verificationCodes)
+      .set({ createdAt: daysAgo(1) })
+      .where(eq(verificationCodes.target, phone));
+    const again = await signInByPhone(phone, newDevice());
+    expect(again.status).toBe('signed_in');
+    if (again.status !== 'signed_in') return;
+    expect(await userIdOf(again.session.accessToken)).toBe(panel.id);
+
+    // A sessão do app não abre o painel nem o backoffice.
+    const headers = { authorization: `Bearer ${session.accessToken}` };
+    const panelRes = await app.inject({ method: 'GET', url: '/panel/context', headers });
+    expect(panelRes.statusCode).toBe(401);
+    const backoffice = await app.inject({ method: 'GET', url: '/backoffice/context', headers });
+    expect(backoffice.statusCode).toBe(403);
+    expect(backoffice.json()).toEqual({ code: 'not_platform_staff' });
+  });
+
+  it('signup with the e-mail of an account that has a phone stays email_in_use', async () => {
+    const owned = panelEmail();
+    await createUser({ phone: newPhone(), email: owned });
+    const res = await signup(await newSignupToken(), 'Maria', owned);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ code: 'email_in_use' });
+  });
+
+  it('link verify refuses a code of another purpose', async () => {
+    const signupToken = await newSignupToken();
+    const { challengeId } = await startPhone(newPhone());
+    const res = await linkVerify(challengeId, signupToken);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ code: 'code_invalid' });
+  });
+
+  it('link verify refuses an invalid signup token', async () => {
+    const panel = await createPanelUser();
+    const signupToken = await newSignupToken();
+    const sent = await signup(signupToken, 'Maria', panel.email);
+    const res = await linkVerify(sent.json<EmailLinkResponse>().challengeId, 'token-qualquer');
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toEqual({ code: 'signup_token_invalid' });
+  });
+
+  it('account that got a phone after the code was sent is not linked', async () => {
+    const panel = await createPanelUser();
+    const signupToken = await newSignupToken();
+    const sent = await signup(signupToken, 'Maria', panel.email);
+    const otherPhone = newPhone();
+    await owner.db.update(users).set({ phone: otherPhone }).where(eq(users.id, panel.id));
+
+    const res = await linkVerify(sent.json<EmailLinkResponse>().challengeId, signupToken);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ code: 'link_not_allowed' });
+    const [user] = await owner.db.select().from(users).where(eq(users.id, panel.id));
+    expect(user!.phone).toBe(otherPhone);
+  });
+
+  it('phone of another active account answers phone_in_use', async () => {
+    const panel = await createPanelUser();
+    const phone = newPhone();
+    const signupToken = await newSignupToken(phone);
+    const sent = await signup(signupToken, 'Maria', panel.email);
+    // Outra conta ganhou o número entre o envio e a confirmação.
+    await createUser({ phone });
+
+    const res = await linkVerify(sent.json<EmailLinkResponse>().challengeId, signupToken);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ code: 'phone_in_use' });
+  });
+
+  it('stale account on the same number is frozen when linking', async () => {
+    const phone = newPhone();
+    const staleId = await createUser({ phone, lastActiveAt: daysAgo(100) });
+    const signupToken = await newSignupToken(phone);
+    const panel = await createPanelUser();
+
+    const sent = await signup(signupToken, 'Maria', panel.email);
+    expect(sent.statusCode).toBe(202);
+    const res = await linkVerify(sent.json<EmailLinkResponse>().challengeId, signupToken);
+    expect(res.statusCode).toBe(200);
+    expect(await accountStatusOf(staleId)).toBe('frozen');
+    expect(await userIdOf(res.json<SessionResponse>().session.accessToken)).toBe(panel.id);
   });
 });

@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import {
   clearPushForDeadSession,
   consumeCode,
+  findLinkableAccount,
   findUserByPhone,
   freezeStaleAccount,
+  linkPhone,
   schema,
   sessionForRefresh,
   withContext,
@@ -16,6 +18,8 @@ import {
   CODE_TTL_SECONDS,
   apiErrorSchema,
   challengeResponseSchema,
+  emailLinkResponseSchema,
+  linkVerifyBodySchema,
   maskEmail,
   phoneStartBodySchema,
   phoneVerifyBodySchema,
@@ -68,6 +72,13 @@ export function usersUniqueConflict(error: unknown): 'phone_in_use' | 'email_in_
   const pg = e.code === '23505' ? e : (e.cause as typeof e | undefined);
   if (pg?.code !== '23505') return undefined;
   return pg.constraint === 'users_email_lower_idx' ? 'email_in_use' : 'phone_in_use';
+}
+
+/** Ligação recusada dentro da transação: a conta deixou de poder receber o celular. */
+class LinkNotAllowed extends Error {
+  constructor() {
+    super('link_not_allowed');
+  }
 }
 
 function uniqueConflict(error: unknown): SignupConflict | undefined {
@@ -173,7 +184,13 @@ export function registerAppAuthRoutes(instance: FastifyInstance, deps: AuthDeps)
     {
       schema: {
         body: signupBodySchema,
-        response: { 201: sessionResponseSchema, 401: apiErrorSchema, 409: apiErrorSchema },
+        response: {
+          201: sessionResponseSchema,
+          202: emailLinkResponseSchema,
+          401: apiErrorSchema,
+          409: apiErrorSchema,
+          429: apiErrorSchema,
+        },
       },
     },
     async (request, reply) => {
@@ -184,6 +201,30 @@ export function registerAppAuthRoutes(instance: FastifyInstance, deps: AuthDeps)
       const userId = randomUUID();
       // Como no PATCH /me: e-mail gravado sem espaços e em minúsculas.
       const normalizedEmail = userEmail?.trim().toLowerCase() ?? null;
+
+      // E-mail de uma conta do painel sem celular: em vez de recusar, oferece ligar o celular
+      // a ela, depois do código enviado a esse e-mail (POST /auth/link/verify).
+      const linkable = normalizedEmail ? await findLinkableAccount(db, normalizedEmail) : null;
+      if (linkable) {
+        const challenge = await issueChallenge(db, {
+          secret,
+          devFixedCode,
+          purpose: 'account_link',
+          target: linkable.email,
+          userId: linkable.id,
+        });
+        if (!challenge.issued) {
+          return reply
+            .code(429)
+            .send({ code: 'code_rate_limited', retryAfterSeconds: challenge.retryAfterSeconds });
+        }
+        await email.send(codeEmail(linkable.email.toLowerCase(), challenge.code));
+        return reply.code(202).send({
+          status: 'email_link' as const,
+          challengeId: challenge.challengeId,
+          maskedEmail: maskEmail(linkable.email),
+        });
+      }
       try {
         const session = await withContext(db, { userId }, async (tx) => {
           // Congela antes de inserir: o índice de telefone ativo recusaria a conta nova.
@@ -204,6 +245,59 @@ export function registerAppAuthRoutes(instance: FastifyInstance, deps: AuthDeps)
         });
         return reply.code(201).send({ session });
       } catch (error) {
+        const conflict = error instanceof SignupConflict ? error : uniqueConflict(error);
+        if (!conflict) throw error;
+        return reply.code(409).send({ code: conflict.code });
+      }
+    },
+  );
+
+  app.post(
+    '/auth/link/verify',
+    {
+      schema: {
+        body: linkVerifyBodySchema,
+        response: {
+          200: sessionResponseSchema,
+          400: apiErrorSchema,
+          401: apiErrorSchema,
+          409: apiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { challengeId, code, signupToken, acceptedTermsVersion } = request.body;
+      const claims = await verifySignupToken(secret, signupToken);
+      if (!claims) return reply.code(401).send({ code: 'signup_token_invalid' });
+
+      const consumed = await consumeCode(db, challengeId, hashCode(secret, challengeId, code));
+      if (consumed.result !== 'ok') return reply.code(400).send(codeError(consumed.result));
+      if (consumed.purpose !== 'account_link' || !consumed.userId) {
+        return reply.code(400).send(codeError('invalid'));
+      }
+      const userId = consumed.userId;
+
+      try {
+        const session = await withContext(db, { userId }, async (tx) => {
+          // Número que estava numa conta parada: congela antes, como no cadastro.
+          if (claims.freezeUserId) {
+            const frozen = await freezeStaleAccount(tx, claims.freezeUserId, claims.phone);
+            if (!frozen) throw new SignupConflict('phone_in_use');
+          }
+          // A conta pode ter ganhado celular, trocado de e-mail ou sido congelada depois do envio.
+          const linked = await linkPhone(tx, {
+            phone: claims.phone,
+            email: consumed.target,
+            termsVersion: acceptedTermsVersion,
+          });
+          if (!linked) throw new LinkNotAllowed();
+          return startSession(tx, { secret, userId, audience: 'app', device: claims.device });
+        });
+        return { session };
+      } catch (error) {
+        if (error instanceof LinkNotAllowed) {
+          return reply.code(409).send({ code: 'link_not_allowed' });
+        }
         const conflict = error instanceof SignupConflict ? error : uniqueConflict(error);
         if (!conflict) throw error;
         return reply.code(409).send({ code: conflict.code });

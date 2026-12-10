@@ -137,6 +137,18 @@ export const recoveryVerifyBodySchema = z.object({
 });
 export type RecoveryVerifyBody = z.infer<typeof recoveryVerifyBodySchema>;
 
+/**
+ * POST /auth/link/verify: código enviado ao e-mail da conta do painel (sem celular) no
+ * cadastro do app. Confirmado, o celular do `signupToken` passa a ser dessa conta.
+ */
+export const linkVerifyBodySchema = z.object({
+  challengeId: z.uuid(),
+  code: codeSchema,
+  signupToken: z.string(),
+  acceptedTermsVersion: z.literal(TERMS_VERSION),
+});
+export type LinkVerifyBody = z.infer<typeof linkVerifyBodySchema>;
+
 export const refreshBodySchema = z.object({ refreshToken: z.string() });
 export type RefreshBody = z.infer<typeof refreshBodySchema>;
 
@@ -161,6 +173,21 @@ export type PanelVerifyBody = z.infer<typeof panelVerifyBodySchema>;
 
 export const sessionResponseSchema = z.object({ session: sessionTokensSchema });
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
+
+/**
+ * POST /auth/signup com o e-mail de uma conta do painel sem celular (202): nada é criado, o
+ * código vai para esse e-mail e a pessoa confirma em POST /auth/link/verify.
+ */
+export const emailLinkResponseSchema = z.object({
+  status: z.literal('email_link'),
+  challengeId: z.uuid(),
+  maskedEmail: z.string(),
+});
+export type EmailLinkResponse = z.infer<typeof emailLinkResponseSchema>;
+
+/** Resposta de POST /auth/signup: conta criada (201) ou ligação pelo e-mail (202). */
+export const signupResponseSchema = z.union([sessionResponseSchema, emailLinkResponseSchema]);
+export type SignupResponse = z.infer<typeof signupResponseSchema>;
 
 /** Sessão do painel: o token de renovação vai só no cookie HttpOnly, nunca no corpo. */
 export const panelSessionResponseSchema = z.object({

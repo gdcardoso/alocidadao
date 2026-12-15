@@ -67,6 +67,8 @@ jobs:
     environment: homolog
     permissions:
       contents: read
+      # O servidor baixa a imagem do site do ghcr com o token deste job (ver "Publicar").
+      packages: read
     steps:
       - name: Configurar SSH
         env:
@@ -86,11 +88,16 @@ jobs:
           } >~/.ssh/config
 
       # Usa o publish-static.sh que já está no servidor (enviado pela última publicação da develop).
+      # O servidor entra no ghcr com o token temporário deste job, como em homolog-publish.yml.
       - name: Publicar
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           SHA: ${{ github.sha }}
-        run: ssh -o HostName="$DEPLOY_HOST" homolog "/srv/alocidadao/publish-static.sh site $SHA"
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | ssh -o HostName="$DEPLOY_HOST" homolog \
+            "docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null && /srv/alocidadao/publish-static.sh site $SHA; rc=\$?; docker logout ghcr.io >/dev/null; exit \$rc"
 
   # Mantém no ghcr só a imagem do site no ar e a anterior (state/site.env). Sem state, não apaga.
   prune:

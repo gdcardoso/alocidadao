@@ -69,6 +69,12 @@ Normalmente pelo GitHub Actions (push na `develop`). À mão, no servidor:
 /srv/alocidadao/deploy.sh <sha> <sha-db>   # idem, trocando também a imagem do banco
 ```
 
+O servidor não guarda credencial do ghcr: o Actions entra com o token temporário do job a cada
+publicação e sai no fim. À mão, para baixar uma imagem nova, entre antes com um token seu só
+de leitura (`read:packages`) e saia depois:
+`echo <token> | docker login ghcr.io -u <usuário> --password-stdin` ... `docker logout ghcr.io`.
+Sem login, o script usa a cópia local da imagem, se houver (como no rollback).
+
 Passos: confere o Caddyfile, baixa as imagens, faz o backup `pre-deploy-<sha anterior>` no
 Spaces, aplica as migrações com o dono do banco, aplica a senha do `app_user`, troca os
 estáticos do painel, troca a API, espera `GET /health` responder 200 (até 60 s), aplica
@@ -146,13 +152,13 @@ roda sobre o banco já migrado. Depois do rollback, `current` e `previous` troca
 
 ## Onde está cada segredo
 
-| Segredo                                                                                                                                              | Onde                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Senhas do banco (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`), `AUTH_SECRET`, `AUTH_APP_FIXED_CODE`, `RESEND_API_KEY`, chaves do Spaces (fotos e backups) | `/srv/alocidadao/.env` (modelo: `deploy/homolog/.env.example`)        |
-| Token só de leitura do ghcr.io (`read:packages`)                                                                                                     | `~/.docker/config.json` do usuário de deploy (`docker login ghcr.io`) |
-| Chave SSH de publicação e endereço do servidor                                                                                                       | GitHub, ambiente `homolog`                                            |
-| Chave de assinatura do Android e senhas                                                                                                              | GitHub, ambiente `homolog` (cópia guardada fora do Mac)               |
-| Certificados HTTPS                                                                                                                                   | volume `caddy-data` (o Caddy renova sozinho)                          |
+| Segredo                                                                                                                                              | Onde                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Senhas do banco (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`), `AUTH_SECRET`, `AUTH_APP_FIXED_CODE`, `RESEND_API_KEY`, chaves do Spaces (fotos e backups) | `/srv/alocidadao/.env` (modelo: `deploy/homolog/.env.example`) |
+| Acesso do servidor ao ghcr.io: o token temporário do job (`GITHUB_TOKEN`, `packages: read`), a cada publicação; nada fica guardado                   | `homolog-publish.yml` e `site-publish.yml` (passo "Publicar")  |
+| Chave SSH de publicação e endereço do servidor                                                                                                       | GitHub, ambiente `homolog`                                     |
+| Chave de assinatura do Android e senhas                                                                                                              | GitHub, ambiente `homolog` (cópia guardada fora do Mac)        |
+| Certificados HTTPS                                                                                                                                   | volume `caddy-data` (o Caddy renova sozinho)                   |
 
 Senhas do banco: só letras e números (`openssl rand -hex 32`), porque entram numa URL. Para
 trocar `APP_DB_PASSWORD`, edite o `.env` e rode `deploy.sh` com o SHA no ar: o banco é recriado

@@ -139,6 +139,8 @@ jobs:
     environment: homolog
     permissions:
       contents: read
+      # O servidor baixa as imagens do ghcr com o token deste job (ver "Publicar").
+      packages: read
     steps:
       - uses: actions/checkout@v7
 
@@ -177,17 +179,23 @@ jobs:
           rsync -rt --chmod=D755 -e "ssh -o HostName=$DEPLOY_HOST" \
             "$stage"/ homolog:/srv/alocidadao/
 
+      # O servidor entra no ghcr com o token temporário deste job (vale só enquanto o job roda),
+      # em vez de um token pessoal guardado lá, que expira. O token vai pela entrada do ssh,
+      # fora do log e da linha de comando, e o login sai no fim, dê certo ou não.
       - name: Publicar
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           SHA: ${{ github.sha }}
           DB_CHANGED: ${{ needs.plan.outputs.db_changed }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           args="$SHA"
           if [[ "$DB_CHANGED" == true ]]; then
             args="$SHA $SHA"
           fi
-          ssh -o HostName="$DEPLOY_HOST" homolog "/srv/alocidadao/deploy.sh $args"
+          printf '%s' "$GHCR_TOKEN" | ssh -o HostName="$DEPLOY_HOST" homolog \
+            "docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null && /srv/alocidadao/deploy.sh $args; rc=\$?; docker logout ghcr.io >/dev/null; exit \$rc"
 
   # Apaga do ghcr tudo o que não é a versão no ar nem a anterior (alvo do rollback), lidas de
   # state/current.env e state/previous.env. Se o state não existe ou o SSH falha, não apaga nada.

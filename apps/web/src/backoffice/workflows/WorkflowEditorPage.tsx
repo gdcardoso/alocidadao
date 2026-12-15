@@ -854,7 +854,7 @@ export function WorkflowEditorPage() {
                     {step.stepType !== 'final' ? (
                       <div>
                         <label className={styles.fieldLabel} htmlFor={`step-sla-${index}`}>
-                          SLA da etapa (dias)
+                          Prazo da etapa (dias)
                         </label>
                         <input
                           id={`step-sla-${index}`}

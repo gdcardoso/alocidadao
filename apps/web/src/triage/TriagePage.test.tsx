@@ -169,7 +169,7 @@ describe('triage page', () => {
     await screen.findByText('2026-000088');
     expect(panelTriage).toHaveBeenCalledWith(tenantId, { onlySuggestions: false });
 
-    await user.click(screen.getByRole('button', { name: 'Só com sugestão de agrupamento' }));
+    await user.click(screen.getByRole('button', { name: 'Só com relato parecido' }));
     expect(panelTriage).toHaveBeenCalledWith(tenantId, { onlySuggestions: true });
     expect(screen.getByTestId('location')).toHaveTextContent('?sugestao=1');
     expect(await screen.findByText('2026-000123')).toBeInTheDocument();

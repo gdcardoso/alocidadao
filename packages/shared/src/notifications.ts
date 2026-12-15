@@ -65,22 +65,24 @@ export function notificationText(
       return `Nova atividade: ${protocol}`;
     case 'work_order_rework':
       return `Ajuste pedido: ${protocol}`;
+    // Daqui para baixo, avisos do sino do painel: falam em ocorrência e relato
+    // (docs/design-system.md, Vocabulário do painel). Os de cima vão ao cidadão.
     case 'work_order_completed':
       return details?.withPhotos
-        ? `Solicitação ${protocol}: concluída com fotos`
-        : `Solicitação ${protocol}: concluída sem fotos`;
+        ? `Ocorrência ${protocol}: atividade concluída com fotos`
+        : `Ocorrência ${protocol}: atividade concluída sem fotos`;
     case 'work_order_impeded':
-      return `Solicitação ${protocol}: impedimento registrado`;
+      return `Ocorrência ${protocol}: impedimento registrado`;
     case 'request_contested':
-      return `Solicitação ${protocol}: contestada pelo cidadão`;
+      return `Relato ${protocol}: contestado pelo cidadão`;
     case 'occurrence_new':
-      return `Solicitação ${protocol}: nova, aguardando análise`;
+      return `Ocorrência ${protocol}: chegou na triagem`;
     case 'request_cancelled':
-      return `Solicitação ${protocol}: cancelada pelo cidadão`;
+      return `Relato ${protocol}: cancelado pelo cidadão`;
     case 'workflow_step_entered':
       return details?.stepName
-        ? `Solicitação ${protocol}: encaminhada para ${details.stepName}`
-        : `Solicitação ${protocol}: encaminhada para o seu posto`;
+        ? `Ocorrência ${protocol}: encaminhada para ${details.stepName}`
+        : `Ocorrência ${protocol}: encaminhada para o seu posto`;
   }
 }
 

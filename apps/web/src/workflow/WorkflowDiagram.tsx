@@ -59,7 +59,7 @@ function WorkflowStepNode({ data }: NodeProps<StepFlowNode>) {
         {step.stationLabel ? <span className={styles.station}>{step.stationLabel}</span> : null}
         {step.slaDays !== null ? (
           <span>
-            SLA {step.slaDays} {step.slaDays === 1 ? 'dia' : 'dias'}
+            Prazo {step.slaDays} {step.slaDays === 1 ? 'dia' : 'dias'}
           </span>
         ) : null}
         {step.visibleToCitizen ? <span>Visível ao cidadão</span> : null}
@@ -96,7 +96,7 @@ export function WorkflowDiagram({
   selectedStepKey,
   onSelectStep,
   height = 380,
-  ariaLabel = 'Diagrama do workflow',
+  ariaLabel = 'Desenho do fluxo',
 }: WorkflowDiagramProps) {
   const visitedSet = useMemo(() => new Set(visitedStepIds), [visitedStepIds]);
 

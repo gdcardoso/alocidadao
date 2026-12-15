@@ -72,7 +72,7 @@ describe('CitizensTab', () => {
       'Celular',
       'E-mail',
       'Solicitações',
-      'Abertas',
+      'Em aberto',
       'Última solicitação',
       'Último acesso',
       'Situação',

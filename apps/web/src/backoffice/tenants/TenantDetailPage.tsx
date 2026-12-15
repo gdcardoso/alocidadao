@@ -223,12 +223,12 @@ export function TenantDetailPage() {
                 help="fizeram ao menos 1 solicitação"
               />
               <StatCard
-                label="Abertas e em atendimento"
+                label="Na triagem e em atendimento"
                 value={formatCount(stats.openCount)}
                 help={
                   stats.staleTriageCount > 0
-                    ? `${stats.staleTriageCount} abertas há +3 dias`
-                    : 'nenhuma aberta há +3 dias'
+                    ? `${stats.staleTriageCount} na triagem há mais de 3 dias`
+                    : 'nenhuma na triagem há mais de 3 dias'
                 }
               />
               <StatCard

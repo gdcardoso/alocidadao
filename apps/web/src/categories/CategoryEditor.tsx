@@ -238,7 +238,7 @@ export function CategoryEditor({ category, onClose }: CategoryEditorProps) {
 
         <div className={fields.field}>
           <label htmlFor={`${ids}-radius`} className={fields.label}>
-            Raio de agrupamento
+            Raio para juntar relatos
           </label>
           <div className={styles.withUnit}>
             <input

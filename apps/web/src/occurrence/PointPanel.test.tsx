@@ -151,7 +151,7 @@ describe('point panel', () => {
     expect(screen.getByText('Rua das Flores, 120 — Centro')).toBeInTheDocument();
     expect(screen.getByText('Na triagem há 2 dias')).toBeInTheDocument();
     expect(screen.getByText('6 relatos')).toBeInTheDocument();
-    expect(screen.getByText('Agrupa até 15 m')).toBeInTheDocument();
+    expect(screen.getByText('Junta até 15 m')).toBeInTheDocument();
     expect(screen.getByText('Buraco grande perto da faixa de pedestres')).toBeInTheDocument();
     expect(screen.getByText('2026-000123 · 20 out · no centro')).toBeInTheDocument();
     expect(screen.getByText('2026-000124 · 20 out · a 6 m')).toBeInTheDocument();

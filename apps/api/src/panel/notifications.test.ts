@@ -106,14 +106,14 @@ describe('panel notifications', () => {
     expect(body.items[0]).toMatchObject({
       id: completed,
       kind: 'work_order_completed',
-      text: 'Solicitação 2026-000099: concluída com fotos',
+      text: 'Ocorrência 2026-000099: atividade concluída com fotos',
       occurrenceId: s.occurrenceId,
       workOrderId: null,
       readAt: null,
     });
     expect(body.items[1]).toMatchObject({
       protocol: '2026-000031',
-      text: 'Solicitação 2026-000031: nova, aguardando análise',
+      text: 'Ocorrência 2026-000031: chegou na triagem',
     });
     expect(body.items[1]!.readAt).not.toBeNull();
   });

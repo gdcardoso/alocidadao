@@ -20,11 +20,11 @@ describe('notificationText', () => {
     ['request_reopened', 'Solicitação 2026-000123: voltou para análise'],
     ['work_order_assigned', 'Nova atividade: 2026-000123'],
     ['work_order_rework', 'Ajuste pedido: 2026-000123'],
-    ['work_order_impeded', 'Solicitação 2026-000123: impedimento registrado'],
-    ['request_contested', 'Solicitação 2026-000123: contestada pelo cidadão'],
-    ['occurrence_new', 'Solicitação 2026-000123: nova, aguardando análise'],
-    ['request_cancelled', 'Solicitação 2026-000123: cancelada pelo cidadão'],
-    ['workflow_step_entered', 'Solicitação 2026-000123: encaminhada para o seu posto'],
+    ['work_order_impeded', 'Ocorrência 2026-000123: impedimento registrado'],
+    ['request_contested', 'Relato 2026-000123: contestado pelo cidadão'],
+    ['occurrence_new', 'Ocorrência 2026-000123: chegou na triagem'],
+    ['request_cancelled', 'Relato 2026-000123: cancelado pelo cidadão'],
+    ['workflow_step_entered', 'Ocorrência 2026-000123: encaminhada para o seu posto'],
   ];
 
   it.each(cases)('returns the text of %s', (kind, text) => {
@@ -34,18 +34,18 @@ describe('notificationText', () => {
   it('includes the step name for workflow_step_entered when provided', () => {
     expect(
       notificationText('workflow_step_entered', '2026-000123', { stepName: 'Vistoria técnica' }),
-    ).toBe('Solicitação 2026-000123: encaminhada para Vistoria técnica');
+    ).toBe('Ocorrência 2026-000123: encaminhada para Vistoria técnica');
   });
 
   it('says whether the completed work order has photos', () => {
     expect(notificationText('work_order_completed', '2026-000123', { withPhotos: true })).toBe(
-      'Solicitação 2026-000123: concluída com fotos',
+      'Ocorrência 2026-000123: atividade concluída com fotos',
     );
     expect(notificationText('work_order_completed', '2026-000123', { withPhotos: false })).toBe(
-      'Solicitação 2026-000123: concluída sem fotos',
+      'Ocorrência 2026-000123: atividade concluída sem fotos',
     );
     expect(notificationText('work_order_completed', '2026-000123')).toBe(
-      'Solicitação 2026-000123: concluída sem fotos',
+      'Ocorrência 2026-000123: atividade concluída sem fotos',
     );
   });
 
@@ -86,7 +86,7 @@ describe('panel notification schemas', () => {
     id: '6f1c1c1e-0000-4000-8000-000000000001',
     kind: 'work_order_completed',
     protocol: '2026-000123',
-    text: 'Solicitação 2026-000123: concluída com fotos',
+    text: 'Ocorrência 2026-000123: atividade concluída com fotos',
     occurrenceId: '6f1c1c1e-0000-4000-8000-000000000002',
     workOrderId: null,
     createdAt: '2026-10-29T12:00:00.000Z',

@@ -136,7 +136,7 @@ export function TriagePage() {
               aria-pressed={onlySuggestions}
               onClick={() => update({ onlySuggestions: !onlySuggestions })}
             >
-              Só com sugestão de agrupamento
+              Só com relato parecido
             </button>
           </>
         }

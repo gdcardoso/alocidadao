@@ -233,16 +233,20 @@ Telas em `docs/superpowers/specs/2026-10-26-telas-painel-pencil.md`; no painel, 
 
 Uma palavra para cada coisa, em todas as telas do painel e do backoffice. O app do cidadão continua falando em "solicitação".
 
-| Termo          | O que é                                                                                                                        | Não usar                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
-| **Ocorrência** | O problema no mapa, que agrupa os envios dos cidadãos sobre o mesmo lugar. É o que se tria, atribui, recusa e acompanha        | ponto, solicitação (para o agrupamento) |
-| **Relato**     | Cada envio de um cidadão, com protocolo, foto e observação. Uma ocorrência tem um ou mais relatos                              | solicitação (dentro do painel)          |
-| **Posto**      | Unidade da prefeitura que recebe e trata ocorrências (decisão em `docs/workflow-de-postos.md`). No código ainda é `department` | setor                                   |
-| **Atividade**  | O serviço que uma equipe executa em campo para uma ocorrência                                                                  | ordem de serviço                        |
-| **Na triagem** | Status da ocorrência que espera análise. O menu chama a fila de `Triagem`                                                      | aberta                                  |
-| **Juntar**     | Passar os relatos de uma ocorrência parecida para esta                                                                         | agrupar, mesclar                        |
+| Termo          | O que é                                                                                                                              | Não usar                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| **Ocorrência** | O problema no mapa, que agrupa os envios dos cidadãos sobre o mesmo lugar. É o que se tria, atribui, recusa e acompanha              | ponto, solicitação (para o agrupamento) |
+| **Relato**     | Cada envio de um cidadão, com protocolo, foto e observação. Uma ocorrência tem um ou mais relatos                                    | solicitação (dentro do painel)          |
+| **Posto**      | Unidade da prefeitura que recebe e trata ocorrências (decisão em `docs/workflow-de-postos.md`). No código ainda é `department`       | setor                                   |
+| **Atividade**  | O serviço que uma equipe executa em campo para uma ocorrência                                                                        | ordem de serviço                        |
+| **Na triagem** | Status da ocorrência que espera análise. O menu chama a fila de `Triagem`                                                            | aberta                                  |
+| **Juntar**     | Passar os relatos de uma ocorrência parecida para esta                                                                               | agrupar, mesclar                        |
+| **Minha fila** | As filas do gestor, numa entrada só, com abas                                                                                        | fila do posto (no menu)                 |
+| **Fluxo**      | O caminho de etapas da ocorrência, para o gestor ("Ver desenho do fluxo"). No backoffice, para a equipe interna, continua "workflow" | workflow (no painel)                    |
+| **Prazo**      | Dias que uma etapa ou atividade tem para terminar                                                                                    | SLA                                     |
+| **Em aberto**  | Conta do backoffice que soma tudo o que não terminou                                                                                 | abertas                                 |
 
-"Solicitação" aparece no painel só quando a frase fala do lado do cidadão ("O que o cidadão pode escolher ao registrar uma solicitação"). A coluna de status da lista de relatos se chama `Status para o cidadão`, porque mostra o status que o cidadão vê no app.
+Os avisos do sino do painel seguem a mesma regra: "Ocorrência 2026-000024: chegou na triagem", "Relato 2026-000031: contestado pelo cidadão" (`packages/shared/src/notifications.ts`); os push do cidadão continuam com "Solicitação". "Solicitação" aparece no painel só quando a frase fala do lado do cidadão ("O que o cidadão pode escolher ao registrar uma solicitação"). A coluna de status da lista de relatos se chama `Status para o cidadão`, porque mostra o status que o cidadão vê no app.
 
 **Minha fila** é a entrada única das filas no menu, com um selo só: o total da aba `Todas` (a fila dos postos da pessoa, pelo posto da etapa atual do workflow). Dentro dela, abas `Todas · Triagem · Aguardando revisão · Impedimentos` (`shell/queue-tabs.ts`), cada uma com seu número; as rotas `/fila`, `/triagem`, `/revisao` e `/impedimentos` continuam valendo e o item do menu fica ativo nas quatro. Triagem, revisão e impedimentos escolhem pelo posto da categoria, por isso o apoio delas diz "nas categorias dos seus postos" e os números não somam exatamente o de `Todas`. A aba `Todas` abre no posto com mais ocorrências, mostra o total de cada posto no filtro (`Obras · 13`) e diz a parte dele no apoio (`13 de 15 ocorrências dos seus postos`). A ação de linha é `Abrir` em todas as abas, e `J`, `K` e `Esc` valem em todas.
 

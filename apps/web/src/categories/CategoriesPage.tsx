@@ -80,7 +80,7 @@ export function CategoriesPage() {
     },
     {
       key: 'radius',
-      header: 'Raio de agrupamento',
+      header: 'Raio para juntar',
       width: 150,
       render: (r) => `${r.clusterRadiusM} m`,
     },

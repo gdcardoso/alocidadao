@@ -135,7 +135,7 @@ describe('TenantDetailPage', () => {
     expect(screen.getByText('8.912')).toBeInTheDocument();
     expect(screen.getByText('fizeram ao menos 1 solicitação')).toBeInTheDocument();
     expect(screen.getByText('148')).toBeInTheDocument();
-    expect(screen.getByText('32 abertas há +3 dias')).toBeInTheDocument();
+    expect(screen.getByText('32 na triagem há mais de 3 dias')).toBeInTheDocument();
     expect(screen.getByText('2 há mais de 1 dia')).toBeInTheDocument();
     expect(screen.getByText('3,9 dias')).toBeInTheDocument();
     expect(screen.getByText('últimos 30 dias')).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('TenantDetailPage', () => {
     );
     renderPage();
     expect(await screen.findByText('SP · IBGE 3550308')).toBeInTheDocument();
-    expect(screen.getByText('nenhuma aberta há +3 dias')).toBeInTheDocument();
+    expect(screen.getByText('nenhuma na triagem há mais de 3 dias')).toBeInTheDocument();
     expect(screen.getByText('nenhuma há mais de 1 dia')).toBeInTheDocument();
     expect(screen.getByText('1 ativo')).toBeInTheDocument();
     expect(screen.getByText('4 · 2 admins')).toBeInTheDocument();

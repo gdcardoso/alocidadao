@@ -261,7 +261,7 @@ export function PointPanel({
             {reportsLabel(detail.requestCount)}
           </Badge>
           <Badge tone="subtle" icon={<Radius />}>
-            Agrupa até {detail.category.clusterRadiusM} m
+            Junta até {detail.category.clusterRadiusM} m
           </Badge>
         </div>
       </header>
@@ -353,7 +353,7 @@ export function PointPanel({
 
         {/* O andamento vem depois: os relatos são o que o gestor lê para decidir. */}
         {workflow ? (
-          <section className={wfStyles.box} aria-label="Andamento no workflow">
+          <section className={wfStyles.box} aria-label="Andamento no fluxo">
             <div className={wfStyles.top}>
               <div>
                 <div className={wfStyles.wfName}>{workflow.workflowName}</div>
@@ -385,7 +385,7 @@ export function PointPanel({
                 onClick={() => setDialog({ kind: 'diagram' })}
               >
                 <GitBranch size={14} aria-hidden="true" />
-                Ver desenho do workflow
+                Ver desenho do fluxo
               </button>
               {workflow.closedAt === null ? (
                 <button

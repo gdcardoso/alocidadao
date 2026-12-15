@@ -66,8 +66,8 @@ export function WorkflowDiagramDialog({ workflow, onClose }: WorkflowDiagramDial
 
   return (
     <Dialog
-      title={`Workflow: ${workflow.workflowName}`}
-      subtitle={`Versão v${workflow.versionNumber} · Etapa atual: ${workflow.currentStep.name}`}
+      title={`Fluxo: ${workflow.workflowName}`}
+      subtitle={`Etapa atual: ${workflow.currentStep.name}`}
       onClose={onClose}
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>
@@ -76,7 +76,7 @@ export function WorkflowDiagramDialog({ workflow, onClose }: WorkflowDiagramDial
       }
     >
       {query.isError ? (
-        <p role="alert">Não foi possível carregar o desenho do workflow.</p>
+        <p role="alert">Não foi possível carregar o desenho do fluxo.</p>
       ) : query.data ? (
         <WorkflowDiagram
           steps={diagramSteps}
@@ -84,7 +84,7 @@ export function WorkflowDiagramDialog({ workflow, onClose }: WorkflowDiagramDial
           currentStepId={workflow.currentStep.id}
           visitedStepIds={visitedStepIds}
           height={400}
-          ariaLabel={`Diagrama do workflow ${workflow.workflowName}`}
+          ariaLabel={`Desenho do fluxo ${workflow.workflowName}`}
         />
       ) : (
         <p>Carregando diagrama…</p>

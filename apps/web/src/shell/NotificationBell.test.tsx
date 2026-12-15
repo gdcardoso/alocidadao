@@ -31,7 +31,7 @@ function notification(overrides: Partial<PanelNotification> = {}): PanelNotifica
     id: '33333333-3333-4333-8333-333333333333',
     kind: 'occurrence_new',
     protocol: 'AC-2026-000123',
-    text: 'Solicitação AC-2026-000123: nova, aguardando análise',
+    text: 'Ocorrência AC-2026-000123: chegou na triagem',
     occurrenceId,
     workOrderId: null,
     createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
@@ -90,7 +90,7 @@ describe('NotificationBell', () => {
         notification(),
         notification({
           id: '44444444-4444-4444-8444-444444444444',
-          text: 'Solicitação AC-2026-000124: cancelada pelo cidadão',
+          text: 'Relato AC-2026-000124: cancelado pelo cidadão',
           kind: 'request_cancelled',
           readAt: new Date().toISOString(),
         }),
@@ -100,8 +100,8 @@ describe('NotificationBell', () => {
     const bell = await screen.findByRole('button', { name: 'Avisos' });
     expect(await within(bell).findByText('1')).toBeInTheDocument();
     await userEvent.click(bell);
-    expect(screen.getByText('Solicitação AC-2026-000123: nova, aguardando análise')).toBeVisible();
-    expect(screen.getByText('Solicitação AC-2026-000124: cancelada pelo cidadão')).toBeVisible();
+    expect(screen.getByText('Ocorrência AC-2026-000123: chegou na triagem')).toBeVisible();
+    expect(screen.getByText('Relato AC-2026-000124: cancelado pelo cidadão')).toBeVisible();
     expect(screen.getAllByText('há 5 min')).toHaveLength(2);
   });
 

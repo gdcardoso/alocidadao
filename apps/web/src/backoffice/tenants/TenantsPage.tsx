@@ -76,7 +76,7 @@ export function TenantsPage() {
       width: 100,
       render: (row) => formatCount(row.citizenCount),
     },
-    { key: 'open', header: 'Abertas', width: 90, render: (row) => formatCount(row.openCount) },
+    { key: 'open', header: 'Em aberto', width: 90, render: (row) => formatCount(row.openCount) },
     {
       key: 'avg',
       header: 'Tempo médio',

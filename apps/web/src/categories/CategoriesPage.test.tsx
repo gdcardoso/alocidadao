@@ -110,7 +110,7 @@ describe('CategoriesPage', () => {
     expect(within(panel).getByLabelText('Ícone')).toHaveValue('circle-ellipsis');
     expect(within(panel).getByLabelText('Cor do ícone')).toHaveValue('public_services');
     expect(within(panel).getByLabelText('Prazo padrão')).toHaveValue(7);
-    expect(within(panel).getByLabelText('Raio de agrupamento')).toHaveValue(20);
+    expect(within(panel).getByLabelText('Raio para juntar relatos')).toHaveValue(20);
     expect(
       within(panel).getByText(
         'Relatos desta categoria a até 20 m são sugeridos como a mesma ocorrência.',
@@ -119,7 +119,7 @@ describe('CategoriesPage', () => {
     await user.type(within(panel).getByLabelText('Nome no app'), 'Semáforo');
     await user.selectOptions(within(panel).getByLabelText('Posto responsável'), 'Obras');
     await user.selectOptions(within(panel).getByLabelText('Ícone'), 'Lâmpada');
-    const radius = within(panel).getByLabelText('Raio de agrupamento');
+    const radius = within(panel).getByLabelText('Raio para juntar relatos');
     const saveButton = within(panel).getByRole('button', { name: 'Salvar' });
     // Vazio: a ajuda fica sem o número e não dá para salvar.
     await user.clear(radius);

@@ -580,7 +580,7 @@ export function WorkflowTemplateEditorPage() {
                     {step.stepType !== 'final' ? (
                       <div>
                         <label className={styles.fieldLabel} htmlFor={`tstep-sla-${index}`}>
-                          SLA (dias)
+                          Prazo (dias)
                         </label>
                         <input
                           id={`tstep-sla-${index}`}

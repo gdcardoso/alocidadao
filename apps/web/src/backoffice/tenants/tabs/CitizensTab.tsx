@@ -77,7 +77,7 @@ export function CitizensTab({ tenant }: TenantTabProps) {
       render: (row) => <span className={styles.muted}>{row.emailMasked ?? '—'}</span>,
     },
     { key: 'requests', header: 'Solicitações', width: 110, render: (row) => row.requestCount },
-    { key: 'open', header: 'Abertas', width: 80, render: (row) => row.openCount },
+    { key: 'open', header: 'Em aberto', width: 80, render: (row) => row.openCount },
     {
       key: 'lastRequest',
       header: 'Última solicitação',

@@ -11,7 +11,7 @@
   font-weight: 600;
 }
 
-.text[data-band='very-late'] {
+.text[data-band='worst'] {
   color: var(--danger);
   font-weight: 700;
 }

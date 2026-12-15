@@ -1,16 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { lateBand, lateSummary } from './late-band';
+import { lateBand, lateSummary, queueBands, WORST_COUNT } from './late-band';
 
 const now = new Date('2026-12-15T12:00:00Z');
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
 
 describe('late band', () => {
-  it('splits overdue into late (up to 7 days) and very late', () => {
+  it('a deadline alone is late once it passes', () => {
     expect(lateBand(null, now)).toBe('none');
     expect(lateBand(daysAgo(-1), now)).toBe('none');
     expect(lateBand(daysAgo(2), now)).toBe('late');
-    expect(lateBand(daysAgo(7), now)).toBe('late');
-    expect(lateBand(daysAgo(8), now)).toBe('very-late');
+    expect(lateBand(daysAgo(40), now)).toBe('late');
+  });
+
+  it('in a queue only the worst ones are red, even when all are late', () => {
+    const rows: { id: string; due: string | null }[] = [5, 40, 1, 20, 30, -2].map((late, i) => ({
+      id: `r${i}`,
+      due: daysAgo(late).toISOString(),
+    }));
+    rows.push({ id: 'none', due: null });
+    const bandOf = queueBands(
+      rows,
+      (row) => row.id,
+      (row) => row.due,
+      now,
+    );
+    expect(WORST_COUNT).toBe(3);
+    // As três que mais passaram do prazo (40, 30 e 20 dias) ficam vermelhas.
+    expect(rows.map((row) => [row.id, bandOf(row)])).toEqual([
+      ['r0', 'late'],
+      ['r1', 'worst'],
+      ['r2', 'late'],
+      ['r3', 'worst'],
+      ['r4', 'worst'],
+      ['r5', 'none'],
+      ['none', 'none'],
+    ]);
   });
 
   it('summarizes the count and the oldest', () => {

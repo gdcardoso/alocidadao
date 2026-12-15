@@ -1,17 +1,37 @@
-/** Dias além do prazo a partir dos quais o atraso fica vermelho (antes disso, âmbar). */
-export const VERY_LATE_DAYS = 7;
+/** Quantas atrasadas de uma fila ficam em vermelho: as que mais passaram do prazo. */
+export const WORST_COUNT = 3;
 
-const DAY_MS = 86_400_000;
+/**
+ * Faixa do prazo: `none` sem prazo vencido; `late` vencido (âmbar); `worst` entre as
+ * `WORST_COUNT` que mais passaram do prazo na fila (vermelho, "faça agora").
+ */
+export type LateBand = 'none' | 'late' | 'worst';
 
-/** Faixa do prazo: `none` sem prazo vencido, `late` até 7 dias além, `very-late` depois. */
-export type LateBand = 'none' | 'late' | 'very-late';
-
-/** Faixa de um prazo (`dueAt`) em relação a agora. */
+/** Faixa de um prazo sozinho, sem a fila em volta: vencido é `late`. */
 export function lateBand(dueAt: Date | null, now: Date): LateBand {
   if (!dueAt) return 'none';
-  const over = now.getTime() - dueAt.getTime();
-  if (over < 0) return 'none';
-  return over > VERY_LATE_DAYS * DAY_MS ? 'very-late' : 'late';
+  return dueAt.getTime() < now.getTime() ? 'late' : 'none';
+}
+
+/**
+ * Faixas de uma fila: as `WORST_COUNT` que mais passaram do prazo ficam `worst`, as outras
+ * vencidas `late`. Com todas atrasadas, o vermelho continua apontando por onde começar.
+ */
+export function queueBands<T>(
+  rows: readonly T[],
+  key: (row: T) => string,
+  dueAt: (row: T) => string | null,
+  now: Date,
+): (row: T) => LateBand {
+  const overdue = rows
+    .map((row) => ({ id: key(row), due: dueAt(row) }))
+    .filter((item): item is { id: string; due: string } => {
+      return item.due !== null && Date.parse(item.due) < now.getTime();
+    })
+    .toSorted((a, b) => Date.parse(a.due) - Date.parse(b.due));
+  const worst = new Set(overdue.slice(0, WORST_COUNT).map((item) => item.id));
+  const late = new Set(overdue.map((item) => item.id));
+  return (row) => (worst.has(key(row)) ? 'worst' : late.has(key(row)) ? 'late' : 'none');
 }
 
 /**

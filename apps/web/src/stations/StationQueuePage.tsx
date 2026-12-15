@@ -19,10 +19,9 @@ import { useSession } from '../session/SessionProvider';
 import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import styles from '../triage/TriagePage.module.css';
-import { Badge } from '../ui/Badge';
 import { CategorySquare } from '../ui/CategorySquare';
 import { EmptyQueue } from '../ui/EmptyQueue';
-import { lateBand, lateSummary } from '../ui/late-band';
+import { lateSummary, queueBands } from '../ui/late-band';
 import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
@@ -151,9 +150,13 @@ export function StationQueuePage() {
   const data = queue.data;
   const rows: StationQueueItem[] = data?.items ?? [];
   // A fila vem pelo prazo mais próximo: a primeira atrasada é a que está há mais tempo vencida.
-  const lateRows = rows.filter(
-    (row) => row.stepDueAt && lateBand(new Date(row.stepDueAt), now) !== 'none',
+  const bandOf = queueBands(
+    rows,
+    (row) => row.occurrenceId,
+    (row) => row.stepDueAt,
+    now,
   );
+  const lateRows = rows.filter((row) => bandOf(row) !== 'none');
   const late = lateSummary(
     lateRows.length,
     lateRows[0]?.stepDueAt ? formatElapsedShort(new Date(lateRows[0].stepDueAt), now) : null,
@@ -250,7 +253,6 @@ export function StationQueuePage() {
                   <col className={own.colStep} />
                   <col />
                   <col className={own.colDue} />
-                  <col className={own.colElapsed} />
                   <col className={own.colAction} />
                 </colgroup>
                 <thead>
@@ -258,8 +260,7 @@ export function StationQueuePage() {
                     <th scope="col">Ocorrência</th>
                     <th scope="col">Etapa atual</th>
                     <th scope="col">Local</th>
-                    <th scope="col">Prazo da etapa</th>
-                    <th scope="col">Na etapa há</th>
+                    <th scope="col">Prazo</th>
                     <th scope="col">
                       <span className={styles.srOnly}>Ações</span>
                     </th>
@@ -297,32 +298,37 @@ export function StationQueuePage() {
                           </div>
                         </td>
                         <td>
+                          {/* Duas linhas no máximo: a etapa e, embaixo, o tipo e a equipe. */}
                           <div className={own.stage}>
                             <strong>{row.stepName}</strong>
-                            <div className={own.stageBadges}>
-                              <Badge tone={row.stepType === 'field' ? 'warning' : 'primary'}>
-                                {WORKFLOW_STEP_TYPE_LABELS[row.stepType]}
-                              </Badge>
-                              {row.activeWorkOrder ? (
-                                <Badge tone="subtle">
-                                  {row.activeWorkOrder.teamName} ·{' '}
-                                  {WORK_ORDER_STATUS_LABELS[row.activeWorkOrder.status]}
-                                </Badge>
-                              ) : null}
-                            </div>
+                            <span className={`${styles.muted} ${own.sub}`}>
+                              {[
+                                WORKFLOW_STEP_TYPE_LABELS[row.stepType],
+                                row.activeWorkOrder
+                                  ? `${row.activeWorkOrder.teamName} · ${WORK_ORDER_STATUS_LABELS[row.activeWorkOrder.status]}`
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
                           </div>
                         </td>
                         <td>{row.address ?? <span className={styles.muted}>Sem endereço</span>}</td>
                         <td>
-                          {row.stepDueAt ? (
-                            <LateText band={lateBand(new Date(row.stepDueAt), now)}>
-                              {deadlineTag(row.stepDueAt, now)}
-                            </LateText>
-                          ) : (
-                            <span className={styles.muted}>Sem prazo</span>
-                          )}
+                          {/* Prazo e permanência juntos: o prazo em cima, o tempo na etapa embaixo. */}
+                          <div className={own.stage}>
+                            {row.stepDueAt ? (
+                              <LateText band={bandOf(row)}>
+                                {deadlineTag(row.stepDueAt, now)}
+                              </LateText>
+                            ) : (
+                              <span>Sem prazo</span>
+                            )}
+                            <span className={`${styles.muted} ${own.sub}`}>
+                              na etapa há {formatElapsedShort(new Date(row.enteredAt), now)}
+                            </span>
+                          </div>
                         </td>
-                        <td>{formatElapsedShort(new Date(row.enteredAt), now)}</td>
                         <td className={styles.actions}>
                           <button
                             type="button"

@@ -172,7 +172,8 @@ describe('point panel', () => {
   it.each([
     [-1, 'subtle'],
     [3, 'warning'],
-    [10, 'danger'],
+    // Sozinha, sem a fila em volta, atrasada é âmbar: o vermelho marca as piores de cada fila.
+    [10, 'warning'],
   ] as const)('deadline tag tone follows the late band (%s days late)', async (late, tone) => {
     renderPanel({ dueAt: new Date(Date.now() - late * 86_400_000).toISOString() });
     const tag = (await screen.findByText(/^(Vence|Atrasada)/)).closest('span');

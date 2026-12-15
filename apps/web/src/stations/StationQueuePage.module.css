@@ -19,19 +19,12 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 2px;
 }
 
-.stageBadges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-/* Na linha em destaque, o selo azul tem o mesmo fundo da linha: o contorno o mantém visível. */
-tr:hover .stageBadges > *,
-tr[data-selected='true'] .stageBadges > * {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
+/* Segunda linha da célula: tipo e equipe, ou o tempo na etapa. */
+.sub {
+  font-size: 13px;
 }
 
 /* Larguras das colunas; o local fica com o que sobra. */
@@ -40,15 +33,11 @@ tr[data-selected='true'] .stageBadges > * {
 }
 
 .colStep {
-  width: 210px;
+  width: 260px;
 }
 
 .colDue {
   width: 190px;
-}
-
-.colElapsed {
-  width: 100px;
 }
 
 .colAction {
@@ -67,10 +56,6 @@ tr[data-selected='true'] .stageBadges > * {
 
   .colDue {
     width: 170px;
-  }
-
-  .colElapsed {
-    width: 90px;
   }
 
   .colAction {

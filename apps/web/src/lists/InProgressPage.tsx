@@ -19,7 +19,7 @@ import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
-import { lateBand } from '../ui/late-band';
+import { queueBands } from '../ui/late-band';
 import { LateText } from '../ui/LateText';
 import { CategorySquare } from '../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
@@ -105,6 +105,12 @@ export function InProgressPage() {
 
   const data = list.data;
   const rows = data?.items ?? [];
+  const bandOf = queueBands(
+    rows,
+    (row) => row.occurrenceId,
+    (row) => row.dueAt,
+    now,
+  );
   const error = list.error
     ? list.error instanceof ApiError
       ? UNEXPECTED_ERROR_MESSAGE
@@ -149,8 +155,7 @@ export function InProgressPage() {
       width: 180,
       render: (row) => {
         if (!row.dueAt) return '—';
-        const due = new Date(row.dueAt);
-        return <LateText band={lateBand(due, now)}>{deadlineTag(row.dueAt, now)}</LateText>;
+        return <LateText band={bandOf(row)}>{deadlineTag(row.dueAt, now)}</LateText>;
       },
     },
     {

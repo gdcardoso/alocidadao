@@ -217,7 +217,8 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
       : [];
   const busy = actions.pending || mergingWith !== null;
   // Um relógio só: o status vai sem tempo, e o prazo atual (da etapa, ou a data combinada com a
-  // equipe na etapa de campo) fica numa etiqueta própria, com a mesma faixa das filas.
+  // equipe na etapa de campo) fica numa etiqueta própria. Sem a fila em volta, atrasada é âmbar
+  // (o vermelho marca as piores de cada fila).
   const statusLabel = PANEL_OCCURRENCE_STATUS_LABELS[detail.status];
   const currentDueAt = workflow?.stepDueAt ?? dueAt ?? null;
   const dueBand = currentDueAt ? lateBand(new Date(currentDueAt), now) : 'none';
@@ -242,7 +243,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
           </Badge>
           {currentDueAt ? (
             <Badge
-              tone={dueBand === 'very-late' ? 'danger' : dueBand === 'late' ? 'warning' : 'subtle'}
+              tone={dueBand === 'late' ? 'warning' : 'subtle'}
               icon={dueBand === 'none' ? <CalendarClock /> : <AlarmClock />}
             >
               {deadlineTag(currentDueAt, now)}

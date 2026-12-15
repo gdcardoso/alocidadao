@@ -14,7 +14,7 @@ import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import { CategorySquare } from '../ui/CategorySquare';
 import { EmptyQueue } from '../ui/EmptyQueue';
-import { lateBand, lateSummary } from '../ui/late-band';
+import { lateSummary, queueBands } from '../ui/late-band';
 import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
@@ -91,8 +91,14 @@ export function TriagePage() {
   const rows = data?.items ?? [];
   // A lista vem das mais antigas para as mais novas: a primeira atrasada é a mais antiga.
   // A lista vem das mais antigas para as mais novas; o resumo aponta a mais atrasada.
+  const bandOf = queueBands(
+    rows,
+    (row) => row.occurrenceId,
+    (row) => row.dueAt,
+    now,
+  );
   const lateRows = rows
-    .filter((row) => row.dueAt && lateBand(new Date(row.dueAt), now) !== 'none')
+    .filter((row) => bandOf(row) !== 'none')
     .toSorted((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!));
   const late = lateSummary(
     lateRows.length,
@@ -215,9 +221,7 @@ export function TriagePage() {
                           </td>
                           <td>
                             {row.dueAt ? (
-                              <LateText band={lateBand(new Date(row.dueAt), now)}>
-                                {deadlineTag(row.dueAt, now)}
-                              </LateText>
+                              <LateText band={bandOf(row)}>{deadlineTag(row.dueAt, now)}</LateText>
                             ) : (
                               <span className={styles.muted}>Sem prazo</span>
                             )}

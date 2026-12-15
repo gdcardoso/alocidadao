@@ -244,14 +244,14 @@ export function StationQueuePage() {
 
           {rows.length > 0 ? (
             <div className={styles.tableWrap}>
-              <table className={styles.table}>
+              <table className={`${styles.table} ${own.table}`}>
                 <colgroup>
-                  <col style={{ width: 260 }} />
-                  <col style={{ width: 220 }} />
-                  <col style={{ width: 190 }} />
-                  <col style={{ width: 180 }} />
-                  <col style={{ width: 110 }} />
-                  <col style={{ width: 100 }} />
+                  <col className={own.colOccurrence} />
+                  <col className={own.colStep} />
+                  <col />
+                  <col className={own.colDue} />
+                  <col className={own.colElapsed} />
+                  <col className={own.colAction} />
                 </colgroup>
                 <thead>
                   <tr>

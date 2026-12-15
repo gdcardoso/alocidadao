@@ -127,6 +127,7 @@ export function CityInterestPage() {
       key: 'actions',
       header: '',
       width: 100,
+      stickyEnd: true,
       render: (row) => (
         <RowMenu
           label={cityLabel(row)}

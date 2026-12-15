@@ -7,6 +7,11 @@ export interface DataTableColumn<T> {
   /** Largura fixa da coluna, em px. */
   width: number;
   render: (row: T) => ReactNode;
+  /**
+   * Presa à direita quando a tabela rola de lado (a coluna do ⋯): a ação da linha nunca some
+   * atrás da rolagem.
+   */
+  stickyEnd?: boolean;
 }
 
 export interface DataTableProps<T> {
@@ -43,7 +48,11 @@ export function DataTable<T>({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} scope="col">
+              <th
+                key={column.key}
+                scope="col"
+                className={column.stickyEnd ? styles.stickyEnd : undefined}
+              >
                 {column.header}
               </th>
             ))}
@@ -71,7 +80,9 @@ export function DataTable<T>({
               }
             >
               {columns.map((column) => (
-                <td key={column.key}>{column.render(row)}</td>
+                <td key={column.key} className={column.stickyEnd ? styles.stickyEnd : undefined}>
+                  {column.render(row)}
+                </td>
               ))}
             </tr>
           ))}

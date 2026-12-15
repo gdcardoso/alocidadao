@@ -33,3 +33,54 @@ tr:hover .stageBadges > *,
 tr[data-selected='true'] .stageBadges > * {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
 }
+
+/* Larguras das colunas; o local fica com o que sobra. */
+.colOccurrence {
+  width: 240px;
+}
+
+.colStep {
+  width: 210px;
+}
+
+.colDue {
+  width: 190px;
+}
+
+.colElapsed {
+  width: 100px;
+}
+
+.colAction {
+  width: 96px;
+}
+
+/* Abaixo de 1280 (menu em trilho), as colunas apertam para o "Abrir" caber sem rolar. */
+@media (max-width: 1279px) {
+  .colOccurrence {
+    width: 200px;
+  }
+
+  .colStep {
+    width: 180px;
+  }
+
+  .colDue {
+    width: 170px;
+  }
+
+  .colElapsed {
+    width: 90px;
+  }
+
+  .colAction {
+    width: 90px;
+  }
+}
+
+/* No celular a tabela mantém uma largura legível e rola de lado dentro da moldura. */
+@media (max-width: 767px) {
+  .table {
+    min-width: 920px;
+  }
+}

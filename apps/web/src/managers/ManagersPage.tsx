@@ -157,6 +157,7 @@ export function ManagersPage() {
       key: 'actions',
       header: '',
       width: 60,
+      stickyEnd: true,
       render: (row) =>
         row.role === 'tenant_admin' ? null : (
           <RowMenu

@@ -86,7 +86,7 @@ export function AgentsTable({ agents, onAction, canInvite }: AgentsTableProps) {
     {
       key: 'agent',
       header: 'Agente',
-      width: 240,
+      width: 220,
       render: (agent) => (
         <div className={styles.cell}>
           <span className={styles.avatar} aria-hidden="true">
@@ -97,22 +97,22 @@ export function AgentsTable({ agents, onAction, canInvite }: AgentsTableProps) {
       ),
     },
     {
-      key: 'phone',
-      header: 'Celular (login)',
-      width: 180,
-      render: (agent) => (agent.phone ? formatPhoneBR(agent.phone) : '—'),
+      // Celular (o login do app) em cima, e-mail embaixo: uma coluna em vez de duas.
+      key: 'contact',
+      header: 'Contato',
+      width: 250,
+      render: (agent) => (
+        <div className={styles.contact}>
+          <span>{agent.phone ? formatPhoneBR(agent.phone) : '—'}</span>
+          <span className={styles.muted}>{agent.email ?? 'sem e-mail'}</span>
+        </div>
+      ),
     },
-    {
-      key: 'email',
-      header: 'E-mail',
-      width: 240,
-      render: (agent) => agent.email ?? '—',
-    },
-    { key: 'status', header: 'Situação', width: 140, render: (agent) => statusBadge(agent.status) },
+    { key: 'status', header: 'Situação', width: 130, render: (agent) => statusBadge(agent.status) },
     {
       key: 'last',
       header: 'Último acesso',
-      width: 160,
+      width: 140,
       render: (agent) => (
         <span className={styles.muted}>
           {formatLastActive(agent.lastActiveAt ? new Date(agent.lastActiveAt) : null, now)}
@@ -122,7 +122,8 @@ export function AgentsTable({ agents, onAction, canInvite }: AgentsTableProps) {
     {
       key: 'actions',
       header: '',
-      width: 70,
+      width: 64,
+      stickyEnd: true,
       render: (agent) => (
         <RowMenu label={agent.name} items={menuItems(agent, onAction, canInvite)} />
       ),

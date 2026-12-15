@@ -66,6 +66,7 @@ export function ManagersTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
       key: 'actions',
       header: '',
       width: 60,
+      stickyEnd: true,
       // Conta desativada ou sem e-mail não recebe convite: sem menu.
       render: (row) =>
         row.status === 'inactive' || row.emailMasked === null ? null : (

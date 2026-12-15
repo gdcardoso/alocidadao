@@ -91,6 +91,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
             key: 'actions',
             header: '⋯',
             width: 60,
+            stickyEnd: true,
             render: (row: StationRow) => (
               <RowMenu
                 label={row.name}

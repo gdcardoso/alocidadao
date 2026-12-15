@@ -236,3 +236,15 @@
     border-bottom: 1px solid var(--border);
   }
 }
+
+.contact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.contact span {
+  overflow-wrap: anywhere;
+}

@@ -168,6 +168,7 @@ export function StaffPage() {
       key: 'actions',
       header: '',
       width: 80,
+      stickyEnd: true,
       render: (row) => <RowMenu label={row.name} items={menuItems(row)} />,
     },
   ];

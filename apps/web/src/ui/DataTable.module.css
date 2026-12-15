@@ -57,3 +57,21 @@
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
+
+/* Coluna presa à direita (o ⋯): fica à vista quando a tabela rola de lado. */
+.stickyEnd {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: inset 1px 0 0 var(--border);
+}
+
+.table th.stickyEnd {
+  background: var(--bg);
+}
+
+.clickable:hover .stickyEnd,
+.table tr[data-selected='true'] .stickyEnd {
+  background: var(--primary-soft);
+}

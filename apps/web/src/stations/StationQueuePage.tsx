@@ -39,6 +39,21 @@ function stepTypeOrNull(value: string | null): 'review' | 'field' | null {
 }
 
 /**
+ * Segunda linha da etapa: o tipo e, se houver, a situação da atividade e a equipe. A situação
+ * vem antes da equipe para sobreviver às reticências em coluna estreita.
+ */
+function stageDetail(row: StationQueueItem): string {
+  return [
+    WORKFLOW_STEP_TYPE_LABELS[row.stepType],
+    row.activeWorkOrder
+      ? `${WORK_ORDER_STATUS_LABELS[row.activeWorkOrder.status]} · ${row.activeWorkOrder.teamName}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
  * `Obras · 13 de 15 ocorrências dos seus postos · prazo mais próximo primeiro`. Com um posto só
  * (ou antes de saber a soma), sem o "de N".
  */
@@ -301,15 +316,11 @@ export function StationQueuePage() {
                           {/* Duas linhas no máximo: a etapa e, embaixo, o tipo e a equipe. */}
                           <div className={own.stage}>
                             <strong>{row.stepName}</strong>
-                            <span className={`${styles.muted} ${own.sub}`}>
-                              {[
-                                WORKFLOW_STEP_TYPE_LABELS[row.stepType],
-                                row.activeWorkOrder
-                                  ? `${row.activeWorkOrder.teamName} · ${WORK_ORDER_STATUS_LABELS[row.activeWorkOrder.status]}`
-                                  : null,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
+                            <span
+                              className={`${styles.muted} ${own.sub} ${own.oneLine}`}
+                              title={stageDetail(row)}
+                            >
+                              {stageDetail(row)}
                             </span>
                           </div>
                         </td>

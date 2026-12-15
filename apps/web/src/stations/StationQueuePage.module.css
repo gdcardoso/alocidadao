@@ -20,11 +20,21 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Segunda linha da célula: tipo e equipe, ou o tempo na etapa. */
 .sub {
   font-size: 13px;
+}
+
+/* Tipo e equipe numa linha só (texto completo no title): a linha da fila não cresce. */
+.oneLine {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Larguras das colunas; o local fica com o que sobra. */

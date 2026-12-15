@@ -1,5 +1,5 @@
 import type { OccurrenceDetail } from '@alocidadao/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AssignDialog } from './AssignDialog';
 import styles from './OccurrenceDrawer.module.css';
@@ -34,6 +34,25 @@ export function OccurrenceDrawer({ tenantId }: OccurrenceDrawerProps) {
     );
   }
 
+  // Ao abrir, o foco vai para a gaveta (que vem depois da lista no DOM); ao fechar, volta para
+  // quem abriu, se ainda está na página.
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const isOpen = occurrenceId !== null;
+    if (isOpen && !wasOpen.current) {
+      const active = document.activeElement;
+      openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      drawerRef.current?.focus({ preventScroll: true });
+    } else if (!isOpen && wasOpen.current) {
+      const opener = openerRef.current;
+      openerRef.current = null;
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    }
+    wasOpen.current = isOpen;
+  }, [occurrenceId]);
+
   // Esc fecha a gaveta, a menos que haja um diálogo aberto (ele fecha primeiro).
   useEffect(() => {
     if (!occurrenceId) return;
@@ -48,7 +67,7 @@ export function OccurrenceDrawer({ tenantId }: OccurrenceDrawerProps) {
   return (
     <>
       {occurrenceId ? (
-        <div className={styles.drawer}>
+        <div ref={drawerRef} className={styles.drawer} tabIndex={-1}>
           <PointPanel
             key={`${tenantId}:${occurrenceId}`}
             occurrenceId={occurrenceId}

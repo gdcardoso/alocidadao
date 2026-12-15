@@ -6,6 +6,7 @@
 }
 
 .area {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -120,4 +121,24 @@
 
 .iconRow select {
   flex: 1;
+}
+
+/* O editor de categoria flutua sobre a lista quando não cabe ao lado dela. */
+@media (max-width: 1099px) {
+  .editor {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    max-width: 100%;
+    box-shadow: -8px 0 24px #0f172a1a;
+  }
+}
+
+@media (max-width: 767px) {
+  .editor {
+    width: 100%;
+    border-left: 0;
+  }
 }

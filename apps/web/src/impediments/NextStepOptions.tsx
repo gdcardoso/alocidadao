@@ -155,7 +155,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         ) : null}
         {data && others.length === 0 ? (
           <p className={styles.message}>
-            Nenhuma outra equipe do setor {data.departmentName}. Cadastre uma em Equipes e agentes.
+            Nenhuma outra equipe do posto {data.departmentName}. Cadastre uma em Equipes e agentes.
           </p>
         ) : null}
         {others.length > 0 ? (
@@ -225,7 +225,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         selected={kind === 'reject'}
         onSelect={() => setKind('reject')}
         icon={<CircleX size={18} aria-hidden="true" />}
-        title="Recusar solicitação"
+        title="Recusar ocorrência"
         subtitle="Você escreve o motivo que os cidadãos vão ler"
       >
         <div className={styles.field}>

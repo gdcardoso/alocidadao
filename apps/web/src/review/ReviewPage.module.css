@@ -38,6 +38,11 @@
   font-weight: 700;
 }
 
+/* No cartão aberto (fundo primary-soft) o âmbar comum fica abaixo de 4,5:1. */
+[data-selected='true'] .wait[data-late='true'] {
+  color: var(--warning-strong);
+}
+
 .meta {
   display: block;
   margin-top: 6px;

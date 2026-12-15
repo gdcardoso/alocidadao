@@ -1,15 +1,16 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { DeadlineStatus, OccurrenceDetail, PanelContext } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
 import { createPanelSession } from '../session/panel-session';
 import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
 import { PointPanel } from './PointPanel';
+import { UNDO_WINDOW_MS } from './use-occurrence-actions';
 
 vi.mock('../api', () => ({
   api: {
@@ -26,6 +27,17 @@ const panelMerge = vi.mocked(api.panelMerge);
 const panelDismissSuggestion = vi.mocked(api.panelDismissSuggestion);
 const panelSplit = vi.mocked(api.panelSplit);
 const panelReject = vi.mocked(api.panelReject);
+
+/** Clica em `Juntar a esta ocorrência` e deixa passar o tempo de desfazer (a junção vai para a API). */
+async function mergeAndWait(user: ReturnType<typeof userEvent.setup>) {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await user.click(await screen.findByRole('button', { name: 'Juntar a esta ocorrência' }));
+  await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const tenantId = '3f2b8c1e-5a4d-4e6f-8a7b-9c0d1e2f3a4b';
 const occurrenceId = '11111111-1111-4111-8111-111111111111';
@@ -137,11 +149,11 @@ describe('point panel', () => {
     const { user } = renderPanel();
     expect(await screen.findByRole('heading', { name: 'Buraco na via' })).toBeInTheDocument();
     expect(screen.getByText('Rua das Flores, 120 — Centro')).toBeInTheDocument();
-    expect(screen.getByText('Aberta há 2 dias')).toBeInTheDocument();
+    expect(screen.getByText('Na triagem há 2 dias')).toBeInTheDocument();
     expect(screen.getByText('6 relatos')).toBeInTheDocument();
-    expect(screen.getByText('Raio 15 m')).toBeInTheDocument();
+    expect(screen.getByText('Agrupa até 15 m')).toBeInTheDocument();
     expect(screen.getByText('Buraco grande perto da faixa de pedestres')).toBeInTheDocument();
-    expect(screen.getByText('2026-000123 · 20 out · centro do ponto')).toBeInTheDocument();
+    expect(screen.getByText('2026-000123 · 20 out · no centro')).toBeInTheDocument();
     expect(screen.getByText('2026-000124 · 20 out · a 6 m')).toBeInTheDocument();
     expect(screen.queryByText('2026-000125 · 20 out · a 12 m')).not.toBeInTheDocument();
 
@@ -204,6 +216,7 @@ describe('point panel', () => {
   });
 
   it('merge suggestion calls merge and shows the notice', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     panelMerge.mockResolvedValue({ survivorId: otherId });
     const onChanged = vi.fn();
     const { user } = renderPanel({ onChanged });
@@ -211,12 +224,32 @@ describe('point panel', () => {
     expect(
       screen.getByText('2026-000140 · Buraco na via · "Buraco na esquina com a Rua Ipê"'),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Juntar a este ponto' }));
+    await user.click(screen.getByRole('button', { name: 'Juntar a esta ocorrência' }));
+    // Antes do fim do tempo de desfazer, nada vai para a API.
+    expect(screen.getByRole('status')).toHaveTextContent('Juntando os relatos a esta ocorrência.');
+    expect(panelMerge).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
     expect(panelMerge).toHaveBeenCalledWith(tenantId, occurrenceId, {
       otherOccurrenceId: otherId,
     });
-    expect(await screen.findByRole('status')).toHaveTextContent('Relatos juntados a este ponto.');
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Relatos juntados a esta ocorrência.',
+    );
     expect(onChanged).toHaveBeenCalledWith({ kind: 'merge', survivorId: otherId });
+  });
+
+  it('undo during the merge window keeps everything as it was', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onChanged = vi.fn();
+    const { user } = renderPanel({ onChanged });
+    await user.click(await screen.findByRole('button', { name: 'Juntar a esta ocorrência' }));
+    expect(screen.getByRole('button', { name: 'Recusar' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Junção desfeita. Nada mudou.');
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
+    expect(panelMerge).not.toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Juntar a esta ocorrência' })).toBeEnabled();
   });
 
   it('dismissing a suggestion removes the card', async () => {
@@ -335,7 +368,7 @@ describe('point panel', () => {
   it('409 occurrence_unavailable shows the notice and refetches', async () => {
     panelMerge.mockRejectedValue(new ApiError(409, { code: 'occurrence_unavailable' }));
     const { user } = renderPanel();
-    await user.click(await screen.findByRole('button', { name: 'Juntar a este ponto' }));
+    await mergeAndWait(user);
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Esta ocorrência mudou. Atualizamos o painel.',
     );
@@ -345,7 +378,7 @@ describe('point panel', () => {
   it('both_have_work_orders shows its message', async () => {
     panelMerge.mockRejectedValue(new ApiError(409, { code: 'both_have_work_orders' }));
     const { user } = renderPanel();
-    await user.click(await screen.findByRole('button', { name: 'Juntar a este ponto' }));
+    await mergeAndWait(user);
     expect(await screen.findByRole('status')).toHaveTextContent(
       'As duas ocorrências têm atividade em andamento. Cancele uma antes de juntar.',
     );
@@ -388,7 +421,7 @@ describe('point panel', () => {
     panelOccurrence.mockResolvedValueOnce(detail()).mockRejectedValue(notFound);
     panelMerge.mockRejectedValue(notFound);
     const { onClose, user } = renderPanel();
-    await user.click(await screen.findByRole('button', { name: 'Juntar a este ponto' }));
+    await mergeAndWait(user);
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(screen.getByRole('status')).toHaveTextContent(
       'Esta ocorrência mudou. Atualizamos o painel.',

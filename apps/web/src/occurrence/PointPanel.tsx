@@ -98,8 +98,7 @@ function suggestionTitle(count: number, distanceM: number): string {
 }
 
 function reportMeta(request: OccurrenceDetail['requests'][number]): string {
-  const where =
-    request.distanceM < 1 ? 'centro do ponto' : `a ${formatDistance(request.distanceM)}`;
+  const where = request.distanceM < 1 ? 'no centro' : `a ${formatDistance(request.distanceM)}`;
   return `${request.protocol} · ${formatDayMonth(new Date(request.createdAt))} · ${where}`;
 }
 
@@ -165,6 +164,30 @@ export function PointPanel({
     if (outcome.status === 'done') onChanged?.(outcome.result);
   }
 
+  // Juntar fica adiado pelo tempo de desfazer; enquanto isso, as outras ações esperam.
+  const [mergingWith, setMergingWith] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  async function merge(otherOccurrenceId: string) {
+    setMergingWith(otherOccurrenceId);
+    const outcome = await actions.runDeferred(
+      { kind: 'merge', occurrenceId, otherOccurrenceId },
+      'Juntando os relatos a esta ocorrência.',
+      'Junção desfeita. Nada mudou.',
+    );
+    // O painel pode ter fechado no meio: a junção segue, mas a gaveta não reabre.
+    if (!mountedRef.current) return;
+    setMergingWith(null);
+    if (outcome.status === 'stale') setUnchecked(new Set());
+    if (outcome.status === 'done') onChanged?.(outcome.result);
+  }
+
   function toggle(id: string) {
     setUnchecked((current) => {
       const next = new Set(current);
@@ -189,7 +212,7 @@ export function PointPanel({
           : NETWORK_ERROR_MESSAGE
       : null;
     return (
-      <aside className={styles.panel} aria-label="Painel do ponto" aria-busy={!message}>
+      <aside className={styles.panel} aria-label="Painel da ocorrência" aria-busy={!message}>
         <div className={styles.loadingHeader}>{closeButton}</div>
         {message ? <p className={styles.state}>{message}</p> : null}
       </aside>
@@ -208,11 +231,11 @@ export function PointPanel({
     inTriage || inProgress
       ? detail.suggestions.toSorted((a, b) => a.distanceM - b.distanceM).slice(0, MAX_SUGGESTIONS)
       : [];
-  const busy = actions.pending;
+  const busy = actions.pending || mergingWith !== null;
   const statusLabel = `${PANEL_OCCURRENCE_STATUS_LABELS[detail.status]} ${formatElapsed(new Date(detail.statusSince), now)}`;
 
   return (
-    <aside className={styles.panel} aria-label="Painel do ponto">
+    <aside className={styles.panel} aria-label="Painel da ocorrência">
       <header className={styles.header}>
         <div className={styles.headerRow}>
           <CategorySquare
@@ -238,19 +261,102 @@ export function PointPanel({
             {reportsLabel(detail.requestCount)}
           </Badge>
           <Badge tone="subtle" icon={<Radius />}>
-            Raio {detail.category.clusterRadiusM} m
+            Agrupa até {detail.category.clusterRadiusM} m
           </Badge>
         </div>
       </header>
 
       <div className={styles.content}>
+        <h3 className={styles.sectionTitle}>Relatos desta ocorrência</h3>
+        <ul className={styles.reports}>
+          {requests.map((request) => (
+            <li key={request.id} className={styles.report}>
+              {inTriage ? (
+                <span className={styles.checkWrap}>
+                  <input
+                    type="checkbox"
+                    className={styles.check}
+                    aria-label={`Relato ${request.protocol}`}
+                    checked={!unchecked.has(request.id)}
+                    onChange={() => toggle(request.id)}
+                  />
+                  <Check size={14} className={styles.checkIcon} aria-hidden="true" />
+                </span>
+              ) : null}
+              {request.photoUrl ? (
+                <img className={styles.thumb} src={request.photoUrl} alt="" />
+              ) : (
+                <span className={`${styles.thumb} ${styles.thumbEmpty}`} aria-hidden="true">
+                  <ImageIcon size={20} />
+                </span>
+              )}
+              <div className={styles.reportTexts}>
+                <p className={styles.reportText}>{request.description ?? 'Sem observação'}</p>
+                <p className={styles.reportMeta}>{reportMeta(request)}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {!expanded && hiddenCount > 0 ? (
+          <button type="button" className={styles.link} onClick={() => setExpanded(true)}>
+            {moreReportsLabel(hiddenCount)}
+          </button>
+        ) : null}
+
+        {suggestions.map((suggestion) => (
+          <section key={suggestion.occurrenceId} className={styles.suggestion}>
+            <div className={styles.suggestionTitle}>
+              <Merge size={18} aria-hidden="true" />
+              <h4>{suggestionTitle(suggestion.requestCount, suggestion.distanceM)}</h4>
+            </div>
+            <p className={styles.suggestionText}>
+              {[
+                suggestion.protocol,
+                suggestion.categoryName,
+                suggestion.description ? `"${suggestion.description}"` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {mergingWith === suggestion.occurrenceId ? (
+              <p className={styles.suggestionPending}>
+                Juntando em instantes. Para cancelar, use Desfazer no aviso.
+              </p>
+            ) : (
+              <div className={styles.suggestionActions}>
+                <Button
+                  variant="warning"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void merge(suggestion.occurrenceId)}
+                >
+                  Juntar a esta ocorrência
+                </Button>
+                <Button
+                  variant="warning-outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    void run({
+                      kind: 'dismiss',
+                      occurrenceId,
+                      otherOccurrenceId: suggestion.occurrenceId,
+                    })
+                  }
+                >
+                  É outro problema
+                </Button>
+              </div>
+            )}
+          </section>
+        ))}
+
+        {/* O andamento vem depois: os relatos são o que o gestor lê para decidir. */}
         {workflow ? (
           <section className={wfStyles.box} aria-label="Andamento no workflow">
             <div className={wfStyles.top}>
               <div>
-                <div className={wfStyles.wfName}>
-                  {workflow.workflowName} · v{workflow.versionNumber}
-                </div>
+                <div className={wfStyles.wfName}>{workflow.workflowName}</div>
                 <div className={wfStyles.stepTitle}>{workflow.currentStep.name}</div>
               </div>
               <Badge tone={workflow.currentStep.stepType === 'field' ? 'warning' : 'primary'}>
@@ -306,90 +412,6 @@ export function PointPanel({
             {showHistory ? <StepTimeline history={workflow.history} /> : null}
           </section>
         ) : null}
-
-        <h3 className={styles.sectionTitle}>Relatos neste ponto</h3>
-        <ul className={styles.reports}>
-          {requests.map((request) => (
-            <li key={request.id} className={styles.report}>
-              {inTriage ? (
-                <span className={styles.checkWrap}>
-                  <input
-                    type="checkbox"
-                    className={styles.check}
-                    aria-label={`Relato ${request.protocol}`}
-                    checked={!unchecked.has(request.id)}
-                    onChange={() => toggle(request.id)}
-                  />
-                  <Check size={14} className={styles.checkIcon} aria-hidden="true" />
-                </span>
-              ) : null}
-              {request.photoUrl ? (
-                <img className={styles.thumb} src={request.photoUrl} alt="" />
-              ) : (
-                <span className={`${styles.thumb} ${styles.thumbEmpty}`} aria-hidden="true">
-                  <ImageIcon size={20} />
-                </span>
-              )}
-              <div className={styles.reportTexts}>
-                <p className={styles.reportText}>{request.description ?? 'Sem observação'}</p>
-                <p className={styles.reportMeta}>{reportMeta(request)}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-        {!expanded && hiddenCount > 0 ? (
-          <button type="button" className={styles.link} onClick={() => setExpanded(true)}>
-            {moreReportsLabel(hiddenCount)}
-          </button>
-        ) : null}
-
-        {suggestions.map((suggestion) => (
-          <section key={suggestion.occurrenceId} className={styles.suggestion}>
-            <div className={styles.suggestionTitle}>
-              <Merge size={18} aria-hidden="true" />
-              <h4>{suggestionTitle(suggestion.requestCount, suggestion.distanceM)}</h4>
-            </div>
-            <p className={styles.suggestionText}>
-              {[
-                suggestion.protocol,
-                suggestion.categoryName,
-                suggestion.description ? `"${suggestion.description}"` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            <div className={styles.suggestionActions}>
-              <Button
-                variant="warning"
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void run({
-                    kind: 'merge',
-                    occurrenceId,
-                    otherOccurrenceId: suggestion.occurrenceId,
-                  })
-                }
-              >
-                Juntar a este ponto
-              </Button>
-              <Button
-                variant="warning-outline"
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void run({
-                    kind: 'dismiss',
-                    occurrenceId,
-                    otherOccurrenceId: suggestion.occurrenceId,
-                  })
-                }
-              >
-                É outro problema
-              </Button>
-            </div>
-          </section>
-        ))}
       </div>
 
       {(() => {

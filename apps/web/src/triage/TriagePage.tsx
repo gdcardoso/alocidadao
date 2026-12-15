@@ -1,6 +1,6 @@
 import { isTriageLate } from '@alocidadao/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Map as MapIcon, Merge, Users } from 'lucide-react';
+import { AlarmClock, Map as MapIcon, Merge, Users } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
@@ -12,7 +12,9 @@ import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { CategorySquare } from '../ui/CategorySquare';
+import { EmptyQueue } from '../ui/EmptyQueue';
 import { TopBar } from '../ui/TopBar';
+import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import { ApiError } from '@alocidadao/api-client';
 import styles from './TriagePage.module.css';
 
@@ -26,12 +28,12 @@ function uuidOrNull(value: string | null): string | null {
 function subtitle(total: number): string {
   const text =
     total === 1
-      ? '1 solicitação nova aguardando análise'
-      : `${total} solicitações novas aguardando análise`;
+      ? '1 ocorrência nova aguardando análise'
+      : `${total} ocorrências novas aguardando análise`;
   return `${text} · mais antigas primeiro`;
 }
 
-/** W5 · Triagem: fila de ocorrências abertas, com o painel do ponto como gaveta. */
+/** W5 · Triagem: fila de ocorrências abertas, com o painel da ocorrência como gaveta. */
 export function TriagePage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
@@ -84,6 +86,11 @@ export function TriagePage() {
 
   const data = queue.data;
   const rows = data?.items ?? [];
+  useRowShortcuts(
+    rows.map((row) => row.occurrenceId),
+    occurrenceId,
+    (id) => update({ occurrenceId: id }),
+  );
   const error = queue.error
     ? queue.error instanceof ApiError
       ? UNEXPECTED_ERROR_MESSAGE
@@ -129,27 +136,27 @@ export function TriagePage() {
         <div className={styles.content}>
           {error ? <p className={styles.state}>{error}</p> : null}
           {data && rows.length === 0 ? (
-            <p className={styles.state}>Nenhuma solicitação nova. Tudo em dia.</p>
+            <EmptyQueue current="triage" text="Nenhuma ocorrência nova." />
           ) : null}
           {rows.length > 0 ? (
             <>
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
                   <colgroup>
-                    <col style={{ width: 300 }} />
-                    <col style={{ width: 230 }} />
-                    <col style={{ width: 190 }} />
-                    <col style={{ width: 110 }} />
-                    <col style={{ width: 130 }} />
-                    <col style={{ width: 110 }} />
+                    <col className={styles.colRequest} />
+                    <col />
+                    <col className={styles.colReports} />
+                    <col className={styles.colElapsed} />
+                    <col className={styles.colStation} />
+                    <col className={styles.colAction} />
                   </colgroup>
                   <thead>
                     <tr>
-                      <th scope="col">Solicitação</th>
+                      <th scope="col">Ocorrência</th>
                       <th scope="col">Local</th>
                       <th scope="col">Relatos</th>
-                      <th scope="col">Aberta há</th>
-                      <th scope="col">Setor</th>
+                      <th scope="col">Na triagem há</th>
+                      <th scope="col">Posto</th>
                       <th scope="col">
                         <span className={styles.srOnly}>Ações</span>
                       </th>
@@ -194,9 +201,17 @@ export function TriagePage() {
                             </div>
                           </td>
                           <td>
-                            <span className={styles.elapsed} data-late={isTriageLate(since, now)}>
-                              {formatElapsedShort(since, now)}
-                            </span>
+                            {isTriageLate(since, now) ? (
+                              <span className={styles.elapsed} data-late="true">
+                                <AlarmClock size={14} aria-hidden="true" />
+                                {formatElapsedShort(since, now)}
+                                <span className={styles.srOnly}> (atrasada)</span>
+                              </span>
+                            ) : (
+                              <span className={styles.elapsed} data-late="false">
+                                {formatElapsedShort(since, now)}
+                              </span>
+                            )}
                           </td>
                           <td className={styles.department}>{row.departmentName}</td>
                           <td className={styles.actions}>
@@ -219,7 +234,9 @@ export function TriagePage() {
               </div>
               <p className={styles.footer}>
                 Mostrando {rows.length} de {data?.total ?? rows.length}
-                {' · '}Ao analisar, abre o mesmo painel do mapa (agrupar, atribuir ou recusar).
+                <span className={styles.shortcuts}>
+                  <kbd>J</kbd> próxima · <kbd>K</kbd> anterior · <kbd>Esc</kbd> fecha o painel
+                </span>
               </p>
             </>
           ) : null}

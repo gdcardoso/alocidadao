@@ -31,10 +31,11 @@ export function BackofficeSidebar({ context, onSignOut }: BackofficeSidebarProps
             <NavLink
               key={item.to}
               to={item.to}
+              title={item.label}
               className={({ isActive }) => `${styles.item} ${isActive ? styles.active : ''}`}
             >
               <item.icon size={20} className={styles.itemIcon} />
-              <span>{item.label}</span>
+              <span className={styles.itemLabel}>{item.label}</span>
             </NavLink>
           ),
         )}
@@ -56,7 +57,9 @@ export function BackofficeSidebar({ context, onSignOut }: BackofficeSidebarProps
           <LogOut size={18} />
         </button>
       </div>
-      <LegalLinks color="var(--sidebar-dark-muted)" />
+      <div className={styles.legal}>
+        <LegalLinks color="var(--sidebar-dark-muted)" />
+      </div>
     </aside>
   );
 }

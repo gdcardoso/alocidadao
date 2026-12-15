@@ -123,7 +123,9 @@ describe('in progress page', () => {
     const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
     await user.click(row);
     expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${holeId}`);
-    expect(await screen.findByRole('complementary', { name: 'Painel do ponto' })).toBeVisible();
+    expect(
+      await screen.findByRole('complementary', { name: 'Painel da ocorrência' }),
+    ).toBeVisible();
     expect(panelOccurrence).toHaveBeenCalledWith(tenantId, holeId);
   });
 

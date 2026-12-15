@@ -194,7 +194,7 @@ export function CategoryEditor({ category, onClose }: CategoryEditorProps) {
 
         <div className={fields.field}>
           <label htmlFor={`${ids}-department`} className={fields.label}>
-            Setor responsável
+            Posto responsável
           </label>
           <select
             id={`${ids}-department`}

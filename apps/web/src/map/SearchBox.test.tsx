@@ -39,6 +39,6 @@ describe('search box', () => {
     expect(options[0]).toHaveTextContent('2026-000001');
     expect(within(options[0]!).getByText('Concluída')).toBeInTheDocument();
     expect(within(options[1]!).getByText('Em atendimento')).toBeInTheDocument();
-    expect(within(options[2]!).getByText('Aberta')).toBeInTheDocument();
+    expect(within(options[2]!).getByText('Na triagem')).toBeInTheDocument();
   });
 });

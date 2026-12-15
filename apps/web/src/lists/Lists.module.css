@@ -116,3 +116,9 @@
 .searchInput::placeholder {
   color: var(--text-placeholder);
 }
+
+@media (max-width: 767px) {
+  .content {
+    padding: 16px;
+  }
+}

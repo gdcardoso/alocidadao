@@ -1,7 +1,7 @@
 import { isValidCpf } from '@alocidadao/shared';
 import type { PanelChallengeResponse } from '@alocidadao/shared';
 import { ArrowLeft, Download } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { api } from '../api';
 import panelLoginImage from '../assets/painel-login.png';
@@ -123,7 +123,10 @@ export function LoginPage() {
 
   return (
     <div className={styles.page}>
-      <aside className={styles.brandSide} style={{ backgroundImage: `url(${panelLoginImage})` }}>
+      <aside
+        className={styles.brandSide}
+        style={{ '--login-image': `url(${panelLoginImage})` } as CSSProperties}
+      >
         <div className={styles.brand}>
           <span className={styles.brandMark}>
             <img src={symbolImage} alt="" width={38} height={38} />

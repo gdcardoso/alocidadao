@@ -33,6 +33,7 @@ import { useSession } from '../../session/SessionProvider';
 import { generalErrorMessage } from '../../teams/team-errors';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
+import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import fields from '../../ui/Field.module.css';
 import { useToast } from '../../ui/Toast';
 import { WorkflowDiagram } from '../../workflow/WorkflowDiagram';
@@ -88,6 +89,22 @@ const REQUIREMENT_LABELS: { key: keyof TransitionRequirements; label: string }[]
   { key: 'dueDate', label: 'Prazo' },
 ];
 
+/** Texto da confirmação de publicar: o que muda para as ocorrências novas e as em andamento. */
+function publishConfirmText(
+  draftNumber: number,
+  published: { versionNumber: number; activeInstanceCount: number } | null,
+): string {
+  if (!published) {
+    return 'As novas ocorrências das categorias ligadas a este workflow passam a seguir esta versão.';
+  }
+  const active = published.activeInstanceCount;
+  const ongoing =
+    active === 0
+      ? `Nenhuma ocorrência está em andamento na v${published.versionNumber}.`
+      : `${active === 1 ? 'A ocorrência em andamento' : `As ${active} ocorrências em andamento`} na v${published.versionNumber} ${active === 1 ? 'continua' : 'continuam'} nela até serem migradas.`;
+  return `As novas ocorrências das categorias ligadas a este workflow passam a seguir a v${draftNumber}. ${ongoing}`;
+}
+
 /** Editor estruturado de workflow de uma prefeitura com preview em React Flow. */
 export function WorkflowEditorPage() {
   const { id: tenantId = '', workflowId = '' } = useParams();
@@ -119,6 +136,7 @@ export function WorkflowEditorPage() {
   );
   const [selectedStepKey, setSelectedStepKey] = useState<string | null>(null);
   const [migratingFromVersionId, setMigratingFromVersionId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<'publish' | 'discard' | null>(null);
   const [validation, setValidation] = useState<{
     versionId: string;
     valid: boolean;
@@ -144,6 +162,7 @@ export function WorkflowEditorPage() {
   const activeValidation =
     activeVersion && validation?.versionId === activeVersion.id ? validation : null;
 
+  const publishedVersion = detail?.versions.find((v) => v.status === 'published') ?? null;
   const isEditable = Boolean(isAdmin && activeVersion?.status === 'draft');
   const hasDraft = Boolean(detail?.versions.some((v) => v.status === 'draft'));
 
@@ -239,6 +258,7 @@ export function WorkflowEditorPage() {
       if (pub) setSelectedVersionId(pub.id);
       setDraftEdit(null);
       setValidation(null);
+      setConfirming(null);
       await invalidate();
       toast.show('Versão publicada com sucesso.');
     },
@@ -258,6 +278,7 @@ export function WorkflowEditorPage() {
             issues: body.issues ?? [],
           });
         }
+        setConfirming(null);
         toast.show('Corrija os erros de validação antes de publicar.');
       } else {
         toast.show(generalErrorMessage(error));
@@ -270,6 +291,7 @@ export function WorkflowEditorPage() {
       session.withAuth(() => api.backofficeDiscardWorkflowDraft(tenantId, workflowId)),
     onSuccess: async () => {
       const hadOtherVersions = (detail?.versions.length ?? 0) > 1;
+      setConfirming(null);
       setDraftEdit(null);
       setValidation(null);
       await invalidate();
@@ -559,6 +581,16 @@ export function WorkflowEditorPage() {
             {isEditable ? (
               <>
                 <Button
+                  variant="danger-outline"
+                  size="sm"
+                  icon={<Trash2 size={15} aria-hidden="true" />}
+                  disabled={discardDraft.isPending}
+                  onClick={() => setConfirming('discard')}
+                >
+                  Descartar rascunho
+                </Button>
+                <span className={styles.actionGap} aria-hidden="true" />
+                <Button
                   variant="secondary"
                   size="sm"
                   icon={<Save size={15} aria-hidden="true" />}
@@ -580,18 +612,9 @@ export function WorkflowEditorPage() {
                   size="sm"
                   icon={<Send size={15} aria-hidden="true" />}
                   disabled={publishWorkflow.isPending}
-                  onClick={() => publishWorkflow.mutate()}
+                  onClick={() => setConfirming('publish')}
                 >
                   Publicar versão
-                </Button>
-                <Button
-                  variant="danger-outline"
-                  size="sm"
-                  icon={<Trash2 size={15} aria-hidden="true" />}
-                  disabled={discardDraft.isPending}
-                  onClick={() => discardDraft.mutate()}
-                >
-                  Descartar rascunho
                 </Button>
               </>
             ) : null}
@@ -1069,6 +1092,28 @@ export function WorkflowEditorPage() {
           </div>
         </section>
       </main>
+      {confirming === 'publish' && activeVersion ? (
+        <ConfirmDialog
+          title={`Publicar a v${activeVersion.versionNumber}?`}
+          text={publishConfirmText(activeVersion.versionNumber, publishedVersion)}
+          confirmLabel="Publicar versão"
+          tone="primary"
+          pending={publishWorkflow.isPending}
+          onConfirm={() => publishWorkflow.mutate()}
+          onClose={() => setConfirming(null)}
+        />
+      ) : null}
+      {confirming === 'discard' && activeVersion ? (
+        <ConfirmDialog
+          title="Descartar o rascunho?"
+          text={`As mudanças da v${activeVersion.versionNumber}, salvas ou não, serão apagadas. A versão publicada continua valendo.`}
+          confirmLabel="Descartar rascunho"
+          tone="danger"
+          pending={discardDraft.isPending}
+          onConfirm={() => discardDraft.mutate()}
+          onClose={() => setConfirming(null)}
+        />
+      ) : null}
       {migratingFromVersionId ? (
         <MigrateInstancesDialog
           tenantId={tenantId}

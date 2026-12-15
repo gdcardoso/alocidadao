@@ -117,7 +117,7 @@ describe('CategoriesPage', () => {
       ),
     ).toBeInTheDocument();
     await user.type(within(panel).getByLabelText('Nome no app'), 'Semáforo');
-    await user.selectOptions(within(panel).getByLabelText('Setor responsável'), 'Obras');
+    await user.selectOptions(within(panel).getByLabelText('Posto responsável'), 'Obras');
     await user.selectOptions(within(panel).getByLabelText('Ícone'), 'Lâmpada');
     const radius = within(panel).getByLabelText('Raio de agrupamento');
     const saveButton = within(panel).getByRole('button', { name: 'Salvar' });
@@ -172,7 +172,7 @@ describe('CategoriesPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Nova categoria' }));
     const panel = await screen.findByRole('complementary', { name: 'Nova categoria' });
     await user.type(within(panel).getByLabelText('Nome no app'), 'Animal');
-    await user.selectOptions(within(panel).getByLabelText('Setor responsável'), 'Obras');
+    await user.selectOptions(within(panel).getByLabelText('Posto responsável'), 'Obras');
     await user.click(within(panel).getByRole('button', { name: 'Salvar' }));
     expect(
       await within(panel).findByText('Já existe uma categoria com este nome.'),

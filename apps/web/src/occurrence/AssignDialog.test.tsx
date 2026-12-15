@@ -113,7 +113,7 @@ describe('assign dialog', () => {
     panelTeams.mockResolvedValue({ ...teamsResponse, suggestedTeamId: null, items: [] });
     renderDialog();
     expect(
-      await screen.findByText('Nenhuma equipe do setor Obras. Cadastre uma em Equipes e agentes.'),
+      await screen.findByText('Nenhuma equipe do posto Obras. Cadastre uma em Equipes e agentes.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeDisabled();
   });

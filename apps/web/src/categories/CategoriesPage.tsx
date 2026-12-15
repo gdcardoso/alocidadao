@@ -71,7 +71,7 @@ export function CategoriesPage() {
         </span>
       ),
     },
-    { key: 'department', header: 'Setor responsável', width: 140, render: (r) => r.departmentName },
+    { key: 'department', header: 'Posto responsável', width: 140, render: (r) => r.departmentName },
     {
       key: 'deadline',
       header: 'Prazo padrão',

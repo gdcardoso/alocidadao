@@ -14,8 +14,9 @@ body,
 
 body {
   margin: 0;
-  /* Desenho para 1440x900; abaixo de 1280 de largura, rolagem horizontal. */
-  min-width: 1280px;
+  /* Desenho para 1440x900. Abaixo de 1280 o menu vira trilho de ícones; abaixo de 768,
+     telas lado a lado empilham (docs/design-system.md, Painel WEB). */
+  min-width: 320px;
   background: var(--bg);
   color: var(--text-primary);
   font-family: var(--font-body);

@@ -5,7 +5,7 @@ import {
   deadlineTag,
   type StationQueueItem,
 } from '@alocidadao/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { CalendarClock, Map as MapIcon, Users } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -20,7 +20,10 @@ import { usePanel } from '../shell/use-panel';
 import styles from '../triage/TriagePage.module.css';
 import { Badge } from '../ui/Badge';
 import { CategorySquare } from '../ui/CategorySquare';
+import { EmptyQueue } from '../ui/EmptyQueue';
 import { TopBar } from '../ui/TopBar';
+import { useRowShortcuts } from '../ui/use-row-shortcuts';
+import own from './StationQueuePage.module.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALL = 'todas';
@@ -33,9 +36,19 @@ function stepTypeOrNull(value: string | null): 'review' | 'field' | null {
   return value === 'review' || value === 'field' ? value : null;
 }
 
-function subtitle(stationName: string, total: number): string {
+/**
+ * `Obras · 13 de 15 ocorrências dos seus postos · prazo mais próximo primeiro`. Com um posto só
+ * (ou antes de saber a soma), sem o "de N".
+ */
+function subtitle(stationName: string, total: number, allTotal: number | null): string {
   const countText =
-    total === 1 ? '1 ocorrência aguardando ação' : `${total} ocorrências aguardando ação`;
+    total > 0 && allTotal !== null && allTotal !== total
+      ? `${total} de ${allTotal} ${allTotal === 1 ? 'ocorrência' : 'ocorrências'} dos seus postos`
+      : total === 0
+        ? 'nenhuma ocorrência aguardando ação'
+        : total === 1
+          ? '1 ocorrência aguardando ação'
+          : `${total} ocorrências aguardando ação`;
   return `${stationName} · ${countText} · prazo mais próximo primeiro`;
 }
 
@@ -60,10 +73,33 @@ export function StationQueuePage() {
     [context.departments],
   );
 
+  // Total de cada posto (a mesma busca da fila, sem filtros): aparece no filtro de posto e
+  // decide onde a fila abre, para o número do menu (a soma dos postos) não enganar.
+  const stationTotals = useQueries({
+    queries: stations.map((station) => ({
+      queryKey: ['station-queue', tenantId, station.id, null, null],
+      queryFn: () => session.withAuth(() => api.panelStationQueue(tenantId, station.id, {})),
+    })),
+  });
+  const totals = new Map<string, number>();
+  stations.forEach((station, index) => {
+    const total = stationTotals[index]?.data?.total;
+    if (total !== undefined) totals.set(station.id, total);
+  });
+  const totalsSettled = stationTotals.every((q) => !q.isPending);
+  const busiest = stations.toSorted((a, b) => (totals.get(b.id) ?? 0) - (totals.get(a.id) ?? 0))[0];
+
   const stationId =
     (requestedStationId && stations.some((s) => s.id === requestedStationId)
       ? requestedStationId
-      : stations[0]?.id) ?? null;
+      : stations.length <= 1
+        ? stations[0]?.id
+        : totalsSettled
+          ? busiest?.id
+          : null) ?? null;
+  const allTotal = totalsSettled
+    ? [...totals.values()].reduce((sum, value) => sum + value, 0)
+    : null;
 
   const selectedStation = stations.find((s) => s.id === stationId);
 
@@ -111,6 +147,11 @@ export function StationQueuePage() {
   const categoryName = categories.find((item) => item.id === categoryId)?.name;
   const data = queue.data;
   const rows: StationQueueItem[] = data?.items ?? [];
+  useRowShortcuts(
+    rows.map((row) => row.occurrenceId),
+    occurrenceId,
+    (id) => update({ occurrenceId: id }),
+  );
   const error = queue.error
     ? queue.error instanceof ApiError
       ? UNEXPECTED_ERROR_MESSAGE
@@ -123,7 +164,7 @@ export function StationQueuePage() {
         title="Fila do posto"
         subtitle={
           data
-            ? subtitle(data.stationName, data.total)
+            ? subtitle(data.stationName, data.total, stations.length > 1 ? allTotal : null)
             : selectedStation
               ? selectedStation.name
               : 'Nenhum posto vinculado à sua conta'
@@ -141,7 +182,10 @@ export function StationQueuePage() {
                 name="Posto"
                 valueLabel={selectedStation?.name ?? 'Selecione'}
                 value={stationId ?? ''}
-                options={stations.map((s) => ({ value: s.id, label: s.name }))}
+                options={stations.map((s) => ({
+                  value: s.id,
+                  label: totals.has(s.id) ? `${s.name} · ${totals.get(s.id)}` : s.name,
+                }))}
                 onChange={(value) => update({ stationId: value, categoryId: null })}
               />
               <FilterSelect
@@ -182,7 +226,7 @@ export function StationQueuePage() {
           ) : null}
           {error ? <p className={styles.state}>{error}</p> : null}
           {data && rows.length === 0 ? (
-            <p className={styles.state}>Nenhuma ocorrência na fila deste posto. Tudo em dia.</p>
+            <EmptyQueue current="stationQueue" text="Nenhuma ocorrência na fila deste posto." />
           ) : null}
 
           {rows.length > 0 ? (
@@ -215,30 +259,35 @@ export function StationQueuePage() {
                     return (
                       <tr
                         key={row.occurrenceId}
-                        className={selected ? styles.selected : undefined}
+                        className={styles.row}
+                        data-selected={selected}
                         onClick={() => update({ occurrenceId: row.occurrenceId })}
                       >
                         <td>
-                          <div className={styles.problem}>
+                          <div className={styles.request}>
                             <CategorySquare
                               icon={row.icon ?? 'circle-ellipsis'}
                               iconGroup={row.iconGroup}
                               size={36}
                             />
-                            <div className={styles.problemText}>
-                              <span className={styles.category}>{row.categoryName}</span>
-                              <span className={styles.protocol}>
-                                {row.protocol} ·{' '}
-                                <Users size={12} aria-hidden="true" style={{ display: 'inline' }} />{' '}
-                                {row.requestCount}
+                            <div className={styles.requestText}>
+                              <strong>{row.categoryName}</strong>
+                              <span className={own.meta}>
+                                <span className={styles.protocol}>{row.protocol}</span>
+                                <span className={own.reports}>
+                                  <Users size={12} aria-hidden="true" />
+                                  {row.requestCount === 1
+                                    ? '1 relato'
+                                    : `${row.requestCount} relatos`}
+                                </span>
                               </span>
                             </div>
                           </div>
                         </td>
                         <td>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <div className={own.stage}>
                             <strong>{row.stepName}</strong>
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            <div className={own.stageBadges}>
                               <Badge tone={row.stepType === 'field' ? 'warning' : 'primary'}>
                                 {WORKFLOW_STEP_TYPE_LABELS[row.stepType]}
                               </Badge>
@@ -251,7 +300,7 @@ export function StationQueuePage() {
                             </div>
                           </div>
                         </td>
-                        <td>{row.address ?? 'Sem endereço'}</td>
+                        <td>{row.address ?? <span className={styles.muted}>Sem endereço</span>}</td>
                         <td>
                           {row.stepDueAt ? (
                             <Badge
@@ -261,14 +310,14 @@ export function StationQueuePage() {
                               {deadlineTag(row.stepDueAt, now)}
                             </Badge>
                           ) : (
-                            <span>Sem prazo</span>
+                            <span className={styles.muted}>Sem prazo</span>
                           )}
                         </td>
                         <td>{formatElapsedShort(new Date(row.enteredAt), now)}</td>
-                        <td>
+                        <td className={styles.actions}>
                           <button
                             type="button"
-                            className={styles.open}
+                            className={styles.analyze}
                             onClick={(event) => {
                               event.stopPropagation();
                               update({ occurrenceId: row.occurrenceId });
@@ -283,6 +332,14 @@ export function StationQueuePage() {
                 </tbody>
               </table>
             </div>
+          ) : null}
+          {rows.length > 0 ? (
+            <p className={styles.footer}>
+              Mostrando {rows.length} de {data?.total ?? rows.length}
+              <span className={styles.shortcuts}>
+                <kbd>J</kbd> próxima · <kbd>K</kbd> anterior · <kbd>Esc</kbd> fecha o painel
+              </span>
+            </p>
           ) : null}
         </div>
         <OccurrenceDrawer tenantId={tenantId} />

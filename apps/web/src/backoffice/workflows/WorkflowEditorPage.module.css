@@ -70,6 +70,14 @@
   flex-wrap: wrap;
 }
 
+/* Separa o destrutivo (Descartar) das ações de salvar e publicar. */
+.actionGap {
+  width: 1px;
+  height: 24px;
+  margin: 0 8px;
+  background: var(--border);
+}
+
 .versionBar {
   display: flex;
   align-items: center;

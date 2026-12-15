@@ -185,7 +185,7 @@ describe('TeamsPage', () => {
     expect(await screen.findByText('2 equipes · 3 agentes ativos')).toBeInTheDocument();
     expect(screen.getByText('Obras · 3 agentes · 4 abertas')).toBeInTheDocument();
     expect(screen.getByText('Obras · 1 agente · 1 aberta')).toBeInTheDocument();
-    expect(await screen.findByText('Setor: Obras · base: Rua do Paço, 50')).toBeInTheDocument();
+    expect(await screen.findByText('Posto: Obras · base: Rua do Paço, 50')).toBeInTheDocument();
     expect(agentsList).toHaveBeenCalledWith(tenantId, teamA);
     const rows = await screen.findAllByRole('row');
     // cabeçalho, ativo, convidado, desativado no fim
@@ -200,7 +200,7 @@ describe('TeamsPage', () => {
   it('selecting another team shows it without base', async () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: /Obras · Zona Norte/ }));
-    expect(await screen.findByText('Setor: Obras · sem base')).toBeInTheDocument();
+    expect(await screen.findByText('Posto: Obras · sem base')).toBeInTheDocument();
     expect(agentsList).toHaveBeenLastCalledWith(tenantId, teamB);
   });
 
@@ -213,7 +213,7 @@ describe('TeamsPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Nova equipe' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nova equipe' });
     await user.type(within(dialog).getByLabelText('Nome'), 'Limpeza · Sul');
-    await user.selectOptions(await within(dialog).findByLabelText('Setor'), 'Limpeza Urbana');
+    await user.selectOptions(await within(dialog).findByLabelText('Posto'), 'Limpeza Urbana');
     await user.type(within(dialog).getByLabelText('Endereço da base'), 'Rua A, 1');
     await user.click(within(dialog).getByRole('button', { name: 'mapa' }));
     expect(within(dialog).getByTestId('map-value')).toHaveTextContent('-23.5,-46.6');
@@ -231,7 +231,7 @@ describe('TeamsPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Editar' }));
     const edit = await screen.findByRole('dialog', { name: 'Editar equipe' });
-    expect(within(edit).queryByLabelText('Setor')).not.toBeInTheDocument();
+    expect(within(edit).queryByLabelText('Posto')).not.toBeInTheDocument();
     expect(within(edit).getByText('Obras')).toBeInTheDocument();
     expect(within(edit).getByTestId('map-value')).toHaveTextContent('-23.55,-46.63');
     await user.click(within(edit).getByRole('button', { name: 'Salvar' }));
@@ -496,7 +496,7 @@ describe('TeamsPage', () => {
 
   it('gestores tab is hidden for the manager', async () => {
     renderPage('manager');
-    await screen.findByText('Setor: Obras · base: Rua do Paço, 50');
+    await screen.findByText('Posto: Obras · base: Rua do Paço, 50');
     expect(screen.getByRole('link', { name: 'Equipes e agentes' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Gestores' })).not.toBeInTheDocument();
   });

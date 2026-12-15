@@ -2,7 +2,7 @@ import { ApiError } from '@alocidadao/api-client';
 import type { PanelContext, ReviewDetail, WorkQueueItem } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -154,6 +154,13 @@ beforeEach(() => {
 
 const publishButton = () => screen.getByRole('button', { name: 'Publicar para os cidadãos' });
 
+/** Publica pela confirmação, que mostra a prévia antes de enviar. */
+async function publishAndConfirm(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(publishButton());
+  const dialog = screen.getByRole('dialog', { name: 'Publicar para os cidadãos?' });
+  await user.click(within(dialog).getByRole('button', { name: 'Publicar agora' }));
+}
+
 describe('ReviewPage', () => {
   it('review queue opens the first item and marks late waits in warning', async () => {
     renderPage();
@@ -198,6 +205,14 @@ describe('ReviewPage', () => {
     await user.type(note, '  Buraco tapado com asfalto a frio.  ');
     await user.click(publishButton());
 
+    // A confirmação mostra o texto e só as fotos marcadas; nada sai antes de confirmar.
+    const dialog = screen.getByRole('dialog', { name: 'Publicar para os cidadãos?' });
+    expect(within(dialog).getByText('Buraco tapado com asfalto a frio.')).toBeInTheDocument();
+    const photos = within(dialog).getByRole('list', { name: 'Fotos que serão publicadas' });
+    expect(within(photos).getAllByRole('listitem')).toHaveLength(1);
+    expect(panelPublish).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar agora' }));
+
     await waitFor(() =>
       expect(panelPublish).toHaveBeenCalledWith(tenantId, holeId, {
         publicNote: 'Buraco tapado com asfalto a frio.',
@@ -239,7 +254,7 @@ describe('ReviewPage', () => {
     const { user, invalidate } = renderPage();
     await screen.findByText('Fotos do serviço');
     panelReviews.mockResolvedValue({ total: 1, items: [tree] });
-    await user.click(publishButton());
+    await publishAndConfirm(user);
 
     await screen.findByRole('heading', { name: 'Poda de árvore' });
     // A URL muda logo depois do título; em máquina lenta (CI) a checagem imediata falhava.
@@ -268,7 +283,7 @@ describe('ReviewPage', () => {
     );
     // Os contadores voltam antes da fila (como no painel): o contexto muda e o detalhe renderiza.
     panelCounts.mockResolvedValue({ triage: 0, awaitingReview: 1, impeded: 0, stationQueue: 0 });
-    await user.click(publishButton());
+    await publishAndConfirm(user);
     await screen.findByText('Publicado para os cidadãos.');
     await waitFor(() => expect(panelReviews).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(panelCounts).toHaveBeenCalledTimes(2));
@@ -286,7 +301,7 @@ describe('ReviewPage', () => {
     const { user, invalidate } = renderPage();
     await screen.findByText('Fotos do serviço');
     panelReviews.mockResolvedValue({ total: 1, items: [tree] });
-    await user.click(publishButton());
+    await publishAndConfirm(user);
 
     expect(await screen.findByText('Esta atividade mudou. Atualizamos o painel.')).toBeVisible();
     await waitFor(() => expect(panelReviews).toHaveBeenCalledTimes(2));

@@ -50,6 +50,7 @@
   left: 0;
   z-index: 30;
   width: 340px;
+  max-width: calc(100vw - 32px);
   max-height: 440px;
   margin-top: 4px;
   overflow-y: auto;

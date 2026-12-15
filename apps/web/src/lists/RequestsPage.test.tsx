@@ -93,7 +93,7 @@ describe('requests page', () => {
       q: 'flores',
       page: 2,
     });
-    expect(screen.getByText('120 solicitações · últimos 7 dias')).toBeInTheDocument();
+    expect(screen.getByText('120 relatos · últimos 7 dias')).toBeInTheDocument();
     expect(screen.getByLabelText('Buscar endereço ou protocolo')).toHaveValue('flores');
 
     await user.selectOptions(screen.getByLabelText('Status'), 'completed');
@@ -143,21 +143,27 @@ describe('requests page', () => {
     expect(within(row).getByText('Em atendimento')).toBeInTheDocument();
     expect(within(row).getByText('20 out 2026')).toBeInTheDocument();
     expect(panelRequests).toHaveBeenCalledWith(tenantId, { days: 30, q: '', page: 1 });
-    expect(screen.getByText('120 solicitações · últimos 30 dias')).toBeInTheDocument();
+    expect(screen.getByText('120 relatos · últimos 30 dias')).toBeInTheDocument();
   });
 
   it('requests table never shows citizen data', async () => {
     renderListPage(<RequestsPage />, '/solicitacoes');
     await screen.findByText('2026-000123');
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
-    expect(headers).toEqual(['Protocolo', 'Categoria', 'Local', 'Status', 'Aberta em']);
+    expect(headers).toEqual([
+      'Protocolo',
+      'Categoria',
+      'Local',
+      'Status para o cidadão',
+      'Aberta em',
+    ]);
   });
 
   it('empty result shows the empty text', async () => {
     panelRequests.mockResolvedValue({ total: 0, page: 1, pageSize: 50, items: [] });
     renderListPage(<RequestsPage />, '/solicitacoes?periodo=todo');
-    expect(await screen.findByText('Nenhuma solicitação com estes filtros.')).toBeInTheDocument();
-    expect(screen.getByText('0 solicitações · todo o período')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum relato com estes filtros.')).toBeInTheDocument();
+    expect(screen.getByText('0 relatos · todo o período')).toBeInTheDocument();
   });
 
   it('sends neighborhood to the API', async () => {

@@ -1,15 +1,16 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { OccurrenceDetail, PanelContext, TriageRow } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
 import { createPanelSession } from '../session/panel-session';
 import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
+import { UNDO_WINDOW_MS } from '../occurrence/use-occurrence-actions';
 import { TriagePage } from './TriagePage';
 
 vi.mock('../api', () => ({
@@ -138,6 +139,10 @@ beforeEach(() => {
   panelOccurrence.mockResolvedValue(occurrenceDetail());
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('triage page', () => {
   it('rows show protocol, address, reports, suggestion badge and late in danger', async () => {
     renderPage();
@@ -153,7 +158,7 @@ describe('triage page', () => {
     expect(within(hole).getByText('5 h')).toHaveAttribute('data-late', 'false');
     expect(within(hole).getByText('Obras')).toBeInTheDocument();
     expect(
-      screen.getByText('12 solicitações novas aguardando análise · mais antigas primeiro'),
+      screen.getByText('12 ocorrências novas aguardando análise · mais antigas primeiro'),
     ).toBeInTheDocument();
   });
 
@@ -194,25 +199,29 @@ describe('triage page', () => {
     const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
     await user.click(within(row).getByRole('button', { name: 'Analisar' }));
     expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${holeId}`);
-    expect(await screen.findByRole('complementary', { name: 'Painel do ponto' })).toBeVisible();
+    expect(
+      await screen.findByRole('complementary', { name: 'Painel da ocorrência' }),
+    ).toBeVisible();
     expect(panelOccurrence).toHaveBeenCalledWith(tenantId, holeId);
 
     await user.keyboard('{Escape}');
     expect(
-      screen.queryByRole('complementary', { name: 'Painel do ponto' }),
+      screen.queryByRole('complementary', { name: 'Painel da ocorrência' }),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('location')).not.toHaveTextContent('ocorrencia');
   });
 
   it('drawer opens from the url and closes with the x', async () => {
     const user = renderPage(`/triagem?ocorrencia=${holeId}`);
-    expect(await screen.findByRole('complementary', { name: 'Painel do ponto' })).toBeVisible();
+    expect(
+      await screen.findByRole('complementary', { name: 'Painel da ocorrência' }),
+    ).toBeVisible();
     // Espera o detalhe carregar: o painel troca de árvore quando ele chega.
     await screen.findByText('Buraco grande');
     await user.click(screen.getByRole('button', { name: 'Fechar painel' }));
     await waitFor(() =>
       expect(
-        screen.queryByRole('complementary', { name: 'Painel do ponto' }),
+        screen.queryByRole('complementary', { name: 'Painel da ocorrência' }),
       ).not.toBeInTheDocument(),
     );
   });
@@ -220,16 +229,35 @@ describe('triage page', () => {
   it('empty triage shows the all-clear message', async () => {
     panelTriage.mockResolvedValue({ total: 0, items: [] });
     renderPage();
-    expect(await screen.findByText('Nenhuma solicitação nova. Tudo em dia.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tudo em dia' })).toBeInTheDocument();
+    expect(screen.getByText('Nenhuma ocorrência nova.')).toBeInTheDocument();
   });
 
-  it('footer shows shown of total', async () => {
+  it('footer shows shown of total and the shortcuts', async () => {
     renderPage();
-    expect(
-      await screen.findByText(
-        'Mostrando 2 de 12 · Ao analisar, abre o mesmo painel do mapa (agrupar, atribuir ou recusar).',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Mostrando 2 de 12/)).toBeInTheDocument();
+    expect(screen.getByText('J').tagName).toBe('KBD');
+  });
+
+  it('j and k open the next and the previous row', async () => {
+    const user = renderPage();
+    await screen.findByText('Rua das Flores, 120');
+    // Sem item aberto, J abre o primeiro.
+    await user.keyboard('j');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${lightId}`),
+    );
+    const drawer = await screen.findByRole('complementary', { name: 'Painel da ocorrência' });
+    // O foco vai para a gaveta, que vem depois da lista.
+    expect(drawer.parentElement).toHaveFocus();
+    await user.keyboard('j');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${holeId}`),
+    );
+    await user.keyboard('k');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${lightId}`),
+    );
   });
 
   it('ver no mapa links to the map', async () => {
@@ -272,15 +300,17 @@ describe('triage page', () => {
       merged = true;
       return { survivorId: busyHoleId };
     });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = renderPage(`/triagem?ocorrencia=${holeId}`);
-    await user.click(await screen.findByRole('button', { name: 'Juntar a este ponto' }));
+    await user.click(await screen.findByRole('button', { name: 'Juntar a esta ocorrência' }));
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
 
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${busyHoleId}`),
     );
-    const drawer = await screen.findByRole('complementary', { name: 'Painel do ponto' });
+    const drawer = await screen.findByRole('complementary', { name: 'Painel da ocorrência' });
     expect(await within(drawer).findByText('Rua das Flores, 130')).toBeInTheDocument();
-    expect(screen.getByText('Relatos juntados a este ponto.')).toBeInTheDocument();
+    expect(screen.getByText('Relatos juntados a esta ocorrência.')).toBeInTheDocument();
     expect(screen.queryByText('Não foi possível concluir. Tente de novo.')).not.toBeInTheDocument();
   });
 
@@ -290,7 +320,7 @@ describe('triage page', () => {
 
     await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('ocorrencia'));
     expect(
-      screen.queryByRole('complementary', { name: 'Painel do ponto' }),
+      screen.queryByRole('complementary', { name: 'Painel da ocorrência' }),
     ).not.toBeInTheDocument();
     expect(screen.getByText('Esta ocorrência mudou. Atualizamos o painel.')).toBeInTheDocument();
   });

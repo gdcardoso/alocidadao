@@ -141,3 +141,49 @@
   color: var(--sidebar-dark-icon);
   cursor: pointer;
 }
+
+/* Abaixo de 1280: trilho de ícones, como o menu do painel. */
+@media (max-width: 1279px) {
+  .sidebar {
+    width: 72px;
+    gap: 16px;
+    padding: 16px 10px;
+  }
+
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .brandText,
+  .itemLabel,
+  .userText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .user {
+    flex-direction: column;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .legal > * {
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+  }
+
+  .legal button {
+    font-size: 11px;
+  }
+}

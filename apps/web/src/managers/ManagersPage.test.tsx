@@ -107,7 +107,7 @@ describe('ManagersPage', () => {
     expect(screen.queryByText('12345678909')).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'O gestor entra no painel com o CPF e recebe o código neste e-mail. Ele vê só as ocorrências dos setores marcados.',
+        'O gestor entra no painel com o CPF e recebe o código neste e-mail. Ele vê só as ocorrências dos postos marcados.',
       ),
     ).toBeInTheDocument();
   });

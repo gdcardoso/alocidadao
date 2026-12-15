@@ -29,7 +29,7 @@ export function DepartmentsPage() {
   const columns: DataTableColumn<DepartmentRow>[] = [
     {
       key: 'name',
-      header: 'Setor / posto',
+      header: 'Posto',
       width: 340,
       render: (row) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -61,8 +61,8 @@ export function DepartmentsPage() {
       <div className={styles.area}>
         <div className={styles.list}>
           <p className={styles.state}>
-            Os postos e setores são gerenciados pela equipe Alô Cidadão para manter a integridade
-            dos workflows.
+            Os postos são gerenciados pela equipe Alô Cidadão para manter a integridade dos
+            workflows.
           </p>
           {query.isError ? (
             <p className={styles.state} role="alert">

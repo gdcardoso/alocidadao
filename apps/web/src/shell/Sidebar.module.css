@@ -179,3 +179,75 @@
   color: var(--text-secondary);
   cursor: pointer;
 }
+
+/* Abaixo de 1280: trilho de ícones. Os rótulos saem da vista, mas continuam no nome
+   acessível do link (e no `title`); o contador vira um selo no canto do ícone. */
+@media (max-width: 1279px) {
+  .sidebar {
+    width: 72px;
+    gap: 16px;
+    padding: 16px 10px;
+  }
+
+  .brand {
+    flex-direction: column;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .brandText,
+  .heading,
+  .itemLabel,
+  .userText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .group + .group {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .item {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .counter {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    min-width: 20px;
+    padding: 0 5px;
+    border: 2px solid var(--surface);
+    font-size: 11px;
+    line-height: 16px;
+    text-align: center;
+  }
+
+  .user {
+    flex-direction: column;
+    padding: 12px 0 0;
+  }
+
+  .legal {
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .legal > * {
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+  }
+
+  .legal button {
+    font-size: 11px;
+  }
+}

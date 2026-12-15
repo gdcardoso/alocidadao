@@ -9,7 +9,7 @@ export interface WorkQueueLayoutProps {
   renderCard: (item: WorkQueueItem, selected: boolean) => ReactNode;
   renderDetail: (workOrderId: string) => ReactNode;
   /** Texto de quando a fila está vazia. */
-  empty: string;
+  empty: ReactNode;
 }
 
 /**
@@ -52,7 +52,7 @@ export function WorkQueueLayout({ items, renderCard, renderDetail, empty }: Work
   }
 
   if (items.length === 0) {
-    return <p className={styles.empty}>{empty}</p>;
+    return typeof empty === 'string' ? <p className={styles.empty}>{empty}</p> : empty;
   }
 
   return (

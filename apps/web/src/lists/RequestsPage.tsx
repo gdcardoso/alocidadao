@@ -21,6 +21,7 @@ import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
+import { statusTone } from '../ui/status-tone';
 import { CategorySquare } from '../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { TopBar } from '../ui/TopBar';
@@ -39,7 +40,7 @@ function periodParam(days: MapPeriod): string {
 }
 
 function subtitle(total: number, days: MapPeriod): string {
-  const count = total === 1 ? '1 solicitação' : `${total} solicitações`;
+  const count = total === 1 ? '1 relato' : `${total} relatos`;
   return `${count} · ${days === null ? 'todo o período' : `últimos ${days} dias`}`;
 }
 
@@ -64,9 +65,11 @@ const columns: DataTableColumn<RequestRow>[] = [
   { key: 'place', header: 'Local', width: 280, render: (row) => row.address ?? '—' },
   {
     key: 'status',
-    header: 'Status',
+    header: 'Status para o cidadão',
     width: 200,
-    render: (row) => <Badge>{REQUEST_STATUS_LABELS[row.status]}</Badge>,
+    render: (row) => (
+      <Badge tone={statusTone(row.status)}>{REQUEST_STATUS_LABELS[row.status]}</Badge>
+    ),
   },
   {
     key: 'createdAt',
@@ -195,7 +198,7 @@ export function RequestsPage() {
   return (
     <div className={styles.page}>
       <TopBar
-        title="Todas as solicitações"
+        title="Todos os relatos"
         subtitle={data ? subtitle(data.total, days) : undefined}
         filters={
           <>
@@ -257,7 +260,7 @@ export function RequestsPage() {
         <div className={styles.content}>
           {error ? <p className={styles.state}>{error}</p> : null}
           {data && rows.length === 0 && !beyondLast ? (
-            <p className={styles.state}>Nenhuma solicitação com estes filtros.</p>
+            <p className={styles.state}>Nenhum relato com estes filtros.</p>
           ) : null}
           {rows.length > 0 ? (
             <>

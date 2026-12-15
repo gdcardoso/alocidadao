@@ -73,13 +73,14 @@
 
 .detailHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 
 .detailTitles {
   display: flex;
-  flex: 1;
+  flex: 1 1 280px;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
@@ -210,4 +211,28 @@
 
 .footerError {
   flex: 1;
+}
+
+@media (max-width: 1099px) {
+  .list {
+    width: 280px;
+  }
+}
+
+@media (max-width: 767px) {
+  .detail {
+    padding: 16px;
+  }
+
+  .area {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .list {
+    width: auto;
+    max-height: 40vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
 }

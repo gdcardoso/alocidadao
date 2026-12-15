@@ -59,7 +59,7 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
         </span>
       ),
     },
-    { key: 'department', header: 'Posto / setor', width: 180, render: (r) => r.departmentName },
+    { key: 'department', header: 'Posto', width: 180, render: (r) => r.departmentName },
     {
       key: 'workflow',
       header: 'Workflow',

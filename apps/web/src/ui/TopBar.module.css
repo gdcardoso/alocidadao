@@ -18,6 +18,7 @@
 }
 
 .withAction {
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   padding: 16px 24px;
@@ -25,12 +26,14 @@
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 12px 16px;
 }
 
 .filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -64,4 +67,17 @@
   background: var(--surface);
   color: var(--text-primary);
   cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  .withFilters,
+  .simple,
+  .withAction {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .titles {
+    flex-basis: 100%;
+  }
 }

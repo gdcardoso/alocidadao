@@ -105,15 +105,15 @@ export function toSearchParams(state: MapQueryState): URLSearchParams {
 
 /** Texto do filtro de status, no plural e no singular. */
 const STATUS_WORDS: Record<MapStatusFilter, { one: string; many: string }> = {
-  open_and_in_progress: { one: 'aberta e em atendimento', many: 'abertas e em atendimento' },
-  open: { one: 'aberta', many: 'abertas' },
+  open_and_in_progress: { one: 'na triagem e em atendimento', many: 'na triagem e em atendimento' },
+  open: { one: 'na triagem', many: 'na triagem' },
   in_progress: { one: 'em atendimento', many: 'em atendimento' },
 };
 
 /** Valor do filtro de status na barra: `Status: abertas, em atendimento`. */
 export const STATUS_FILTER_LABELS: Record<MapStatusFilter, string> = {
-  open_and_in_progress: 'abertas, em atendimento',
-  open: 'abertas',
+  open_and_in_progress: 'na triagem, em atendimento',
+  open: 'na triagem',
   in_progress: 'em atendimento',
 };
 

@@ -30,7 +30,7 @@ function reportsLabel(count: number): string {
   return count === 1 ? '1 relato' : `${count} relatos`;
 }
 
-/** W2 · Atribuir a uma equipe: equipe do setor, prazo interno e instruções. */
+/** W2 · Atribuir a uma equipe: equipe do posto, prazo interno e instruções. */
 export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
@@ -117,7 +117,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogPr
         ) : null}
         {noTeams ? (
           <p className={styles.message}>
-            Nenhuma equipe do setor {data.departmentName}. Cadastre uma em Equipes e agentes.
+            Nenhuma equipe do posto {data.departmentName}. Cadastre uma em Equipes e agentes.
           </p>
         ) : null}
         <ul className={styles.teams}>

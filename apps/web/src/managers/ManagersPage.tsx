@@ -131,7 +131,7 @@ export function ManagersPage() {
     },
     {
       key: 'departments',
-      header: 'Setores',
+      header: 'Postos',
       width: 200,
       render: (row) =>
         row.role === 'tenant_admin'
@@ -235,7 +235,7 @@ export function ManagersPage() {
             />
             <p className={styles.note}>
               <Info size={16} aria-hidden="true" />O gestor entra no painel com o CPF e recebe o
-              código neste e-mail. Ele vê só as ocorrências dos setores marcados.
+              código neste e-mail. Ele vê só as ocorrências dos postos marcados.
             </p>
           </>
         ) : null}

@@ -9,7 +9,7 @@ export const PANEL_ROLES = ['manager', 'tenant_admin'] as const;
 export type PanelRole = (typeof PANEL_ROLES)[number];
 
 export const PANEL_OCCURRENCE_STATUS_LABELS: Record<OccurrenceStatus, string> = {
-  triage: 'Aberta',
+  triage: 'Na triagem',
   in_progress: 'Em atendimento',
   awaiting_confirmation: 'Aguardando confirmação',
   completed: 'Concluída',

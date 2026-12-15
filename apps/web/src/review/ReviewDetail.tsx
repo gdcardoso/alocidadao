@@ -13,6 +13,7 @@ import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-e
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useWorkOrderDecision } from '../work/use-work-order-decision';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { PhotoToggle } from './PhotoToggle';
@@ -56,9 +57,11 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
   const [checked, setChecked] = useState<string[]>(() => review.pendingPhotos.map((p) => p.id));
   const [note, setNote] = useState(review.agentNote ?? '');
   const [reworking, setReworking] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const trimmed = note.trim();
   const validNote = trimmed.length >= PUBLIC_NOTE_MIN && trimmed.length <= PUBLIC_NOTE_MAX;
   const count = review.activeRequestCount;
+  const selectedPhotos = review.pendingPhotos.filter((photo) => checked.includes(photo.id));
 
   const { pending, decide } = useWorkOrderDecision({
     tenantId,
@@ -78,7 +81,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         ),
       'Publicado para os cidadãos.',
     ).then((done) => {
-      if (done) setReworking(false);
+      if (done) setConfirming(false);
     });
   }
 
@@ -189,11 +192,37 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         <Button
           icon={<Send size={18} aria-hidden="true" />}
           disabled={!validNote || pending}
-          onClick={publish}
+          onClick={() => setConfirming(true)}
         >
           Publicar para os cidadãos
         </Button>
       </footer>
+      {confirming ? (
+        <ConfirmDialog
+          title="Publicar para os cidadãos?"
+          text={`${
+            count === 1
+              ? 'O cidadão que relatou recebe'
+              : `Os ${count} cidadãos que relataram recebem`
+          } este texto${selectedPhotos.length > 0 ? ' e as fotos abaixo' : ', sem fotos'}. Confira antes de publicar.`}
+          confirmLabel="Publicar agora"
+          tone="primary"
+          pending={pending}
+          onConfirm={publish}
+          onClose={() => setConfirming(false)}
+        >
+          <blockquote className={styles.preview}>{trimmed}</blockquote>
+          {selectedPhotos.length > 0 ? (
+            <ul className={styles.previewPhotos} aria-label="Fotos que serão publicadas">
+              {selectedPhotos.map((photo) => (
+                <li key={photo.id}>
+                  <img src={photo.url} alt="" />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </ConfirmDialog>
+      ) : null}
       {reworking ? (
         <ReworkDialog
           review={review}

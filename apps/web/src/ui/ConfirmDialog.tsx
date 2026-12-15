@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
@@ -10,6 +11,8 @@ export interface ConfirmDialogProps {
   onClose: () => void;
   /** Desabilita os botões enquanto a ação roda. */
   pending?: boolean;
+  /** Conteúdo depois do texto, como a prévia do que vai ser enviado. */
+  children?: ReactNode;
 }
 
 /** Confirmação curta: texto, `Cancelar` e o botão da ação. */
@@ -21,6 +24,7 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
   pending = false,
+  children,
 }: ConfirmDialogProps) {
   return (
     <Dialog
@@ -43,6 +47,7 @@ export function ConfirmDialog({
       }
     >
       <p>{text}</p>
+      {children}
     </Dialog>
   );
 }

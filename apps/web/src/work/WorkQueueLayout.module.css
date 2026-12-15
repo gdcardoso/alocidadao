@@ -55,3 +55,31 @@
   color: var(--text-secondary);
   font-size: 15px;
 }
+
+/* Abaixo de 1100 a lista estreita; no celular, ela fica em cima e o detalhe embaixo. */
+@media (max-width: 1099px) {
+  .queue {
+    width: 280px;
+  }
+}
+
+@media (max-width: 767px) {
+  .layout {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .queue {
+    flex-direction: row;
+    width: auto;
+    max-height: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .queue > * {
+    flex: 0 0 260px;
+  }
+}

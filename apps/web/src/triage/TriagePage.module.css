@@ -75,7 +75,8 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
-  overflow: hidden;
+  /* Mais estreita que as colunas, a tabela rola de lado dentro da moldura. */
+  overflow-x: auto;
 }
 
 .table {
@@ -83,6 +84,54 @@
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 14px;
+}
+
+/* Larguras das colunas. O local fica com o que sobra. */
+.colRequest {
+  width: 300px;
+}
+
+.colReports {
+  width: 190px;
+}
+
+.colElapsed {
+  width: 130px;
+}
+
+.colStation {
+  width: 130px;
+}
+
+.colAction {
+  width: 110px;
+}
+
+/* Abaixo de 1280 (menu em trilho), as colunas apertam para o "Analisar" caber sem rolar. */
+@media (max-width: 1279px) {
+  .colRequest {
+    width: 220px;
+  }
+
+  .colReports {
+    width: 150px;
+  }
+
+  .colStation {
+    width: 110px;
+  }
+
+  .colAction {
+    width: 104px;
+  }
+}
+
+/* No celular a tabela mantém uma largura legível e rola de lado dentro da moldura. */
+@media (max-width: 767px) {
+  .table {
+    /* As colunas fixas somam 714; o local precisa de uns 200 para não virar uma palavra por linha. */
+    min-width: 920px;
+  }
 }
 
 .table th {
@@ -165,6 +214,9 @@
 }
 
 .elapsed[data-late='true'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--danger);
   font-weight: 700;
 }
@@ -191,8 +243,27 @@
 }
 
 .footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
   color: var(--text-secondary);
   font-size: 13px;
+}
+
+.shortcuts kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
 }
 
 .srOnly {
@@ -201,4 +272,10 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+@media (max-width: 767px) {
+  .content {
+    padding: 16px;
+  }
 }

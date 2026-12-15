@@ -39,6 +39,7 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
                   <NavLink
                     key={item.to}
                     to={item.to}
+                    title={item.label}
                     className={({ isActive }) => `${styles.item} ${isActive ? styles.active : ''}`}
                   >
                     <item.icon size={20} className={styles.itemIcon} />
@@ -73,7 +74,9 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
           </button>
         )}
       </div>
-      <LegalLinks />
+      <div className={styles.legal}>
+        <LegalLinks />
+      </div>
     </aside>
   );
 }

@@ -65,7 +65,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     heading: 'Acompanhar',
     items: [
       { to: '/em-atendimento', label: 'Em atendimento', icon: HardHat },
-      { to: '/solicitacoes', label: 'Todas as solicitações', icon: List },
+      { to: '/solicitacoes', label: 'Todos os relatos', icon: List },
     ],
   },
   {

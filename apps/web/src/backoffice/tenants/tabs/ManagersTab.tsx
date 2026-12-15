@@ -29,7 +29,7 @@ const baseColumns: DataTableColumn<StaffManagerRow>[] = [
   { key: 'email', header: 'E-mail', width: 270, render: (row) => row.emailMasked ?? '—' },
   {
     key: 'departments',
-    header: 'Setores',
+    header: 'Postos',
     width: 200,
     render: (row) =>
       row.role === 'tenant_admin'
@@ -93,7 +93,7 @@ export function ManagersTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
       columns={columns}
       rowKey={(row) => row.userId}
       rowLabel={(row) => row.name}
-      hint="Gestores e admins da prefeitura, com os setores de cada um."
+      hint="Gestores e admins da prefeitura, com os postos de cada um."
       emptyText="Nenhum gestor cadastrado."
       errorText="Não foi possível carregar os gestores."
       panelPath="/equipes/gestores"

@@ -189,7 +189,8 @@ describe('ImpedimentsPage', () => {
   it('empty queue shows the empty text', async () => {
     panelImpediments.mockResolvedValue({ total: 0, items: [] });
     renderPage();
-    expect(await screen.findByText('Nenhum impedimento. Tudo em dia.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tudo em dia' })).toBeInTheDocument();
+    expect(screen.getByText('Nenhum impedimento.')).toBeInTheDocument();
   });
 
   it('confirm stays disabled until an option is complete', async () => {
@@ -198,7 +199,7 @@ describe('ImpedimentsPage', () => {
     for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
     expect(confirm()).toBeDisabled();
 
-    await user.click(screen.getByRole('radio', { name: /Recusar solicitação/ }));
+    await user.click(screen.getByRole('radio', { name: /Recusar ocorrência/ }));
     expect(confirm()).toBeDisabled();
     await user.type(screen.getByLabelText('Motivo para os cidadãos'), 'curto');
     expect(confirm()).toBeDisabled();
@@ -239,7 +240,7 @@ describe('ImpedimentsPage', () => {
     await user.click(screen.getByRole('radio', { name: /Reatribuir a outra equipe/ }));
     expect(
       await screen.findByText(
-        'Nenhuma outra equipe do setor Obras. Cadastre uma em Equipes e agentes.',
+        'Nenhuma outra equipe do posto Obras. Cadastre uma em Equipes e agentes.',
       ),
     ).toBeInTheDocument();
     expect(confirm()).toBeDisabled();
@@ -262,7 +263,7 @@ describe('ImpedimentsPage', () => {
   it('reject from impediment sends the reason and shows the notice', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
-    await user.click(screen.getByRole('radio', { name: /Recusar solicitação/ }));
+    await user.click(screen.getByRole('radio', { name: /Recusar ocorrência/ }));
     expect(screen.getByText('Os 6 cidadãos que relataram recebem este texto.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Motivo para os cidadãos'), '  Não é da prefeitura.  ');
     await user.click(confirm());

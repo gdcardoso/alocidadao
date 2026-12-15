@@ -76,19 +76,19 @@ describe('map query', () => {
 
   it('map subtitle pluralizes and handles all periods', () => {
     expect(mapSubtitle(148, DEFAULT_MAP_QUERY)).toBe(
-      '148 ocorrências abertas e em atendimento · últimos 30 dias',
+      '148 ocorrências na triagem e em atendimento · últimos 30 dias',
     );
     expect(mapSubtitle(1, { ...DEFAULT_MAP_QUERY, status: 'open', days: 7 })).toBe(
-      '1 ocorrência aberta · últimos 7 dias',
+      '1 ocorrência na triagem · últimos 7 dias',
     );
     expect(mapSubtitle(0, { ...DEFAULT_MAP_QUERY, status: 'in_progress', days: 90 })).toBe(
       '0 ocorrências em atendimento · últimos 90 dias',
     );
     expect(mapSubtitle(1, { ...DEFAULT_MAP_QUERY, days: null })).toBe(
-      '1 ocorrência aberta e em atendimento · todo o período',
+      '1 ocorrência na triagem e em atendimento · todo o período',
     );
     expect(mapSubtitle(1234, { ...DEFAULT_MAP_QUERY, days: null })).toBe(
-      '1.234 ocorrências abertas e em atendimento · todo o período',
+      '1.234 ocorrências na triagem e em atendimento · todo o período',
     );
   });
 });

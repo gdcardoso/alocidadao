@@ -6,6 +6,7 @@
 }
 
 .area {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -246,4 +247,20 @@
 
 .searchResultText {
   min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .search {
+    flex: 1 1 100%;
+    width: auto;
+  }
+
+  .searchResults {
+    width: 100%;
+  }
+
+  .legend {
+    bottom: 12px;
+    left: 12px;
+  }
 }

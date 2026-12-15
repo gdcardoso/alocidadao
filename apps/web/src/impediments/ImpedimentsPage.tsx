@@ -8,6 +8,7 @@ import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
+import { EmptyQueue } from '../ui/EmptyQueue';
 import { TopBar } from '../ui/TopBar';
 import { WorkQueueLayout } from '../work/WorkQueueLayout';
 import { ImpedimentDetailView } from './ImpedimentDetail';
@@ -62,7 +63,7 @@ export function ImpedimentsPage() {
           items={data.items}
           renderCard={renderCard}
           renderDetail={(id) => <ImpedimentDetailView key={id} workOrderId={id} />}
-          empty="Nenhum impedimento. Tudo em dia."
+          empty={<EmptyQueue current="impeded" text="Nenhum impedimento." />}
         />
       ) : null}
     </div>

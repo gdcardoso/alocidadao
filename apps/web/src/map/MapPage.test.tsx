@@ -102,7 +102,7 @@ describe('map page', () => {
   it('shows the subtitle and keeps the filters in the url', async () => {
     const user = renderPage();
     expect(
-      await screen.findByText('2 ocorrências abertas e em atendimento · últimos 30 dias'),
+      await screen.findByText('2 ocorrências na triagem e em atendimento · últimos 30 dias'),
     ).toBeInTheDocument();
     expect(panelOccurrences).toHaveBeenCalledWith(tenantId, {
       status: 'open_and_in_progress',
@@ -129,7 +129,7 @@ describe('map page', () => {
     await user.selectOptions(select, holes);
     expect(await screen.findByText('Categoria: Buraco na via')).toBeInTheDocument();
     expect(
-      await screen.findByText('1 ocorrência aberta e em atendimento · últimos 30 dias'),
+      await screen.findByText('1 ocorrência na triagem e em atendimento · últimos 30 dias'),
     ).toBeInTheDocument();
     // A lista não encolhe com a categoria escolhida.
     expect((select as HTMLSelectElement).options).toHaveLength(3);
@@ -139,7 +139,7 @@ describe('map page', () => {
     panelOccurrences.mockResolvedValue({ total: 0, items: [] });
     renderPage('/mapa?status=abertas');
     expect(await screen.findByText('Nenhuma ocorrência com estes filtros.')).toBeInTheDocument();
-    expect(screen.getByText('Status: abertas')).toBeInTheDocument();
+    expect(screen.getByText('Status: na triagem')).toBeInTheDocument();
   });
 
   it('shows "Sem bairro" as the last option and sends the neighborhood', async () => {
@@ -183,7 +183,7 @@ describe('map page', () => {
   it('ignores ?bairro when the tenant has no neighborhoods', async () => {
     panelNeighborhoods.mockResolvedValue({ items: [], source: null });
     renderPage('/mapa?bairro=Centro');
-    await screen.findByText('2 ocorrências abertas e em atendimento · últimos 30 dias');
+    await screen.findByText('2 ocorrências na triagem e em atendimento · últimos 30 dias');
     for (const call of panelOccurrences.mock.calls) {
       expect(call[1]).not.toHaveProperty('neighborhood');
     }
@@ -192,7 +192,7 @@ describe('map page', () => {
   it('ignores ?bairro not in the tenant list', async () => {
     renderPage('/mapa?bairro=Inexistente');
     const select = (await screen.findByLabelText('Bairro')) as HTMLSelectElement;
-    await screen.findByText('2 ocorrências abertas e em atendimento · últimos 30 dias');
+    await screen.findByText('2 ocorrências na triagem e em atendimento · últimos 30 dias');
     expect([...select.options].map((o) => o.text)).toEqual([
       'todos',
       'Centro',

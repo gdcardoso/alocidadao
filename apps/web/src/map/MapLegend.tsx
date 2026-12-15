@@ -21,7 +21,7 @@ export function MapLegend() {
           </li>
         ))}
       </ul>
-      <p className={styles.legendNote}>Número = relatos no ponto</p>
+      <p className={styles.legendNote}>Número = relatos da ocorrência</p>
     </div>
   );
 }

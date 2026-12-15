@@ -8,6 +8,7 @@ import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
+import { EmptyQueue } from '../ui/EmptyQueue';
 import { TopBar } from '../ui/TopBar';
 import { WorkQueueLayout } from '../work/WorkQueueLayout';
 import { ReviewDetailView } from './ReviewDetail';
@@ -62,7 +63,9 @@ export function ReviewPage() {
           items={data.items}
           renderCard={renderCard}
           renderDetail={(id) => <ReviewDetailView key={id} workOrderId={id} />}
-          empty="Nenhum atendimento aguardando revisão."
+          empty={
+            <EmptyQueue current="awaitingReview" text="Nenhum atendimento aguardando revisão." />
+          }
         />
       ) : null}
     </div>

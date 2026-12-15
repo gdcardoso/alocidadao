@@ -10,10 +10,72 @@
 }
 
 .toast {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
   padding: 12px 20px;
+  overflow: hidden;
   border-radius: 12px;
   background: var(--text-primary);
-  color: #ffffff;
+  color: var(--on-primary);
   font-size: 14px;
   font-weight: 600;
+}
+
+/* Com botão, o aviso recebe o mouse e o foco (o tempo para enquanto estão nele). */
+.toast[data-action='true'] {
+  padding-right: 8px;
+  pointer-events: auto;
+}
+
+.action {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--brand-green-on-blue);
+  font: inherit;
+  cursor: pointer;
+}
+
+.action:hover {
+  background: var(--sidebar-dark-active);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--brand-green-on-blue);
+  outline-offset: 0;
+}
+
+/* Tempo que resta para desfazer: a barra encolhe da direita para a esquerda. */
+.timer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--brand-green-on-blue);
+  transform-origin: left;
+  animation: drain var(--toast-duration) linear forwards;
+}
+
+.toast[data-paused='true'] .timer {
+  animation-play-state: paused;
+}
+
+@keyframes drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer {
+    display: none;
+  }
 }

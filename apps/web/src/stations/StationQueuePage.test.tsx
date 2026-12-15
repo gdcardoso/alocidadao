@@ -1,6 +1,6 @@
 import type { PanelContext, StationQueueResponse } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -111,5 +111,23 @@ describe('StationQueuePage', () => {
     await user.selectOptions(screen.getByLabelText('Posto'), obrasId);
     expect(await screen.findByText(/Nenhuma ocorrência na fila deste posto/)).toBeVisible();
     expect(stationQueue).toHaveBeenLastCalledWith(tenantId, obrasId, {});
+  });
+
+  it('opens the station with the most occurrences and shows each station total', async () => {
+    stationQueue.mockImplementation(async (_tenant, stationId) =>
+      stationId === obrasId
+        ? { ...sampleQueue, stationId: obrasId, stationName: 'Obras', total: 13 }
+        : { ...sampleQueue, total: 2 },
+    );
+    renderQueue();
+    // O menu soma os postos (15); a fila abre no maior e diz a parte dele.
+    expect(
+      await screen.findByText(
+        'Obras · 13 de 15 ocorrências dos seus postos · prazo mais próximo primeiro',
+      ),
+    ).toBeVisible();
+    const select = screen.getByLabelText('Posto');
+    expect(within(select).getByRole('option', { name: 'Central 156 · 2' })).toBeInTheDocument();
+    expect(within(select).getByRole('option', { name: 'Obras · 13' })).toBeInTheDocument();
   });
 });

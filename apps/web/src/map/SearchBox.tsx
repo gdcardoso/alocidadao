@@ -6,6 +6,7 @@ import { api } from '../api';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
+import { statusTone } from '../ui/status-tone';
 import { isSearchable } from './map-query';
 import styles from './MapPage.module.css';
 
@@ -111,7 +112,9 @@ export function SearchBox({ onSelect }: SearchBoxProps) {
                 }}
               >
                 <span className={styles.searchResultText}>{resultLabel(item)}</span>
-                <Badge>{PANEL_OCCURRENCE_STATUS_LABELS[item.status]}</Badge>
+                <Badge tone={statusTone(item.status)}>
+                  {PANEL_OCCURRENCE_STATUS_LABELS[item.status]}
+                </Badge>
               </li>
             ))
           )}

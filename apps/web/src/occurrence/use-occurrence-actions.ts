@@ -54,6 +54,9 @@ export type OccurrenceActionResult =
 export type ActionOutcome =
   { status: 'done'; result: OccurrenceActionResult } | { status: 'stale' } | { status: 'failed' };
 
+/** Tempo para desfazer uma ação adiada (juntar), antes de ela ir para a API. */
+export const UNDO_WINDOW_MS = 8000;
+
 export const OCCURRENCE_CHANGED_MESSAGE = 'Esta ocorrência mudou. Atualizamos o painel.';
 export const BOTH_HAVE_WORK_ORDERS_MESSAGE =
   'As duas ocorrências têm atividade em andamento. Cancele uma antes de juntar.';
@@ -212,7 +215,7 @@ export function useOccurrenceActions(tenantId: string) {
           },
       );
     }
-    if (result.kind === 'merge') toast.show('Relatos juntados a este ponto.');
+    if (result.kind === 'merge') toast.show('Relatos juntados a esta ocorrência.');
     if (result.kind === 'split' && action.kind === 'split') {
       toast.show(splitNotice(action.requestIds.length));
     }
@@ -234,5 +237,29 @@ export function useOccurrenceActions(tenantId: string) {
     return { status: 'done', result };
   }
 
-  return { run, pending: mutation.isPending };
+  /**
+   * Adia a ação por `UNDO_WINDOW_MS`, com `Desfazer` no aviso. Se ninguém desfaz, ela roda no
+   * fim do tempo (ou antes, se outro aviso toma o lugar). Resolve com `undone` ou com o desfecho.
+   */
+  function runDeferred(
+    action: OccurrenceAction,
+    pendingText: string,
+    undoneText: string,
+  ): Promise<ActionOutcome | { status: 'undone' }> {
+    return new Promise((resolve) => {
+      toast.show(pendingText, {
+        durationMs: UNDO_WINDOW_MS,
+        action: {
+          label: 'Desfazer',
+          onClick: () => {
+            toast.show(undoneText);
+            resolve({ status: 'undone' });
+          },
+        },
+        onExpire: () => void run(action).then(resolve),
+      });
+    });
+  }
+
+  return { run, runDeferred, pending: mutation.isPending };
 }

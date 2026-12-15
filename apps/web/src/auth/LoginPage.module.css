@@ -13,6 +13,7 @@
   min-height: 900px;
   padding: 56px 56px 340px;
   background-color: var(--primary);
+  background-image: var(--login-image);
   background-size: cover;
   background-position: center bottom;
   background-repeat: no-repeat;
@@ -251,4 +252,64 @@
   font-weight: 600;
   text-align: center;
   color: var(--text-primary);
+}
+
+/* Notebook estreito e tablet: o lado da marca encolhe, o formulário continua ao lado. */
+@media (max-width: 1099px) {
+  .brandSide {
+    flex-basis: 420px;
+    padding: 40px 40px 300px;
+  }
+
+  .headline {
+    font-size: 36px;
+  }
+
+  .formSide {
+    padding: 40px;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 420px;
+  }
+}
+
+/* Celular: a marca vira uma faixa curta no topo (com o link do app) e o formulário vem logo
+   abaixo, sem a foto da cidade, que só tem sentido em tela grande. */
+@media (max-width: 767px) {
+  .page {
+    flex-direction: column;
+  }
+
+  .brandSide {
+    flex: none;
+    gap: 24px;
+    min-height: 0;
+    padding: 24px 16px;
+    background-image: none;
+  }
+
+  .brandMark {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+
+  .brandName {
+    font-size: 20px;
+  }
+
+  .headline {
+    font-size: 28px;
+  }
+
+  .lead {
+    font-size: 16px;
+  }
+
+  .formSide {
+    align-items: flex-start;
+    padding: 32px 16px 40px;
+  }
 }

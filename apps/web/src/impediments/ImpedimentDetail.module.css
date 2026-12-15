@@ -88,3 +88,14 @@
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
+
+@media (max-width: 767px) {
+  .body {
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .footer {
+    padding: 12px 16px;
+  }
+}

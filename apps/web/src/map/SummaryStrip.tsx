@@ -25,6 +25,8 @@ export function SummaryStrip({ summary, active, onClick }: SummaryStripProps) {
           key={item.key}
           type="button"
           className={`${styles.card} ${item.tone ? styles[item.tone] : ''}`}
+          // Zero não é alarme: sem nada vencendo, o número fica neutro.
+          data-zero={summary ? summary[item.key] === 0 : undefined}
           aria-label={`${item.label}: ${summary ? summary[item.key] : 'carregando'}`}
           aria-pressed={active === item.key}
           onClick={() => onClick(item.key)}

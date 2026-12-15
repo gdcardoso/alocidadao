@@ -25,10 +25,14 @@ vi.mock('../api', () => ({
     panelReassign: vi.fn(),
     panelReschedule: vi.fn(),
     panelReject: vi.fn(),
+    panelOccurrenceWorkflow: vi.fn(),
+    panelExecuteWorkflowTransition: vi.fn(),
   },
 }));
 
 const panelImpediments = vi.mocked(api.panelImpediments);
+const panelOccurrenceWorkflow = vi.mocked(api.panelOccurrenceWorkflow);
+const panelExecuteWorkflowTransition = vi.mocked(api.panelExecuteWorkflowTransition);
 const panelImpediment = vi.mocked(api.panelImpediment);
 const panelTeams = vi.mocked(api.panelTeams);
 const panelReassign = vi.mocked(api.panelReassign);
@@ -157,6 +161,8 @@ beforeEach(() => {
   panelReassign.mockResolvedValue({ workOrderId: holeId, status: 'cancelled' });
   panelReschedule.mockResolvedValue({ workOrderId: holeId, status: 'assigned' });
   panelReject.mockResolvedValue(undefined);
+  // Sem fluxo (ocorrência antiga): as três opções de sempre.
+  panelOccurrenceWorkflow.mockRejectedValue(new ApiError(404, { code: 'workflow_not_found' }));
 });
 
 const confirm = () => screen.getByRole('button', { name: 'Confirmar próximo passo' });
@@ -198,7 +204,7 @@ describe('ImpedimentsPage', () => {
   it('confirm stays disabled until an option is complete', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
-    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    for (const radio of await screen.findAllByRole('radio')) expect(radio).not.toBeChecked();
     expect(confirm()).toBeDisabled();
 
     await user.click(screen.getByRole('radio', { name: /Recusar ocorrência/ }));
@@ -212,7 +218,7 @@ describe('ImpedimentsPage', () => {
   it('reassign lists the other teams of the department and sends team, date and instructions', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
-    await user.click(screen.getByRole('radio', { name: /Reatribuir a outra equipe/ }));
+    await user.click(await screen.findByRole('radio', { name: /Reatribuir a outra equipe/ }));
 
     const select = await screen.findByLabelText('Equipe');
     const options = Array.from((select as HTMLSelectElement).options).map((o) => o.textContent);
@@ -239,7 +245,7 @@ describe('ImpedimentsPage', () => {
     panelTeams.mockResolvedValue({ ...teamsResponse, items: [teamsResponse.items[0]!] });
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
-    await user.click(screen.getByRole('radio', { name: /Reatribuir a outra equipe/ }));
+    await user.click(await screen.findByRole('radio', { name: /Reatribuir a outra equipe/ }));
     expect(
       await screen.findByText(
         'Nenhuma outra equipe do posto Obras. Cadastre uma em Equipes e agentes.',
@@ -251,7 +257,7 @@ describe('ImpedimentsPage', () => {
   it('reschedule sends the new date and shows the notice', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
-    await user.click(screen.getByRole('radio', { name: /Reagendar com a mesma equipe/ }));
+    await user.click(await screen.findByRole('radio', { name: /Reagendar com a mesma equipe/ }));
     const date = await screen.findByLabelText('Nova data');
     await waitFor(() => expect(date).toHaveValue('2099-01-10'));
     await user.click(confirm());
@@ -265,7 +271,7 @@ describe('ImpedimentsPage', () => {
   it('reject from impediment sends the reason and shows the notice', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
-    await user.click(screen.getByRole('radio', { name: /Recusar ocorrência/ }));
+    await user.click(await screen.findByRole('radio', { name: /Recusar ocorrência/ }));
     expect(screen.getByText('Os 6 cidadãos que relataram recebem este texto.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Motivo para os cidadãos'), '  Não é da prefeitura.  ');
     await user.click(confirm());
@@ -282,11 +288,73 @@ describe('ImpedimentsPage', () => {
     panelReschedule.mockRejectedValue(new ApiError(409, { code: 'work_order_unavailable' }));
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
-    await user.click(screen.getByRole('radio', { name: /Reagendar com a mesma equipe/ }));
+    await user.click(await screen.findByRole('radio', { name: /Reagendar com a mesma equipe/ }));
     await waitFor(() => expect(screen.getByLabelText('Nova data')).toHaveValue('2099-01-10'));
     panelImpediments.mockResolvedValue({ total: 1, items: [lamp] });
     await user.click(confirm());
     expect(await screen.findByText('Esta atividade mudou. Atualizamos o painel.')).toBeVisible();
     await waitFor(() => expect(panelImpediments).toHaveBeenCalledTimes(2));
   });
+
+  it('options come from the workflow: another transition gets a generic card', async () => {
+    panelOccurrenceWorkflow.mockResolvedValue({
+      availableTransitions: [
+        transition('reagendar', 'Reagendar', { dueDate: true }),
+        transition('devolver_triagem', 'Devolver para triagem', { comment: true }, 'Triagem'),
+        transition('recusar', 'Recusar', { reason: true }),
+      ],
+    } as unknown as Awaited<ReturnType<typeof api.panelOccurrenceWorkflow>>);
+    panelExecuteWorkflowTransition.mockResolvedValue(
+      {} as Awaited<ReturnType<typeof api.panelExecuteWorkflowTransition>>,
+    );
+    const { user } = renderPage();
+    await screen.findByText('Próximo passo');
+    // A ordem e a lista são as do fluxo: sem "Reatribuir", com "Devolver para triagem".
+    const radios = await screen.findAllByRole('radio');
+    expect(radios.map((radio) => radio.closest('label')?.textContent)).toEqual([
+      expect.stringMatching(/^Reagendar com a mesma equipe/),
+      expect.stringMatching(/^Devolver para triagemLeva para Triagem/),
+      expect.stringMatching(/^Recusar ocorrência/),
+    ]);
+    await user.click(screen.getByRole('radio', { name: /Devolver para triagem/ }));
+    expect(confirm()).toBeDisabled();
+    await user.type(screen.getByLabelText('Comentário'), 'Não é buraco, é rede de água');
+    await user.click(confirm());
+    await waitFor(() =>
+      expect(panelExecuteWorkflowTransition).toHaveBeenCalledWith(tenantId, hole.occurrenceId, {
+        transition: 'devolver_triagem',
+        comment: 'Não é buraco, é rede de água',
+        reason: null,
+      }),
+    );
+  });
 });
+
+function transition(
+  key: string,
+  label: string,
+  requirements: Partial<Record<'comment' | 'reason' | 'team' | 'dueDate' | 'photo', boolean>>,
+  toStepName = 'Execução',
+) {
+  return {
+    id: key,
+    key,
+    label,
+    toStepId: key,
+    toStepKey: key,
+    toStepName,
+    toStepType: 'review',
+    toStepSlaDays: null,
+    toDepartmentId: null,
+    toDepartmentName: null,
+    requirements: {
+      comment: false,
+      reason: false,
+      team: false,
+      dueDate: false,
+      photo: false,
+      ...requirements,
+    },
+    visibleToCitizen: false,
+  };
+}

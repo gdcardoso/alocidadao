@@ -9,6 +9,7 @@ import { createPanelSession } from '../session/panel-session';
 import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
+import { MemoryRouter } from 'react-router';
 import { PointPanel } from './PointPanel';
 import { UNDO_WINDOW_MS } from './use-occurrence-actions';
 
@@ -121,15 +122,17 @@ function renderPanel(
     <QueryClientProvider client={queryClient}>
       <SessionProvider session={session}>
         <PanelValueContext.Provider value={{ tenantId, context, counts: undefined, support: null }}>
-          <ToastProvider>
-            <PointPanel
-              occurrenceId={occurrenceId}
-              dueAt={props.dueAt}
-              onClose={onClose}
-              onAssign={onAssign}
-              onChanged={onChanged}
-            />
-          </ToastProvider>
+          <MemoryRouter>
+            <ToastProvider>
+              <PointPanel
+                occurrenceId={occurrenceId}
+                dueAt={props.dueAt}
+                onClose={onClose}
+                onAssign={onAssign}
+                onChanged={onChanged}
+              />
+            </ToastProvider>
+          </MemoryRouter>
         </PanelValueContext.Provider>
       </SessionProvider>
     </QueryClientProvider>,
@@ -334,6 +337,26 @@ describe('point panel', () => {
     expect(
       within(dialog).getByText('O cidadão que relatou recebe este texto.'),
     ).toBeInTheDocument();
+  });
+
+  it('impeded occurrence sends the decision to the Impedimentos tab', async () => {
+    panelOccurrence.mockResolvedValue(
+      detail({
+        status: 'in_progress',
+        activeWorkOrder: {
+          id: '55555555-5555-4555-8555-555555555555',
+          status: 'impeded',
+          teamName: 'Equipe Tapa-buraco Centro',
+        },
+      }),
+    );
+    renderPanel();
+    expect(
+      await screen.findByText('Equipe Tapa-buraco Centro registrou um impedimento'),
+    ).toBeInTheDocument();
+    // Uma interface só para a decisão: a gaveta não repete os botões, leva à aba.
+    expect(screen.getByRole('button', { name: 'Decidir o próximo passo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
   });
 
   it('in-progress occurrence shows the team line and only reject', async () => {

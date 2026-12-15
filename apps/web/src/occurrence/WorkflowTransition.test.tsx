@@ -13,6 +13,7 @@ import { createPanelSession } from '../session/panel-session';
 import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
+import { MemoryRouter } from 'react-router';
 import { PointPanel } from './PointPanel';
 
 vi.mock('../api', () => ({
@@ -145,9 +146,11 @@ function renderPanel() {
     <QueryClientProvider client={queryClient}>
       <SessionProvider session={session}>
         <PanelValueContext.Provider value={{ tenantId, context, counts: undefined, support: null }}>
-          <ToastProvider>
-            <PointPanel occurrenceId={occurrenceId} onClose={vi.fn()} onAssign={vi.fn()} />
-          </ToastProvider>
+          <MemoryRouter>
+            <ToastProvider>
+              <PointPanel occurrenceId={occurrenceId} onClose={vi.fn()} onAssign={vi.fn()} />
+            </ToastProvider>
+          </MemoryRouter>
         </PanelValueContext.Provider>
       </SessionProvider>
     </QueryClientProvider>,

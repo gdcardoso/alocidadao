@@ -3,10 +3,11 @@ import {
   MANAGER_INSTRUCTIONS_MAX,
   REJECT_REASON_MAX,
   REJECT_REASON_MIN,
+  type AvailableWorkflowTransition,
   type ImpedimentDetail,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, ChevronDown, CircleX, Users } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, ChevronDown, CircleX, Users } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../api';
@@ -15,6 +16,7 @@ import { formatDistance } from '../format/distance';
 import { todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { DueDateField } from '../occurrence/DueDateField';
+import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
@@ -30,9 +32,31 @@ export type NextStep =
       instructions: string | null;
     }
   | { kind: 'reschedule'; dueDate: string }
-  | { kind: 'reject'; reason: string };
+  | { kind: 'reject'; reason: string }
+  | {
+      kind: 'transition';
+      transition: string;
+      label: string;
+      comment: string | null;
+      reason: string | null;
+    };
 
-type Kind = NextStep['kind'];
+/** Opção marcada: uma das três com formulário próprio ou `t:<chave>` de outra transição do fluxo. */
+type Kind = 'reassign' | 'reschedule' | 'reject' | `t:${string}`;
+
+/** Transições do fluxo que têm cartão próprio (com formulário rico). */
+const KNOWN: Record<string, 'reassign' | 'reschedule' | 'reject'> = {
+  reatribuir: 'reassign',
+  reagendar: 'reschedule',
+  recusar: 'reject',
+};
+const FIXED: ('reassign' | 'reschedule' | 'reject')[] = ['reassign', 'reschedule', 'reject'];
+
+/** Outra transição cabe num cartão genérico quando só pede comentário e/ou motivo. */
+function isSimple(t: AvailableWorkflowTransition): boolean {
+  const r = t.requirements;
+  return !r.team && !r.dueDate && !r.photo && t.toStepType !== 'field';
+}
 
 export interface NextStepOptionsProps {
   impediment: ImpedimentDetail;
@@ -75,7 +99,11 @@ function Option(props: {
   );
 }
 
-/** As três opções da W4. Nenhuma vem marcada; ao marcar, os campos aparecem abaixo. */
+/**
+ * Opções da W4, vindas do fluxo da ocorrência: reatribuir, reagendar e recusar têm cartão
+ * próprio; outras transições do impedimento (ex.: "Devolver para triagem") entram num cartão
+ * genérico com os campos que exigem. Sem fluxo, as três de sempre. Nenhuma vem marcada.
+ */
 export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
@@ -91,6 +119,24 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
   const [dueChoice, setDueChoice] = useState<string | null>(null);
   const [instructions, setInstructions] = useState(impediment.managerInstructions ?? '');
   const [reason, setReason] = useState('');
+  const [genericText, setGenericText] = useState({ comment: '', reason: '' });
+  const genericCommentId = useId();
+  const genericReasonId = useId();
+
+  const workflowQuery = useQuery({
+    queryKey: occurrenceWorkflowKey(impediment.occurrenceId),
+    queryFn: () =>
+      session.withAuth(() => api.panelOccurrenceWorkflow(tenantId, impediment.occurrenceId)),
+  });
+  const transitions = workflowQuery.data?.availableTransitions ?? null;
+  // Ordem e lista do fluxo; sem fluxo (ou sem carregar), as três de sempre.
+  const optionKeys: Kind[] = transitions
+    ? transitions.flatMap((t): Kind[] =>
+        KNOWN[t.key] ? [KNOWN[t.key]!] : isSimple(t) ? [`t:${t.key}`] : [],
+      )
+    : FIXED;
+  const generic = (key: Kind) =>
+    key.startsWith('t:') ? transitions?.find((t) => `t:${t.key}` === key) : undefined;
 
   const needsTeams = kind === 'reassign' || kind === 'reschedule';
   const teams = useQuery({
@@ -123,6 +169,19 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
     trimmedReason.length <= REJECT_REASON_MAX
   ) {
     step = { kind, reason: trimmedReason };
+  } else if (kind?.startsWith('t:')) {
+    const t = generic(kind);
+    const comment = genericText.comment.trim();
+    const why = genericText.reason.trim();
+    if (t && (!t.requirements.comment || comment) && (!t.requirements.reason || why)) {
+      step = {
+        kind: 'transition',
+        transition: t.key,
+        label: t.label,
+        comment: comment || null,
+        reason: why || null,
+      };
+    }
   }
 
   const stepKey = step ? JSON.stringify(step) : null;
@@ -138,9 +197,10 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
       : NETWORK_ERROR_MESSAGE
     : null;
 
-  return (
-    <div className={styles.options}>
+  const cards: Record<'reassign' | 'reschedule' | 'reject', ReactNode> = {
+    reassign: (
       <Option
+        key="reassign"
         kind="reassign"
         selected={kind === 'reassign'}
         onSelect={() => setKind('reassign')}
@@ -202,8 +262,10 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
           </>
         ) : null}
       </Option>
-
+    ),
+    reschedule: (
       <Option
+        key="reschedule"
         kind="reschedule"
         selected={kind === 'reschedule'}
         onSelect={() => setKind('reschedule')}
@@ -218,8 +280,10 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
           onChange={setDueChoice}
         />
       </Option>
-
+    ),
+    reject: (
       <Option
+        key="reject"
         kind="reject"
         danger
         selected={kind === 'reject'}
@@ -249,6 +313,73 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
           </p>
         </div>
       </Option>
+    ),
+  };
+
+  function genericCard(key: Kind) {
+    const t = generic(key);
+    if (!t) return null;
+    return (
+      <Option
+        key={key}
+        kind={key}
+        selected={kind === key}
+        onSelect={() => setKind(key)}
+        icon={<ArrowRightLeft size={18} aria-hidden="true" />}
+        title={t.label}
+        subtitle={`Leva para ${t.toStepName}${t.toDepartmentName ? ` · ${t.toDepartmentName}` : ''}`}
+      >
+        {t.requirements.comment ? (
+          <div className={styles.field}>
+            <div className={styles.labelRow}>
+              <label htmlFor={genericCommentId} className={styles.label}>
+                Comentário
+              </label>
+              <span className={styles.hint}>obrigatório · interno</span>
+            </div>
+            <textarea
+              id={genericCommentId}
+              className={styles.textarea}
+              rows={3}
+              value={genericText.comment}
+              onChange={(event) =>
+                setGenericText((current) => ({ ...current, comment: event.target.value }))
+              }
+            />
+          </div>
+        ) : null}
+        {t.requirements.reason ? (
+          <div className={styles.field}>
+            <div className={styles.labelRow}>
+              <label htmlFor={genericReasonId} className={styles.label}>
+                Motivo
+              </label>
+              <span className={styles.hint}>obrigatório</span>
+            </div>
+            <textarea
+              id={genericReasonId}
+              className={styles.textarea}
+              rows={3}
+              value={genericText.reason}
+              onChange={(event) =>
+                setGenericText((current) => ({ ...current, reason: event.target.value }))
+              }
+            />
+          </div>
+        ) : null}
+      </Option>
+    );
+  }
+
+  return (
+    <div className={styles.options}>
+      {workflowQuery.isPending ? (
+        <p className={styles.message}>Carregando as opções do fluxo…</p>
+      ) : (
+        optionKeys.map((key) =>
+          key.startsWith('t:') ? genericCard(key) : cards[key as keyof typeof cards],
+        )
+      )}
     </div>
   );
 }

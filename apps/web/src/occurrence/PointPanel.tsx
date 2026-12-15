@@ -17,6 +17,7 @@ import {
   GitBranch,
   HardHat,
   Hourglass,
+  ArrowRight,
   AlarmClock,
   ImageIcon,
   Merge,
@@ -28,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatDayMonth } from '../format/date';
@@ -101,6 +103,7 @@ function reportMeta(request: OccurrenceDetail['requests'][number]): string {
 export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }: PointPanelProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
+  const navigate = useNavigate();
   const actions = useOccurrenceActions(tenantId);
   const hintId = useId();
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
@@ -401,6 +404,27 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
         const hasCustomTransitions = dynamicTransitions.some(
           (t) => !(inTriage && (t.key === 'atribuir' || t.key === 'recusar')),
         );
+        // Impedimento: uma interface só para a decisão, a aba Impedimentos (com o relato do
+        // agente e as opções do fluxo). A gaveta leva até ela em vez de repetir os botões.
+        const impeded =
+          detail.activeWorkOrder?.status === 'impeded' ? detail.activeWorkOrder : null;
+        if (impeded) {
+          return (
+            <footer className={styles.footer}>
+              <p className={styles.assigned}>
+                <HardHat size={16} aria-hidden="true" />
+                {`${impeded.teamName} registrou um impedimento`}
+              </p>
+              <Button
+                fullWidth
+                icon={<ArrowRight size={18} />}
+                onClick={() => void navigate(`/impedimentos?atividade=${impeded.id}`)}
+              >
+                Decidir o próximo passo
+              </Button>
+            </footer>
+          );
+        }
         if (hasCustomTransitions) {
           return (
             <footer className={styles.footer}>

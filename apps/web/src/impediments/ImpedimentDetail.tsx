@@ -83,6 +83,20 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
           'Ocorrência recusada.',
         );
         break;
+      case 'transition':
+        // Outra transição do fluxo (ex.: "Devolver para triagem"), com o que ela exigir.
+        void decide(
+          () =>
+            session.withAuth(() =>
+              api.panelExecuteWorkflowTransition(tenantId, occurrenceId, {
+                transition: step.transition,
+                comment: step.comment,
+                reason: step.reason,
+              }),
+            ),
+          `${step.label}: feito.`,
+        );
+        break;
     }
   }
 

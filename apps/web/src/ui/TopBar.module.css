@@ -11,6 +11,11 @@
   padding: 16px 24px 12px;
 }
 
+/* Com abas e sem filtros, as abas encostam na borda de baixo. */
+.withTabs:not(:has(.filters)) {
+  padding-bottom: 0;
+}
+
 .simple {
   flex-direction: column;
   gap: 4px;

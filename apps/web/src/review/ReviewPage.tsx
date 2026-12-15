@@ -7,6 +7,7 @@ import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-e
 import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
+import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import { EmptyQueue } from '../ui/EmptyQueue';
 import { TopBar } from '../ui/TopBar';
@@ -17,8 +18,8 @@ import styles from './ReviewPage.module.css';
 
 function subtitle(total: number): string {
   return total === 1
-    ? '1 atendimento concluído pela equipe. O cidadão só recebe depois que você publicar.'
-    : `${total} atendimentos concluídos pelas equipes. O cidadão só recebe depois que você publicar.`;
+    ? '1 atendimento concluído nas categorias dos seus postos. O cidadão só recebe depois que você publicar.'
+    : `${total} atendimentos concluídos nas categorias dos seus postos. O cidadão só recebe depois que você publicar.`;
 }
 
 /** W3 · Aguardando revisão: fila de atividades concluídas, com o detalhe ao lado. */
@@ -56,7 +57,11 @@ export function ReviewPage() {
 
   return (
     <div className={styles.page}>
-      <TopBar title="Aguardando revisão" subtitle={data ? subtitle(data.total) : undefined} />
+      <TopBar
+        title="Minha fila"
+        subtitle={data ? subtitle(data.total) : undefined}
+        tabs={<QueueTabs />}
+      />
       {error ? <p className={styles.state}>{error}</p> : null}
       {data ? (
         <WorkQueueLayout

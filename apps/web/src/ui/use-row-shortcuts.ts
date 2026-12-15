@@ -51,7 +51,7 @@ export function useRowShortcuts(
   useEffect(() => {
     if (!selectedId) return;
     document
-      .querySelector('tr[data-selected="true"]')
+      .querySelector('[data-selected="true"]')
       ?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
   }, [selectedId]);
 }

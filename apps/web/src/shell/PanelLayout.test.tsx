@@ -79,7 +79,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   me.mockResolvedValue(meResponse());
   panelContext.mockResolvedValue(context());
-  panelCounts.mockResolvedValue({ triage: 12, awaitingReview: 5, impeded: 2, stationQueue: 0 });
+  panelCounts.mockResolvedValue({ triage: 12, awaitingReview: 5, impeded: 2, stationQueue: 15 });
   vi.mocked(api.panelOccurrences).mockResolvedValue({ total: 0, items: [] });
 });
 
@@ -90,9 +90,11 @@ describe('sidebar', () => {
     expect(screen.getByText('Carlos Almeida')).toBeInTheDocument();
     expect(screen.getByText('Gestor · Obras')).toBeInTheDocument();
     expect(screen.getByText('CA')).toBeInTheDocument();
-    expect(await screen.findByText('12')).toBeInTheDocument();
-    expect(screen.getByText('5')).toBeInTheDocument();
-    expect(screen.getByText('2')).toBeInTheDocument();
+    // As quatro filas ficam em "Minha fila", com um selo só (o total dos postos).
+    const nav = await screen.findByRole('navigation');
+    expect(await within(nav).findByRole('link', { name: /^Minha fila\s*15$/ })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: /Triagem/ })).not.toBeInTheDocument();
+    expect(within(nav).queryByText('12')).not.toBeInTheDocument();
     expect(panelContext).toHaveBeenCalledWith(tenantId);
     expect(screen.getByRole('link', { name: /Mapa/ })).toHaveAttribute('aria-current', 'page');
   });
@@ -101,10 +103,8 @@ describe('sidebar', () => {
     panelCounts.mockResolvedValue({ triage: 0, awaitingReview: 3, impeded: 0, stationQueue: 0 });
     await renderApp();
     const nav = await screen.findByRole('navigation');
-    expect(await within(nav).findByText('3')).toBeInTheDocument();
+    expect(await within(nav).findByRole('link', { name: 'Minha fila' })).toBeInTheDocument();
     expect(within(nav).queryByText('0')).not.toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Triagem' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Impedimentos' })).toBeInTheDocument();
   });
 
   it('admin role reads Admin da prefeitura', async () => {

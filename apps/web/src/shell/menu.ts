@@ -1,17 +1,15 @@
 import type { PanelContext, PanelCounts } from '@alocidadao/shared';
 import {
   Building2,
-  ClipboardCheck,
   HardHat,
-  Inbox,
   Layers,
   List,
   Map as MapIcon,
-  OctagonAlert,
   Tags,
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { QUEUE_PATHS } from './queue-tabs';
 
 type CounterKey = keyof PanelCounts;
 
@@ -22,6 +20,8 @@ interface MenuItem {
   /** Só o admin da prefeitura vê o item. */
   adminOnly?: boolean;
   counter?: { key: CounterKey; tone: 'primary' | 'warning' | 'danger' };
+  /** Outras rotas em que o item fica ativo (as abas de "Minha fila"). */
+  alsoActive?: string[];
 }
 
 interface MenuGroup {
@@ -29,35 +29,20 @@ interface MenuGroup {
   items: MenuItem[];
 }
 
-/** Itens, na ordem da seção 1.1 da spec do Pencil. */
+/**
+ * Itens do menu. As quatro filas (Todas, Triagem, Revisão e Impedimentos) ficam em "Minha fila",
+ * com um selo só; elas viram abas dentro dela (shell/queue-tabs.ts).
+ */
 export const MENU_GROUPS: MenuGroup[] = [
-  { items: [{ to: '/mapa', label: 'Mapa', icon: MapIcon }] },
   {
-    heading: 'Filas',
     items: [
+      { to: '/mapa', label: 'Mapa', icon: MapIcon },
       {
         to: '/fila',
-        label: 'Fila do posto',
+        label: 'Minha fila',
         icon: Layers,
         counter: { key: 'stationQueue', tone: 'primary' },
-      },
-      {
-        to: '/triagem',
-        label: 'Triagem',
-        icon: Inbox,
-        counter: { key: 'triage', tone: 'primary' },
-      },
-      {
-        to: '/revisao',
-        label: 'Aguardando revisão',
-        icon: ClipboardCheck,
-        counter: { key: 'awaitingReview', tone: 'warning' },
-      },
-      {
-        to: '/impedimentos',
-        label: 'Impedimentos',
-        icon: OctagonAlert,
-        counter: { key: 'impeded', tone: 'danger' },
+        alsoActive: QUEUE_PATHS,
       },
     ],
   },

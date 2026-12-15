@@ -1,7 +1,7 @@
 import type { PanelCounts } from '@alocidadao/shared';
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { Link } from 'react-router';
-import { MENU_GROUPS } from '../shell/menu';
+import { QUEUE_TABS } from '../shell/queue-tabs';
 import { usePanel } from '../shell/use-panel';
 import styles from './EmptyQueue.module.css';
 
@@ -17,12 +17,10 @@ export interface EmptyQueueProps {
  * têm trabalho, com os mesmos números do menu.
  */
 export function EmptyQueue({ current, text }: EmptyQueueProps) {
-  const { counts, context } = usePanel();
-  const next = MENU_GROUPS.flatMap((group) => group.items).filter((item) => {
-    if (!item.counter || item.counter.key === current) return false;
-    if (item.adminOnly && context.role !== 'tenant_admin') return false;
-    return (counts?.[item.counter.key] ?? 0) > 0;
-  });
+  const { counts } = usePanel();
+  const next = QUEUE_TABS.filter(
+    (tab) => tab.counter !== current && (counts?.[tab.counter] ?? 0) > 0,
+  );
 
   return (
     <section className={styles.empty} aria-labelledby="empty-queue-title">
@@ -41,8 +39,8 @@ export function EmptyQueue({ current, text }: EmptyQueueProps) {
               <li key={item.to}>
                 <Link to={item.to} className={styles.link}>
                   <item.icon size={18} aria-hidden="true" />
-                  <span>{item.label}</span>
-                  <span className={styles.count}>{counts?.[item.counter!.key]}</span>
+                  <span>{item.longLabel}</span>
+                  <span className={styles.count}>{counts?.[item.counter]}</span>
                   <ArrowRight size={16} aria-hidden="true" className={styles.arrow} />
                 </Link>
               </li>

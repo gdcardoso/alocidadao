@@ -16,6 +16,7 @@ import { useNow } from '../format/use-now';
 import { FilterSelect } from '../map/MapFilters';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
+import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import styles from '../triage/TriagePage.module.css';
 import { Badge } from '../ui/Badge';
@@ -172,7 +173,8 @@ export function StationQueuePage() {
   return (
     <div className={styles.page}>
       <TopBar
-        title="Fila do posto"
+        title="Minha fila"
+        tabs={<QueueTabs />}
         subtitle={
           data
             ? subtitle(data.stationName, data.total, stations.length > 1 ? allTotal : null, late)

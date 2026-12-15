@@ -159,7 +159,7 @@ describe('triage page', () => {
     expect(within(hole).getByText('Obras')).toBeInTheDocument();
     expect(
       screen.getByText(
-        '12 ocorrências novas aguardando análise · 1 atrasada, a mais antiga há 3 dias',
+        '12 ocorrências novas nas categorias dos seus postos · 1 atrasada, a mais antiga há 3 dias',
       ),
     ).toBeInTheDocument();
   });
@@ -199,7 +199,7 @@ describe('triage page', () => {
   it('analyze opens the point panel drawer and updates the url', async () => {
     const user = renderPage();
     const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Analisar' }));
+    await user.click(within(row).getByRole('button', { name: 'Abrir' }));
     expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${holeId}`);
     expect(
       await screen.findByRole('complementary', { name: 'Painel da ocorrência' }),

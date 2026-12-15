@@ -11,6 +11,8 @@ export interface TopBarProps {
   filters?: ReactNode;
   /** Seta de voltar à esquerda do título (P2). */
   onBack?: () => void;
+  /** Abas entre o título e os filtros ("Minha fila"). */
+  tabs?: ReactNode;
 }
 
 /**
@@ -19,7 +21,7 @@ export interface TopBarProps {
  * - só `actions`: título e botão na mesma linha (W6/W7);
  * - nenhum dos dois: simples (W3/W4).
  */
-export function TopBar({ title, subtitle, actions, filters, onBack }: TopBarProps) {
+export function TopBar({ title, subtitle, actions, filters, onBack, tabs }: TopBarProps) {
   const titles = (
     <div className={styles.titles}>
       <h1 className={styles.title}>{title}</h1>
@@ -38,14 +40,15 @@ export function TopBar({ title, subtitle, actions, filters, onBack }: TopBarProp
       </header>
     );
   }
-  if (filters) {
+  if (filters || tabs) {
     return (
-      <header className={`${styles.bar} ${styles.withFilters}`}>
+      <header className={`${styles.bar} ${styles.withFilters} ${tabs ? styles.withTabs : ''}`}>
         <div className={styles.row}>
           {titles}
           {actions}
         </div>
-        <div className={styles.filters}>{filters}</div>
+        {tabs}
+        {filters ? <div className={styles.filters}>{filters}</div> : null}
       </header>
     );
   }

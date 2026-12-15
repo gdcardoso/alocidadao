@@ -244,7 +244,7 @@ Uma palavra para cada coisa, em todas as telas do painel e do backoffice. O app 
 
 "Solicitação" aparece no painel só quando a frase fala do lado do cidadão ("O que o cidadão pode escolher ao registrar uma solicitação"). A coluna de status da lista de relatos se chama `Status para o cidadão`, porque mostra o status que o cidadão vê no app.
 
-Contadores do menu somam todos os postos da pessoa. A `Fila do posto` abre no posto com mais ocorrências, mostra o total de cada posto no filtro (`Obras · 13`) e diz a parte dele no apoio (`13 de 15 ocorrências dos seus postos`).
+**Minha fila** é a entrada única das filas no menu, com um selo só: o total da aba `Todas` (a fila dos postos da pessoa, pelo posto da etapa atual do workflow). Dentro dela, abas `Todas · Triagem · Aguardando revisão · Impedimentos` (`shell/queue-tabs.ts`), cada uma com seu número; as rotas `/fila`, `/triagem`, `/revisao` e `/impedimentos` continuam valendo e o item do menu fica ativo nas quatro. Triagem, revisão e impedimentos escolhem pelo posto da categoria, por isso o apoio delas diz "nas categorias dos seus postos" e os números não somam exatamente o de `Todas`. A aba `Todas` abre no posto com mais ocorrências, mostra o total de cada posto no filtro (`Obras · 13`) e diz a parte dele no apoio (`13 de 15 ocorrências dos seus postos`). A ação de linha é `Abrir` em todas as abas, e `J`, `K` e `Esc` valem em todas.
 
 ## Padrões de interação
 

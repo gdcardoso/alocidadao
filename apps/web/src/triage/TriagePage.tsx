@@ -9,6 +9,7 @@ import { useNow } from '../format/use-now';
 import { FilterSelect } from '../map/MapFilters';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
+import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import { CategorySquare } from '../ui/CategorySquare';
 import { EmptyQueue } from '../ui/EmptyQueue';
@@ -29,8 +30,8 @@ function uuidOrNull(value: string | null): string | null {
 function subtitle(total: number, late: string): string {
   const text =
     total === 1
-      ? '1 ocorrência nova aguardando análise'
-      : `${total} ocorrências novas aguardando análise`;
+      ? '1 ocorrência nova nas categorias dos seus postos'
+      : `${total} ocorrências novas nas categorias dos seus postos`;
   return late ? `${text} · ${late}` : `${text} · mais antigas primeiro`;
 }
 
@@ -107,7 +108,8 @@ export function TriagePage() {
   return (
     <div className={styles.page}>
       <TopBar
-        title="Triagem"
+        title="Minha fila"
+        tabs={<QueueTabs />}
         subtitle={data ? subtitle(data.total, late) : undefined}
         actions={
           <Link to="/mapa" className={styles.mapLink}>
@@ -222,7 +224,7 @@ export function TriagePage() {
                                 update({ occurrenceId: row.occurrenceId });
                               }}
                             >
-                              Analisar
+                              Abrir
                             </button>
                           </td>
                         </tr>

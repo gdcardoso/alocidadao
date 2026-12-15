@@ -175,7 +175,7 @@ describe('ReviewPage', () => {
     expect(screen.getByText('Rua das Flores, 120 · Obras · Centro')).toBeInTheDocument();
     expect(
       screen.getByText(
-        '2 atendimentos concluídos pelas equipes. O cidadão só recebe depois que você publicar.',
+        '2 atendimentos concluídos nas categorias dos seus postos. O cidadão só recebe depois que você publicar.',
       ),
     ).toBeInTheDocument();
   });
@@ -185,7 +185,7 @@ describe('ReviewPage', () => {
     renderPage();
     expect(
       await screen.findByText(
-        '1 atendimento concluído pela equipe. O cidadão só recebe depois que você publicar.',
+        '1 atendimento concluído nas categorias dos seus postos. O cidadão só recebe depois que você publicar.',
       ),
     ).toBeInTheDocument();
   });

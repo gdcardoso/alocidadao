@@ -7,6 +7,7 @@ import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-e
 import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
+import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import { EmptyQueue } from '../ui/EmptyQueue';
 import { TopBar } from '../ui/TopBar';
@@ -17,8 +18,8 @@ import styles from './ImpedimentsPage.module.css';
 
 function subtitle(total: number): string {
   return total === 1
-    ? '1 atividade que a equipe não conseguiu resolver. Decida o próximo passo.'
-    : `${total} atividades que a equipe não conseguiu resolver. Decida o próximo passo.`;
+    ? '1 atividade nas categorias dos seus postos que a equipe não conseguiu resolver. Decida o próximo passo.'
+    : `${total} atividades nas categorias dos seus postos que a equipe não conseguiu resolver. Decida o próximo passo.`;
 }
 
 /** W4 · Impedimentos: fila de atividades que o agente não conseguiu resolver, com o detalhe ao lado. */
@@ -56,7 +57,11 @@ export function ImpedimentsPage() {
 
   return (
     <div className={styles.page}>
-      <TopBar title="Impedimentos" subtitle={data ? subtitle(data.total) : undefined} />
+      <TopBar
+        title="Minha fila"
+        subtitle={data ? subtitle(data.total) : undefined}
+        tabs={<QueueTabs />}
+      />
       {error ? <p className={styles.state}>{error}</p> : null}
       {data ? (
         <WorkQueueLayout

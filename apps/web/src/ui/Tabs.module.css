@@ -9,7 +9,9 @@
 
 .tab {
   display: inline-flex;
+  flex: none;
   align-items: center;
+  gap: 8px;
   height: 44px;
   border-bottom: 3px solid transparent;
   color: var(--text-secondary);
@@ -27,4 +29,28 @@
   border-bottom-color: var(--primary);
   color: var(--primary);
   font-weight: 600;
+}
+.count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--border);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.active .count {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* Dentro do cabeçalho, entre o título e os filtros: sem faixa própria; rola de lado se não couber. */
+.inline {
+  padding: 0;
+  overflow-x: auto;
+  border-bottom: 0;
+  background: transparent;
 }

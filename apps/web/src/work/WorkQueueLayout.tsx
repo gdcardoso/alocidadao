@@ -2,6 +2,7 @@ import type { WorkQueueItem } from '@alocidadao/shared';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
+import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import styles from './WorkQueueLayout.module.css';
 
 export interface WorkQueueLayoutProps {
@@ -50,6 +51,12 @@ export function WorkQueueLayout({ items, renderCard, renderDetail, empty }: Work
     next.set('atividade', id);
     setParams(next, { replace: true });
   }
+
+  useRowShortcuts(
+    items.map((item) => item.workOrderId),
+    selectedId,
+    open,
+  );
 
   if (items.length === 0) {
     return typeof empty === 'string' ? <p className={styles.empty}>{empty}</p> : empty;

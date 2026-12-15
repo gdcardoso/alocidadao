@@ -1,6 +1,6 @@
 import type { PanelContext, PanelCounts } from '@alocidadao/shared';
 import { LogOut } from 'lucide-react';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import simbolo from '../assets/simbolo.png';
 import { LegalLinks } from '../legal/LegalLinks';
 import { NotificationBell } from './NotificationBell';
@@ -16,6 +16,7 @@ export interface SidebarProps {
 }
 
 export function Sidebar({ context, counts, onSignOut, support = false }: SidebarProps) {
+  const { pathname } = useLocation();
   return (
     <aside className={styles.sidebar}>
       <div className={styles.brand}>
@@ -40,7 +41,9 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
                     key={item.to}
                     to={item.to}
                     title={item.label}
-                    className={({ isActive }) => `${styles.item} ${isActive ? styles.active : ''}`}
+                    className={({ isActive }) =>
+                      `${styles.item} ${isActive || item.alsoActive?.includes(pathname) ? styles.active : ''}`
+                    }
                   >
                     <item.icon size={20} className={styles.itemIcon} />
                     <span className={styles.itemLabel}>{item.label}</span>

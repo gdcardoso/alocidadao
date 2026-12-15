@@ -4,6 +4,9 @@
   right: 0;
   bottom: 0;
   z-index: 10;
+  /* Largura própria: abaixo de 1100 o painel de dentro vira absolute e não dá mais a largura. */
+  width: 440px;
+  max-width: 100%;
   box-shadow: -8px 0 24px #0f172a1a;
 }
 
@@ -15,5 +18,6 @@
 @media (max-width: 767px) {
   .drawer {
     left: 0;
+    width: auto;
   }
 }

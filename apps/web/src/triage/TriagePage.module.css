@@ -213,14 +213,6 @@
   color: var(--warning);
 }
 
-.elapsed[data-late='true'] {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--danger);
-  font-weight: 700;
-}
-
 .department {
   color: var(--text-secondary);
 }

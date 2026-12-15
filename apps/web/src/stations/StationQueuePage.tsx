@@ -6,7 +6,7 @@ import {
   type StationQueueItem,
 } from '@alocidadao/shared';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
-import { CalendarClock, Map as MapIcon, Users } from 'lucide-react';
+import { Map as MapIcon, Users } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
@@ -21,6 +21,8 @@ import styles from '../triage/TriagePage.module.css';
 import { Badge } from '../ui/Badge';
 import { CategorySquare } from '../ui/CategorySquare';
 import { EmptyQueue } from '../ui/EmptyQueue';
+import { lateBand, lateSummary } from '../ui/late-band';
+import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import own from './StationQueuePage.module.css';
@@ -40,7 +42,12 @@ function stepTypeOrNull(value: string | null): 'review' | 'field' | null {
  * `Obras · 13 de 15 ocorrências dos seus postos · prazo mais próximo primeiro`. Com um posto só
  * (ou antes de saber a soma), sem o "de N".
  */
-function subtitle(stationName: string, total: number, allTotal: number | null): string {
+function subtitle(
+  stationName: string,
+  total: number,
+  allTotal: number | null,
+  late: string,
+): string {
   const countText =
     total > 0 && allTotal !== null && allTotal !== total
       ? `${total} de ${allTotal} ${allTotal === 1 ? 'ocorrência' : 'ocorrências'} dos seus postos`
@@ -49,12 +56,7 @@ function subtitle(stationName: string, total: number, allTotal: number | null): 
         : total === 1
           ? '1 ocorrência aguardando ação'
           : `${total} ocorrências aguardando ação`;
-  return `${stationName} · ${countText} · prazo mais próximo primeiro`;
-}
-
-function isOverdue(stepDueAt: string | null, now: Date): boolean {
-  if (!stepDueAt) return false;
-  return new Date(stepDueAt).getTime() < now.getTime();
+  return `${stationName} · ${countText} · ${late || 'prazo mais próximo primeiro'}`;
 }
 
 /** Fila operacional de ocorrências no posto selecionado (Fase 3 · Workflow de Postos). */
@@ -147,6 +149,15 @@ export function StationQueuePage() {
   const categoryName = categories.find((item) => item.id === categoryId)?.name;
   const data = queue.data;
   const rows: StationQueueItem[] = data?.items ?? [];
+  // A fila vem pelo prazo mais próximo: a primeira atrasada é a que está há mais tempo vencida.
+  const lateRows = rows.filter(
+    (row) => row.stepDueAt && lateBand(new Date(row.stepDueAt), now) !== 'none',
+  );
+  const late = lateSummary(
+    lateRows.length,
+    lateRows[0]?.stepDueAt ? formatElapsedShort(new Date(lateRows[0].stepDueAt), now) : null,
+    'a mais atrasada há',
+  );
   useRowShortcuts(
     rows.map((row) => row.occurrenceId),
     occurrenceId,
@@ -164,7 +175,7 @@ export function StationQueuePage() {
         title="Fila do posto"
         subtitle={
           data
-            ? subtitle(data.stationName, data.total, stations.length > 1 ? allTotal : null)
+            ? subtitle(data.stationName, data.total, stations.length > 1 ? allTotal : null, late)
             : selectedStation
               ? selectedStation.name
               : 'Nenhum posto vinculado à sua conta'
@@ -235,8 +246,8 @@ export function StationQueuePage() {
                 <colgroup>
                   <col style={{ width: 260 }} />
                   <col style={{ width: 220 }} />
-                  <col style={{ width: 220 }} />
-                  <col style={{ width: 150 }} />
+                  <col style={{ width: 190 }} />
+                  <col style={{ width: 180 }} />
                   <col style={{ width: 110 }} />
                   <col style={{ width: 100 }} />
                 </colgroup>
@@ -254,7 +265,6 @@ export function StationQueuePage() {
                 </thead>
                 <tbody>
                   {rows.map((row) => {
-                    const late = isOverdue(row.stepDueAt, now);
                     const selected = row.occurrenceId === occurrenceId;
                     return (
                       <tr
@@ -303,12 +313,9 @@ export function StationQueuePage() {
                         <td>{row.address ?? <span className={styles.muted}>Sem endereço</span>}</td>
                         <td>
                           {row.stepDueAt ? (
-                            <Badge
-                              tone={late ? 'danger' : 'subtle'}
-                              icon={<CalendarClock size={14} />}
-                            >
+                            <LateText band={lateBand(new Date(row.stepDueAt), now)}>
                               {deadlineTag(row.stepDueAt, now)}
-                            </Badge>
+                            </LateText>
                           ) : (
                             <span className={styles.muted}>Sem prazo</span>
                           )}

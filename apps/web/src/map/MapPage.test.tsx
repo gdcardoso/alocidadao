@@ -102,16 +102,16 @@ describe('map page', () => {
   it('shows the subtitle and keeps the filters in the url', async () => {
     const user = renderPage();
     expect(
-      await screen.findByText('2 ocorrências na triagem e em atendimento · últimos 30 dias'),
+      await screen.findByText('2 ocorrências na triagem e em atendimento · todo o período'),
     ).toBeInTheDocument();
     expect(panelOccurrences).toHaveBeenCalledWith(tenantId, {
       status: 'open_and_in_progress',
-      days: 30,
+      days: null,
     });
 
-    await user.selectOptions(screen.getByLabelText('Período'), 'null');
-    expect(screen.getByTestId('location')).toHaveTextContent('?periodo=todo');
-    expect(screen.getByText('Período: todo o período')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Período'), '30');
+    expect(screen.getByTestId('location')).toHaveTextContent('?periodo=30');
+    expect(screen.getByText('Período: 30 dias')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^$/);
@@ -129,7 +129,7 @@ describe('map page', () => {
     await user.selectOptions(select, holes);
     expect(await screen.findByText('Categoria: Buraco na via')).toBeInTheDocument();
     expect(
-      await screen.findByText('1 ocorrência na triagem e em atendimento · últimos 30 dias'),
+      await screen.findByText('1 ocorrência na triagem e em atendimento · todo o período'),
     ).toBeInTheDocument();
     // A lista não encolhe com a categoria escolhida.
     expect((select as HTMLSelectElement).options).toHaveLength(3);
@@ -157,7 +157,7 @@ describe('map page', () => {
     await waitFor(() =>
       expect(panelOccurrences).toHaveBeenCalledWith(tenantId, {
         status: 'open_and_in_progress',
-        days: 30,
+        days: null,
         neighborhood: 'Vila Nova',
       }),
     );
@@ -166,7 +166,7 @@ describe('map page', () => {
     await waitFor(() =>
       expect(panelOccurrences).toHaveBeenCalledWith(tenantId, {
         status: 'open_and_in_progress',
-        days: 30,
+        days: null,
         neighborhood: NO_NEIGHBORHOOD,
       }),
     );
@@ -183,7 +183,7 @@ describe('map page', () => {
   it('ignores ?bairro when the tenant has no neighborhoods', async () => {
     panelNeighborhoods.mockResolvedValue({ items: [], source: null });
     renderPage('/mapa?bairro=Centro');
-    await screen.findByText('2 ocorrências na triagem e em atendimento · últimos 30 dias');
+    await screen.findByText('2 ocorrências na triagem e em atendimento · todo o período');
     for (const call of panelOccurrences.mock.calls) {
       expect(call[1]).not.toHaveProperty('neighborhood');
     }
@@ -192,7 +192,7 @@ describe('map page', () => {
   it('ignores ?bairro not in the tenant list', async () => {
     renderPage('/mapa?bairro=Inexistente');
     const select = (await screen.findByLabelText('Bairro')) as HTMLSelectElement;
-    await screen.findByText('2 ocorrências na triagem e em atendimento · últimos 30 dias');
+    await screen.findByText('2 ocorrências na triagem e em atendimento · todo o período');
     expect([...select.options].map((o) => o.text)).toEqual([
       'todos',
       'Centro',
@@ -209,7 +209,7 @@ describe('map page', () => {
     const user = renderPage();
     const overdue = await screen.findByRole('button', { name: 'Atrasadas: 1' });
     expect(screen.getByRole('button', { name: 'Na triagem: 5' })).toBeInTheDocument();
-    expect(panelOccurrenceSummary).toHaveBeenCalledWith(tenantId, { days: 30 });
+    expect(panelOccurrenceSummary).toHaveBeenCalledWith(tenantId, { days: null });
 
     await user.click(overdue);
     expect(screen.getByTestId('location')).toHaveTextContent(
@@ -222,7 +222,7 @@ describe('map page', () => {
     await waitFor(() =>
       expect(panelOccurrences).toHaveBeenCalledWith(tenantId, {
         status: 'in_progress',
-        days: 30,
+        days: null,
         deadline: 'overdue',
       }),
     );

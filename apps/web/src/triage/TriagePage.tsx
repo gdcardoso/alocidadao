@@ -1,6 +1,5 @@
-import { isTriageLate } from '@alocidadao/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AlarmClock, Map as MapIcon, Merge, Users } from 'lucide-react';
+import { Map as MapIcon, Merge, Users } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
@@ -13,6 +12,8 @@ import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { CategorySquare } from '../ui/CategorySquare';
 import { EmptyQueue } from '../ui/EmptyQueue';
+import { lateSummary, triageLateBand } from '../ui/late-band';
+import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import { ApiError } from '@alocidadao/api-client';
@@ -25,12 +26,12 @@ function uuidOrNull(value: string | null): string | null {
   return value && UUID.test(value) ? value : null;
 }
 
-function subtitle(total: number): string {
+function subtitle(total: number, late: string): string {
   const text =
     total === 1
       ? '1 ocorrência nova aguardando análise'
       : `${total} ocorrências novas aguardando análise`;
-  return `${text} · mais antigas primeiro`;
+  return late ? `${text} · ${late}` : `${text} · mais antigas primeiro`;
 }
 
 /** W5 · Triagem: fila de ocorrências abertas, com o painel da ocorrência como gaveta. */
@@ -86,6 +87,12 @@ export function TriagePage() {
 
   const data = queue.data;
   const rows = data?.items ?? [];
+  // A lista vem das mais antigas para as mais novas: a primeira atrasada é a mais antiga.
+  const lateRows = rows.filter((row) => triageLateBand(new Date(row.statusSince), now) !== 'none');
+  const late = lateSummary(
+    lateRows.length,
+    lateRows[0] ? formatElapsedShort(new Date(lateRows[0].statusSince), now) : null,
+  );
   useRowShortcuts(
     rows.map((row) => row.occurrenceId),
     occurrenceId,
@@ -101,7 +108,7 @@ export function TriagePage() {
     <div className={styles.page}>
       <TopBar
         title="Triagem"
-        subtitle={data ? subtitle(data.total) : undefined}
+        subtitle={data ? subtitle(data.total, late) : undefined}
         actions={
           <Link to="/mapa" className={styles.mapLink}>
             <MapIcon size={16} aria-hidden="true" />
@@ -201,17 +208,9 @@ export function TriagePage() {
                             </div>
                           </td>
                           <td>
-                            {isTriageLate(since, now) ? (
-                              <span className={styles.elapsed} data-late="true">
-                                <AlarmClock size={14} aria-hidden="true" />
-                                {formatElapsedShort(since, now)}
-                                <span className={styles.srOnly}> (atrasada)</span>
-                              </span>
-                            ) : (
-                              <span className={styles.elapsed} data-late="false">
-                                {formatElapsedShort(since, now)}
-                              </span>
-                            )}
+                            <LateText band={triageLateBand(since, now)}>
+                              {formatElapsedShort(since, now)}
+                            </LateText>
                           </td>
                           <td className={styles.department}>{row.departmentName}</td>
                           <td className={styles.actions}>

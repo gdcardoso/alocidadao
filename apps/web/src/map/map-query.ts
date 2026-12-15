@@ -23,7 +23,8 @@ export const DEFAULT_MAP_QUERY: MapQueryState = {
   status: 'open_and_in_progress',
   categoryId: null,
   neighborhood: null,
-  days: 30,
+  // Todo o período: o mapa e os números mostram tudo o que está em aberto, como as filas.
+  days: null,
   deadline: null,
   occurrenceId: null,
 };

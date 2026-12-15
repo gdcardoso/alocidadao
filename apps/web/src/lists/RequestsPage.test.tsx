@@ -137,13 +137,13 @@ describe('requests page', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('?pagina=3');
   });
 
-  it('shows status badge and date, and the default period is 30 days', async () => {
+  it('shows status badge and date, and the default period is all time', async () => {
     renderListPage(<RequestsPage />, '/solicitacoes');
     const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
     expect(within(row).getByText('Em atendimento')).toBeInTheDocument();
     expect(within(row).getByText('20 out 2026')).toBeInTheDocument();
-    expect(panelRequests).toHaveBeenCalledWith(tenantId, { days: 30, q: '', page: 1 });
-    expect(screen.getByText('120 relatos · últimos 30 dias')).toBeInTheDocument();
+    expect(panelRequests).toHaveBeenCalledWith(tenantId, { days: null, q: '', page: 1 });
+    expect(screen.getByText('120 relatos · todo o período')).toBeInTheDocument();
   });
 
   it('requests table never shows citizen data', async () => {

@@ -19,6 +19,8 @@ import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
+import { lateBand } from '../ui/late-band';
+import { LateText } from '../ui/LateText';
 import { CategorySquare } from '../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { TopBar } from '../ui/TopBar';
@@ -148,14 +150,7 @@ export function InProgressPage() {
       render: (row) => {
         if (!row.dueAt) return '—';
         const due = new Date(row.dueAt);
-        return (
-          <span
-            className={due.getTime() < now.getTime() ? styles.overdue : undefined}
-            data-overdue={due.getTime() < now.getTime()}
-          >
-            {formatDayMonth(due)}
-          </span>
-        );
+        return <LateText band={lateBand(due, now)}>{formatDayMonth(due)}</LateText>;
       },
     },
     {

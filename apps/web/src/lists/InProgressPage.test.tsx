@@ -107,7 +107,7 @@ describe('in progress page', () => {
     expect(within(hole).getByText('Em execução')).toBeInTheDocument();
     expect(within(hole).getByText('2 dias')).toBeInTheDocument();
     const due = within(hole).getByText(/^\d{1,2} [a-z]{3}$/);
-    expect(due).toHaveAttribute('data-overdue', 'true');
+    expect(due).toHaveAttribute('data-late', 'true');
     expect(within(light).getByText('Atribuída')).toBeInTheDocument();
     expect(within(light).getByText('—')).toBeInTheDocument();
     expect(screen.getByText('2 ocorrências em atendimento')).toBeInTheDocument();

@@ -29,7 +29,8 @@ import styles from './Lists.module.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALL = 'todas';
-const DEFAULT_DAYS: MapPeriod = 30;
+// Todo o período, como o mapa: "Todos os relatos" não esconde os antigos.
+const DEFAULT_DAYS: MapPeriod = null;
 const SEARCH_DEBOUNCE_MS = 300;
 
 /** Valor de `?periodo=` (o padrão não vai para a URL), como no mapa. */

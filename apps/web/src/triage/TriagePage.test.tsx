@@ -158,7 +158,9 @@ describe('triage page', () => {
     expect(within(hole).getByText('5 h')).toHaveAttribute('data-late', 'false');
     expect(within(hole).getByText('Obras')).toBeInTheDocument();
     expect(
-      screen.getByText('12 ocorrências novas aguardando análise · mais antigas primeiro'),
+      screen.getByText(
+        '12 ocorrências novas aguardando análise · 1 atrasada, a mais antiga há 3 dias',
+      ),
     ).toBeInTheDocument();
   });
 

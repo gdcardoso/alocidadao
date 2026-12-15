@@ -58,11 +58,6 @@
   color: var(--text-secondary);
 }
 
-.overdue {
-  color: var(--danger);
-  font-weight: 700;
-}
-
 .footer {
   display: flex;
   align-items: center;

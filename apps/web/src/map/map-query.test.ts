@@ -23,7 +23,7 @@ describe('map query', () => {
       status: 'open_and_in_progress',
       categoryId: null,
       neighborhood: null,
-      days: 30,
+      days: null,
       deadline: null,
       occurrenceId: null,
     });
@@ -34,14 +34,14 @@ describe('map query', () => {
       status: 'open',
       categoryId,
       neighborhood: null,
-      days: null,
+      days: 30,
       deadline: null,
       occurrenceId,
     } as const;
     const params = toSearchParams(state);
     expect(params.get('status')).toBe('abertas');
     expect(params.get('categoria')).toBe(categoryId);
-    expect(params.get('periodo')).toBe('todo');
+    expect(params.get('periodo')).toBe('30');
     expect(params.get('ocorrencia')).toBe(occurrenceId);
     expect(parseMapQuery(params)).toEqual(state);
 
@@ -76,7 +76,7 @@ describe('map query', () => {
 
   it('map subtitle pluralizes and handles all periods', () => {
     expect(mapSubtitle(148, DEFAULT_MAP_QUERY)).toBe(
-      '148 ocorrências na triagem e em atendimento · últimos 30 dias',
+      '148 ocorrências na triagem e em atendimento · todo o período',
     );
     expect(mapSubtitle(1, { ...DEFAULT_MAP_QUERY, status: 'open', days: 7 })).toBe(
       '1 ocorrência na triagem · últimos 7 dias',

@@ -4,7 +4,7 @@ import styles from './DataTable.module.css';
 export interface DataTableColumn<T> {
   key: string;
   header: string;
-  /** Largura fixa da coluna, em px. */
+  /** Largura da coluna no desenho, em px; a tabela reparte o espaço nessa proporção. */
   width: number;
   render: (row: T) => ReactNode;
   /**
@@ -37,12 +37,15 @@ export function DataTable<T>({
   rowLabel,
   isSelected,
 }: DataTableProps<T>) {
+  // As larguras do desenho viram proporções: a tabela ocupa a largura disponível e as colunas
+  // apertam juntas. Abaixo de 70% da soma, ela para de apertar e rola de lado.
+  const total = columns.reduce((sum, column) => sum + column.width, 0);
   return (
     <div className={styles.wrap}>
-      <table className={styles.table}>
+      <table className={styles.table} style={{ minWidth: Math.round(total * 0.7) }}>
         <colgroup>
           {columns.map((column) => (
-            <col key={column.key} style={{ width: column.width }} />
+            <col key={column.key} style={{ width: `${(column.width / total) * 100}%` }} />
           ))}
         </colgroup>
         <thead>

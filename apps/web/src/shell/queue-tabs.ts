@@ -26,7 +26,7 @@ export const QUEUE_TABS: QueueTab[] = [
   { to: '/triagem', label: 'Triagem', longLabel: 'Triagem', icon: Inbox, counter: 'triage' },
   {
     to: '/revisao',
-    label: 'Aguardando revisão',
+    label: 'Revisão',
     longLabel: 'Aguardando revisão',
     icon: ClipboardCheck,
     counter: 'awaitingReview',

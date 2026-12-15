@@ -33,7 +33,7 @@ describe('queue tabs', () => {
     expect(tabs.map((tab) => [tab.getAttribute('href'), tab.textContent])).toEqual([
       ['/fila', 'Todas15'],
       ['/triagem', 'Triagem8'],
-      ['/revisao', 'Aguardando revisão2'],
+      ['/revisao', 'Revisão2'],
       // Zero não ganha número.
       ['/impedimentos', 'Impedimentos'],
     ]);

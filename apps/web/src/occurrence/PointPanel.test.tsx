@@ -1,5 +1,5 @@
 import { ApiError } from '@alocidadao/api-client';
-import type { DeadlineStatus, OccurrenceDetail, PanelContext } from '@alocidadao/shared';
+import type { OccurrenceDetail, PanelContext } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -104,7 +104,6 @@ function renderPanel(
     onAssign?: () => void;
     onChanged?: () => void;
     dueAt?: string | null;
-    deadlineStatus?: DeadlineStatus;
   } = {},
 ) {
   const session = createPanelSession({
@@ -126,7 +125,6 @@ function renderPanel(
             <PointPanel
               occurrenceId={occurrenceId}
               dueAt={props.dueAt}
-              deadlineStatus={props.deadlineStatus}
               onClose={onClose}
               onAssign={onAssign}
               onChanged={onChanged}
@@ -149,7 +147,8 @@ describe('point panel', () => {
     const { user } = renderPanel();
     expect(await screen.findByRole('heading', { name: 'Buraco na via' })).toBeInTheDocument();
     expect(screen.getByText('Rua das Flores, 120 — Centro')).toBeInTheDocument();
-    expect(screen.getByText('Na triagem há 2 dias')).toBeInTheDocument();
+    // O status vai sem tempo: o único relógio é o prazo.
+    expect(screen.getByText('Na triagem')).toBeInTheDocument();
     expect(screen.getByText('6 relatos')).toBeInTheDocument();
     expect(screen.getByText('Junta até 15 m')).toBeInTheDocument();
     expect(screen.getByText('Buraco grande perto da faixa de pedestres')).toBeInTheDocument();
@@ -171,12 +170,12 @@ describe('point panel', () => {
   });
 
   it.each([
-    ['on_time', 'success'],
-    ['due_soon', 'warning'],
-    ['overdue', 'danger'],
-  ] as const)('deadline tag tone follows %s', async (deadlineStatus, tone) => {
-    renderPanel({ dueAt: new Date(Date.now() + 86_400_000).toISOString(), deadlineStatus });
-    const tag = (await screen.findByText(/^(Vence|Atrasada|No prazo|Falta)/)).closest('span');
+    [-1, 'subtle'],
+    [3, 'warning'],
+    [10, 'danger'],
+  ] as const)('deadline tag tone follows the late band (%s days late)', async (late, tone) => {
+    renderPanel({ dueAt: new Date(Date.now() - late * 86_400_000).toISOString() });
+    const tag = (await screen.findByText(/^(Vence|Atrasada)/)).closest('span');
     expect(tag?.className).toContain(tone);
   });
 
@@ -351,7 +350,7 @@ describe('point panel', () => {
     expect(
       await screen.findByText('Atribuída a Equipe Tapa-buraco Centro · Em execução'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/^Em atendimento há/)).toBeInTheDocument();
+    expect(screen.getByText('Em atendimento')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Recusar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Atribuir a uma equipe' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Separar desmarcados' })).not.toBeInTheDocument();
@@ -361,7 +360,7 @@ describe('point panel', () => {
   it('closed occurrence has no footer', async () => {
     panelOccurrence.mockResolvedValue(detail({ status: 'completed', suggestions: [] }));
     renderPanel();
-    expect(await screen.findByText(/^Concluída há/)).toBeInTheDocument();
+    expect(await screen.findByText('Concluída')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
   });
 

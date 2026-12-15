@@ -189,22 +189,19 @@ export function mapSummaryKey(
 }
 
 /**
- * Aplica uma mudança de filtro sem criar combinação vazia: prazo com "abertas" passa para
- * "em atendimento" (só quem está em atendimento tem prazo) e "abertas" tira o prazo.
+ * Aplica uma mudança de filtro. O prazo vale para triagem e atendimento (o prazo da etapa, o
+ * relógio único do painel), então status e prazo combinam livremente.
  */
 export function mergeMapPatch(state: MapQueryState, patch: Partial<MapQueryState>): MapQueryState {
-  const next = { ...state, ...patch };
-  if (patch.deadline && next.status === 'open') next.status = 'in_progress';
-  else if (patch.status === 'open' && !patch.deadline) next.deadline = null;
-  return next;
+  return { ...state, ...patch };
 }
 
 export type SummaryKey = 'triage' | 'inProgress' | 'dueSoon' | 'overdue';
 
 /** Número da faixa que está ativo pelos filtros, ou nulo. */
 export function activeSummaryKey(state: MapQueryState): SummaryKey | null {
-  if (state.deadline === 'due_soon' && state.status === 'in_progress') return 'dueSoon';
-  if (state.deadline === 'overdue' && state.status === 'in_progress') return 'overdue';
+  if (state.deadline === 'due_soon' && state.status === 'open_and_in_progress') return 'dueSoon';
+  if (state.deadline === 'overdue' && state.status === 'open_and_in_progress') return 'overdue';
   if (state.deadline === null && state.status === 'open') return 'triage';
   if (state.deadline === null && state.status === 'in_progress') return 'inProgress';
   return null;
@@ -221,8 +218,8 @@ export function applySummaryClick(state: MapQueryState, key: SummaryKey): MapQue
     case 'inProgress':
       return { ...state, status: 'in_progress', deadline: null };
     case 'dueSoon':
-      return { ...state, status: 'in_progress', deadline: 'due_soon' };
+      return { ...state, status: 'open_and_in_progress', deadline: 'due_soon' };
     case 'overdue':
-      return { ...state, status: 'in_progress', deadline: 'overdue' };
+      return { ...state, status: 'open_and_in_progress', deadline: 'overdue' };
   }
 }

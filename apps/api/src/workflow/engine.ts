@@ -621,6 +621,7 @@ export async function loadOccurrenceWorkflow(
               toStepKey: workflowSteps.key,
               toStepName: workflowSteps.name,
               toStepType: workflowSteps.stepType,
+              toStepSlaDays: workflowSteps.slaDays,
               toDepartmentId: workflowSteps.departmentId,
               toUseCategoryDept: workflowSteps.useCategoryDepartment,
             })
@@ -668,6 +669,7 @@ export async function loadOccurrenceWorkflow(
           toStepKey: row.toStepKey,
           toStepName: row.toStepName,
           toStepType: row.toStepType,
+          toStepSlaDays: row.toStepSlaDays,
           toDepartmentId,
           toDepartmentName: toDepartmentId ? (deptNameMap.get(toDepartmentId) ?? null) : null,
           requirements: row.requirements,
@@ -676,7 +678,7 @@ export async function loadOccurrenceWorkflow(
       });
 
     const [activeWo] = await tx
-      .select({ id: workOrders.id })
+      .select({ id: workOrders.id, dueAt: workOrders.dueAt })
       .from(workOrders)
       .where(
         and(
@@ -685,6 +687,7 @@ export async function loadOccurrenceWorkflow(
           inArray(workOrders.status, [...ACTIVE_WORK_ORDER_STATUSES]),
         ),
       )
+      .orderBy(desc(workOrders.createdAt))
       .limit(1);
 
     const canActOnStation =
@@ -772,7 +775,13 @@ export async function loadOccurrenceWorkflow(
         slaDays: stepRow!.slaDays,
         visibleToCitizen: stepRow!.visibleToCitizen,
       },
-      stepDueAt: instance.stepDueAt?.toISOString() ?? null,
+      // Prazo atual (relógio único do painel): na etapa de campo com atividade datada, a data
+      // combinada com a equipe; senão, o prazo da etapa.
+      stepDueAt:
+        (stepRow!.stepType === 'field' && activeWo?.dueAt
+          ? activeWo.dueAt
+          : instance.stepDueAt
+        )?.toISOString() ?? null,
       enteredAt: instance.enteredAt.toISOString(),
       closedAt: instance.closedAt?.toISOString() ?? null,
       needsFieldAssignment,
@@ -1576,7 +1585,12 @@ export async function loadStationQueue(
           ws.key AS step_key,
           ws.name AS step_name,
           ws.step_type,
-          (extract(epoch FROM ow.step_due_at) * 1000)::float8 AS step_due_at_ms,
+          -- Prazo atual (relógio único do painel, panel/occurrences.ts currentDueAtSql): na etapa de
+          -- campo com atividade datada, a data combinada com a equipe; senão, o prazo da etapa.
+          (extract(epoch FROM CASE
+            WHEN ws.step_type = 'field' AND wo.due_at IS NOT NULL THEN wo.due_at
+            ELSE ow.step_due_at
+          END) * 1000)::float8 AS step_due_at_ms,
           (extract(epoch FROM ow.entered_at) * 1000)::float8 AS entered_at_ms,
           oldest.request_count,
           wo.id AS wo_id,
@@ -1598,7 +1612,7 @@ export async function loadStationQueue(
           LIMIT 1
         ) oldest
         LEFT JOIN LATERAL (
-          SELECT w_ord.id, w_ord.status, t.name AS team_name
+          SELECT w_ord.id, w_ord.status, w_ord.due_at, t.name AS team_name
           FROM work_orders w_ord
           JOIN teams t ON t.tenant_id = w_ord.tenant_id AND t.id = w_ord.team_id
           WHERE w_ord.tenant_id = o.tenant_id

@@ -1,9 +1,9 @@
 .text {
   display: inline-flex;
-  align-items: center;
   gap: 4px;
-  /* Tempo e prazo são curtos ("4 nov", "46 dias"): não quebram ao lado do alarme. */
-  white-space: nowrap;
+  /* O alarme fica preso à primeira linha quando o prazo quebra em coluna estreita. */
+  align-items: flex-start;
+  text-wrap: balance;
 }
 
 .text[data-band='late'] {

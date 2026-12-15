@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lateBand, lateSummary, triageLateBand } from './late-band';
+import { lateBand, lateSummary } from './late-band';
 
 const now = new Date('2026-12-15T12:00:00Z');
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
@@ -11,12 +11,6 @@ describe('late band', () => {
     expect(lateBand(daysAgo(2), now)).toBe('late');
     expect(lateBand(daysAgo(7), now)).toBe('late');
     expect(lateBand(daysAgo(8), now)).toBe('very-late');
-  });
-
-  it('triage is due 72 h after it opens', () => {
-    expect(triageLateBand(daysAgo(2), now)).toBe('none');
-    expect(triageLateBand(daysAgo(4), now)).toBe('late');
-    expect(triageLateBand(daysAgo(11), now)).toBe('very-late');
   });
 
   it('summarizes the count and the oldest', () => {

@@ -6,7 +6,6 @@ import {
   WORK_ORDER_STATUS_LABELS,
   WORKFLOW_STEP_TYPE_LABELS,
   type AvailableWorkflowTransition,
-  type DeadlineStatus,
   type OccurrenceDetail,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -18,6 +17,7 @@ import {
   GitBranch,
   HardHat,
   Hourglass,
+  AlarmClock,
   ImageIcon,
   Merge,
   Radius,
@@ -32,13 +32,13 @@ import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatDayMonth } from '../format/date';
 import { formatDistance } from '../format/distance';
-import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
-import { Badge, type BadgeTone } from '../ui/Badge';
+import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { CategorySquare } from '../ui/CategorySquare';
+import { lateBand } from '../ui/late-band';
 import { useToast } from '../ui/Toast';
 import styles from './PointPanel.module.css';
 import { ReclassifyDialog } from './ReclassifyDialog';
@@ -58,19 +58,10 @@ import {
 import { WorkflowDiagramDialog } from './WorkflowDiagramDialog';
 import wfStyles from './WorkflowSection.module.css';
 
-const DEADLINE_TONES: Record<DeadlineStatus, BadgeTone> = {
-  none: 'warning',
-  on_time: 'success',
-  due_soon: 'warning',
-  overdue: 'danger',
-};
-
 export interface PointPanelProps {
   occurrenceId: string;
-  /** Prazo da ocorrência, vindo do ponto do mapa; sem ele não há etiqueta de prazo. */
+  /** Prazo atual vindo do ponto do mapa; o do fluxo, quando carrega, tem precedência. */
   dueAt?: string | null;
-  /** Situação do prazo do ponto, para o tom da etiqueta; sem ela vale o tom de atenção. */
-  deadlineStatus?: DeadlineStatus;
   onClose: () => void;
   /** "Atribuir a uma equipe": quem usa o painel abre a W2 com o detalhe. */
   onAssign: (detail: OccurrenceDetail) => void;
@@ -107,14 +98,7 @@ function reportMeta(request: OccurrenceDetail['requests'][number]): string {
  * agrupamento e as ações de juntar, separar, atribuir e recusar. Quem usa deve trocar a
  * `key` junto com `occurrenceId`, para as caixas voltarem todas marcadas.
  */
-export function PointPanel({
-  occurrenceId,
-  dueAt,
-  deadlineStatus,
-  onClose,
-  onAssign,
-  onChanged,
-}: PointPanelProps) {
+export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }: PointPanelProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const actions = useOccurrenceActions(tenantId);
@@ -232,7 +216,11 @@ export function PointPanel({
       ? detail.suggestions.toSorted((a, b) => a.distanceM - b.distanceM).slice(0, MAX_SUGGESTIONS)
       : [];
   const busy = actions.pending || mergingWith !== null;
-  const statusLabel = `${PANEL_OCCURRENCE_STATUS_LABELS[detail.status]} ${formatElapsed(new Date(detail.statusSince), now)}`;
+  // Um relógio só: o status vai sem tempo, e o prazo atual (da etapa, ou a data combinada com a
+  // equipe na etapa de campo) fica numa etiqueta própria, com a mesma faixa das filas.
+  const statusLabel = PANEL_OCCURRENCE_STATUS_LABELS[detail.status];
+  const currentDueAt = workflow?.stepDueAt ?? dueAt ?? null;
+  const dueBand = currentDueAt ? lateBand(new Date(currentDueAt), now) : 'none';
 
   return (
     <aside className={styles.panel} aria-label="Painel da ocorrência">
@@ -252,9 +240,12 @@ export function PointPanel({
           <Badge tone="muted" icon={<Hourglass />}>
             {statusLabel}
           </Badge>
-          {dueAt ? (
-            <Badge tone={DEADLINE_TONES[deadlineStatus ?? 'due_soon']} icon={<CalendarClock />}>
-              {deadlineTag(dueAt, now)}
+          {currentDueAt ? (
+            <Badge
+              tone={dueBand === 'very-late' ? 'danger' : dueBand === 'late' ? 'warning' : 'subtle'}
+              icon={dueBand === 'none' ? <CalendarClock /> : <AlarmClock />}
+            >
+              {deadlineTag(currentDueAt, now)}
             </Badge>
           ) : null}
           <Badge tone="subtle" icon={<Users />}>
@@ -366,16 +357,6 @@ export function PointPanel({
             <div className={wfStyles.meta}>
               {workflow.currentStep.departmentName ? (
                 <Badge tone="subtle">Posto: {workflow.currentStep.departmentName}</Badge>
-              ) : null}
-              {workflow.stepDueAt ? (
-                <Badge
-                  tone={
-                    new Date(workflow.stepDueAt).getTime() < now.getTime() ? 'danger' : 'subtle'
-                  }
-                  icon={<CalendarClock size={14} />}
-                >
-                  {deadlineTag(workflow.stepDueAt, now)}
-                </Badge>
               ) : null}
             </div>
             <div className={wfStyles.inlineActions}>

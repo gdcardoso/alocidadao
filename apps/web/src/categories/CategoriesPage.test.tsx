@@ -88,10 +88,10 @@ describe('CategoriesPage', () => {
     expect(await screen.findByRole('heading', { name: 'Categorias', level: 1 })).toBeVisible();
     const rows = await screen.findAllByRole('row');
     expect(within(rows[1]!).getByText('Animal')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('1 dia')).toBeInTheDocument();
+    // O prazo vem da etapa do fluxo: a lista não mostra mais o "Prazo padrão" da categoria.
+    expect(screen.queryByRole('columnheader', { name: 'Prazo padrão' })).not.toBeInTheDocument();
     expect(within(rows[1]!).getByText('50 m')).toBeInTheDocument();
     expect(within(rows[2]!).getByText('Buraco na via')).toBeInTheDocument();
-    expect(within(rows[2]!).getByText('3 dias')).toBeInTheDocument();
     const off = screen.getByRole('switch', { name: 'Mostrar Animal no app' });
     expect(off).not.toBeChecked();
     expect(screen.getByRole('switch', { name: 'Mostrar Buraco na via no app' })).toBeChecked();
@@ -109,7 +109,7 @@ describe('CategoriesPage', () => {
     const panel = await screen.findByRole('complementary', { name: 'Nova categoria' });
     expect(within(panel).getByLabelText('Ícone')).toHaveValue('circle-ellipsis');
     expect(within(panel).getByLabelText('Cor do ícone')).toHaveValue('public_services');
-    expect(within(panel).getByLabelText('Prazo padrão')).toHaveValue(7);
+    expect(within(panel).queryByLabelText('Prazo padrão')).not.toBeInTheDocument();
     expect(within(panel).getByLabelText('Raio para juntar relatos')).toHaveValue(20);
     expect(
       within(panel).getByText(
@@ -158,11 +158,11 @@ describe('CategoriesPage', () => {
     await user.click(await screen.findByRole('row', { name: 'Editar Buraco na via' }));
     const panel = await screen.findByRole('complementary', { name: 'Editar: Buraco na via' });
     expect(within(panel).getByLabelText('Nome no app')).toHaveValue('Buraco na via');
-    const days = within(panel).getByLabelText('Prazo padrão');
-    await user.clear(days);
-    await user.type(days, '5');
+    const radius = within(panel).getByLabelText('Raio para juntar relatos');
+    await user.clear(radius);
+    await user.type(radius, '40');
     await user.click(within(panel).getByRole('button', { name: 'Salvar' }));
-    expect(updateCategory).toHaveBeenCalledWith(tenantId, buraco.id, { defaultDeadlineDays: 5 });
+    expect(updateCategory).toHaveBeenCalledWith(tenantId, buraco.id, { clusterRadiusM: 40 });
     expect(await screen.findByText('Categoria salva.')).toBeInTheDocument();
   });
 

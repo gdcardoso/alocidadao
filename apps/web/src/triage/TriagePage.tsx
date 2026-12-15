@@ -1,3 +1,4 @@
+import { deadlineTag } from '@alocidadao/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Map as MapIcon, Merge, Users } from 'lucide-react';
 import { useMemo } from 'react';
@@ -13,7 +14,7 @@ import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import { CategorySquare } from '../ui/CategorySquare';
 import { EmptyQueue } from '../ui/EmptyQueue';
-import { lateSummary, triageLateBand } from '../ui/late-band';
+import { lateBand, lateSummary } from '../ui/late-band';
 import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
@@ -89,10 +90,14 @@ export function TriagePage() {
   const data = queue.data;
   const rows = data?.items ?? [];
   // A lista vem das mais antigas para as mais novas: a primeira atrasada é a mais antiga.
-  const lateRows = rows.filter((row) => triageLateBand(new Date(row.statusSince), now) !== 'none');
+  // A lista vem das mais antigas para as mais novas; o resumo aponta a mais atrasada.
+  const lateRows = rows
+    .filter((row) => row.dueAt && lateBand(new Date(row.dueAt), now) !== 'none')
+    .toSorted((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!));
   const late = lateSummary(
     lateRows.length,
-    lateRows[0] ? formatElapsedShort(new Date(lateRows[0].statusSince), now) : null,
+    lateRows[0] ? formatElapsedShort(new Date(lateRows[0].dueAt!), now) : null,
+    'a mais atrasada há',
   );
   useRowShortcuts(
     rows.map((row) => row.occurrenceId),
@@ -164,7 +169,7 @@ export function TriagePage() {
                       <th scope="col">Ocorrência</th>
                       <th scope="col">Local</th>
                       <th scope="col">Relatos</th>
-                      <th scope="col">Na triagem há</th>
+                      <th scope="col">Prazo</th>
                       <th scope="col">Posto</th>
                       <th scope="col">
                         <span className={styles.srOnly}>Ações</span>
@@ -173,7 +178,6 @@ export function TriagePage() {
                   </thead>
                   <tbody>
                     {rows.map((row) => {
-                      const since = new Date(row.statusSince);
                       return (
                         <tr
                           key={row.occurrenceId}
@@ -210,9 +214,13 @@ export function TriagePage() {
                             </div>
                           </td>
                           <td>
-                            <LateText band={triageLateBand(since, now)}>
-                              {formatElapsedShort(since, now)}
-                            </LateText>
+                            {row.dueAt ? (
+                              <LateText band={lateBand(new Date(row.dueAt), now)}>
+                                {deadlineTag(row.dueAt, now)}
+                              </LateText>
+                            ) : (
+                              <span className={styles.muted}>Sem prazo</span>
+                            )}
                           </td>
                           <td className={styles.department}>{row.departmentName}</td>
                           <td className={styles.actions}>

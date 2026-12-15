@@ -49,6 +49,8 @@ const rows: TriageRow[] = [
     requestCount: 1,
     suggestionCount: 0,
     statusSince: hoursAgo(80),
+    // Prazo da etapa vencido há 10 dias: faixa vermelha.
+    dueAt: hoursAgo(240),
   },
   {
     occurrenceId: holeId,
@@ -62,6 +64,7 @@ const rows: TriageRow[] = [
     requestCount: 6,
     suggestionCount: 2,
     statusSince: hoursAgo(5),
+    dueAt: new Date(Date.now() + 30 * 3_600_000).toISOString(),
   },
 ];
 
@@ -150,16 +153,16 @@ describe('triage page', () => {
     const [lights, hole] = screen.getAllByRole('row').slice(1) as [HTMLElement, HTMLElement];
     expect(within(lights).getByText('2026-000088')).toBeInTheDocument();
     expect(within(lights).getByText('Av. Brasil, 1450')).toBeInTheDocument();
-    expect(within(lights).getByText('3 dias')).toHaveAttribute('data-late', 'true');
+    expect(within(lights).getByText('Atrasada há 10 dias')).toHaveAttribute('data-late', 'true');
     expect(within(lights).queryByText(/parecida/)).not.toBeInTheDocument();
 
     expect(within(hole).getByText('6')).toBeInTheDocument();
     expect(within(hole).getByText('+2 parecidas')).toBeInTheDocument();
-    expect(within(hole).getByText('5 h')).toHaveAttribute('data-late', 'false');
+    expect(within(hole).getByText(/^Vence/)).toHaveAttribute('data-late', 'false');
     expect(within(hole).getByText('Obras')).toBeInTheDocument();
     expect(
       screen.getByText(
-        '12 ocorrências novas nas categorias dos seus postos · 1 atrasada, a mais antiga há 3 dias',
+        '12 ocorrências novas nas categorias dos seus postos · 1 atrasada, a mais atrasada há 10 dias',
       ),
     ).toBeInTheDocument();
   });

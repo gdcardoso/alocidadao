@@ -1,5 +1,3 @@
-import { TRIAGE_LATE_HOURS } from '@alocidadao/shared';
-
 /** Dias além do prazo a partir dos quais o atraso fica vermelho (antes disso, âmbar). */
 export const VERY_LATE_DAYS = 7;
 
@@ -14,11 +12,6 @@ export function lateBand(dueAt: Date | null, now: Date): LateBand {
   const over = now.getTime() - dueAt.getTime();
   if (over < 0) return 'none';
   return over > VERY_LATE_DAYS * DAY_MS ? 'very-late' : 'late';
-}
-
-/** Na triagem o prazo é `TRIAGE_LATE_HOURS` depois de entrar no status. */
-export function triageLateBand(statusSince: Date, now: Date): LateBand {
-  return lateBand(new Date(statusSince.getTime() + TRIAGE_LATE_HOURS * 3_600_000), now);
 }
 
 /**

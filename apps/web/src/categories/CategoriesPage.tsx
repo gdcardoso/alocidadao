@@ -19,8 +19,6 @@ import { categoriesKey } from './category-keys';
 import { CATEGORY_TABS } from './category-tabs';
 import styles from './Categories.module.css';
 
-const days = (count: number) => (count === 1 ? '1 dia' : `${count} dias`);
-
 type Editing = { kind: 'create' } | { kind: 'edit'; id: string };
 
 /** W7 · Categorias: tabela com a chave "No app" e o painel de edição à direita. */
@@ -72,12 +70,6 @@ export function CategoriesPage() {
       ),
     },
     { key: 'department', header: 'Posto responsável', width: 140, render: (r) => r.departmentName },
-    {
-      key: 'deadline',
-      header: 'Prazo padrão',
-      width: 110,
-      render: (r) => days(r.defaultDeadlineDays),
-    },
     {
       key: 'radius',
       header: 'Raio para juntar',

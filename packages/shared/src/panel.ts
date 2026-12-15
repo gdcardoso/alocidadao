@@ -244,6 +244,8 @@ export const triageRowSchema = z.object({
   requestCount: z.number().int(),
   suggestionCount: z.number().int(),
   statusSince: z.iso.datetime(),
+  /** Prazo da etapa atual (o relógio único do painel); null quando a etapa não tem prazo. */
+  dueAt: z.iso.datetime().nullable(),
 });
 export type TriageRow = z.infer<typeof triageRowSchema>;
 

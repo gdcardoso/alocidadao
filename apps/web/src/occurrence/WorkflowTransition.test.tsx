@@ -105,6 +105,7 @@ const customWorkflow: OccurrenceWorkflow = {
       toStepKey: 'parecer_obras',
       toStepName: 'Parecer de Obras',
       toStepType: 'review',
+      toStepSlaDays: null,
       toDepartmentId: '66666666-6666-4666-8666-666666666666',
       toDepartmentName: 'Obras',
       requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, comment: true },

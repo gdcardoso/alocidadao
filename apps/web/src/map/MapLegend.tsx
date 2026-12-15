@@ -5,7 +5,7 @@ const ITEMS = [
   { color: DEADLINE_PIN_COLORS.on_time, label: 'No prazo' },
   { color: DEADLINE_PIN_COLORS.due_soon, label: 'Vence em até 2 dias' },
   { color: DEADLINE_PIN_COLORS.overdue, label: 'Atrasada' },
-  { color: DEADLINE_PIN_COLORS.none, label: 'Na triagem (sem prazo)' },
+  { color: DEADLINE_PIN_COLORS.none, label: 'Sem prazo' },
 ] as const;
 
 /** Legenda do mapa (canto inferior esquerdo): a cor do pino é a situação do prazo. */

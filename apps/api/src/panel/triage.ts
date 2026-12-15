@@ -9,7 +9,7 @@ import {
 } from '@alocidadao/shared';
 import { sql } from 'drizzle-orm';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
-import { sqlList, statusSinceSql } from './occurrences.js';
+import { currentDueAtSql, sqlList, statusSinceSql } from './occurrences.js';
 
 /**
  * Fila da triagem (W5): as ocorrências em triagem no alcance, da mais antiga para a mais nova
@@ -39,6 +39,7 @@ export async function loadTriage(
       request_count: number;
       suggestion_count: number;
       status_since_ms: number;
+      due_at_ms: number | null;
       total: string;
     }>(sql`
       SELECT triage.*, count(*) OVER () AS total FROM (
@@ -53,7 +54,8 @@ export async function loadTriage(
           d.name AS department_name,
           oldest.request_count,
           nearby.n AS suggestion_count,
-          (extract(epoch FROM ${statusSinceSql()}) * 1000)::float8 AS status_since_ms
+          (extract(epoch FROM ${statusSinceSql()}) * 1000)::float8 AS status_since_ms,
+          (extract(epoch FROM ${currentDueAtSql()}) * 1000)::float8 AS due_at_ms
         FROM occurrences
         JOIN categories
           ON categories.tenant_id = occurrences.tenant_id
@@ -121,6 +123,7 @@ export async function loadTriage(
       requestCount: row.request_count,
       suggestionCount: row.suggestion_count,
       statusSince: new Date(row.status_since_ms).toISOString(),
+      dueAt: row.due_at_ms === null ? null : new Date(row.due_at_ms).toISOString(),
     })),
   };
 }

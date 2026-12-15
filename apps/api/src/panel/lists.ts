@@ -19,7 +19,13 @@ import {
   panelDbContext,
   type PanelIdentity,
 } from './member.js';
-import { neighborhoodCondition, searchCondition, sqlList, statusSinceSql } from './occurrences.js';
+import {
+  currentDueAtSql,
+  neighborhoodCondition,
+  searchCondition,
+  sqlList,
+  statusSinceSql,
+} from './occurrences.js';
 
 /**
  * Lista "Em atendimento" (W5): uma linha por ocorrência `in_progress` no alcance, com a atividade
@@ -61,7 +67,7 @@ export async function loadInProgress(
           oldest.address,
           t.name AS team_name,
           wo.status AS work_order_status,
-          (extract(epoch FROM wo.due_at) * 1000)::float8 AS due_at_ms,
+          (extract(epoch FROM ${currentDueAtSql()}) * 1000)::float8 AS due_at_ms,
           (extract(epoch FROM ${statusSinceSql()}) * 1000)::float8 AS status_since_ms
         FROM occurrences
         JOIN categories

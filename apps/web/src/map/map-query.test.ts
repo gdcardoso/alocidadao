@@ -133,17 +133,16 @@ describe('map helpers', () => {
     );
   });
 
-  it('choosing a deadline with status open switches to in_progress', () => {
+  it('deadline and status combine freely (the triage has a deadline too)', () => {
     const open = { ...DEFAULT_MAP_QUERY, status: 'open' } as const;
     expect(mergeMapPatch(open, { deadline: 'due_soon' })).toMatchObject({
-      status: 'in_progress',
+      status: 'open',
       deadline: 'due_soon',
     });
-    // Escolher "abertas" com prazo ativo tira o prazo.
     const late = { ...DEFAULT_MAP_QUERY, status: 'in_progress', deadline: 'overdue' } as const;
     expect(mergeMapPatch(late, { status: 'open' })).toMatchObject({
       status: 'open',
-      deadline: null,
+      deadline: 'overdue',
     });
   });
 
@@ -159,12 +158,13 @@ describe('map helpers', () => {
     expect(applySummaryClick(progress, 'inProgress')).toEqual(base);
 
     const soon = applySummaryClick(progress, 'dueSoon');
-    expect(soon).toMatchObject({ status: 'in_progress', deadline: 'due_soon' });
+    // Vencendo e atrasadas contam triagem e atendimento: o status volta ao padrão.
+    expect(soon).toMatchObject({ status: 'open_and_in_progress', deadline: 'due_soon' });
     expect(activeSummaryKey(soon)).toBe('dueSoon');
     expect(applySummaryClick(soon, 'dueSoon')).toEqual(base);
 
     const overdue = applySummaryClick(soon, 'overdue');
-    expect(overdue).toMatchObject({ status: 'in_progress', deadline: 'overdue' });
+    expect(overdue).toMatchObject({ status: 'open_and_in_progress', deadline: 'overdue' });
     expect(applySummaryClick(overdue, 'overdue')).toEqual(base);
     expect(activeSummaryKey(base)).toBeNull();
   });

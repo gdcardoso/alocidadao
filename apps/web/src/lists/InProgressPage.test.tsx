@@ -106,7 +106,8 @@ describe('in progress page', () => {
     expect(within(hole).getByText('Equipe Pavimentação')).toBeInTheDocument();
     expect(within(hole).getByText('Em execução')).toBeInTheDocument();
     expect(within(hole).getByText('2 dias')).toBeInTheDocument();
-    const due = within(hole).getByText(/^\d{1,2} [a-z]{3}$/);
+    // O prazo vai como texto ("Atrasada há N dias"), com a faixa de atraso.
+    const due = within(hole).getByText(/^Atrasada (há \d+ dias?|hoje)$/);
     expect(due).toHaveAttribute('data-late', 'true');
     expect(within(light).getByText('Atribuída')).toBeInTheDocument();
     expect(within(light).getByText('—')).toBeInTheDocument();

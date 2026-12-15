@@ -46,7 +46,9 @@ export function CategoryEditor({ category, onClose }: CategoryEditorProps) {
   const [icon, setIcon] = useState(category?.icon ?? 'circle-ellipsis');
   const [iconGroup, setIconGroup] = useState<IconGroup>(category?.iconGroup ?? 'public_services');
   const [departmentId, setDepartmentId] = useState(category?.departmentId ?? '');
-  const [deadline, setDeadline] = useState(String(category?.defaultDeadlineDays ?? 7));
+  // O prazo ao atribuir vem do prazo da etapa no fluxo; o da categoria só vale sem fluxo
+  // (legado) e não aparece mais na tela: o editor mantém o valor que já existe.
+  const [deadline] = useState(String(category?.defaultDeadlineDays ?? 7));
   const [radius, setRadius] = useState(
     String(category?.clusterRadiusM ?? DEFAULT_CLUSTER_RADIUS_M),
   );
@@ -209,31 +211,6 @@ export function CategoryEditor({ category, onClose }: CategoryEditorProps) {
               </option>
             ))}
           </select>
-        </div>
-
-        <div className={fields.field}>
-          <label htmlFor={`${ids}-deadline`} className={fields.label}>
-            Prazo padrão
-          </label>
-          <div className={styles.withUnit}>
-            <input
-              id={`${ids}-deadline`}
-              type="number"
-              min={1}
-              max={DEADLINE_DAYS_MAX}
-              step={1}
-              className={fields.input}
-              value={deadline}
-              aria-describedby={`${ids}-deadline-help`}
-              onChange={(event) => setDeadline(event.target.value)}
-            />
-            <span className={styles.unit} aria-hidden="true">
-              dias
-            </span>
-          </div>
-          <p id={`${ids}-deadline-help`} className={fields.hint}>
-            Usado como prazo interno ao atribuir. O cidadão não vê.
-          </p>
         </div>
 
         <div className={fields.field}>

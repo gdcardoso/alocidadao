@@ -7,11 +7,14 @@ import {
 } from '@alocidadao/db';
 import {
   EMPTY_TRANSITION_REQUIREMENTS,
+  occurrenceMapResponseSchema,
+  occurrenceSummarySchema,
   occurrenceWorkflowSchema,
   panelWorkflowReadOnlySchema,
   reclassifyResponseSchema,
   requestDetailSchema,
   stationQueueResponseSchema,
+  triageResponseSchema,
   workflowTransitionResponseSchema,
   type ConnectionContext,
 } from '@alocidadao/shared';
@@ -376,6 +379,99 @@ async function seedThreeStationTenant() {
     point: { lat, lng },
   };
 }
+
+describe('relógio único do painel', () => {
+  it('triagem, mapa, resumo e fila usam o prazo da etapa; no campo, a data combinada', async () => {
+    const s = await seedThreeStationTenant();
+    const occId = await fx.addOccurrence(s.tenantId, { categoryId: s.potholeId, at: s.point });
+    await fx.addRequest(s.tenantId, {
+      occurrenceId: occId,
+      categoryId: s.potholeId,
+      citizenId: s.citizenId,
+      at: s.point,
+    });
+    const adminId = await fx.newAdmin(s.tenantId);
+    const adminHeaders = await panelAuthHeader(appDb.db, adminId, s.tenantId);
+    const worksHeaders = await panelAuthHeader(appDb.db, s.worksManagerId, s.tenantId);
+    const centralHeaders = await panelAuthHeader(appDb.db, s.centralManagerId, s.tenantId);
+    const get = (url: string) => app.inject({ method: 'GET', url, headers: adminHeaders });
+
+    // A etapa de triagem venceu há 2 dias.
+    const wf = occurrenceWorkflowSchema.parse(
+      (await get(`/panel/occurrences/${occId}/workflow`)).json(),
+    );
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    await withContext(owner.db, { tenantId: s.tenantId }, (tx) =>
+      tx
+        .update(occurrenceWorkflows)
+        .set({ stepDueAt: twoDaysAgo })
+        .where(eq(occurrenceWorkflows.id, wf.instanceId)),
+    );
+
+    const triageRow = triageResponseSchema
+      .parse((await get('/panel/triage')).json())
+      .items.find((row) => row.occurrenceId === occId);
+    expect(triageRow?.dueAt).toBe(twoDaysAgo.toISOString());
+    const point = occurrenceMapResponseSchema
+      .parse((await get('/panel/occurrences?days=all')).json())
+      .items.find((item) => item.id === occId);
+    expect(point?.deadlineStatus).toBe('overdue');
+    expect(point?.dueAt).toBe(twoDaysAgo.toISOString());
+    const summary = occurrenceSummarySchema.parse(
+      (await get('/panel/occurrences/summary?days=all')).json(),
+    );
+    expect(summary.overdue).toBe(1);
+    // O filtro de prazo inclui a triagem.
+    const overdue = occurrenceMapResponseSchema.parse(
+      (await get('/panel/occurrences?days=all&status=open&deadline=overdue')).json(),
+    );
+    expect(overdue.items.map((item) => item.id)).toEqual([occId]);
+
+    // Encaminha para Obras e de lá para o campo com a data combinada: ela vira o prazo da etapa.
+    await app.inject({
+      method: 'POST',
+      url: `/panel/occurrences/${occId}/workflow/transitions`,
+      headers: centralHeaders,
+      payload: { transition: 'encaminhar_obras', comment: 'Para Obras' },
+    });
+    // A data padrão ao atribuir vem do prazo da etapa de campo (execução: 5 dias).
+    const teams = await app.inject({
+      method: 'GET',
+      url: `/panel/occurrences/${occId}/teams`,
+      headers: worksHeaders,
+    });
+    expect(teams.json().defaultDueDate).toBe(addDays(todayInSaoPaulo(), 5));
+
+    const dueDate = addDays(todayInSaoPaulo(), 4);
+    const toField = await app.inject({
+      method: 'POST',
+      url: `/panel/occurrences/${occId}/workflow/transitions`,
+      headers: worksHeaders,
+      payload: { transition: 'enviar_campo', teamId: s.worksTeamId, dueDate },
+    });
+    expect(toField.statusCode).toBe(200);
+    const agreed = new Date(`${dueDate}T23:59:59-03:00`).toISOString();
+
+    const fieldWf = occurrenceWorkflowSchema.parse(
+      (await get(`/panel/occurrences/${occId}/workflow`)).json(),
+    );
+    expect(fieldWf.stepDueAt).toBe(agreed);
+    const fieldPoint = occurrenceMapResponseSchema
+      .parse((await get('/panel/occurrences?days=all')).json())
+      .items.find((item) => item.id === occId);
+    expect(fieldPoint?.dueAt).toBe(agreed);
+    const queue = stationQueueResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/panel/stations/${s.worksId}/queue`,
+          headers: worksHeaders,
+        })
+      ).json(),
+    );
+    expect(queue.items.find((item) => item.occurrenceId === occId)?.stepDueAt).toBe(agreed);
+  });
+});
 
 describe('motor de workflow de postos', () => {
   it('runs a 3-station occurrence end-to-end with loop, station queue and visible_to_citizen privacy', async () => {

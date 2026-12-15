@@ -1,4 +1,5 @@
 import {
+  deadlineTag,
   ACTIVE_WORK_ORDER_STATUSES,
   WORK_ORDER_STATUS_LABELS,
   type InProgressRow,
@@ -9,7 +10,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
-import { formatDayMonth } from '../format/date';
 import { formatElapsedShort } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { FilterSelect, NeighborhoodFilter } from '../map/MapFilters';
@@ -115,7 +115,7 @@ export function InProgressPage() {
     {
       key: 'occurrence',
       header: 'Ocorrência',
-      width: 280,
+      width: 240,
       render: (row) => (
         <div className={styles.cell}>
           <CategorySquare
@@ -146,17 +146,17 @@ export function InProgressPage() {
     {
       key: 'due',
       header: 'Prazo',
-      width: 100,
+      width: 180,
       render: (row) => {
         if (!row.dueAt) return '—';
         const due = new Date(row.dueAt);
-        return <LateText band={lateBand(due, now)}>{formatDayMonth(due)}</LateText>;
+        return <LateText band={lateBand(due, now)}>{deadlineTag(row.dueAt, now)}</LateText>;
       },
     },
     {
       key: 'since',
       header: 'Em atendimento há',
-      width: 150,
+      width: 130,
       render: (row) => formatElapsedShort(new Date(row.statusSince), now),
     },
   ];

@@ -47,7 +47,10 @@ export function TransitionDialog({
   const [comment, setComment] = useState('');
   const [reason, setReason] = useState('');
   const [teamId, setTeamId] = useState('');
-  const [dueDate, setDueDate] = useState(() => defaultDueDate(detail.category.defaultDeadlineDays));
+  // O padrão é o prazo configurado na etapa de destino; sem ele, o da categoria.
+  const [dueDate, setDueDate] = useState(() =>
+    defaultDueDate(transition.toStepSlaDays ?? detail.category.defaultDeadlineDays),
+  );
   const [instructions, setInstructions] = useState('');
   const [publicNote, setPublicNote] = useState('');
 

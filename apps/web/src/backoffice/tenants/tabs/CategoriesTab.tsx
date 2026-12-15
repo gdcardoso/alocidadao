@@ -101,12 +101,6 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
         ),
     },
     {
-      key: 'deadline',
-      header: 'Prazo padrão',
-      width: 110,
-      render: (r) => `${r.defaultDeadlineDays} ${r.defaultDeadlineDays === 1 ? 'dia' : 'dias'}`,
-    },
-    {
       key: 'radius',
       header: 'Raio',
       width: 90,

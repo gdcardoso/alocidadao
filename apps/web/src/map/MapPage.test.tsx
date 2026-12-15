@@ -212,16 +212,14 @@ describe('map page', () => {
     expect(panelOccurrenceSummary).toHaveBeenCalledWith(tenantId, { days: null });
 
     await user.click(overdue);
-    expect(screen.getByTestId('location')).toHaveTextContent(
-      '?status=em-atendimento&prazo=atrasadas',
-    );
+    expect(screen.getByTestId('location')).toHaveTextContent('?prazo=atrasadas');
     expect(screen.getByRole('button', { name: 'Atrasadas: 1' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     await waitFor(() =>
       expect(panelOccurrences).toHaveBeenCalledWith(tenantId, {
-        status: 'in_progress',
+        status: 'open_and_in_progress',
         days: null,
         deadline: 'overdue',
       }),
@@ -232,11 +230,9 @@ describe('map page', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(/^$/);
   });
 
-  it('choosing a deadline with status open switches the status', async () => {
+  it('choosing a deadline keeps the triage status (the triage has a deadline too)', async () => {
     const user = renderPage('/mapa?status=abertas');
     await user.selectOptions(await screen.findByLabelText('Prazo'), 'due_soon');
-    expect(screen.getByTestId('location')).toHaveTextContent(
-      '?status=em-atendimento&prazo=vencendo',
-    );
+    expect(screen.getByTestId('location')).toHaveTextContent('?status=abertas&prazo=vencendo');
   });
 });

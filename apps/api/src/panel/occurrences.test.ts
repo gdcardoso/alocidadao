@@ -783,7 +783,7 @@ describe('deadline status', () => {
     expect((await points(adminId, seed.tenantId))[0]?.deadlineStatus).toBe('none');
   });
 
-  it('deadline filter returns only in_progress', async () => {
+  it('deadline filter respects the status filter', async () => {
     const seed = await fx.seedPanelTenant();
     const adminId = await fx.newAdmin(seed.tenantId);
     const late = await withOrder(seed, { dueAt: inDays(-1) });
@@ -795,9 +795,16 @@ describe('deadline status', () => {
       '&status=open_and_in_progress&deadline=overdue',
     );
     expect(items.map((item) => item.id)).toEqual([late]);
-    const all = await points(adminId, seed.tenantId, '&status=open&deadline=on_time');
-    expect(all).toHaveLength(1);
-    expect(all[0]?.status).toBe('in_progress');
+    // O prazo vale para triagem e atendimento, e o filtro de status continua valendo: na
+    // triagem (sem fluxo, sem prazo) não há nenhuma no prazo.
+    expect(await points(adminId, seed.tenantId, '&status=open&deadline=on_time')).toHaveLength(0);
+    const onTime = await points(
+      adminId,
+      seed.tenantId,
+      '&status=open_and_in_progress&deadline=on_time',
+    );
+    expect(onTime).toHaveLength(1);
+    expect(onTime[0]?.status).toBe('in_progress');
   });
 });
 

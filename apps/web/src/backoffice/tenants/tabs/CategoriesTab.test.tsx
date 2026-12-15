@@ -83,7 +83,6 @@ describe('CategoriesTab', () => {
     const onOpenPanel = renderTab(false);
 
     expect(await screen.findByText('Buraco')).toBeInTheDocument();
-    expect(screen.getByText('5 dias')).toBeInTheDocument();
     expect(screen.getByText('50 m')).toBeInTheDocument();
     expect(screen.getByText('Fluxo padrão')).toBeInTheDocument();
     expect(load).toHaveBeenCalledWith(tenant.id);

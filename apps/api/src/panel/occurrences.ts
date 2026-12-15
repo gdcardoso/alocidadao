@@ -65,25 +65,54 @@ export function statusSinceSql(): SQL<Date> {
 }
 
 /**
- * Prazo (`due_at`) da atividade ativa mais recente da ocorrência (`occurrences`, sem apelido).
- * Só vale com a ocorrência em atendimento; senão, null.
+ * Prazo atual da ocorrência (`occurrences`, sem apelido): o relógio único do painel.
+ *
+ * - Com instância de workflow aberta: o prazo da etapa atual (`step_due_at`, do prazo
+ *   configurado na etapa). Numa etapa de campo com atividade ativa e data, vale a data
+ *   combinada com a equipe ao atribuir (ela é o prazo daquela etapa).
+ * - Sem workflow (legado): a data da atividade ativa, com a ocorrência em atendimento.
+ *
+ * Só vale para ocorrência na triagem ou em atendimento; nas outras, null.
  */
-export function activeDueAtSql(): SQL<Date | null> {
+export function currentDueAtSql(): SQL<Date | null> {
   return sql<Date | null>`(
-    case when occurrences.status = 'in_progress' then (
-      select w.due_at
-      from work_orders w
-      where w.tenant_id = occurrences.tenant_id
-        and w.occurrence_id = occurrences.id
-        and w.status in (${sqlList(ACTIVE_WORK_ORDER_STATUSES)})
-      order by w.created_at desc, w.id desc
-      limit 1
+    case when occurrences.status in ('triage', 'in_progress') then coalesce(
+      (
+        select case
+          when ws.step_type = 'field' and wo.due_at is not null then wo.due_at
+          else ow.step_due_at
+        end
+        from occurrence_workflows ow
+        join workflow_steps ws on ws.id = ow.current_step_id
+        left join lateral (
+          select w.due_at
+          from work_orders w
+          where w.tenant_id = occurrences.tenant_id
+            and w.occurrence_id = occurrences.id
+            and w.status in (${sqlList(ACTIVE_WORK_ORDER_STATUSES)})
+          order by w.created_at desc, w.id desc
+          limit 1
+        ) wo on true
+        where ow.tenant_id = occurrences.tenant_id
+          and ow.occurrence_id = occurrences.id
+          and ow.closed_at is null
+        limit 1
+      ),
+      case when occurrences.status = 'in_progress' then (
+        select w.due_at
+        from work_orders w
+        where w.tenant_id = occurrences.tenant_id
+          and w.occurrence_id = occurrences.id
+          and w.status in (${sqlList(ACTIVE_WORK_ORDER_STATUSES)})
+        order by w.created_at desc, w.id desc
+        limit 1
+      ) end
     ) end
   )`.mapWith((value) => (value === null ? null : new Date(value)));
 }
 
 /**
- * Situação do prazo (`DeadlineStatus`), a regra única do mapa: sem prazo, `none`; vencido,
+ * Situação do prazo atual (`currentDueAtSql`), a regra única do painel: sem prazo, `none`; vencido,
  * `overdue`; a até `DUE_SOON_DAYS` dias de calendário de Brasília, `due_soon`; senão `on_time`.
  */
 export function deadlineStatusSql(): SQL<DeadlineStatus> {
@@ -95,7 +124,7 @@ export function deadlineStatusSql(): SQL<DeadlineStatus> {
         - (now() at time zone ${SAO_PAULO_TIME_ZONE})::date <= ${DUE_SOON_DAYS} then 'due_soon'
       else 'on_time'
     end
-    from (select ${activeDueAtSql()} as due_at) d
+    from (select ${currentDueAtSql()} as due_at) d
   )`;
 }
 
@@ -149,7 +178,8 @@ export async function loadOccurrenceMap(
   const { tenantId } = identity;
   const where = and(
     eq(occurrences.tenantId, tenantId),
-    inArray(occurrences.status, query.deadline ? ['in_progress'] : MAP_STATUSES[query.status]),
+    // O prazo vale para triagem e atendimento (relógio único): o filtro de prazo não muda o status.
+    inArray(occurrences.status, MAP_STATUSES[query.status]),
     query.deadline ? sql`${deadlineStatusSql()} = ${query.deadline}` : undefined,
     query.categoryId ? eq(occurrences.categoryId, query.categoryId) : undefined,
     neighborhoodCondition(query.neighborhood),
@@ -176,7 +206,7 @@ export async function loadOccurrenceMap(
         requestCount: requestCountSql(),
         statusSince: statusSinceSql(),
         deadlineStatus: deadlineStatusSql(),
-        dueAt: activeDueAtSql(),
+        dueAt: currentDueAtSql(),
       })
       .from(occurrences)
       .innerJoin(categories, eq(categories.id, occurrences.categoryId))
@@ -473,6 +503,47 @@ export async function loadOccurrenceDetail(
  * perto para a mais longe, depois as sem base; em cada grupo, por nome. A sugerida é a
  * primeira com base. O prazo padrão é hoje (São Paulo) mais o prazo da categoria.
  */
+/**
+ * Prazo configurado (dias) da etapa de campo da ocorrência: a atual, se já é de campo; senão, a
+ * primeira etapa de campo que sai da atual (o "atribuir"). Null sem workflow ou sem prazo. É o
+ * padrão da data ao atribuir: a data combinada vira o prazo da etapa de campo.
+ */
+export async function fieldStepSlaDays(
+  tx: Transaction,
+  tenantId: string,
+  occurrenceId: string,
+): Promise<number | null> {
+  const result = await tx.execute<{ days: number | null }>(sql`
+    select coalesce(
+      (
+        select ws.sla_days
+        from occurrence_workflows ow
+        join workflow_steps ws on ws.tenant_id = ow.tenant_id and ws.id = ow.current_step_id
+        where ow.tenant_id = ${tenantId}
+          and ow.occurrence_id = ${occurrenceId}
+          and ow.closed_at is null
+          and ws.step_type = 'field'
+        limit 1
+      ),
+      (
+        select ts.sla_days
+        from occurrence_workflows ow
+        join workflow_transitions t
+          on t.tenant_id = ow.tenant_id and t.from_step_id = ow.current_step_id
+        join workflow_steps ts on ts.tenant_id = t.tenant_id and ts.id = t.to_step_id
+        where ow.tenant_id = ${tenantId}
+          and ow.occurrence_id = ${occurrenceId}
+          and ow.closed_at is null
+          and ts.step_type = 'field'
+        order by t.sort_order, t.id
+        limit 1
+      )
+    ) as days
+  `);
+  const days = result.rows[0]?.days;
+  return days === null || days === undefined ? null : Number(days);
+}
+
 export async function loadTeamOptions(
   db: Database,
   identity: PanelIdentity,
@@ -557,7 +628,11 @@ export async function loadTeamOptions(
     }));
     return {
       suggestedTeamId: items.find((team) => team.baseDistanceM !== null)?.id ?? null,
-      defaultDueDate: addDays(todayInSaoPaulo(), occurrence.category.defaultDeadlineDays),
+      defaultDueDate: addDays(
+        todayInSaoPaulo(),
+        (await fieldStepSlaDays(tx, tenantId, occurrenceId)) ??
+          occurrence.category.defaultDeadlineDays,
+      ),
       departmentName: targetDepartmentName,
       items,
     };

@@ -163,7 +163,6 @@ export function MapPage() {
             key={state.occurrenceId}
             occurrenceId={state.occurrenceId}
             dueAt={selectedPoint?.dueAt ?? null}
-            deadlineStatus={selectedPoint?.deadlineStatus}
             onClose={() => update({ occurrenceId: null })}
             onAssign={setAssignTarget}
             onChanged={onChanged}

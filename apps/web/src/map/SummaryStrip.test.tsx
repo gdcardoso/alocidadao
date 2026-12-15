@@ -36,7 +36,7 @@ describe('map legend', () => {
       'No prazo',
       'Vence em até 2 dias',
       'Atrasada',
-      'Na triagem (sem prazo)',
+      'Sem prazo',
       'Número = relatos da ocorrência',
     ]) {
       expect(screen.getByText(text)).toBeInTheDocument();

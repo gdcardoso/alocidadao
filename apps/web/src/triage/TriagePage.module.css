@@ -96,7 +96,7 @@
 }
 
 .colElapsed {
-  width: 130px;
+  width: 180px;
 }
 
 .colStation {
@@ -119,6 +119,10 @@
 
   .colStation {
     width: 110px;
+  }
+
+  .colElapsed {
+    width: 170px;
   }
 
   .colAction {

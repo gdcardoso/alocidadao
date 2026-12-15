@@ -43,8 +43,16 @@ export function OccurrenceDrawer({ tenantId }: OccurrenceDrawerProps) {
     const isOpen = occurrenceId !== null;
     if (isOpen && !wasOpen.current) {
       const active = document.activeElement;
-      openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      // Aberta pelo atalho J/K (foco no body), quem "abriu" é o botão da linha selecionada:
+      // ao fechar com Esc, o foco volta para a linha e o teclado não perde a posição.
+      const rowButton = document.querySelector<HTMLElement>('tr[data-selected="true"] button');
+      openerRef.current =
+        active instanceof HTMLElement && active !== document.body ? active : rowButton;
       drawerRef.current?.focus({ preventScroll: true });
+    } else if (isOpen && wasOpen.current) {
+      // J/K trocou de linha com a gaveta aberta: ao fechar, o foco volta para a linha atual.
+      const rowButton = document.querySelector<HTMLElement>('tr[data-selected="true"] button');
+      if (rowButton && openerRef.current?.closest('tr')) openerRef.current = rowButton;
     } else if (!isOpen && wasOpen.current) {
       const opener = openerRef.current;
       openerRef.current = null;

@@ -138,6 +138,10 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         </div>
       </div>
       <footer className={styles.footer}>
+        {/* Botão desativado diz o que falta. */}
+        {!step ? (
+          <p className={styles.footerHint}>Escolha uma opção e preencha os campos dela.</p>
+        ) : null}
         <Button
           size="sm"
           icon={<Check size={16} aria-hidden="true" />}

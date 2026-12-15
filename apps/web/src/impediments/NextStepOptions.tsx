@@ -242,6 +242,12 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
                 <ChevronDown size={16} aria-hidden="true" />
               </span>
             </div>
+            {selectedTeam && selectedTeam.activeAgentCount === 0 ? (
+              <p className={styles.message} role="status">
+                Esta equipe não tem agente ativo: ninguém recebe a atividade até um agente entrar no
+                app.
+              </p>
+            ) : null}
             <DueDateField label="Prazo interno" value={dueDate} onChange={setDueChoice} />
             <div className={styles.field}>
               <div className={styles.labelRow}>

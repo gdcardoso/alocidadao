@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import { MANAGER_INSTRUCTIONS_MAX, type OccurrenceDetail } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { EyeOff, UserCheck } from 'lucide-react';
+import { EyeOff, TriangleAlert, UserCheck } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -86,8 +86,13 @@ export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogPr
       onClose={onClose}
       footer={
         <>
+          {/* Com o botão desativado, o rodapé diz o que falta em vez do efeito. */}
           <p className={styles.effect}>
-            A equipe recebe um aviso e o cidadão vê &quot;Em atendimento&quot;.
+            {!selectedTeam && data
+              ? 'Escolha uma equipe para atribuir.'
+              : dueDate === '' || dueDate < today
+                ? 'Escolha um prazo a partir de hoje.'
+                : 'A equipe recebe um aviso e o cidadão vê "Em atendimento".'}
           </p>
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cancelar
@@ -145,12 +150,19 @@ export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogPr
             );
           })}
         </ul>
+        {selectedTeam && selectedTeam.activeAgentCount === 0 ? (
+          <p className={styles.noAgents} role="status">
+            <TriangleAlert size={16} aria-hidden="true" />
+            Esta equipe não tem agente ativo: ninguém recebe a atividade até um agente entrar no
+            app.
+          </p>
+        ) : null}
       </div>
 
       <DueDateField
         label="Prazo interno"
         hint="visível só para a prefeitura e a equipe"
-        help={`Sugerido pela categoria ${occurrence.category.name}.`}
+        help="Sugerido pelo prazo da etapa de campo, configurado no fluxo."
         value={dueDate}
         onChange={setDueChoice}
       />

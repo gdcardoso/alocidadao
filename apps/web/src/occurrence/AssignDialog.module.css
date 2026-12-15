@@ -126,3 +126,22 @@
   color: var(--text-secondary);
   font-size: 13px;
 }
+
+/* Equipe sem agente ativo: a atividade ficaria parada sem ninguém perceber. */
+.noAgents {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--warning-soft);
+  color: var(--warning-strong);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.noAgents svg {
+  flex: none;
+  margin-top: 1px;
+}

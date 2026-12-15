@@ -263,6 +263,13 @@ describe('triage page', () => {
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${lightId}`),
     );
+    // Esc fecha a gaveta e o foco volta para a linha aberta (não se perde no body).
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).not.toHaveTextContent('ocorrencia='),
+    );
+    const lightRow = screen.getByText('Av. Brasil, 1450').closest('tr')!;
+    expect(within(lightRow).getByRole('button', { name: 'Abrir' })).toHaveFocus();
   });
 
   it('ver no mapa links to the map', async () => {

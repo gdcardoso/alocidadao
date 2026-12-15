@@ -104,7 +104,9 @@ describe('assign dialog', () => {
       screen.getByText('3 agentes · 4 atividades abertas · base a 1,1 km'),
     ).toBeInTheDocument();
     expect(screen.getByText('Buraco na via · Rua das Flores, 120 · 6 relatos')).toBeInTheDocument();
-    expect(screen.getByText('Sugerido pela categoria Buraco na via.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Sugerido pelo prazo da etapa de campo, configurado no fluxo.'),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('Prazo interno')).toHaveValue('2099-01-10');
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();
   });
@@ -116,6 +118,29 @@ describe('assign dialog', () => {
       await screen.findByText('Nenhuma equipe do posto Obras. Cadastre uma em Equipes e agentes.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeDisabled();
+  });
+
+  it('team without an active agent warns that nobody receives the activity', async () => {
+    panelTeams.mockResolvedValue({
+      ...teamsResponse,
+      items: teamsResponse.items.map((team) =>
+        team.id === teamA ? { ...team, activeAgentCount: 0 } : team,
+      ),
+    });
+    const { user } = renderDialog();
+    expect(
+      await screen.findByText(/Esta equipe não tem agente ativo: ninguém recebe a atividade/),
+    ).toBeInTheDocument();
+    // Com outra equipe, o aviso some; o botão continua liberado (aviso, não bloqueio).
+    await user.click(screen.getByRole('radio', { name: /Obras · Zona Norte/ }));
+    expect(screen.queryByText(/Esta equipe não tem agente ativo/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();
+  });
+
+  it('with no team the footer says what is missing', async () => {
+    panelTeams.mockResolvedValue({ ...teamsResponse, suggestedTeamId: null, items: [] });
+    renderDialog();
+    expect(await screen.findByText('Escolha uma equipe para atribuir.')).toBeInTheDocument();
   });
 
   it('assign sends team, date and trimmed instructions and shows the notice', async () => {

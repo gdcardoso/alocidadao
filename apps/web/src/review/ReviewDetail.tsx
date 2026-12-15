@@ -131,10 +131,13 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
           ) : (
             <p className={styles.empty}>O agente não enviou fotos.</p>
           )}
-          <p className={styles.warning}>
-            <TriangleAlert size={18} aria-hidden="true" />
-            Antes de publicar, confira se nenhuma foto mostra rostos ou placas de carro.
-          </p>
+          {/* O aviso de privacidade só aparece quando há foto para conferir. */}
+          {review.pendingPhotos.length > 0 ? (
+            <p className={styles.warning}>
+              <TriangleAlert size={18} aria-hidden="true" />
+              Antes de publicar, confira se nenhuma foto mostra rostos ou placas de carro.
+            </p>
+          ) : null}
           {review.citizenPhotos.length > 0 ? (
             <>
               <div className={styles.titleRow}>

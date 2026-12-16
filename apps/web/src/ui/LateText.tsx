@@ -9,9 +9,10 @@ export interface LateTextProps {
 }
 
 /**
- * Tempo ou prazo numa linha de fila. Atrasada é sempre âmbar, com o alarme e "(atrasada)" para
- * leitor de tela: a cor nunca é o único sinal. As que mais passaram do prazo na fila (`worst`)
- * ganham, além disso, o marcador "Prioridade" (texto, não outra cor).
+ * Tempo ou prazo numa linha de fila. Atrasada leva sempre o alarme âmbar e "(atrasada)" para
+ * leitor de tela: a cor nunca é o único sinal. O texto fica âmbar forte no atraso grave (mais de
+ * `SEVERE_LATE_DAYS` dias) e nas que mais passaram do prazo na fila (`worst`), que ganham também
+ * o marcador "Prioridade" (texto, não outra cor); no atraso leve, o texto fica neutro.
  */
 export function LateText({ band, children }: LateTextProps) {
   if (band === 'none') {

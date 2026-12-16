@@ -174,8 +174,9 @@ describe('point panel', () => {
 
   it.each([
     [-1, 'subtle'],
-    [3, 'warning'],
-    // Sozinha, sem a fila em volta, atrasada é âmbar: o vermelho marca as piores de cada fila.
+    // Atraso leve (até 7 dias): etiqueta neutra, só o relógio avisa.
+    [3, 'subtle'],
+    // Atraso grave: âmbar.
     [10, 'warning'],
   ] as const)('deadline tag tone follows the late band (%s days late)', async (late, tone) => {
     renderPanel({ dueAt: new Date(Date.now() - late * 86_400_000).toISOString() });

@@ -23,6 +23,7 @@ import { queueBands } from '../ui/late-band';
 import { LateText } from '../ui/LateText';
 import { CategorySquare } from '../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
+import { workOrderTone } from '../ui/status-tone';
 import { TopBar } from '../ui/TopBar';
 import styles from './Lists.module.css';
 
@@ -147,7 +148,11 @@ export function InProgressPage() {
       key: 'activity',
       header: 'Atividade',
       width: 170,
-      render: (row) => <Badge>{WORK_ORDER_STATUS_LABELS[row.workOrderStatus]}</Badge>,
+      render: (row) => (
+        <Badge tone={workOrderTone(row.workOrderStatus)}>
+          {WORK_ORDER_STATUS_LABELS[row.workOrderStatus]}
+        </Badge>
+      ),
     },
     {
       key: 'due',

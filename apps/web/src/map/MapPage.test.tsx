@@ -1,6 +1,6 @@
 import { NO_NEIGHBORHOOD, type OccurrencePoint, type PanelContext } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,6 +47,7 @@ function point(id: string, categoryId: string, categoryName: string): Occurrence
     iconGroup: 'infrastructure',
     status: 'triage',
     requestCount: 1,
+    address: 'Rua das Flores, 120',
     statusSince: '2026-10-20T12:00:00.000Z',
     deadlineStatus: 'none',
     dueAt: null,
@@ -234,5 +235,17 @@ describe('map page', () => {
     const user = renderPage('/mapa?status=abertas');
     await user.selectOptions(await screen.findByLabelText('Prazo'), 'due_soon');
     expect(screen.getByTestId('location')).toHaveTextContent('?status=abertas&prazo=vencendo');
+  });
+
+  it('list view opens an occurrence from the keyboard-friendly list', async () => {
+    const user = renderPage();
+    const toggle = await screen.findByRole('button', { name: 'Ver em lista (2)' });
+    await user.click(toggle);
+    const list = screen.getByRole('region', { name: 'Ocorrências no mapa' });
+    expect(within(list).getByRole('heading', { name: '2 ocorrências' })).toBeInTheDocument();
+    await user.click(within(list).getByRole('button', { name: /Buraco na via/ }));
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      'ocorrencia=22222222-2222-4222-8222-222222222222',
+    );
   });
 });

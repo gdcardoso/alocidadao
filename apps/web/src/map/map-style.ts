@@ -44,12 +44,8 @@ export const DEADLINE_WEIGHT: Record<DeadlineStatus, number> = {
   overdue: 3,
 };
 
-/**
- * Soma os relatos dos pontos de cada grupo em `reportCount` e guarda o pior prazo em
- * `worstDeadline` (máximo do peso).
- */
+/** Guarda o pior prazo de cada grupo em `worstDeadline` (máximo do peso). */
 export const CLUSTER_PROPERTIES = {
-  reportCount: ['+', ['get', 'requestCount']],
   worstDeadline: ['max', ['get', 'deadlineWeight']],
 } as const;
 
@@ -71,16 +67,20 @@ function deadlineColor(): ExpressionSpecification {
   return byDeadline(DEADLINE_PIN_COLORS);
 }
 
-/** Relatos do grupo (`reportCount`) ou do ponto sozinho (`requestCount`). */
-const REPORTS: ExpressionSpecification = [
-  'coalesce',
-  ['get', 'reportCount'],
+/**
+ * Número do pino: no grupo, quantas ocorrências ele junta (`point_count`, o mesmo que o resumo
+ * conta); no ponto sozinho, os relatos da ocorrência. O anel do grupo distingue os dois.
+ */
+const PIN_NUMBER: ExpressionSpecification = [
+  'case',
+  ['has', 'point_count'],
+  ['get', 'point_count'],
   ['get', 'requestCount'],
 ];
 
 /**
- * Monta `['step', relatos, …]` a partir de `pinStyleFor`, criando um degrau a cada mudança
- * de valor entre 1 e 16 relatos (acima disso a faixa não muda).
+ * Monta `['step', número, …]` a partir de `pinStyleFor`, criando um degrau a cada mudança
+ * de valor entre 1 e 16 (acima disso a faixa não muda).
  */
 function pinStep<T extends string | number>(
   pick: (style: ReturnType<typeof pinStyleFor>) => T,
@@ -95,7 +95,7 @@ function pinStep<T extends string | number>(
       current = value;
     }
   }
-  return ['step', REPORTS, base, ...stops] as ExpressionSpecification;
+  return ['step', PIN_NUMBER, base, ...stops] as ExpressionSpecification;
 }
 
 /** Pontos sozinhos com este id: o pino selecionado. Sem seleção, nada casa. */
@@ -132,6 +132,20 @@ export function clusterLayers(selectedId: string | null = null): LayerSpecificat
       },
     },
     {
+      // Anel de fora nos grupos: diz que o número conta ocorrências, não relatos.
+      id: 'occurrence-cluster-ring',
+      type: 'circle',
+      source: SOURCE_ID,
+      filter: ['has', 'point_count'],
+      paint: {
+        'circle-radius': ['+', radius, 5],
+        'circle-color': 'rgba(0, 0, 0, 0)',
+        'circle-stroke-color': deadlineColor(),
+        'circle-stroke-width': 2,
+        'circle-stroke-opacity': 0.55,
+      },
+    },
+    {
       id: 'occurrence-selected-ring',
       type: 'circle',
       source: SOURCE_ID,
@@ -148,9 +162,9 @@ export function clusterLayers(selectedId: string | null = null): LayerSpecificat
       type: 'symbol',
       source: SOURCE_ID,
       layout: {
-        'text-field': ['to-string', REPORTS],
+        'text-field': ['to-string', PIN_NUMBER],
         'text-font': ['Noto Sans Bold'],
-        'text-size': ['step', REPORTS, 15, 11, 18],
+        'text-size': ['step', PIN_NUMBER, 15, 11, 18],
         'text-allow-overlap': true,
         'text-ignore-placement': true,
       },

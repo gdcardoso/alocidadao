@@ -27,7 +27,8 @@ export function MapLegend() {
           </li>
         ))}
       </ul>
-      <p className={styles.legendNote}>Número = relatos da ocorrência</p>
+      <p className={styles.legendNote}>Número no pino: relatos da ocorrência</p>
+      <p className={styles.legendNote}>Com anel: grupo, número de ocorrências</p>
     </details>
   );
 }

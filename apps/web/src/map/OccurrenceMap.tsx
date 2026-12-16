@@ -44,7 +44,8 @@ export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: Oc
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const initialBoundsRef = useRef(bounds);
-  const framedRef = useRef(bounds !== null);
+  // Enquadrou pelos pontos (ou por um ponto aberto/buscado): só uma vez, filtros não reenquadram.
+  const framedRef = useRef(false);
   const onSelectRef = useRef(onSelect);
   const selectedIdRef = useRef(selectedId);
   const openedFramedRef = useRef(false);
@@ -152,11 +153,32 @@ export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: Oc
       map.jumpTo({ center: [opened.location.lng, opened.location.lat], zoom: FOCUS_ZOOM });
       return;
     }
-    // Sem limite da prefeitura: centro do primeiro ponto, uma vez.
+    // Primeira carga: enquadra as ocorrências, não a cidade inteira (o limite da prefeitura é
+    // só o ponto de partida). Com um ponto, centraliza nele.
     const first = items[0];
     if (!framedRef.current && first) {
       framedRef.current = true;
-      map.jumpTo({ center: [first.location.lng, first.location.lat], zoom: FIRST_POINT_ZOOM });
+      if (items.length === 1) {
+        map.jumpTo({ center: [first.location.lng, first.location.lat], zoom: FIRST_POINT_ZOOM });
+      } else {
+        const lngs = items.map((item) => item.location.lng);
+        const lats = items.map((item) => item.location.lat);
+        map.fitBounds(
+          [
+            [Math.min(...lngs), Math.min(...lats)],
+            [Math.max(...lngs), Math.max(...lats)],
+          ],
+          {
+            // No desktop a legenda ocupa o canto de baixo à esquerda: folga maior desse lado.
+            padding:
+              map.getContainer().clientWidth >= 768
+                ? { top: 90, right: 90, bottom: 90, left: 300 }
+                : 50,
+            maxZoom: FIRST_POINT_ZOOM + 1,
+            duration: 0,
+          },
+        );
+      }
     }
     if (items.length > 0) openedFramedRef.current = true;
   }, [ready, items]);

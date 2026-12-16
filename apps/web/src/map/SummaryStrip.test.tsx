@@ -37,7 +37,8 @@ describe('map legend', () => {
       'Vence em até 2 dias',
       'Atrasada',
       'Sem prazo',
-      'Número = relatos da ocorrência',
+      'Número no pino: relatos da ocorrência',
+      'Com anel: grupo, número de ocorrências',
     ]) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }

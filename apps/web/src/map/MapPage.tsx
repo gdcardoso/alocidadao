@@ -10,6 +10,7 @@ import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { TopBar } from '../ui/TopBar';
 import { MapFilters } from './MapFilters';
+import { MapList } from './MapList';
 import {
   activeSummaryKey,
   applySummaryClick,
@@ -161,6 +162,13 @@ export function MapPage() {
               onSelect={(occurrenceId) => update({ occurrenceId })}
             />
           </Suspense>
+          {points.length > 0 ? (
+            <MapList
+              items={points}
+              selectedId={state.occurrenceId}
+              onSelect={(occurrenceId) => update({ occurrenceId })}
+            />
+          ) : null}
           {empty ? (
             <p className={styles.emptyCard} role="status">
               Nenhuma ocorrência com estes filtros.

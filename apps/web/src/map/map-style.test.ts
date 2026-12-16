@@ -39,8 +39,11 @@ describe('map style', () => {
     const labels = layer('occurrence-pin-labels');
     expect(evaluateStep(labels.layout?.['text-size'], 8)).toBe(15);
     expect(evaluateStep(labels.layout?.['text-size'], 11)).toBe(18);
-    // A soma dos relatos dos grupos vem de `clusterProperties`.
-    expect(CLUSTER_PROPERTIES.reportCount).toEqual(['+', ['get', 'requestCount']]);
+    // O número do grupo conta ocorrências (point_count); o do ponto, relatos.
+    expect(JSON.stringify(labels.layout?.['text-field'])).toContain('point_count');
+    expect(JSON.stringify(labels.layout?.['text-field'])).toContain('requestCount');
+    // O grupo tem anel próprio.
+    expect(clusterLayers().some((item) => item.id === 'occurrence-cluster-ring')).toBe(true);
   });
 
   it('selection filter matches only the chosen point', () => {
@@ -62,6 +65,7 @@ describe('map style', () => {
       iconGroup: 'infrastructure',
       status: 'triage',
       requestCount: 6,
+      address: null,
       statusSince: '2026-10-20T12:00:00.000Z',
       deadlineStatus: 'none',
       dueAt: null,
@@ -106,8 +110,8 @@ describe('map style', () => {
         '#64748B',
       ],
     });
-    // O tamanho continua vindo dos relatos.
-    expect(JSON.stringify(pins.paint?.['circle-radius'])).toContain('reportCount');
+    // O tamanho segue o número do pino.
+    expect(JSON.stringify(pins.paint?.['circle-radius'])).toContain('point_count');
   });
 
   it('point weight follows deadlineStatus', () => {

@@ -139,6 +139,19 @@ export function requestCountSql(): SQL<number> {
   )`.mapWith(Number);
 }
 
+/** Endereço do primeiro relato da ocorrência (o mesmo que a gaveta mostra no título). */
+export function firstAddressSql(): SQL<string | null> {
+  return sql<string | null>`(
+    select ra.address
+    from requests ra
+    where ra.tenant_id = occurrences.tenant_id
+      and ra.occurrence_id = occurrences.id
+      and ra.status <> 'cancelled'
+    order by ra.created_at, ra.id
+    limit 1
+  )`;
+}
+
 /** Lista de status para usar dentro de `in (...)` num SQL próprio. */
 export function sqlList(values: readonly string[]): SQL {
   return sql.join(
@@ -204,6 +217,7 @@ export async function loadOccurrenceMap(
         iconGroup: categories.iconGroup,
         status: occurrences.status,
         requestCount: requestCountSql(),
+        address: firstAddressSql(),
         statusSince: statusSinceSql(),
         deadlineStatus: deadlineStatusSql(),
         dueAt: currentDueAtSql(),

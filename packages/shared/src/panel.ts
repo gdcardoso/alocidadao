@@ -115,6 +115,8 @@ export const occurrencePointSchema = z.object({
   iconGroup: iconGroupSchema,
   status: occurrenceStatusSchema,
   requestCount: z.number().int(),
+  /** Endereço do primeiro relato: nomeia a ocorrência na lista do mapa ("Ver em lista"). */
+  address: z.string().nullable().default(null),
   statusSince: z.iso.datetime(),
   deadlineStatus: z.enum(DEADLINE_STATUSES),
   dueAt: z.iso.datetime().nullable(),

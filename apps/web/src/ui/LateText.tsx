@@ -1,4 +1,4 @@
-import { AlarmClock } from 'lucide-react';
+import { AlarmClock, ArrowUp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { LateBand } from './late-band';
 import styles from './LateText.module.css';
@@ -9,9 +9,9 @@ export interface LateTextProps {
 }
 
 /**
- * Tempo ou prazo numa linha de fila. Atrasado ganha o alarme e a cor da faixa (âmbar até 7 dias
- * além do prazo, vermelho depois), e o leitor de tela ouve "(atrasada)": a cor nunca é o único
- * sinal.
+ * Tempo ou prazo numa linha de fila. Atrasada é sempre âmbar, com o alarme e "(atrasada)" para
+ * leitor de tela: a cor nunca é o único sinal. As que mais passaram do prazo na fila (`worst`)
+ * ganham, além disso, o marcador "Prioridade" (texto, não outra cor).
  */
 export function LateText({ band, children }: LateTextProps) {
   if (band === 'none') {
@@ -22,10 +22,18 @@ export function LateText({ band, children }: LateTextProps) {
     );
   }
   return (
-    <span className={styles.text} data-late="true" data-band={band}>
-      <AlarmClock size={14} aria-hidden="true" />
-      {children}
-      <span className={styles.srOnly}> (atrasada)</span>
+    <span className={styles.wrap}>
+      <span className={styles.text} data-late="true" data-band={band}>
+        <AlarmClock size={14} aria-hidden="true" />
+        {children}
+        <span className={styles.srOnly}> (atrasada)</span>
+      </span>
+      {band === 'worst' ? (
+        <span className={styles.priority}>
+          <ArrowUp size={12} aria-hidden="true" />
+          Prioridade
+        </span>
+      ) : null}
     </span>
   );
 }

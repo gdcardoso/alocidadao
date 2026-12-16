@@ -2,11 +2,13 @@ import type { OccurrenceSummary } from '@alocidadao/shared';
 import type { SummaryKey } from './map-query';
 import styles from './SummaryStrip.module.css';
 
-const ITEMS: { key: SummaryKey; label: string; tone?: 'warning' | 'danger' }[] = [
+// Atrasada é âmbar, como nas filas e nos pinos; "vencem" fica neutro (o amarelo do pino não
+// tem contraste para texto).
+const ITEMS: { key: SummaryKey; label: string; tone?: 'warning' }[] = [
   { key: 'triage', label: 'Na triagem' },
   { key: 'inProgress', label: 'Em atendimento' },
-  { key: 'dueSoon', label: 'Vencem em 2 dias', tone: 'warning' },
-  { key: 'overdue', label: 'Atrasadas', tone: 'danger' },
+  { key: 'dueSoon', label: 'Vencem em 2 dias' },
+  { key: 'overdue', label: 'Atrasadas', tone: 'warning' },
 ];
 
 export interface SummaryStripProps {

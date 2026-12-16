@@ -17,14 +17,23 @@ const PIN_STROKE = '#FFFFFF';
 const SELECTED_GLOW = '#1557B0';
 
 /**
- * Cor do pino pela situação do prazo. Repete `--success` (tokens.css) e usa `warning` e
- * `danger` acima; `none` é o cinza de "Na triagem (sem prazo)".
+ * Cor do pino pela situação do prazo, a mesma regra das filas: atrasada é âmbar (`--warning`),
+ * nunca vermelho (o vermelho fica para ação destrutiva). Vencendo é o amarelo da marca, com o
+ * número escuro (`DEADLINE_PIN_TEXT`); no prazo, `--success`; sem prazo, cinza.
  */
 export const DEADLINE_PIN_COLORS: Record<DeadlineStatus, string> = {
   none: '#64748B',
   on_time: '#007a4a',
-  due_soon: PIN_COLORS.warning,
-  overdue: PIN_COLORS.danger,
+  due_soon: '#F2C300',
+  overdue: PIN_COLORS.warning,
+};
+
+/** Cor do número no pino: escuro sobre o amarelo (contraste), branco nos outros. */
+export const DEADLINE_PIN_TEXT: Record<DeadlineStatus, string> = {
+  none: '#FFFFFF',
+  on_time: '#FFFFFF',
+  due_soon: '#0F172A',
+  overdue: '#FFFFFF',
 };
 
 /** Peso de cada situação, na ordem do pior: none < on_time < due_soon < overdue. */
@@ -51,18 +60,15 @@ const DEADLINE_WEIGHT_OF: ExpressionSpecification = [
   ['get', 'deadlineWeight'],
 ];
 
-/** Cor do círculo: `match` no peso, uma cor por situação. */
+/** Cor por situação (`match` no peso), a partir de uma tabela de cores. */
+function byDeadline(colors: Record<DeadlineStatus, string>): ExpressionSpecification {
+  const branches = DEADLINE_STATUSES.flatMap((status) => [DEADLINE_WEIGHT[status], colors[status]]);
+  return ['match', DEADLINE_WEIGHT_OF, ...branches, colors.none] as ExpressionSpecification;
+}
+
+/** Cor do círculo: uma por situação. */
 function deadlineColor(): ExpressionSpecification {
-  const branches = DEADLINE_STATUSES.flatMap((status) => [
-    DEADLINE_WEIGHT[status],
-    DEADLINE_PIN_COLORS[status],
-  ]);
-  return [
-    'match',
-    DEADLINE_WEIGHT_OF,
-    ...branches,
-    DEADLINE_PIN_COLORS.none,
-  ] as ExpressionSpecification;
+  return byDeadline(DEADLINE_PIN_COLORS);
 }
 
 /** Relatos do grupo (`reportCount`) ou do ponto sozinho (`requestCount`). */
@@ -148,7 +154,7 @@ export function clusterLayers(selectedId: string | null = null): LayerSpecificat
         'text-allow-overlap': true,
         'text-ignore-placement': true,
       },
-      paint: { 'text-color': PIN_STROKE },
+      paint: { 'text-color': byDeadline(DEADLINE_PIN_TEXT) },
     },
   ];
 }

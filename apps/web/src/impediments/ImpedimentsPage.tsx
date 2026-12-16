@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
-import { IMPEDIMENT_REASON_LABELS, type WorkQueueItem } from '@alocidadao/shared';
+import { deadlineTag, IMPEDIMENT_REASON_LABELS, type WorkQueueItem } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { OctagonAlert } from 'lucide-react';
+import { Hourglass, OctagonAlert } from 'lucide-react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatElapsed } from '../format/elapsed';
@@ -10,6 +10,8 @@ import { useSession } from '../session/SessionProvider';
 import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import { EmptyQueue } from '../ui/EmptyQueue';
+import { queueBands } from '../ui/late-band';
+import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { WorkQueueLayout } from '../work/WorkQueueLayout';
 import { ImpedimentDetailView } from './ImpedimentDetail';
@@ -38,19 +40,34 @@ export function ImpedimentsPage() {
       : NETWORK_ERROR_MESSAGE
     : null;
 
+  const bandOf = queueBands(
+    data?.items ?? [],
+    (item) => item.workOrderId,
+    (item) => item.dueAt,
+    now,
+  );
+
+  // Mesma regra da Revisão: o prazo com a faixa das filas, e a espera neutra em cima.
   function renderCard(item: WorkQueueItem) {
     const reason = item.impedimentReason ? IMPEDIMENT_REASON_LABELS[item.impedimentReason] : null;
     return (
       <>
         <span className={styles.cardTop}>
           <span className={styles.category}>{item.categoryName}</span>
-          <span className={styles.wait}>{formatElapsed(new Date(item.statusSince), now)}</span>
+          <span className={styles.wait}>
+            <Hourglass size={14} aria-hidden="true" />
+            <span className={styles.srOnly}>parada há </span>
+            {formatElapsed(new Date(item.statusSince), now)}
+          </span>
         </span>
         {item.address ? <span className={styles.address}>{item.address}</span> : null}
         <span className={styles.reason}>
           <OctagonAlert size={13} aria-hidden="true" />
           {reason ?? IMPEDIMENT_REASON_LABELS.other}
         </span>
+        {item.dueAt ? (
+          <LateText band={bandOf(item)}>{deadlineTag(item.dueAt, now)}</LateText>
+        ) : null}
       </>
     );
   }

@@ -33,19 +33,18 @@
   font-weight: 500;
 }
 
-.wait[data-late='true'] {
-  color: var(--warning);
-  font-weight: 700;
-}
-
-/* No cartão aberto (fundo primary-soft) o âmbar comum fica abaixo de 4,5:1. */
-[data-selected='true'] .wait[data-late='true'] {
-  color: var(--warning-strong);
-}
-
 .meta {
   display: block;
   margin-top: 6px;
   color: var(--text-secondary);
   font-size: 13px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -6,14 +6,31 @@
   text-wrap: balance;
 }
 
-.text[data-band='late'] {
+/* Atrasada é âmbar em todo o painel (filas, gaveta, mapa); o vermelho fica para ação destrutiva. */
+.text[data-late='true'] {
   color: var(--warning);
   font-weight: 600;
 }
 
-.text[data-band='worst'] {
-  color: var(--danger);
+.wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+/* As que mais passaram do prazo na fila: marcador de texto, não outra cor. */
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .srOnly {

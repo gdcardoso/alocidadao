@@ -82,8 +82,9 @@ describe('map style', () => {
     expect(DEADLINE_PIN_COLORS).toEqual({
       none: '#64748B',
       on_time: '#007a4a',
-      due_soon: PIN_COLORS.warning,
-      overdue: PIN_COLORS.danger,
+      // Atrasada é âmbar como nas filas; vencendo é o amarelo da marca.
+      due_soon: '#F2C300',
+      overdue: PIN_COLORS.warning,
     });
     // Cluster: máximo do peso 0..3 (none < on_time < due_soon < overdue).
     expect(CLUSTER_PROPERTIES.worstDeadline).toEqual(['max', ['get', 'deadlineWeight']]);
@@ -99,9 +100,9 @@ describe('map style', () => {
         1,
         '#007a4a',
         2,
-        PIN_COLORS.warning,
+        '#F2C300',
         3,
-        PIN_COLORS.danger,
+        PIN_COLORS.warning,
         '#64748B',
       ],
     });

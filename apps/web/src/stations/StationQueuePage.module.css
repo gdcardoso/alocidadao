@@ -47,7 +47,8 @@
 }
 
 .colDue {
-  width: 190px;
+  /* Cabe "Atrasada há 40 dias" e o marcador "Prioridade" na mesma linha. */
+  width: 280px;
 }
 
 .colAction {

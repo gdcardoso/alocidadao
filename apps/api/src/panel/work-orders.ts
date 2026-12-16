@@ -11,6 +11,7 @@ import {
 import { and, asc, count, desc, eq, ne, sql, type SQL } from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
+import { currentDueAtSql } from './occurrences.js';
 
 const {
   categories,
@@ -147,6 +148,8 @@ export async function loadWorkQueue(
         departmentName: departments.name,
         teamName: teams.name,
         statusSince: since,
+        // Prazo atual da ocorrência (o relógio único do painel); a espera vem em statusSince.
+        dueAt: currentDueAtSql(),
         impedimentReason: workOrders.impedimentReason,
       })
       .from(workOrders)
@@ -162,6 +165,7 @@ export async function loadWorkQueue(
       items: rows.map((row) => ({
         ...row,
         statusSince: row.statusSince.toISOString(),
+        dueAt: row.dueAt?.toISOString() ?? null,
         // O motivo só existe na fila de impedimentos.
         impedimentReason: status === 'impeded' ? parseImpedimentReason(row.impedimentReason) : null,
       })),

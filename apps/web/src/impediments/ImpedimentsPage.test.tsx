@@ -65,6 +65,7 @@ const hole: WorkQueueItem = {
   departmentName: 'Obras',
   teamName: 'Centro',
   statusSince: hoursAgo(3),
+  dueAt: null,
   impedimentReason: 'missing_material',
 };
 const lamp: WorkQueueItem = {
@@ -74,6 +75,7 @@ const lamp: WorkQueueItem = {
   categoryName: 'Iluminação',
   address: 'Av. Brasil, 1450',
   statusSince: hoursAgo(26),
+  dueAt: null,
   impedimentReason: null,
 };
 

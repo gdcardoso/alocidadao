@@ -34,6 +34,8 @@ export const workQueueItemSchema = z.object({
   departmentName: z.string(),
   teamName: z.string(),
   statusSince: z.iso.datetime(),
+  /** Prazo atual da ocorrência (relógio único do painel); null sem prazo. */
+  dueAt: z.iso.datetime().nullable().default(null),
   impedimentReason: impedimentReasonSchema.nullable(),
 });
 export type WorkQueueItem = z.infer<typeof workQueueItemSchema>;

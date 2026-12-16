@@ -55,6 +55,8 @@ const hole: WorkQueueItem = {
   departmentName: 'Obras',
   teamName: 'Centro',
   statusSince: hoursAgo(30),
+  // Prazo da etapa vencido há 2 dias.
+  dueAt: hoursAgo(48),
   impedimentReason: null,
 };
 const tree: WorkQueueItem = {
@@ -66,6 +68,7 @@ const tree: WorkQueueItem = {
   departmentName: 'Parques',
   teamName: 'Sul',
   statusSince: hoursAgo(3),
+  dueAt: new Date(Date.now() + 30 * 3_600_000).toISOString(),
 };
 
 function detail(item: WorkQueueItem, extra: Partial<ReviewDetail> = {}): ReviewDetail {
@@ -162,14 +165,17 @@ async function publishAndConfirm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ReviewPage', () => {
-  it('review queue opens the first item and marks late waits in warning', async () => {
+  it('review queue opens the first item and shows the deadline with the queue rule', async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Buraco na via · Rua das Flores, 120' });
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(`atividade=${holeId}`),
     );
-    expect(screen.getByText('há 1 dia')).toHaveAttribute('data-late', 'true');
-    expect(screen.getByText('há 3 h')).toHaveAttribute('data-late', 'false');
+    // A espera é neutra; o prazo (relógio único) leva a faixa e o marcador de prioridade.
+    expect(screen.getByText('há 1 dia')).toBeInTheDocument();
+    expect(screen.getByText('Atrasada há 2 dias')).toHaveAttribute('data-late', 'true');
+    expect(screen.getByText('Prioridade')).toBeInTheDocument();
+    expect(screen.getByText(/^Vence/)).toHaveAttribute('data-late', 'false');
     // Sem endereço, a meta começa no setor.
     expect(screen.getByText('Parques · Sul')).toBeInTheDocument();
     expect(screen.getByText('Rua das Flores, 120 · Obras · Centro')).toBeInTheDocument();

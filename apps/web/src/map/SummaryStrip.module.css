@@ -44,10 +44,6 @@
   color: var(--warning);
 }
 
-.danger .value {
-  color: var(--danger);
-}
-
 .card[data-zero='true'] .value {
   color: var(--text-secondary);
 }

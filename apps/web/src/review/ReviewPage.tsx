@@ -1,5 +1,5 @@
 import { ApiError } from '@alocidadao/api-client';
-import { isReviewLate, type WorkQueueItem } from '@alocidadao/shared';
+import { deadlineTag, type WorkQueueItem } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Hourglass } from 'lucide-react';
 import { api } from '../api';
@@ -10,6 +10,8 @@ import { useSession } from '../session/SessionProvider';
 import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import { EmptyQueue } from '../ui/EmptyQueue';
+import { queueBands } from '../ui/late-band';
+import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { WorkQueueLayout } from '../work/WorkQueueLayout';
 import { ReviewDetailView } from './ReviewDetail';
@@ -38,6 +40,15 @@ export function ReviewPage() {
       : NETWORK_ERROR_MESSAGE
     : null;
 
+  const bandOf = queueBands(
+    data?.items ?? [],
+    (item) => item.workOrderId,
+    (item) => item.dueAt,
+    now,
+  );
+
+  // O prazo (relógio único) vai em cima, com a mesma regra das filas; a espera desde a
+  // conclusão fica neutra, como informação secundária.
   function renderCard(item: WorkQueueItem) {
     const since = new Date(item.statusSince);
     const meta = [item.address, item.departmentName, item.teamName].filter(Boolean).join(' · ');
@@ -45,12 +56,16 @@ export function ReviewPage() {
       <>
         <span className={styles.cardTop}>
           <span className={styles.category}>{item.categoryName}</span>
-          <span className={styles.wait} data-late={isReviewLate(since, now)}>
+          <span className={styles.wait}>
             <Hourglass size={14} aria-hidden="true" />
+            <span className={styles.srOnly}>aguardando </span>
             {formatElapsed(since, now)}
           </span>
         </span>
         <span className={styles.meta}>{meta}</span>
+        {item.dueAt ? (
+          <LateText band={bandOf(item)}>{deadlineTag(item.dueAt, now)}</LateText>
+        ) : null}
       </>
     );
   }

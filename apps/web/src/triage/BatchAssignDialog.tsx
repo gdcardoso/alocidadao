@@ -6,6 +6,7 @@ import { api } from '../api';
 import { todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import styles from '../occurrence/AssignDialog.module.css';
+import batchStyles from './BatchAssignDialog.module.css';
 import { DueDateField } from '../occurrence/DueDateField';
 import { TeamOptions } from '../occurrence/TeamOptions';
 import { useSession } from '../session/SessionProvider';
@@ -26,10 +27,12 @@ export interface BatchAssignDialogProps {
   rows: readonly TriageRow[];
   onClose: () => void;
   onConfirm: (choice: BatchAssignChoice) => void;
+  /** Tira ocorrências da seleção (as com relato parecido, para revisar antes). */
+  onRemove: (occurrenceIds: string[]) => void;
 }
 
 /** Atribuir várias ocorrências da triagem à mesma equipe, com o mesmo prazo e as mesmas instruções. */
-export function BatchAssignDialog({ rows, onClose, onConfirm }: BatchAssignDialogProps) {
+export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchAssignDialogProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const today = todayInSaoPaulo(useNow());
@@ -51,7 +54,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm }: BatchAssignDialo
   const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
   const selectedTeam = data?.items.find((team) => team.id === teamId);
   const canAssign = Boolean(selectedTeam) && dueDate !== '' && dueDate >= today;
-  const withSuggestion = rows.filter((row) => row.suggestionCount > 0).length;
+  const withSuggestion = rows.filter((row) => row.suggestionCount > 0);
 
   return (
     <Dialog
@@ -89,19 +92,40 @@ export function BatchAssignDialog({ rows, onClose, onConfirm }: BatchAssignDialo
         </>
       }
     >
-      {withSuggestion > 0 ? (
-        <p className={styles.message} role="status">
-          {withSuggestion === 1
-            ? '1 delas tem relato parecido ainda não revisado: confira antes, para a equipe não ir duas vezes ao mesmo problema.'
-            : `${withSuggestion} delas têm relato parecido ainda não revisado: confira antes, para a equipe não ir duas vezes ao mesmo problema.`}
-        </p>
+      {withSuggestion.length > 0 ? (
+        // Diz quais são e deixa tirar da seleção: revisar o parecido exige sair do lote.
+        <div className={batchStyles.similar} role="status">
+          <p>
+            {withSuggestion.length === 1
+              ? 'Esta tem relato parecido ainda não revisado:'
+              : 'Estas têm relato parecido ainda não revisado:'}
+          </p>
+          <ul>
+            {withSuggestion.map((row) => (
+              <li key={row.occurrenceId}>
+                <strong>{row.protocol}</strong>
+                {row.address ? ` · ${row.address}` : ''}
+              </li>
+            ))}
+          </ul>
+          <p>Confira antes, para a equipe não ir duas vezes ao mesmo problema.</p>
+          {withSuggestion.length < rows.length ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onRemove(withSuggestion.map((row) => row.occurrenceId))}
+            >
+              {withSuggestion.length === 1 ? 'Tirar esta da seleção' : 'Tirar estas da seleção'}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       <TeamOptions
         data={data}
         error={teams.error}
         teamId={teamId}
         onChange={setTeamId}
-        showSuggestion={false}
+        singleOccurrence={false}
       />
       <DueDateField
         label="Prazo interno"

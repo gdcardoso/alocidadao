@@ -184,6 +184,26 @@ describe('point panel', () => {
     expect(tag?.className).toContain(tone);
   });
 
+  it('with one report there is nothing to separate: no checkbox and no help', async () => {
+    const base = detail();
+    panelOccurrence.mockResolvedValue(
+      detail({ requestCount: 1, requests: base.requests.slice(0, 1) }),
+    );
+    renderPanel();
+    await screen.findByRole('heading', { name: 'Relatos desta ocorrência' });
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Desmarque o relato/)).not.toBeInTheDocument();
+  });
+
+  it('with several reports, explains the checkboxes', async () => {
+    renderPanel();
+    expect(
+      await screen.findByText(
+        'Todos entram juntos. Desmarque o relato que for outro problema para separá-lo.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('shows ver mais 1 relato with three reports', async () => {
     const base = detail();
     panelOccurrence.mockResolvedValue(

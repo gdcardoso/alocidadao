@@ -402,7 +402,14 @@ describe('triage page', () => {
     await user.click(within(bar).getByRole('button', { name: 'Atribuir a uma equipe' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Atribuir 2 ocorrências' });
-    expect(within(dialog).getByText(/1 delas tem relato parecido/)).toBeInTheDocument();
+    // O aviso diz qual tem relato parecido (a 2026-000123) e deixa tirá-la da seleção.
+    expect(
+      within(dialog).getByText('Esta tem relato parecido ainda não revisado:'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('2026-000123')).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Tirar esta da seleção' }),
+    ).toBeInTheDocument();
     // Em lote nada vem marcado: a equipe sugerida é a da primeira ocorrência só.
     await user.click(await within(dialog).findByRole('radio', { name: /Equipe Centro/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Atribuir 2' }));
@@ -443,5 +450,32 @@ describe('triage page', () => {
     expect(screen.getByText('Nada foi atribuído. A seleção voltou.')).toBeInTheDocument();
     expect(panelAssign).not.toHaveBeenCalled();
     expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000123' })).toBeChecked();
+  });
+
+  it('batch dialog takes the one with a similar report out of the selection', async () => {
+    panelTeams.mockResolvedValue({
+      suggestedTeamId: teamId,
+      defaultDueDate: '2099-01-10',
+      departmentName: 'Obras',
+      items: [
+        {
+          id: teamId,
+          name: 'Equipe Centro',
+          activeAgentCount: 2,
+          openWorkOrderCount: 1,
+          baseDistanceM: 1300,
+        },
+      ],
+    });
+    const user = renderPage();
+    await user.click(await screen.findByRole('checkbox', { name: 'Selecionar 2026-000123' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Selecionar 2026-000130' }));
+    await user.click(screen.getByRole('button', { name: 'Atribuir a uma equipe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Atribuir 2 ocorrências' });
+    // Em lote a distância da base valeria para uma ocorrência só: fica de fora.
+    expect(await within(dialog).findByText('2 agentes · 1 atividade aberta')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Tirar esta da seleção' }));
+    expect(screen.getByRole('dialog', { name: 'Atribuir 1 ocorrência' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000123' })).not.toBeChecked();
   });
 });

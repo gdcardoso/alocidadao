@@ -261,6 +261,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
   // Um relógio só: o status vai sem tempo, e o prazo atual (da etapa, ou a data combinada com a
   // equipe na etapa de campo) fica numa etiqueta própria. Sem a fila em volta, atrasada é âmbar
   // (o vermelho marca as piores de cada fila).
+  const canSeparate = inTriage && detail.requestCount > 1;
   const statusLabel = PANEL_OCCURRENCE_STATUS_LABELS[detail.status];
   const currentDueAt = workflow?.stepDueAt ?? dueAt ?? null;
   const dueBand = currentDueAt ? lateBand(new Date(currentDueAt), now) : 'none';
@@ -302,10 +303,16 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
 
       <div className={styles.content}>
         <h3 className={styles.sectionTitle}>Relatos desta ocorrência</h3>
+        {/* Com um relato só não há o que separar: sem caixas e sem explicação. */}
+        {canSeparate ? (
+          <p className={styles.sectionHelp}>
+            Todos entram juntos. Desmarque o relato que for outro problema para separá-lo.
+          </p>
+        ) : null}
         <ul className={styles.reports}>
           {requests.map((request) => (
             <li key={request.id} className={styles.report}>
-              {inTriage ? (
+              {canSeparate ? (
                 <span className={styles.checkWrap}>
                   <input
                     type="checkbox"

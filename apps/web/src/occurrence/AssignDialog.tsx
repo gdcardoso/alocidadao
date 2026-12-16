@@ -109,7 +109,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogPr
         error={teams.error}
         teamId={teamId}
         onChange={setTeamChoice}
-        showSuggestion
+        singleOccurrence
       />
 
       <DueDateField

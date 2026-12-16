@@ -371,6 +371,9 @@ export function TriagePage() {
           rows={selected}
           onClose={() => setBatchOpen(false)}
           onConfirm={confirmBatch}
+          onRemove={(ids) =>
+            setChecked((current) => new Set([...current].filter((id) => !ids.includes(id))))
+          }
         />
       ) : null}
     </div>

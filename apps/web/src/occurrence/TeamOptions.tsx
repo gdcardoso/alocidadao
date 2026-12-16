@@ -11,12 +11,15 @@ export interface TeamOptionsProps {
   error: unknown;
   teamId: string | null;
   onChange: (teamId: string) => void;
-  /** Marca a equipe sugerida (a mais próxima da ocorrência). Em lote não há uma só ocorrência. */
-  showSuggestion: boolean;
+  /**
+   * Uma ocorrência só: marca a equipe sugerida (a mais próxima) e mostra a distância da base.
+   * Em lote, as duas coisas valeriam só para uma delas e ficam de fora.
+   */
+  singleOccurrence: boolean;
 }
 
 /** Equipes do posto para atribuir, em botões de opção, com o aviso de equipe sem agente. */
-export function TeamOptions({ data, error, teamId, onChange, showSuggestion }: TeamOptionsProps) {
+export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }: TeamOptionsProps) {
   const labelId = useId();
   const selectedTeam = data?.items.find((team) => team.id === teamId);
   return (
@@ -52,9 +55,9 @@ export function TeamOptions({ data, error, teamId, onChange, showSuggestion }: T
                 />
                 <span className={styles.teamText}>
                   <span className={styles.teamName}>{team.name}</span>
-                  <span className={styles.teamMeta}>{teamMeta(team)}</span>
+                  <span className={styles.teamMeta}>{teamMeta(team, singleOccurrence)}</span>
                 </span>
-                {showSuggestion && team.id === data.suggestedTeamId ? (
+                {singleOccurrence && team.id === data.suggestedTeamId ? (
                   <span className={styles.badge}>Sugerida: mais próxima</span>
                 ) : null}
               </label>

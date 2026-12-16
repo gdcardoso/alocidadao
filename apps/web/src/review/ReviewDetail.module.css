@@ -257,3 +257,12 @@
     flex: 1 1 160px;
   }
 }
+
+/* Embaixo do texto: quem recebe e o atalho para partir do relato do agente (revisado). */
+.noteActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}

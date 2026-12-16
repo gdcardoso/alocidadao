@@ -170,8 +170,9 @@ beforeEach(() => {
 
 const publishButton = () => screen.getByRole('button', { name: 'Publicar para os cidadãos' });
 
-/** Publica pela confirmação, que mostra a prévia antes de enviar. */
+/** Publica pela confirmação, que mostra a prévia antes de enviar (o texto começa vazio). */
 async function publishAndConfirm(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText('Texto para o cidadão'), 'Serviço concluído no local.');
   await user.click(publishButton());
   const dialog = screen.getByRole('dialog', { name: 'Publicar para os cidadãos?' });
   await user.click(within(dialog).getByRole('button', { name: 'Publicar agora' }));
@@ -218,7 +219,11 @@ describe('ReviewPage', () => {
     await user.click(second);
     expect(screen.getByText('Não publicar')).toBeInTheDocument();
 
+    // O relato do agente é interno: o texto começa vazio e só vem dele de propósito.
     const note = screen.getByLabelText('Texto para o cidadão');
+    expect(note).toHaveValue('');
+    expect(publishButton()).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Usar o relato do agente' }));
     expect(note).toHaveValue('tapei o buraco c asfalto frio');
     await user.clear(note);
     await user.type(note, '  Buraco tapado com asfalto a frio.  ');

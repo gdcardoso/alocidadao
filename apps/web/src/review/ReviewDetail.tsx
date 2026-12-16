@@ -7,7 +7,7 @@ import {
   type ReworkReason,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ImageOff, TriangleAlert, Undo2, Send, Users } from 'lucide-react';
+import { ClipboardCopy, ImageOff, TriangleAlert, Undo2, Send, Users } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -57,7 +57,9 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
   const { session } = useSession();
   const noteId = useId();
   const [checked, setChecked] = useState<string[]>(() => review.pendingPhotos.map((p) => p.id));
-  const [note, setNote] = useState(review.agentNote ?? '');
+  // Começa vazio: o relato do agente é interno. "Usar o relato do agente" copia de propósito.
+  const [note, setNote] = useState('');
+  const agentNote = review.agentNote?.trim() ?? '';
   // Aberto com os motivos já marcados (o aviso de "sem foto" abre com "Tirar novas fotos").
   const [reworking, setReworking] = useState<ReworkReason[] | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -210,10 +212,22 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             value={note}
             onChange={(event) => setNote(event.target.value)}
           />
-          <p className={styles.help}>
-            <Users size={16} aria-hidden="true" />
-            {citizensHelp(count)}
-          </p>
+          <div className={styles.noteActions}>
+            <p className={styles.help}>
+              <Users size={16} aria-hidden="true" />
+              {citizensHelp(count)}
+            </p>
+            {agentNote ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<ClipboardCopy size={16} aria-hidden="true" />}
+                onClick={() => setNote(agentNote)}
+              >
+                Usar o relato do agente
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
       <footer className={styles.footer}>

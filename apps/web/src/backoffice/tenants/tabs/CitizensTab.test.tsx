@@ -131,12 +131,14 @@ describe('CitizensTab', () => {
 
   it('paginates by 50', async () => {
     const user = userEvent.setup();
-    load.mockResolvedValue({
+    // A resposta traz a página pedida (como a API): sem isso o "51–100" dependia de a tela ler
+    // a página do estado antes da resposta chegar, e o teste caía no runner mais lento.
+    load.mockImplementation(async (_tenantId, params) => ({
       items: Array.from({ length: 50 }, (_, i) => row({ name: `Pessoa ${i}` })),
       total: 120,
-      page: 1,
+      page: params?.page ?? 1,
       pageSize: 50,
-    });
+    }));
     renderTab();
     expect(await screen.findByText('1–50 de 120')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();

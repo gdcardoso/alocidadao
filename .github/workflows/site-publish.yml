@@ -33,6 +33,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # O Docker do runner traz uma credencial do Docker Hub que o registro recusa (401
+      # "incorrect username or password"), até em imagem pública (moby/buildkit, bases).
+      # Sem ela, os pulls são anônimos; o login no ghcr vem depois e não é afetado.
+      - name: Docker Hub anônimo
+        run: docker logout || true
+
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3

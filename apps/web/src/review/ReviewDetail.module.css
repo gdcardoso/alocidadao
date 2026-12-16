@@ -24,9 +24,10 @@
 
 .titleRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
 }
 
 .sectionTitle {
@@ -39,6 +40,8 @@
 .hint {
   color: var(--text-secondary);
   font-size: 13px;
+  /* Sem espaço, a dica desce inteira para a linha de baixo em vez de quebrar o título. */
+  white-space: nowrap;
 }
 
 .photos {

@@ -10,9 +10,15 @@
   white-space: nowrap;
 }
 
+/*
+ * Desativado é um estado próprio, não o botão esmaecido: texto legível (7:1) sobre fundo
+ * neutro, sem a cor da variante, para não parecer clicável nem sumir.
+ */
 .button:disabled {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--text-secondary);
   cursor: not-allowed;
-  opacity: 0.55;
 }
 
 .fullWidth {

@@ -6,6 +6,7 @@ import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { useSession } from '../session/SessionProvider';
 import { clearSupportTenant, getSupportTenant } from '../session/support-tenant';
+import { CONTENT_ID, SkipLink } from '../ui/SkipLink';
 import styles from '../shell/PanelLayout.module.css';
 import { Button } from '../ui/Button';
 import { ToastProvider } from '../ui/Toast';
@@ -60,9 +61,11 @@ export function BackofficeLayout() {
 
   return (
     <ToastProvider>
+      <SkipLink />
       <div className={styles.shell}>
         <BackofficeSidebar context={query.data} onSignOut={() => void signOut()} />
-        <div className={styles.main}>
+        {/* Cada página do backoffice já tem o seu <main>; aqui só o destino do link de pulo. */}
+        <div id={CONTENT_ID} tabIndex={-1} className={styles.main}>
           <Outlet />
         </div>
       </div>

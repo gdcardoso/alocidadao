@@ -1,9 +1,10 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { CategoryRow, DepartmentRow } from '@alocidadao/shared';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
 import { renderAdminPage, tenantId } from '../test/render-page';
+import { UNDO_WINDOW_MS } from '../occurrence/use-occurrence-actions';
 import { CategoriesPage } from './CategoriesPage';
 import { DepartmentsPage } from './DepartmentsPage';
 
@@ -95,11 +96,26 @@ describe('CategoriesPage', () => {
     const off = screen.getByRole('switch', { name: 'Mostrar Animal no app' });
     expect(off).not.toBeChecked();
     expect(screen.getByRole('switch', { name: 'Mostrar Buraco na via no app' })).toBeChecked();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     await user.click(off);
+    // Muda o app do cidadão: espera o Desfazer antes de enviar.
+    expect(screen.getByText('Animal vai aparecer no app.')).toBeInTheDocument();
+    expect(updateCategory).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
     expect(updateCategory).toHaveBeenCalledWith(tenantId, animal.id, { active: true });
     expect(await screen.findByText('Animal aparece no app.')).toBeInTheDocument();
-    await user.click(screen.getByRole('switch', { name: 'Mostrar Buraco na via no app' }));
-    expect(await screen.findByText('Buraco na via não aparece mais no app.')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('undo keeps the category as it was in the app', async () => {
+    const user = renderAdminPage(<CategoriesPage />, '/categorias');
+    const on = await screen.findByRole('switch', { name: 'Mostrar Buraco na via no app' });
+    await user.click(on);
+    expect(screen.getByText('Buraco na via vai sair do app dos cidadãos.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(screen.getByText('Nada mudou no app.')).toBeInTheDocument();
+    expect(updateCategory).not.toHaveBeenCalled();
+    expect(on).toBeChecked();
   });
 
   it('category editor creates with the defaults and shows the radius help with the typed value', async () => {

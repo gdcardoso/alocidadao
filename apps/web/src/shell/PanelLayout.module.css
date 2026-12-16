@@ -34,3 +34,8 @@
     padding-bottom: 64px;
   }
 }
+
+/* Destino do link de pulo: recebe o foco por script, sem anel. */
+.main:focus {
+  outline: none;
+}

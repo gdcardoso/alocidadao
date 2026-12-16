@@ -12,6 +12,7 @@ import { CategorySquare } from '../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { Switch } from '../ui/Switch';
 import { Tabs } from '../ui/Tabs';
+import { UNDO_WINDOW_MS } from '../occurrence/use-occurrence-actions';
 import { useToast } from '../ui/Toast';
 import { TopBar } from '../ui/TopBar';
 import { CategoryEditor } from './CategoryEditor';
@@ -29,6 +30,8 @@ export function CategoriesPage() {
   const toast = useToast();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Mudança na espera do Desfazer: a chave já mostra o novo estado, mas nada foi enviado.
+  const [pending, setPending] = useState<Record<string, boolean>>({});
 
   const query = useQuery({
     queryKey: categoriesKey(tenantId),
@@ -82,12 +85,35 @@ export function CategoriesPage() {
       width: 80,
       render: (row) => (
         <Switch
-          checked={row.active}
+          checked={pending[row.id] ?? row.active}
           label={`Mostrar ${row.name} no app`}
-          disabled={toggle.isPending}
+          disabled={toggle.isPending || row.id in pending}
           onChange={(active) => {
             setActionError(null);
-            toggle.mutate({ category: row, active });
+            // Muda o que o cidadão vê no app: vai com Desfazer, como o Juntar (o envio espera).
+            setPending((current) => ({ ...current, [row.id]: active }));
+            const clear = () =>
+              setPending((current) => {
+                const next = { ...current };
+                delete next[row.id];
+                return next;
+              });
+            toast.show(
+              active
+                ? `${row.name} vai aparecer no app.`
+                : `${row.name} vai sair do app dos cidadãos.`,
+              {
+                durationMs: UNDO_WINDOW_MS,
+                action: {
+                  label: 'Desfazer',
+                  onClick: () => {
+                    clear();
+                    toast.show('Nada mudou no app.');
+                  },
+                },
+                onExpire: () => toggle.mutate({ category: row, active }, { onSettled: clear }),
+              },
+            );
           }}
         />
       ),

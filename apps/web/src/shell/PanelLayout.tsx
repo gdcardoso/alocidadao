@@ -9,6 +9,7 @@ import { clearSupportTenant, getSupportTenant } from '../session/support-tenant'
 import { Button } from '../ui/Button';
 import { ToastProvider } from '../ui/Toast';
 import { NoAccessPage } from './NoAccessPage';
+import { CONTENT_ID, SkipLink } from '../ui/SkipLink';
 import styles from './PanelLayout.module.css';
 import { Sidebar } from './Sidebar';
 import { SupportBanner } from './SupportBanner';
@@ -161,6 +162,7 @@ export function PanelLayout() {
   return (
     <PanelValueContext.Provider value={value}>
       <ToastProvider>
+        <SkipLink />
         {support ? (
           <SupportBanner
             displayName={support.displayName}
@@ -175,9 +177,9 @@ export function PanelLayout() {
             onSignOut={() => void signOut()}
             support={support !== null}
           />
-          <div className={styles.main}>
+          <main id={CONTENT_ID} tabIndex={-1} className={styles.main}>
             <Outlet />
-          </div>
+          </main>
         </div>
       </ToastProvider>
     </PanelValueContext.Provider>

@@ -4,12 +4,14 @@ import {
   PUBLIC_NOTE_MIN,
   type ReviewDetail,
   type ReworkBody,
+  type ReworkReason,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { TriangleAlert, Undo2, Send, Users } from 'lucide-react';
+import { ImageOff, TriangleAlert, Undo2, Send, Users } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
+import { formatDayMonth } from '../format/date';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
@@ -56,7 +58,8 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
   const noteId = useId();
   const [checked, setChecked] = useState<string[]>(() => review.pendingPhotos.map((p) => p.id));
   const [note, setNote] = useState(review.agentNote ?? '');
-  const [reworking, setReworking] = useState(false);
+  // Aberto com os motivos já marcados (o aviso de "sem foto" abre com "Tirar novas fotos").
+  const [reworking, setReworking] = useState<ReworkReason[] | null>(null);
   const [confirming, setConfirming] = useState(false);
   const trimmed = note.trim();
   const validNote = trimmed.length >= PUBLIC_NOTE_MIN && trimmed.length <= PUBLIC_NOTE_MAX;
@@ -90,7 +93,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
       () => session.withAuth(() => api.panelRework(tenantId, review.workOrderId, body)),
       'Devolvida ao agente.',
     ).then((done) => {
-      if (done) setReworking(false);
+      if (done) setReworking(null);
     });
   }
 
@@ -129,7 +132,22 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
               ))}
             </div>
           ) : (
-            <p className={styles.empty}>O agente não enviou fotos.</p>
+            // Sem foto, o cidadão não vê o "depois": o aviso oferece devolver pedindo fotos.
+            <div className={styles.noPhotos} role="status">
+              <p>
+                <ImageOff size={18} aria-hidden="true" />
+                Sem foto do serviço: o cidadão não vai ver o resultado.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Undo2 size={16} aria-hidden="true" />}
+                disabled={pending}
+                onClick={() => setReworking(['new_photos'])}
+              >
+                Devolver: tirar novas fotos
+              </Button>
+            </div>
           )}
           {/* O aviso de privacidade só aparece quando há foto para conferir. */}
           {review.pendingPhotos.length > 0 ? (
@@ -138,24 +156,39 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
               Antes de publicar, confira se nenhuma foto mostra rostos ou placas de carro.
             </p>
           ) : null}
-          {review.citizenPhotos.length > 0 ? (
-            <>
-              <div className={styles.titleRow}>
-                <h3 className={styles.sectionTitle}>Fotos de abertura (cidadãos)</h3>
-                <span className={styles.hint}>para comparar</span>
-              </div>
-              <div className={styles.thumbs}>
-                {review.citizenPhotos.map((photo, index) => (
+          {/* O "antes": o que os cidadãos relataram, para comparar com o serviço. */}
+          <div className={styles.titleRow}>
+            <h3 className={styles.sectionTitle}>
+              {review.citizenReports.length === 1
+                ? 'O que o cidadão relatou'
+                : 'O que os cidadãos relataram'}
+            </h3>
+            <span className={styles.hint}>para comparar</span>
+          </div>
+          <ul className={styles.reports}>
+            {review.citizenReports.map((report) => (
+              <li key={report.protocol} className={styles.report}>
+                {report.photoUrl ? (
                   <img
-                    key={`${photo.url}-${index}`}
-                    src={photo.url}
-                    alt={`Foto de abertura ${index + 1}`}
+                    src={report.photoUrl}
+                    alt={`Foto do relato ${report.protocol}`}
                     className={styles.thumb}
                   />
-                ))}
-              </div>
-            </>
-          ) : null}
+                ) : (
+                  <span className={styles.noThumb}>
+                    <ImageOff size={18} aria-hidden="true" />
+                    sem foto
+                  </span>
+                )}
+                <span className={styles.reportText}>
+                  <span className={styles.reportDescription}>{report.description}</span>
+                  <span className={styles.reportMeta}>
+                    {report.protocol} · {formatDayMonth(new Date(report.createdAt))}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
         <div className={styles.column}>
           <div className={styles.titleRow}>
@@ -188,7 +221,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
           variant="secondary"
           icon={<Undo2 size={18} aria-hidden="true" />}
           disabled={pending}
-          onClick={() => setReworking(true)}
+          onClick={() => setReworking([])}
         >
           Devolver ao agente
         </Button>
@@ -229,8 +262,9 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
       {reworking ? (
         <ReworkDialog
           review={review}
+          initialReasons={reworking}
           pending={pending}
-          onCancel={() => setReworking(false)}
+          onCancel={() => setReworking(null)}
           onConfirm={rework}
         />
       ) : null}

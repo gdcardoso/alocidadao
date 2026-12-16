@@ -95,7 +95,20 @@ function detail(item: WorkQueueItem, extra: Partial<ReviewDetail> = {}): ReviewD
       { id: photoA, url: 'https://x/a.jpg' },
       { id: photoB, url: 'https://x/b.jpg' },
     ],
-    citizenPhotos: [{ url: 'https://x/c.jpg' }],
+    citizenReports: [
+      {
+        protocol: '2026-000050',
+        description: 'Buraco grande na faixa da direita, carros desviando.',
+        createdAt: '2026-10-10T12:00:00.000Z',
+        photoUrl: 'https://x/c.jpg',
+      },
+      {
+        protocol: '2026-000051',
+        description: 'Mesmo buraco, agora maior.',
+        createdAt: '2026-10-12T12:00:00.000Z',
+        photoUrl: null,
+      },
+    ],
     ...extra,
   };
 }
@@ -336,5 +349,28 @@ describe('ReviewPage', () => {
     panelReviews.mockResolvedValue({ total: 0, items: [] });
     renderPage();
     expect(await screen.findByText('Nenhum atendimento aguardando revisão.')).toBeInTheDocument();
+  });
+
+  it('shows what the citizens reported, with or without a photo', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('heading', { name: 'O que os cidadãos relataram' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Buraco grande na faixa da direita, carros desviando.'),
+    ).toBeInTheDocument();
+    expect(screen.getByAltText('Foto do relato 2026-000050')).toBeInTheDocument();
+    expect(screen.getByText('sem foto')).toBeInTheDocument();
+  });
+
+  it('without service photos, warns and offers rework already asking for new photos', async () => {
+    panelReview.mockImplementation(async () => detail(hole, { pendingPhotos: [] }));
+    const { user } = renderPage();
+    expect(
+      await screen.findByText('Sem foto do serviço: o cidadão não vai ver o resultado.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Devolver: tirar novas fotos' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('checkbox', { name: /Tirar novas fotos/ })).toBeChecked();
   });
 });

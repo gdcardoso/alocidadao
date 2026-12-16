@@ -71,7 +71,18 @@ export type WorkOrderHeader = z.infer<typeof workOrderHeaderSchema>;
 export const reviewDetailSchema = workOrderHeaderSchema.extend({
   agentNote: z.string().nullable(),
   pendingPhotos: z.array(z.object({ id: z.uuid(), url: z.string() })),
-  citizenPhotos: z.array(z.object({ url: z.string() })),
+  /**
+   * Os relatos da ocorrência (o "antes"), para o gestor comparar com o serviço: texto, protocolo
+   * e a primeira foto de cada um (null sem foto ou sem armazenamento).
+   */
+  citizenReports: z.array(
+    z.object({
+      protocol: z.string(),
+      description: z.string(),
+      createdAt: z.iso.datetime(),
+      photoUrl: z.string().nullable(),
+    }),
+  ),
 });
 export type ReviewDetail = z.infer<typeof reviewDetailSchema>;
 

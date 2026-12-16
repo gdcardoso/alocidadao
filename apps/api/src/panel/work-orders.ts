@@ -28,7 +28,7 @@ const {
 /** Mesma validade das fotos do cidadão (citizen/requests.ts). */
 const PHOTO_URL_SECONDS = 15 * 60;
 /** Fotos de abertura mostradas na revisão (uma por solicitação). */
-const CITIZEN_PHOTOS_LIMIT = 8;
+const CITIZEN_REPORTS_LIMIT = 8;
 
 /**
  * Desde quando a atividade (a tabela `work_orders`, sem apelido, na consulta) está no status
@@ -249,6 +249,9 @@ export async function loadReviewDetail(
       .orderBy(asc(photos.createdAt), asc(photos.id));
     const citizen = await tx
       .select({
+        protocol: requests.protocol,
+        description: requests.description,
+        createdAt: requests.createdAt,
         storageKey: sql<string | null>`(
           select p.storage_key
           from photos p
@@ -261,25 +264,27 @@ export async function loadReviewDetail(
       })
       .from(requests)
       .where(and(eq(requests.occurrenceId, order.occurrenceId), ne(requests.status, 'cancelled')))
-      .orderBy(asc(requests.createdAt), asc(requests.id));
+      .orderBy(asc(requests.createdAt), asc(requests.id))
+      .limit(CITIZEN_REPORTS_LIMIT);
     return { order, header, pending, citizen };
   });
   if (!loaded) return undefined;
   const { order, header, pending, citizen } = loaded;
   const sign = (key: string) => (storage ? storage.presignGet(key, PHOTO_URL_SECONDS) : '');
-  const citizenKeys = citizen
-    .map((row) => row.storageKey)
-    .filter((key): key is string => key !== null)
-    .slice(0, CITIZEN_PHOTOS_LIMIT);
   return {
     ...header,
     agentNote: order.agentNote,
     pendingPhotos: await Promise.all(
       pending.map(async (photo) => ({ id: photo.id, url: await sign(photo.storageKey) })),
     ),
-    citizenPhotos: storage
-      ? await Promise.all(citizenKeys.map(async (key) => ({ url: await sign(key) })))
-      : [],
+    citizenReports: await Promise.all(
+      citizen.map(async (row) => ({
+        protocol: row.protocol,
+        description: row.description,
+        createdAt: row.createdAt.toISOString(),
+        photoUrl: storage && row.storageKey ? await sign(row.storageKey) : null,
+      })),
+    ),
   };
 }
 

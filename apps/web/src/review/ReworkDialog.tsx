@@ -23,15 +23,23 @@ const REASON_ICONS: Record<ReworkReason, ReactNode> = {
 
 export interface ReworkDialogProps {
   review: ReviewDetail;
+  /** Motivos que já vêm marcados (o aviso de "sem foto" abre com "Tirar novas fotos"). */
+  initialReasons?: readonly ReworkReason[];
   pending: boolean;
   onCancel: () => void;
   onConfirm: (body: ReworkBody) => void;
 }
 
 /** W3b · Devolver ao agente. */
-export function ReworkDialog({ review, pending, onCancel, onConfirm }: ReworkDialogProps) {
+export function ReworkDialog({
+  review,
+  initialReasons = [],
+  pending,
+  onCancel,
+  onConfirm,
+}: ReworkDialogProps) {
   const messageId = useId();
-  const [reasons, setReasons] = useState<ReworkReason[]>([]);
+  const [reasons, setReasons] = useState<ReworkReason[]>(() => [...initialReasons]);
   const [discarded, setDiscarded] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const trimmed = message.trim();

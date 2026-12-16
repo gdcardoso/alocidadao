@@ -166,7 +166,13 @@ describe('revisão na API', () => {
     });
     expect(detail.pendingPhotos.map((photo) => photo.id)).toEqual(review.photoIds);
     expect(detail.pendingPhotos[0]!.url).toContain('/uploads/');
-    expect(detail.citizenPhotos).toHaveLength(2);
+    expect(detail.citizenReports).toHaveLength(2);
+    expect(detail.citizenReports[0]).toEqual({
+      protocol: expect.any(String),
+      description: expect.any(String),
+      createdAt: expect.any(String),
+      photoUrl: expect.stringContaining('/requests/'),
+    });
     expect(res.body).not.toContain('Cidadã Sigilosa');
 
     // Sem estar em revisão, 404.

@@ -38,8 +38,17 @@ jobs:
 
       # Mesmo Postgres + PostGIS do ambiente local, com app_user e banco de teste (docker/postgres).
       # Também sobe o MinIO (S3) e cria o bucket para os testes de armazenamento.
+      # As imagens base (postgres, minio) são públicas. O Docker do runner pode trazer uma
+      # credencial do Docker Hub que o registro recusa (401 "incorrect username or password"
+      # num pull anônimo): o passo usa uma configuração do Docker vazia e baixa como anônimo.
+      # A linha de diagnóstico mostra só os nomes dos registros com credencial, nunca o segredo.
       - name: Subir banco e armazenamento
-        run: pnpm infra:up
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker-anonimo
+        run: |
+          jq -r '"credenciais do runner: " + ((.auths // {} | keys | join(", ")) + " credsStore=" + (.credsStore // "-"))' ~/.docker/config.json 2>/dev/null || echo "credenciais do runner: nenhuma"
+          mkdir -p "$DOCKER_CONFIG"
+          pnpm infra:up
 
       - name: Build, tipos e testes
         run: pnpm turbo run build typecheck test

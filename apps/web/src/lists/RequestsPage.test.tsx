@@ -156,6 +156,8 @@ describe('requests page', () => {
       'Local',
       'Status para o cidadão',
       'Aberta em',
+      // Coluna da ação de linha ("Abrir"), com nome só para leitor de tela.
+      'Ações',
     ]);
   });
 

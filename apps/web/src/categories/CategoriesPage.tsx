@@ -155,6 +155,7 @@ export function CategoriesPage() {
               rowKey={(row) => row.id}
               rowLabel={(row) => `Editar ${row.name}`}
               onRowClick={(row) => setEditing({ kind: 'edit', id: row.id })}
+              openLabel="Editar"
               isSelected={(row) => editing?.kind === 'edit' && editing.id === row.id}
             />
           ) : null}

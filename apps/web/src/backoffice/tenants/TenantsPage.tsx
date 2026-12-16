@@ -99,24 +99,6 @@ export function TenantsPage() {
         );
       },
     },
-    {
-      key: 'actions',
-      header: '',
-      width: 104,
-      render: (row) => (
-        <button
-          type="button"
-          className={styles.open}
-          aria-label={`Abrir ${row.displayName}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            openTenant(row);
-          }}
-        >
-          Abrir
-        </button>
-      ),
-    },
   ];
 
   const data = query.data;

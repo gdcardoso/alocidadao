@@ -186,9 +186,8 @@ describe('TenantsPage', () => {
     expect(within(rows[3]!).getByText('Suspensa')).toBeInTheDocument();
     expect(within(rows[3]!).getByText('Essencial')).toBeInTheDocument();
 
-    await userEvent
-      .setup({ advanceTimers: () => undefined })
-      .click(within(rows[0]!).getByRole('button', { name: 'Abrir Prefeitura de Jundiaí' }));
+    await userEvent.setup({ advanceTimers: () => undefined }).click(rows[0]!);
+    expect(rows[0]).toHaveAccessibleName('Abrir Prefeitura de Jundiaí');
     expect(await screen.findByText('tela detalhe')).toBeInTheDocument();
   });
 

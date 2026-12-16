@@ -10,7 +10,10 @@ import {
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRightLeft,
+  CircleCheck,
+  CircleSlash,
+  type LucideIcon,
+  UserRoundCheck,
   CalendarClock,
   Check,
   CircleX,
@@ -38,6 +41,7 @@ import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
+import { statusTone } from '../ui/status-tone';
 import { Button } from '../ui/Button';
 import { CategorySquare } from '../ui/CategorySquare';
 import { lateBand } from '../ui/late-band';
@@ -93,6 +97,41 @@ function suggestionTitle(count: number, distanceM: number): string {
 function reportMeta(request: OccurrenceDetail['requests'][number]): string {
   const where = request.distanceM < 1 ? 'no centro' : `a ${formatDistance(request.distanceM)}`;
   return `${request.protocol} · ${formatDayMonth(new Date(request.createdAt))} · ${where}`;
+}
+
+/** Ícone de cada status, junto com o tom de `statusTone`: espera, atendimento, cidadão, fim. */
+const STATUS_ICONS: Record<OccurrenceDetail['status'], LucideIcon> = {
+  triage: Hourglass,
+  in_progress: HardHat,
+  awaiting_confirmation: UserRoundCheck,
+  completed: CircleCheck,
+  rejected: CircleX,
+  merged: Merge,
+  cancelled: CircleSlash,
+};
+
+function StatusIcon({ status }: { status: OccurrenceDetail['status'] }) {
+  const Icon = STATUS_ICONS[status];
+  return <Icon />;
+}
+
+function isRefusal(transition: AvailableWorkflowTransition): boolean {
+  return transition.toStepType === 'final' && transition.key.includes('recus');
+}
+
+/** Ícone pelo efeito da transição: recusar, encerrar ou seguir para outra etapa. */
+function TransitionIcon({ transition }: { transition: AvailableWorkflowTransition }) {
+  if (isRefusal(transition)) return <CircleX size={16} />;
+  if (transition.toStepType === 'final') return <CircleCheck size={16} />;
+  return <ArrowRight size={16} />;
+}
+
+/** "Atribuída a Equipe X" sem repetir "Atribuída" quando a atividade ainda não começou. */
+function assignedText(workOrder: NonNullable<OccurrenceDetail['activeWorkOrder']>): string {
+  const base = `Atribuída a ${workOrder.teamName}`;
+  return workOrder.status === 'assigned'
+    ? `${base} · ainda não iniciada`
+    : `${base} · ${WORK_ORDER_STATUS_LABELS[workOrder.status]}`;
 }
 
 /**
@@ -241,7 +280,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
           {closeButton}
         </div>
         <div className={styles.badges}>
-          <Badge tone="muted" icon={<Hourglass />}>
+          <Badge tone={statusTone(detail.status)} icon={<StatusIcon status={detail.status} />}>
             {statusLabel}
           </Badge>
           {currentDueAt ? (
@@ -431,9 +470,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
               {detail.activeWorkOrder ? (
                 <p className={styles.assigned}>
                   <HardHat size={16} aria-hidden="true" />
-                  {`Atribuída a ${detail.activeWorkOrder.teamName} · ${
-                    WORK_ORDER_STATUS_LABELS[detail.activeWorkOrder.status]
-                  }`}
+                  {assignedText(detail.activeWorkOrder)}
                 </p>
               ) : null}
               {workflow?.needsFieldAssignment ? (
@@ -451,7 +488,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                   <Button
                     key={transition.id}
                     variant={
-                      transition.toStepType === 'final' && transition.key.includes('recus')
+                      isRefusal(transition)
                         ? 'danger-outline'
                         : index === 0
                           ? 'primary'
@@ -459,7 +496,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                     }
                     size="md"
                     fullWidth
-                    icon={<ArrowRightLeft size={16} />}
+                    icon={<TransitionIcon transition={transition} />}
                     disabled={busy || (inTriage && hasUnchecked)}
                     onClick={() => setDialog({ kind: 'transition', transition })}
                   >
@@ -535,9 +572,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
               {detail.activeWorkOrder ? (
                 <p className={styles.assigned}>
                   <HardHat size={16} aria-hidden="true" />
-                  {`Atribuída a ${detail.activeWorkOrder.teamName} · ${
-                    WORK_ORDER_STATUS_LABELS[detail.activeWorkOrder.status]
-                  }`}
+                  {assignedText(detail.activeWorkOrder)}
                 </p>
               ) : workflow?.needsFieldAssignment ? (
                 <Button

@@ -231,7 +231,7 @@ describe('triage page', () => {
   it('analyze opens the point panel drawer and updates the url', async () => {
     const user = renderPage();
     const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Abrir' }));
+    await user.click(within(row).getByRole('button', { name: /^Abrir / }));
     expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${holeId}`);
     expect(
       await screen.findByRole('complementary', { name: 'Painel da ocorrência' }),
@@ -298,7 +298,7 @@ describe('triage page', () => {
       expect(screen.getByTestId('location')).not.toHaveTextContent('ocorrencia='),
     );
     const lightRow = screen.getByText('Av. Brasil, 1450').closest('tr')!;
-    expect(within(lightRow).getByRole('button', { name: 'Abrir' })).toHaveFocus();
+    expect(within(lightRow).getByRole('button', { name: /^Abrir / })).toHaveFocus();
   });
 
   it('ver no mapa links to the map', async () => {

@@ -82,6 +82,32 @@
  * Celular: cada linha vira um cartão. A primeira coluna é o título; a coluna presa (o ⋯) fica
  * à direita dele; as outras empilham embaixo com o nome da coluna antes do valor.
  */
+.open {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--primary);
+  border-radius: 16px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.clickable:hover .open {
+  background: var(--primary-soft);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 @media (max-width: 767px) {
   .table,
   .table tbody,

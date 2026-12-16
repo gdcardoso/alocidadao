@@ -344,6 +344,7 @@ export function StationQueuePage() {
                           <button
                             type="button"
                             className={styles.analyze}
+                            aria-label={`Abrir ${row.categoryName} ${row.protocol}`}
                             onClick={(event) => {
                               event.stopPropagation();
                               update({ occurrenceId: row.occurrenceId });

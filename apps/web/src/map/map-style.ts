@@ -12,7 +12,7 @@ export const SOURCE_ID = 'occurrences';
 export const PIN_LAYER_ID = 'occurrence-pins';
 
 /** O MapLibre não lê variáveis CSS: estas cores repetem `--primary`, `--warning` e `--danger`. */
-export const PIN_COLORS = { primary: '#0057B8', warning: '#B45309', danger: '#B91C1C' } as const;
+export const PIN_COLORS = { primary: '#0057B8', warning: '#A14A08', danger: '#B91C1C' } as const;
 const PIN_STROKE = '#FFFFFF';
 const SELECTED_GLOW = '#1557B0';
 

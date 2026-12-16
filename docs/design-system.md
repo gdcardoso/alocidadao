@@ -40,24 +40,24 @@ A paleta vem do guia de marca. Verde e amarelo **não passam no contraste para t
 
 ### Cores da interface
 
-| Token              | Hex       | Uso                                                 | Contraste                  |
-| ------------------ | --------- | --------------------------------------------------- | -------------------------- |
-| `surface`          | `#FFFFFF` | Campos, cartões, rodapé                             | —                          |
-| `text-primary`     | `#0F172A` | Texto principal                                     | 16,6:1 sobre `bg`          |
-| `text-secondary`   | `#475569` | Texto de apoio, legendas                            | 7,1:1 sobre `bg`           |
-| `text-placeholder` | `#5B6B82` | Exemplo dentro de campos                            | 5,1:1 sobre `bg`           |
-| `border`           | `#E2E8F0` | Divisórias (decorativas)                            | —                          |
-| `border-input`     | `#7C8798` | Contorno de campos e opções tocáveis                | 3,6:1 sobre branco         |
-| `primary-strong`   | `#003F87` | Botão pressionado                                   | 10,2:1 sobre branco        |
-| `primary-soft`     | `#E6EFFA` | Fundo de opção selecionada                          | `primary` 5,9:1            |
-| `on-primary`       | `#FFFFFF` | Texto e ícone sobre `primary`                       | 6,9:1                      |
-| `success`          | `#007A4A` | Concluída, confirmações (verde da marca escurecido) | 5,4:1 sobre branco         |
-| `success-soft`     | `#E6F5EE` | Fundo de status concluída                           | `success` 4,8:1            |
-| `warning`          | `#B45309` | Prazo vencendo, impedimento                         | 5,0:1 sobre branco         |
-| `warning-soft`     | `#FEF3C7` | Fundo de aviso                                      | —                          |
-| `danger`           | `#B91C1C` | Erros, ações destrutivas                            | 6,5:1 sobre branco         |
-| `danger-soft`      | `#FEE2E2` | Fundo de erro                                       | —                          |
-| `warning-strong`   | `#78350F` | Texto âmbar sobre `warning-soft` (app do agente)    | 8,1:1 sobre `warning-soft` |
+| Token              | Hex       | Uso                                                 | Contraste                                      |
+| ------------------ | --------- | --------------------------------------------------- | ---------------------------------------------- |
+| `surface`          | `#FFFFFF` | Campos, cartões, rodapé                             | —                                              |
+| `text-primary`     | `#0F172A` | Texto principal                                     | 16,6:1 sobre `bg`                              |
+| `text-secondary`   | `#475569` | Texto de apoio, legendas                            | 7,1:1 sobre `bg`                               |
+| `text-placeholder` | `#5B6B82` | Exemplo dentro de campos                            | 5,1:1 sobre `bg`                               |
+| `border`           | `#E2E8F0` | Divisórias (decorativas)                            | —                                              |
+| `border-input`     | `#7C8798` | Contorno de campos e opções tocáveis                | 3,6:1 sobre branco                             |
+| `primary-strong`   | `#003F87` | Botão pressionado                                   | 10,2:1 sobre branco                            |
+| `primary-soft`     | `#E6EFFA` | Fundo de opção selecionada                          | `primary` 5,9:1                                |
+| `on-primary`       | `#FFFFFF` | Texto e ícone sobre `primary`                       | 6,9:1                                          |
+| `success`          | `#007A4A` | Concluída, confirmações (verde da marca escurecido) | 5,4:1 sobre branco                             |
+| `success-soft`     | `#E6F5EE` | Fundo de status concluída                           | `success` 4,8:1                                |
+| `warning`          | `#A14A08` | Atraso, impedimento                                 | 6,0:1 sobre branco, 5,2:1 sobre `primary-soft` |
+| `warning-soft`     | `#FEF3C7` | Fundo de aviso                                      | —                                              |
+| `danger`           | `#B91C1C` | Erros, ações destrutivas                            | 6,5:1 sobre branco                             |
+| `danger-soft`      | `#FEE2E2` | Fundo de erro                                       | —                                              |
+| `warning-strong`   | `#78350F` | Texto âmbar sobre `warning-soft` (app do agente)    | 8,1:1 sobre `warning-soft`                     |
 
 Cor nunca é o único sinal: seleção leva ícone de check, status leva rótulo em texto.
 

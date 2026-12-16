@@ -21,9 +21,17 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   /** Nome acessível da linha clicável. */
   rowLabel: (row: T) => string;
+  /**
+   * Rótulo da ação de linha, mostrado numa coluna no fim ("Abrir" por padrão; "Editar" onde a
+   * linha abre um editor). A linha inteira continua clicável; o rótulo só deixa isso à vista.
+   */
+  openLabel?: string;
   /** Linha destacada (a da gaveta aberta). */
   isSelected?: (row: T) => boolean;
 }
+
+/** Largura da coluna da ação de linha ("Abrir"). */
+const OPEN_WIDTH = 96;
 
 /**
  * Tabela do Pencil (W5): superfície com borda e raio 12, cabeçalho de 44, linhas de 64.
@@ -35,11 +43,15 @@ export function DataTable<T>({
   rowKey,
   onRowClick,
   rowLabel,
+  openLabel = 'Abrir',
   isSelected,
 }: DataTableProps<T>) {
+  // Linha clicável sem coluna de ações: ganha a ação "Abrir" à vista, como a Triagem e a Fila.
+  const showOpen = Boolean(onRowClick) && !columns.some((column) => column.stickyEnd);
   // As larguras do desenho viram proporções: a tabela ocupa a largura disponível e as colunas
   // apertam juntas. Abaixo de 70% da soma, ela para de apertar e rola de lado.
-  const total = columns.reduce((sum, column) => sum + column.width, 0);
+  const total =
+    columns.reduce((sum, column) => sum + column.width, 0) + (showOpen ? OPEN_WIDTH : 0);
   return (
     <div className={styles.wrap}>
       <table
@@ -50,6 +62,7 @@ export function DataTable<T>({
           {columns.map((column) => (
             <col key={column.key} style={{ width: `${(column.width / total) * 100}%` }} />
           ))}
+          {showOpen ? <col style={{ width: `${(OPEN_WIDTH / total) * 100}%` }} /> : null}
         </colgroup>
         <thead>
           <tr>
@@ -62,6 +75,11 @@ export function DataTable<T>({
                 {column.header}
               </th>
             ))}
+            {showOpen ? (
+              <th scope="col" className={styles.stickyEnd}>
+                <span className={styles.srOnly}>Ações</span>
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -94,6 +112,14 @@ export function DataTable<T>({
                   {column.render(row)}
                 </td>
               ))}
+              {showOpen ? (
+                // Só visual: o foco e o nome acessível ficam na linha (Enter abre).
+                <td className={styles.stickyEnd}>
+                  <span className={styles.open} aria-hidden="true">
+                    {openLabel}
+                  </span>
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>

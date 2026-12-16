@@ -12,6 +12,11 @@ export interface DataTableColumn<T> {
    * atrás da rolagem.
    */
   stickyEnd?: boolean;
+  /**
+   * Coluna secundária: sai da tela entre 768 e 1279 (menu em trilho), onde não há espaço para
+   * todas; no celular volta como linha do cartão.
+   */
+  secondary?: boolean;
 }
 
 export interface DataTableProps<T> {
@@ -28,6 +33,11 @@ export interface DataTableProps<T> {
   openLabel?: string;
   /** Linha destacada (a da gaveta aberta). */
   isSelected?: (row: T) => boolean;
+}
+
+function cellClass<T>(column: DataTableColumn<T>): string | undefined {
+  const classes = [column.stickyEnd && styles.stickyEnd, column.secondary && styles.secondary];
+  return classes.filter(Boolean).join(' ') || undefined;
 }
 
 /** Largura da coluna da ação de linha ("Abrir"). */
@@ -60,18 +70,18 @@ export function DataTable<T>({
       >
         <colgroup>
           {columns.map((column) => (
-            <col key={column.key} style={{ width: `${(column.width / total) * 100}%` }} />
+            <col
+              key={column.key}
+              className={column.secondary ? styles.secondary : undefined}
+              style={{ width: `${(column.width / total) * 100}%` }}
+            />
           ))}
           {showOpen ? <col style={{ width: `${(OPEN_WIDTH / total) * 100}%` }} /> : null}
         </colgroup>
         <thead>
           <tr>
             {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                className={column.stickyEnd ? styles.stickyEnd : undefined}
-              >
+              <th key={column.key} scope="col" className={cellClass(column)}>
                 {column.header}
               </th>
             ))}
@@ -104,11 +114,7 @@ export function DataTable<T>({
               }
             >
               {columns.map((column) => (
-                <td
-                  key={column.key}
-                  className={column.stickyEnd ? styles.stickyEnd : undefined}
-                  data-label={column.header}
-                >
+                <td key={column.key} className={cellClass(column)} data-label={column.header}>
                   {column.render(row)}
                 </td>
               ))}

@@ -116,7 +116,7 @@ describe('in progress page', () => {
     for (const header of ['Ocorrência', 'Local', 'Equipe', 'Atividade', 'Prazo']) {
       expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument();
     }
-    expect(screen.getByRole('columnheader', { name: 'Em atendimento há' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Tempo' })).toBeInTheDocument();
   });
 
   it('clicking a row opens the drawer with the occurrence', async () => {

@@ -286,7 +286,11 @@ export function TriagePage() {
                               </div>
                             </div>
                           </td>
-                          <td>{row.address}</td>
+                          <td>
+                            <span className={styles.address} title={row.address ?? undefined}>
+                              {row.address}
+                            </span>
+                          </td>
                           <td>
                             <div className={styles.reports}>
                               <Users size={14} aria-hidden="true" className={styles.muted} />

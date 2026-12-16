@@ -137,17 +137,17 @@ export function InProgressPage() {
         </div>
       ),
     },
-    { key: 'place', header: 'Local', width: 230, render: (row) => row.address ?? '—' },
+    { key: 'place', header: 'Local', width: 210, render: (row) => row.address ?? '—' },
     {
       key: 'team',
       header: 'Equipe',
-      width: 190,
+      width: 160,
       render: (row) => <span className={styles.muted}>{row.teamName}</span>,
     },
     {
       key: 'activity',
       header: 'Atividade',
-      width: 170,
+      width: 160,
       render: (row) => (
         <Badge tone={workOrderTone(row.workOrderStatus)}>
           {WORK_ORDER_STATUS_LABELS[row.workOrderStatus]}
@@ -157,7 +157,8 @@ export function InProgressPage() {
     {
       key: 'due',
       header: 'Prazo',
-      width: 180,
+      // Cabe "Atrasada há 42 dias" numa linha até no menu em trilho (1024).
+      width: 240,
       render: (row) => {
         if (!row.dueAt) return '—';
         return <LateText band={bandOf(row)}>{deadlineTag(row.dueAt, now)}</LateText>;
@@ -165,8 +166,10 @@ export function InProgressPage() {
     },
     {
       key: 'since',
-      header: 'Em atendimento há',
-      width: 130,
+      // A página já diz "Em atendimento": o cabeçalho curto cabe numa linha.
+      header: 'Tempo',
+      width: 100,
+      secondary: true,
       render: (row) => formatElapsedShort(new Date(row.statusSince), now),
     },
   ];

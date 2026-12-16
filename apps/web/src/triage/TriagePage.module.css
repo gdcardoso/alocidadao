@@ -87,16 +87,20 @@
 }
 
 /* Larguras das colunas. O local fica com o que sobra. */
+/*
+ * O lugar é a informação principal: o Local fica com o que sobra e as fixas cabem no conteúdo
+ * delas (a 1440, o Local recebe ~320; antes, ~134, e o endereço quebrava em 4 linhas).
+ */
 .colRequest {
-  width: 300px;
+  width: 260px;
 }
 
 .colReports {
-  width: 190px;
+  width: 150px;
 }
 
 .colElapsed {
-  width: 270px;
+  width: 220px;
 }
 
 .colStation {
@@ -104,17 +108,17 @@
 }
 
 .colAction {
-  width: 110px;
+  width: 96px;
 }
 
-/* Abaixo de 1280 (menu em trilho), as colunas apertam para o "Analisar" caber sem rolar. */
+/* Abaixo de 1280 (menu em trilho), as colunas apertam para o "Abrir" caber sem rolar. */
 @media (max-width: 1279px) {
   .colRequest {
     width: 220px;
   }
 
   .colReports {
-    width: 150px;
+    width: 140px;
   }
 
   .colStation {
@@ -145,9 +149,18 @@
 
 .table td {
   height: 64px;
-  padding: 0 16px;
+  /* Respiro em cima e embaixo: o texto que quebra linha não encosta na divisória. */
+  padding: 10px 16px;
   border-bottom: 1px solid var(--border);
   color: var(--text-primary);
+}
+
+/* Endereço em até 2 linhas; o completo fica no title. */
+.address {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .table tbody tr:last-child td {
@@ -197,6 +210,7 @@
 
 .suggestion {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
@@ -205,6 +219,11 @@
   color: var(--warning-strong);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* O ícone de pessoas não encolhe quando o selo de parecida aperta a célula. */
+.reports > svg {
+  flex: none;
 }
 
 .suggestion svg {

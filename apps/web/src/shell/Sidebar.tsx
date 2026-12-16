@@ -1,6 +1,6 @@
 import type { PanelContext, PanelCounts } from '@alocidadao/shared';
 import { Ellipsis, LogOut } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import simbolo from '../assets/simbolo.png';
 import { LegalLinks } from '../legal/LegalLinks';
@@ -19,8 +19,9 @@ export interface SidebarProps {
 export function Sidebar({ context, counts, onSignOut, support = false }: SidebarProps) {
   const { pathname } = useLocation();
   // Celular: a barra inferior mostra só os itens com rótulo curto; o resto vai para "Mais".
-  const [moreOpen, setMoreOpen] = useState(false);
-  useEffect(() => setMoreOpen(false), [pathname]);
+  // Guarda a rota em que "Mais" abriu: ao navegar, a rota muda e o painel fecha sozinho.
+  const [moreOpenAt, setMoreOpenAt] = useState<string | null>(null);
+  const moreOpen = moreOpenAt === pathname;
   const visible = (item: (typeof MENU_GROUPS)[number]['items'][number]) =>
     !item.adminOnly || context.role === 'tenant_admin';
   const moreItems = MENU_GROUPS.flatMap((group) => group.items).filter(
@@ -79,7 +80,7 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
           className={`${styles.item} ${styles.moreButton}`}
           aria-expanded={moreOpen}
           aria-controls="menu-mais"
-          onClick={() => setMoreOpen((open) => !open)}
+          onClick={() => setMoreOpenAt(moreOpen ? null : pathname)}
         >
           <Ellipsis size={20} className={styles.itemIcon} />
           <span className={styles.shortLabel}>Mais</span>

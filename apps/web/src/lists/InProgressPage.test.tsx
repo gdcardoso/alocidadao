@@ -73,6 +73,7 @@ function detail(): OccurrenceDetail {
     location: { lat: -23.55, lng: -46.63 },
     requestCount: 1,
     requests: [],
+    cancelledRequests: [],
     suggestions: [],
     activeWorkOrder: null,
   };

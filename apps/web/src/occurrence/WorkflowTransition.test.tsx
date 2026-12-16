@@ -72,6 +72,7 @@ const detail: OccurrenceDetail = {
       photoUrl: null,
     },
   ],
+  cancelledRequests: [],
   suggestions: [],
   activeWorkOrder: null,
 };

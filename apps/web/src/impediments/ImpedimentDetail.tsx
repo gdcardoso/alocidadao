@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import { IMPEDIMENT_REASON_LABELS, type ImpedimentDetail } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Users } from 'lucide-react';
+import { Check, CircleX, Users } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -9,12 +9,28 @@ import { formatDayMonth } from '../format/date';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { REASON_ICONS } from '../ui/reason-icons';
 import { useWorkOrderDecision } from '../work/use-work-order-decision';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { impedimentKey, impedimentQueueKey } from './impediment-keys';
 import styles from './ImpedimentDetail.module.css';
 import { NextStepOptions, type NextStep } from './NextStepOptions';
+
+/** Rótulo do botão pelo passo escolhido: a pessoa lê o que vai acontecer antes de clicar. */
+function stepLabel(step: NextStep | null): string {
+  if (!step) return 'Confirmar próximo passo';
+  switch (step.kind) {
+    case 'reassign':
+      return `Reatribuir a ${step.teamName}`;
+    case 'reschedule':
+      return `Reagendar para ${formatDayMonth(new Date(`${step.dueDate}T12:00:00-03:00`))}`;
+    case 'reject':
+      return 'Recusar ocorrência';
+    case 'transition':
+      return step.label;
+  }
+}
 
 /** Detalhe da W4: relato do agente, próximo passo e confirmação. */
 export function ImpedimentDetailView({ workOrderId }: { workOrderId: string }) {
@@ -41,6 +57,8 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const [step, setStep] = useState<NextStep | null>(null);
+  // Recusar chega ao cidadão e não tem volta: passa por uma confirmação com o motivo.
+  const [confirmingReject, setConfirmingReject] = useState(false);
   const { pending, decide } = useWorkOrderDecision({
     tenantId,
     queueKey: impedimentQueueKey(tenantId),
@@ -75,13 +93,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         );
         break;
       case 'reject':
-        void decide(
-          () =>
-            session.withAuth(() =>
-              api.panelReject(tenantId, occurrenceId, { reason: step.reason }),
-            ),
-          'Ocorrência recusada.',
-        );
+        setConfirmingReject(true);
         break;
       case 'transition':
         // Outra transição do fluxo (ex.: "Devolver para triagem"), com o que ela exigir.
@@ -99,6 +111,22 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         break;
     }
   }
+
+  function reject() {
+    if (step?.kind !== 'reject') return;
+    const citizenReason = step.reason;
+    void decide(
+      () =>
+        session.withAuth(() =>
+          api.panelReject(tenantId, impediment.occurrenceId, { reason: citizenReason }),
+        ),
+      'Ocorrência recusada.',
+    ).then((done) => {
+      if (done) setConfirmingReject(false);
+    });
+  }
+
+  const count = impediment.activeRequestCount;
 
   return (
     <>
@@ -142,15 +170,40 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         {!step ? (
           <p className={styles.footerHint}>Escolha uma opção e preencha os campos dela.</p>
         ) : null}
+        {/* O botão diz o que vai acontecer; recusar fica em vermelho. */}
         <Button
           size="sm"
-          icon={<Check size={16} aria-hidden="true" />}
+          variant={step?.kind === 'reject' ? 'danger' : 'primary'}
+          icon={
+            step?.kind === 'reject' ? (
+              <CircleX size={16} aria-hidden="true" />
+            ) : (
+              <Check size={16} aria-hidden="true" />
+            )
+          }
           disabled={!step || pending}
           onClick={confirm}
         >
-          Confirmar próximo passo
+          {stepLabel(step)}
         </Button>
       </footer>
+      {confirmingReject && step?.kind === 'reject' ? (
+        <ConfirmDialog
+          title="Recusar a ocorrência?"
+          text={`${
+            count === 1
+              ? 'O cidadão que relatou recebe'
+              : `Os ${count} cidadãos que relataram recebem`
+          } este motivo, a atividade da equipe é encerrada e não dá para desfazer.`}
+          confirmLabel="Recusar e avisar"
+          tone="danger"
+          pending={pending}
+          onConfirm={reject}
+          onClose={() => setConfirmingReject(false)}
+        >
+          <blockquote className={styles.preview}>{step.reason}</blockquote>
+        </ConfirmDialog>
+      ) : null}
     </>
   );
 }

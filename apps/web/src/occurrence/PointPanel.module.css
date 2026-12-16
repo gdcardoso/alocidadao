@@ -161,6 +161,16 @@
   color: var(--surface);
 }
 
+/* Relato cancelado: só para consulta, sem destaque. */
+.reportCancelled {
+  background: var(--bg);
+}
+
+.reportCancelled .reportText {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
 .reportTexts {
   display: flex;
   flex-direction: column;

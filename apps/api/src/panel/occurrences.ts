@@ -460,6 +460,20 @@ export async function loadOccurrenceDetail(
       .where(and(eq(requests.occurrenceId, occurrenceId), ne(requests.status, 'cancelled')))
       .orderBy(asc(requests.createdAt), asc(requests.id));
 
+    // Relatos que o cidadão cancelou: fora da contagem e das ações, mas a gaveta mostra o que
+    // foi e quando (quem abre um relato cancelado em "Todos os relatos" não vê uma gaveta vazia).
+    const cancelled = await tx
+      .select({
+        protocol: requests.protocol,
+        description: requests.description,
+        address: requests.address,
+        createdAt: requests.createdAt,
+        cancelledAt: requests.statusChangedAt,
+      })
+      .from(requests)
+      .where(and(eq(requests.occurrenceId, occurrenceId), eq(requests.status, 'cancelled')))
+      .orderBy(asc(requests.createdAt), asc(requests.id));
+
     // A sugestão é sempre da mesma categoria, e portanto do mesmo setor: já está no alcance.
     const suggestions = CLUSTERABLE_OCCURRENCE_STATUSES.includes(occurrence.status)
       ? await findMergeSuggestions(tx, { occurrenceId, limit: MAX_SUGGESTIONS })
@@ -477,19 +491,31 @@ export async function loadOccurrenceDetail(
       )
       .limit(1);
 
-    return { occurrence, reports, suggestions, activeWorkOrder: activeWorkOrder ?? null };
+    return {
+      occurrence,
+      reports,
+      cancelled,
+      suggestions,
+      activeWorkOrder: activeWorkOrder ?? null,
+    };
   });
   if (!loaded) return undefined;
-  const { occurrence, reports, suggestions, activeWorkOrder } = loaded;
+  const { occurrence, reports, cancelled, suggestions, activeWorkOrder } = loaded;
 
   return {
     id: occurrence.id,
     status: occurrence.status,
     statusSince: occurrence.statusSince.toISOString(),
     category: occurrence.category,
-    address: reports[0]?.address ?? null,
+    address: reports[0]?.address ?? cancelled[0]?.address ?? null,
     location: occurrence.location,
     requestCount: reports.length,
+    cancelledRequests: cancelled.map((row) => ({
+      protocol: row.protocol,
+      description: row.description.trim() === '' ? null : row.description,
+      createdAt: row.createdAt.toISOString(),
+      cancelledAt: row.cancelledAt.toISOString(),
+    })),
     requests: await Promise.all(
       reports.map(async (report) => ({
         id: report.id,

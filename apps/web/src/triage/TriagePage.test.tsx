@@ -124,6 +124,7 @@ function occurrenceDetail(): OccurrenceDetail {
         photoUrl: null,
       },
     ],
+    cancelledRequests: [],
     suggestions: [],
     activeWorkOrder: null,
   };
@@ -319,12 +320,14 @@ describe('triage page', () => {
           id: busyHoleId,
           status: 'in_progress',
           address: 'Rua das Flores, 130',
+          cancelledRequests: [],
           suggestions: [],
         };
       }
       if (merged) throw notFound;
       return {
         ...occurrenceDetail(),
+        cancelledRequests: [],
         suggestions: [
           {
             occurrenceId: busyHoleId,

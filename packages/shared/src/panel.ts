@@ -169,6 +169,17 @@ export const occurrenceDetailSchema = z.object({
       photoUrl: z.string().nullable(),
     }),
   ),
+  /** Relatos cancelados pelo cidadão: fora da contagem e das ações, só para mostrar. */
+  cancelledRequests: z
+    .array(
+      z.object({
+        protocol: z.string(),
+        description: z.string().nullable(),
+        createdAt: z.iso.datetime(),
+        cancelledAt: z.iso.datetime(),
+      }),
+    )
+    .default([]),
   suggestions: z.array(
     z.object({
       occurrenceId: z.uuid(),

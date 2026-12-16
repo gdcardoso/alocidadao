@@ -106,3 +106,16 @@
   color: var(--text-secondary);
   font-size: 14px;
 }
+
+/* Motivo que o cidadão vai receber, na confirmação da recusa. */
+.preview {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

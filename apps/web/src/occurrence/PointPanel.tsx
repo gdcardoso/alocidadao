@@ -343,6 +343,33 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
             {moreReportsLabel(hiddenCount)}
           </button>
         ) : null}
+        {requests.length === 0 ? (
+          <p className={styles.sectionHelp}>
+            Nenhum relato ativo: os cidadãos cancelaram os relatos desta ocorrência.
+          </p>
+        ) : null}
+        {detail.cancelledRequests.length > 0 ? (
+          <>
+            <h3 className={styles.sectionTitle}>Cancelados pelo cidadão</h3>
+            <ul className={styles.reports}>
+              {detail.cancelledRequests.map((request) => (
+                <li key={request.protocol} className={`${styles.report} ${styles.reportCancelled}`}>
+                  <span className={`${styles.thumb} ${styles.thumbEmpty}`} aria-hidden="true">
+                    <CircleSlash size={20} />
+                  </span>
+                  <div className={styles.reportTexts}>
+                    <p className={styles.reportText}>{request.description ?? 'Sem observação'}</p>
+                    <p className={styles.reportMeta}>
+                      {`${request.protocol} · aberto em ${formatDayMonth(
+                        new Date(request.createdAt),
+                      )} · cancelado em ${formatDayMonth(new Date(request.cancelledAt))}`}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
 
         {suggestions.map((suggestion) => (
           <section key={suggestion.occurrenceId} className={styles.suggestion}>
@@ -471,6 +498,32 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
             </footer>
           );
         }
+        // Serviço concluído: a decisão (publicar ou devolver) é na aba Revisão, onde ficam as
+        // fotos marcadas, o texto para o cidadão e o aviso de "sem foto". Sem atalho aqui.
+        const inReview =
+          detail.activeWorkOrder?.status === 'awaiting_review' ? detail.activeWorkOrder : null;
+        if (inReview) {
+          return (
+            <footer className={styles.footer}>
+              <p className={styles.assigned}>
+                <HardHat size={16} aria-hidden="true" />
+                {`${inReview.teamName} concluiu o serviço`}
+              </p>
+              <Button
+                fullWidth
+                icon={<ArrowRight size={18} />}
+                onClick={() => void navigate(`/revisao?atividade=${inReview.id}`)}
+              >
+                Revisar o serviço
+              </Button>
+            </footer>
+          );
+        }
+        // O botão principal é a primeira transição que avança (não a primeira da lista, que
+        // pode ser recusar ou devolver).
+        const primaryId = dynamicTransitions.find(
+          (transition) => !isRefusal(transition) && transition.toStepType !== 'final',
+        )?.id;
         if (hasCustomTransitions) {
           return (
             <footer className={styles.footer}>
@@ -491,13 +544,13 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                 </Button>
               ) : null}
               <div className={wfStyles.transitions}>
-                {dynamicTransitions.map((transition, index) => (
+                {dynamicTransitions.map((transition) => (
                   <Button
                     key={transition.id}
                     variant={
                       isRefusal(transition)
                         ? 'danger-outline'
-                        : index === 0
+                        : transition.id === primaryId
                           ? 'primary'
                           : 'secondary'
                     }

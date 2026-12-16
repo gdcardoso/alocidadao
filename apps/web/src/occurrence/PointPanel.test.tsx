@@ -85,6 +85,7 @@ function detail(overrides: Partial<OccurrenceDetail> = {}): OccurrenceDetail {
       distanceM: index === 0 ? 0.4 : index * 6,
       photoUrl: null,
     })),
+    cancelledRequests: [],
     suggestions: [
       {
         occurrenceId: otherId,
@@ -182,6 +183,35 @@ describe('point panel', () => {
     renderPanel({ dueAt: new Date(Date.now() - late * 86_400_000).toISOString() });
     const tag = (await screen.findByText(/^(Vence|Atrasada)/)).closest('span');
     expect(tag?.className).toContain(tone);
+  });
+
+  it('an occurrence whose reports were all cancelled shows them, not an empty list', async () => {
+    panelOccurrence.mockResolvedValue(
+      detail({
+        status: 'cancelled',
+        requestCount: 0,
+        requests: [],
+        cancelledRequests: [
+          {
+            protocol: '2026-000020',
+            description: 'Buraco na pista',
+            createdAt: '2026-11-04T12:00:00.000Z',
+            cancelledAt: '2026-11-05T12:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    renderPanel();
+    expect(
+      await screen.findByText(
+        'Nenhum relato ativo: os cidadãos cancelaram os relatos desta ocorrência.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Cancelados pelo cidadão' })).toBeInTheDocument();
+    expect(screen.getByText('Buraco na pista')).toBeInTheDocument();
+    expect(
+      screen.getByText(/2026-000020 · aberto em 4 nov · cancelado em 5 nov/),
+    ).toBeInTheDocument();
   });
 
   it('with one report there is nothing to separate: no checkbox and no help', async () => {
@@ -379,6 +409,27 @@ describe('point panel', () => {
     // Uma interface só para a decisão: a gaveta não repete os botões, leva à aba.
     expect(screen.getByRole('button', { name: 'Decidir o próximo passo' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
+  });
+
+  it('awaiting review: the drawer leads to the review screen instead of deciding here', async () => {
+    panelOccurrence.mockResolvedValue(
+      detail({
+        status: 'in_progress',
+        activeWorkOrder: {
+          id: '66666666-6666-4666-8666-666666666666',
+          status: 'awaiting_review',
+          teamName: 'Equipe Tapa-buraco Centro',
+        },
+      }),
+    );
+    renderPanel();
+    expect(
+      await screen.findByText('Equipe Tapa-buraco Centro concluiu o serviço'),
+    ).toBeInTheDocument();
+    // Publicar e devolver ficam na Revisão (fotos, texto e aviso de "sem foto"): sem atalho.
+    expect(screen.getByRole('button', { name: 'Revisar o serviço' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Publicar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Pedir ajuste/ })).not.toBeInTheDocument();
   });
 
   it('in-progress occurrence shows the team line and only reject', async () => {

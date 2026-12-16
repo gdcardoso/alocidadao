@@ -1,4 +1,5 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, SlidersHorizontal } from 'lucide-react';
+import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import styles from './TopBar.module.css';
 
@@ -13,6 +14,11 @@ export interface TopBarProps {
   onBack?: () => void;
   /** Abas entre o título e os filtros ("Minha fila"). */
   tabs?: ReactNode;
+  /**
+   * Quantos filtros estão ativos. Com o valor, no celular os filtros recolhem num botão
+   * "Filtros (n)" para o conteúdo (o mapa) caber na primeira tela.
+   */
+  activeFilters?: number;
 }
 
 /**
@@ -21,7 +27,18 @@ export interface TopBarProps {
  * - só `actions`: título e botão na mesma linha (W6/W7);
  * - nenhum dos dois: simples (W3/W4).
  */
-export function TopBar({ title, subtitle, actions, filters, onBack, tabs }: TopBarProps) {
+export function TopBar({
+  title,
+  subtitle,
+  actions,
+  filters,
+  onBack,
+  tabs,
+  activeFilters,
+}: TopBarProps) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
+  const collapsible = activeFilters !== undefined;
   const titles = (
     <div className={styles.titles}>
       <h1 className={styles.title}>{title}</h1>
@@ -48,7 +65,28 @@ export function TopBar({ title, subtitle, actions, filters, onBack, tabs }: TopB
           {actions}
         </div>
         {tabs}
-        {filters ? <div className={styles.filters}>{filters}</div> : null}
+        {collapsible ? (
+          <button
+            type="button"
+            className={styles.filtersToggle}
+            aria-expanded={filtersOpen}
+            aria-controls={filtersId}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            {activeFilters ? `Filtros (${activeFilters})` : 'Filtros'}
+          </button>
+        ) : null}
+        {filters ? (
+          <div
+            id={filtersId}
+            className={styles.filters}
+            data-collapsible={collapsible ? 'true' : undefined}
+            data-open={filtersOpen ? 'true' : undefined}
+          >
+            {filters}
+          </div>
+        ) : null}
       </header>
     );
   }

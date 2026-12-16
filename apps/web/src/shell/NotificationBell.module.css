@@ -137,3 +137,18 @@
   font-size: 12px;
   font-weight: 400;
 }
+
+/* Celular: o sino fica na barra inferior; a lista abre acima dela, na largura da tela. */
+@media (max-width: 767px) {
+  .popover {
+    position: fixed;
+    top: auto;
+    right: 8px;
+    bottom: 72px;
+    left: 8px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100vh - 96px);
+    margin-top: 0;
+  }
+}

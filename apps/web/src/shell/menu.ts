@@ -22,6 +22,8 @@ interface MenuItem {
   counter?: { key: CounterKey; tone: 'primary' | 'warning' | 'danger' };
   /** Outras rotas em que o item fica ativo (as abas de "Minha fila"). */
   alsoActive?: string[];
+  /** Rótulo curto da barra inferior do celular; sem ele, o item vai para "Mais". */
+  shortLabel?: string;
 }
 
 interface MenuGroup {
@@ -36,10 +38,11 @@ interface MenuGroup {
 export const MENU_GROUPS: MenuGroup[] = [
   {
     items: [
-      { to: '/mapa', label: 'Mapa', icon: MapIcon },
+      { to: '/mapa', label: 'Mapa', icon: MapIcon, shortLabel: 'Mapa' },
       {
         to: '/fila',
         label: 'Minha fila',
+        shortLabel: 'Fila',
         icon: Layers,
         counter: { key: 'stationQueue', tone: 'primary' },
         alsoActive: QUEUE_PATHS,
@@ -49,8 +52,13 @@ export const MENU_GROUPS: MenuGroup[] = [
   {
     heading: 'Acompanhar',
     items: [
-      { to: '/em-atendimento', label: 'Em atendimento', icon: HardHat },
-      { to: '/solicitacoes', label: 'Todos os relatos', icon: List },
+      {
+        to: '/em-atendimento',
+        label: 'Em atendimento',
+        icon: HardHat,
+        shortLabel: 'Atendimento',
+      },
+      { to: '/solicitacoes', label: 'Todos os relatos', icon: List, shortLabel: 'Relatos' },
     ],
   },
   {

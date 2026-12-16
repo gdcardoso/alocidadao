@@ -73,10 +73,3 @@
     width: 90px;
   }
 }
-
-/* No celular a tabela mantém uma largura legível e rola de lado dentro da moldura. */
-@media (max-width: 767px) {
-  .table {
-    min-width: 920px;
-  }
-}

@@ -54,3 +54,25 @@
   border-bottom: 0;
   background: transparent;
 }
+
+/* Celular: abas mais juntas; a faixa rola de lado e o esmaecido na borda diz que há mais. */
+@media (max-width: 767px) {
+  .tabs {
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab {
+    font-size: 14px;
+  }
+
+  .tab:last-child {
+    padding-right: 24px;
+  }
+}

@@ -24,7 +24,11 @@
 }
 
 .wait {
+  position: relative;
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 4px;
   color: var(--text-secondary);
   font-size: 13px;
 }

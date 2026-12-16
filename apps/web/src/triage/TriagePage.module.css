@@ -131,12 +131,6 @@
 }
 
 /* No celular a tabela mantém uma largura legível e rola de lado dentro da moldura. */
-@media (max-width: 767px) {
-  .table {
-    /* As colunas fixas somam 714; o local precisa de uns 200 para não virar uma palavra por linha. */
-    min-width: 920px;
-  }
-}
 
 .table th {
   height: 44px;
@@ -273,5 +267,64 @@
 @media (max-width: 767px) {
   .content {
     padding: 16px;
+  }
+}
+
+/*
+ * Celular: cada linha da tabela vira um cartão. A primeira célula (a ocorrência) fica em cima,
+ * à esquerda; a ação ("Abrir") à direita; o resto empilha embaixo, com o prazo à vista.
+ */
+@media (max-width: 767px) {
+  .tableWrap {
+    overflow: visible;
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: auto;
+  }
+
+  .table colgroup {
+    display: none;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table td {
+    grid-column: 1 / -1;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .table td:first-child {
+    grid-column: 1;
+  }
+
+  .table td.actions {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
   }
 }

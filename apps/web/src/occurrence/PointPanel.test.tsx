@@ -196,9 +196,9 @@ describe('point panel', () => {
     const onAssign = vi.fn();
     const { user } = renderPanel({ onAssign });
     const assign = await screen.findByRole('button', { name: 'Atribuir a uma equipe' });
-    const split = screen.getByRole('button', { name: 'Separar desmarcados' });
+    // Sem relato desmarcado, "Separar" nem aparece.
+    expect(screen.queryByRole('button', { name: 'Separar desmarcados' })).not.toBeInTheDocument();
     expect(assign).toBeEnabled();
-    expect(split).toBeDisabled();
 
     await user.click(assign);
     expect(onAssign).toHaveBeenCalledWith(expect.objectContaining({ id: occurrenceId }));
@@ -208,6 +208,7 @@ describe('point panel', () => {
     expect(
       screen.getByText('Separe os relatos desmarcados antes de atribuir.'),
     ).toBeInTheDocument();
+    const split = screen.getByRole('button', { name: 'Separar desmarcados' });
     expect(split).toBeEnabled();
 
     // Todos desmarcados: separar não faz sentido.

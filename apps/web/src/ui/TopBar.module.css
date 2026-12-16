@@ -74,7 +74,33 @@
   cursor: pointer;
 }
 
+.filtersToggle {
+  display: none;
+}
+
 @media (max-width: 767px) {
+  /* Filtros recolhíveis: um botão "Filtros (n)" abre a linha de filtros. */
+  .filtersToggle {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--border-input);
+    border-radius: 18px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .filters[data-collapsible='true']:not([data-open='true']) {
+    display: none;
+  }
+
   .withFilters,
   .simple,
   .withAction {

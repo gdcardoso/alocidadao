@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import styles from './DataTable.module.css';
 
 export interface DataTableColumn<T> {
@@ -42,7 +42,10 @@ export function DataTable<T>({
   const total = columns.reduce((sum, column) => sum + column.width, 0);
   return (
     <div className={styles.wrap}>
-      <table className={styles.table} style={{ minWidth: Math.round(total * 0.7) }}>
+      <table
+        className={styles.table}
+        style={{ '--table-min': `${Math.round(total * 0.7)}px` } as CSSProperties}
+      >
         <colgroup>
           {columns.map((column) => (
             <col key={column.key} style={{ width: `${(column.width / total) * 100}%` }} />
@@ -83,7 +86,11 @@ export function DataTable<T>({
               }
             >
               {columns.map((column) => (
-                <td key={column.key} className={column.stickyEnd ? styles.stickyEnd : undefined}>
+                <td
+                  key={column.key}
+                  className={column.stickyEnd ? styles.stickyEnd : undefined}
+                  data-label={column.header}
+                >
                   {column.render(row)}
                 </td>
               ))}

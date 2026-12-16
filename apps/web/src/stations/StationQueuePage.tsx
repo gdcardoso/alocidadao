@@ -262,7 +262,7 @@ export function StationQueuePage() {
 
           {rows.length > 0 ? (
             <div className={styles.tableWrap}>
-              <table className={`${styles.table} ${own.table}`}>
+              <table className={styles.table}>
                 <colgroup>
                   <col className={own.colOccurrence} />
                   <col className={own.colStep} />

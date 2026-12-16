@@ -501,16 +501,19 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                 </p>
               ) : null}
               <div className={styles.footerRow}>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  className={styles.grow}
-                  icon={<Split size={16} />}
-                  disabled={!canSplit || busy}
-                  onClick={() => setDialog({ kind: 'split' })}
-                >
-                  Separar desmarcados
-                </Button>
+                {/* "Separar" só aparece quando há relato desmarcado: desativado, era peso morto. */}
+                {hasUnchecked ? (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    className={styles.grow}
+                    icon={<Split size={16} />}
+                    disabled={!canSplit || busy}
+                    onClick={() => setDialog({ kind: 'split' })}
+                  >
+                    Separar desmarcados
+                  </Button>
+                ) : null}
                 <Button
                   variant="danger-outline"
                   size="md"

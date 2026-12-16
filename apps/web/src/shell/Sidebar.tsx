@@ -1,5 +1,6 @@
 import type { PanelContext, PanelCounts } from '@alocidadao/shared';
-import { LogOut } from 'lucide-react';
+import { Ellipsis, LogOut } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import simbolo from '../assets/simbolo.png';
 import { LegalLinks } from '../legal/LegalLinks';
@@ -17,6 +18,14 @@ export interface SidebarProps {
 
 export function Sidebar({ context, counts, onSignOut, support = false }: SidebarProps) {
   const { pathname } = useLocation();
+  // Celular: a barra inferior mostra só os itens com rótulo curto; o resto vai para "Mais".
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => setMoreOpen(false), [pathname]);
+  const visible = (item: (typeof MENU_GROUPS)[number]['items'][number]) =>
+    !item.adminOnly || context.role === 'tenant_admin';
+  const moreItems = MENU_GROUPS.flatMap((group) => group.items).filter(
+    (item) => visible(item) && !item.shortLabel,
+  );
   return (
     <aside className={styles.sidebar}>
       <div className={styles.brand}>
@@ -32,32 +41,71 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
         {MENU_GROUPS.map((group, index) => (
           <div key={group.heading ?? index} className={styles.group}>
             {group.heading ? <p className={styles.heading}>{group.heading}</p> : null}
-            {group.items
-              .filter((item) => !item.adminOnly || context.role === 'tenant_admin')
-              .map((item) => {
-                const count = item.counter ? counts?.[item.counter.key] : undefined;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    title={item.label}
-                    className={({ isActive }) =>
-                      `${styles.item} ${isActive || item.alsoActive?.includes(pathname) ? styles.active : ''}`
-                    }
-                  >
-                    <item.icon size={20} className={styles.itemIcon} />
-                    <span className={styles.itemLabel}>{item.label}</span>
-                    {item.counter && count ? (
-                      <span className={`${styles.counter} ${styles[item.counter.tone]}`}>
-                        {count}
-                      </span>
-                    ) : null}
-                  </NavLink>
-                );
-              })}
+            {group.items.filter(visible).map((item) => {
+              const count = item.counter ? counts?.[item.counter.key] : undefined;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  title={item.label}
+                  data-mobile={item.shortLabel ? 'bar' : 'more'}
+                  className={({ isActive }) =>
+                    `${styles.item} ${isActive || item.alsoActive?.includes(pathname) ? styles.active : ''}`
+                  }
+                >
+                  <item.icon size={20} className={styles.itemIcon} />
+                  <span className={styles.itemLabel}>{item.label}</span>
+                  {item.shortLabel ? (
+                    <span className={styles.shortLabel} aria-hidden="true">
+                      {item.shortLabel}
+                    </span>
+                  ) : null}
+                  {item.counter && count ? (
+                    <span className={`${styles.counter} ${styles[item.counter.tone]}`}>
+                      {count}
+                    </span>
+                  ) : null}
+                </NavLink>
+              );
+            })}
           </div>
         ))}
       </nav>
+
+      {/* Só no celular: "Mais" abre o que não cabe na barra (configuração, termos e Sair). */}
+      <div className={styles.more}>
+        <button
+          type="button"
+          className={`${styles.item} ${styles.moreButton}`}
+          aria-expanded={moreOpen}
+          aria-controls="menu-mais"
+          onClick={() => setMoreOpen((open) => !open)}
+        >
+          <Ellipsis size={20} className={styles.itemIcon} />
+          <span className={styles.shortLabel}>Mais</span>
+        </button>
+        {moreOpen ? (
+          <div id="menu-mais" className={styles.moreSheet}>
+            <p className={styles.moreWho}>
+              {context.user.name}
+              <span>{support ? 'Equipe Alô Cidadão' : roleLabel(context)}</span>
+            </p>
+            {moreItems.map((item) => (
+              <NavLink key={item.to} to={item.to} className={styles.moreLink}>
+                <item.icon size={18} aria-hidden="true" />
+                {item.label}
+              </NavLink>
+            ))}
+            {support ? null : (
+              <button type="button" className={styles.moreLink} onClick={onSignOut}>
+                <LogOut size={18} aria-hidden="true" />
+                Sair
+              </button>
+            )}
+            <LegalLinks />
+          </div>
+        ) : null}
+      </div>
 
       <div className={styles.spacer} />
 

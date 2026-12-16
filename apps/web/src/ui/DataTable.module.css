@@ -16,6 +16,8 @@
 
 .table {
   width: 100%;
+  /* Abaixo de 70% da soma das larguras do desenho, para de apertar e rola de lado. */
+  min-width: var(--table-min, 0);
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 14px;
@@ -74,4 +76,77 @@
 .clickable:hover .stickyEnd,
 .table tr[data-selected='true'] .stickyEnd {
   background: var(--primary-soft);
+}
+
+/*
+ * Celular: cada linha vira um cartão. A primeira coluna é o título; a coluna presa (o ⋯) fica
+ * à direita dele; as outras empilham embaixo com o nome da coluna antes do valor.
+ */
+@media (max-width: 767px) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .table colgroup {
+    display: none;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table td {
+    grid-column: 1 / -1;
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-size: 14px;
+  }
+
+  .table td:first-child {
+    grid-column: 1;
+  }
+
+  /* Rótulo e valor na mesma linha (o valor pode ser um ícone com texto). */
+  .table td:not(:first-child):not(.stickyEnd) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 6px;
+  }
+
+  .table td:not(:first-child):not(.stickyEnd)[data-label]:not([data-label=''])::before {
+    content: attr(data-label) ':';
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+
+  .table td.stickyEnd {
+    position: static;
+    grid-row: 1;
+    grid-column: 2;
+    box-shadow: none;
+    background: transparent;
+  }
 }

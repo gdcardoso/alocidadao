@@ -76,3 +76,12 @@
   align-items: center;
   gap: 12px;
 }
+
+/* Celular: indicadores 2x2. */
+@media (max-width: 767px) {
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}

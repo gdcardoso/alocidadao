@@ -8,11 +8,17 @@ const ITEMS = [
   { color: DEADLINE_PIN_COLORS.none, label: 'Sem prazo' },
 ] as const;
 
+/** Aberta na tela grande; no celular começa fechada para não cobrir o mapa. */
+const openByDefault = () =>
+  typeof window === 'undefined' || !window.matchMedia
+    ? true
+    : window.matchMedia('(min-width: 768px)').matches;
+
 /** Legenda do mapa (canto inferior esquerdo): a cor do pino é a situação do prazo. */
 export function MapLegend() {
   return (
-    <div className={styles.legend}>
-      <p className={styles.legendTitle}>Situação do prazo</p>
+    <details className={styles.legend} open={openByDefault()}>
+      <summary className={styles.legendTitle}>Situação do prazo</summary>
       <ul className={styles.legendList}>
         {ITEMS.map((item) => (
           <li key={item.label}>
@@ -22,6 +28,6 @@ export function MapLegend() {
         ))}
       </ul>
       <p className={styles.legendNote}>Número = relatos da ocorrência</p>
-    </div>
+    </details>
   );
 }

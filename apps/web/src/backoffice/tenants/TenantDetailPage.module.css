@@ -184,3 +184,56 @@
   gap: 12px;
   color: var(--text-secondary);
 }
+
+/* Celular: ações do cabeçalho abaixo do título, abas roláveis, indicadores 2x2, blocos em coluna. */
+@media (max-width: 767px) {
+  .header {
+    padding: 16px 16px 0;
+  }
+
+  .titleRow {
+    flex-wrap: wrap;
+  }
+
+  .titles {
+    flex: 1 1 100%;
+  }
+
+  /* Ações embaixo do título, uma por linha na largura toda: o rótulo longo cabe. */
+  .actions,
+  .actionButtons {
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tabs {
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+
+  .tabs > * {
+    flex: none;
+  }
+
+  .tabs > :last-child {
+    padding-right: 24px;
+  }
+
+  .content {
+    padding: 16px;
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .blocks {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

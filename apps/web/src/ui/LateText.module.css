@@ -1,4 +1,6 @@
 .text {
+  /* Ancora o texto só para leitor de tela: sem isso ele sai da faixa rolável e alarga a página. */
+  position: relative;
   display: inline-flex;
   gap: 4px;
   /* O alarme fica preso à primeira linha quando o prazo quebra em coluna estreita. */

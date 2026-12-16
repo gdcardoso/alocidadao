@@ -27,3 +27,10 @@
   height: 100%;
   color: var(--text-secondary);
 }
+
+/* Celular: o menu vira barra inferior fixa (64); o conteúdo reserva o espaço dela. */
+@media (max-width: 767px) {
+  .main {
+    padding-bottom: 64px;
+  }
+}

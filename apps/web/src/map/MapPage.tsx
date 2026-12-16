@@ -124,6 +124,15 @@ export function MapPage() {
         title="Mapa de ocorrências"
         subtitle={mapQuery.data ? mapSubtitle(mapQuery.data.total, state) : undefined}
         actions={<SearchBox onSelect={onSearchSelect} />}
+        activeFilters={
+          [
+            state.status !== DEFAULT_MAP_QUERY.status,
+            state.deadline !== null,
+            state.categoryId !== null,
+            state.neighborhood !== null,
+            state.days !== DEFAULT_MAP_QUERY.days,
+          ].filter(Boolean).length
+        }
         filters={
           <MapFilters
             state={state}

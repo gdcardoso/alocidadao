@@ -24,6 +24,7 @@
 }
 
 .wait {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;

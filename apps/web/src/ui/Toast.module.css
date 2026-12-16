@@ -74,6 +74,13 @@
   }
 }
 
+/* Celular: o aviso sobe acima da barra inferior do menu. */
+@media (max-width: 767px) {
+  .region {
+    bottom: 80px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .timer {
     display: none;

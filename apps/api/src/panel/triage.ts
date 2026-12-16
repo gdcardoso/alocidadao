@@ -35,6 +35,7 @@ export async function loadTriage(
       icon: string | null;
       icon_group: IconGroup;
       address: string | null;
+      department_id: string;
       department_name: string;
       request_count: number;
       suggestion_count: number;
@@ -51,6 +52,7 @@ export async function loadTriage(
           categories.icon,
           categories.icon_group,
           oldest.address,
+          d.id AS department_id,
           d.name AS department_name,
           oldest.request_count,
           nearby.n AS suggestion_count,
@@ -119,6 +121,7 @@ export async function loadTriage(
       icon: row.icon,
       iconGroup: row.icon_group,
       address: row.address,
+      departmentId: row.department_id,
       departmentName: row.department_name,
       requestCount: row.request_count,
       suggestionCount: row.suggestion_count,

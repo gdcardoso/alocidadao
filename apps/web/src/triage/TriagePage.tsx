@@ -1,7 +1,7 @@
 import { deadlineTag } from '@alocidadao/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Map as MapIcon, Merge, Users } from 'lucide-react';
-import { useMemo } from 'react';
+import { Map as MapIcon, Merge, UserCheck, Users } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -9,16 +9,22 @@ import { formatElapsedShort } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { FilterSelect } from '../map/MapFilters';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
+import { UNDO_WINDOW_MS, useOccurrenceActions } from '../occurrence/use-occurrence-actions';
 import { useSession } from '../session/SessionProvider';
 import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
+import { Button } from '../ui/Button';
 import { CategorySquare } from '../ui/CategorySquare';
+import { Checkbox } from '../ui/Checkbox';
 import { EmptyQueue } from '../ui/EmptyQueue';
 import { lateSummary, queueBands } from '../ui/late-band';
 import { LateText } from '../ui/LateText';
+import { useToast } from '../ui/Toast';
 import { TopBar } from '../ui/TopBar';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import { ApiError } from '@alocidadao/api-client';
+import { BatchAssignDialog, type BatchAssignChoice } from './BatchAssignDialog';
+import { batchSummary, occurrencesLabel } from './batch-text';
 import styles from './TriagePage.module.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,6 +51,12 @@ export function TriagePage() {
   const onlySuggestions = params.get('sugestao') === '1';
   const occurrenceId = uuidOrNull(params.get('ocorrencia'));
   const now = useNow();
+  const toast = useToast();
+  const actions = useOccurrenceActions(tenantId);
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  // Ocorrências de um lote esperando o Desfazer ou sendo enviadas: não entram em outro lote.
+  const [inFlight, setInFlight] = useState<ReadonlySet<string>>(new Set());
+  const [batchOpen, setBatchOpen] = useState(false);
 
   function update(next: {
     categoryId?: string | null;
@@ -89,6 +101,53 @@ export function TriagePage() {
 
   const data = queue.data;
   const rows = data?.items ?? [];
+  // A seleção vale só para o que está na tela (um filtro esconde, a seleção acompanha).
+  const selectable = rows.filter((row) => !inFlight.has(row.occurrenceId));
+  const selected = selectable.filter((row) => checked.has(row.occurrenceId));
+  const stations = [...new Set(selected.map((row) => row.departmentId))];
+  const sameStation = stations.length === 1;
+  const allChecked = selectable.length > 0 && selected.length === selectable.length;
+
+  function toggleRow(id: string, on: boolean) {
+    setChecked((current) => {
+      const next = new Set(current);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  function confirmBatch(choice: BatchAssignChoice) {
+    const ids = selected.map((row) => row.occurrenceId);
+    setBatchOpen(false);
+    setChecked(new Set());
+    setInFlight((current) => new Set([...current, ...ids]));
+    const release = () =>
+      setInFlight((current) => new Set([...current].filter((id) => !ids.includes(id))));
+    // Avisa a equipe e muda o que o cidadão vê: vai com Desfazer, como o Juntar.
+    toast.show(`Atribuindo ${occurrencesLabel(ids.length)} a ${choice.teamName}.`, {
+      durationMs: UNDO_WINDOW_MS,
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          release();
+          setChecked(new Set(ids));
+          toast.show('Nada foi atribuído. A seleção voltou.');
+        },
+      },
+      onExpire: () =>
+        void actions
+          .assignMany(ids, {
+            teamId: choice.teamId,
+            dueDate: choice.dueDate,
+            instructions: choice.instructions,
+          })
+          .then((counts) => {
+            release();
+            toast.show(batchSummary(choice.teamName, counts));
+          }),
+    });
+  }
   // A lista vem das mais antigas para as mais novas: a primeira atrasada é a mais antiga.
   // A lista vem das mais antigas para as mais novas; o resumo aponta a mais atrasada.
   const bandOf = queueBands(
@@ -172,7 +231,22 @@ export function TriagePage() {
                   </colgroup>
                   <thead>
                     <tr>
-                      <th scope="col">Ocorrência</th>
+                      <th scope="col">
+                        <span className={styles.headCheck}>
+                          <Checkbox
+                            label="Selecionar todas as ocorrências da lista"
+                            checked={allChecked}
+                            indeterminate={selected.length > 0 && !allChecked}
+                            disabled={selectable.length === 0}
+                            onChange={(on) =>
+                              setChecked(
+                                on ? new Set(selectable.map((row) => row.occurrenceId)) : new Set(),
+                              )
+                            }
+                          />
+                          Ocorrência
+                        </span>
+                      </th>
                       <th scope="col">Local</th>
                       <th scope="col">Relatos</th>
                       <th scope="col">Prazo</th>
@@ -189,10 +263,18 @@ export function TriagePage() {
                           key={row.occurrenceId}
                           className={styles.row}
                           data-selected={row.occurrenceId === occurrenceId}
+                          data-checked={checked.has(row.occurrenceId) || undefined}
+                          data-in-flight={inFlight.has(row.occurrenceId) || undefined}
                           onClick={() => update({ occurrenceId: row.occurrenceId })}
                         >
                           <td>
                             <div className={styles.request}>
+                              <Checkbox
+                                label={`Selecionar ${row.protocol}`}
+                                checked={checked.has(row.occurrenceId)}
+                                disabled={inFlight.has(row.occurrenceId)}
+                                onChange={(on) => toggleRow(row.occurrenceId, on)}
+                              />
                               <CategorySquare
                                 icon={row.icon ?? 'circle-ellipsis'}
                                 iconGroup={row.iconGroup}
@@ -245,6 +327,29 @@ export function TriagePage() {
                   </tbody>
                 </table>
               </div>
+              {selected.length > 0 ? (
+                <div className={styles.batchBar} role="region" aria-label="Seleção">
+                  <p className={styles.batchText} aria-live="polite">
+                    <strong>
+                      {selected.length === 1 ? '1 selecionada' : `${selected.length} selecionadas`}
+                    </strong>
+                    {sameStation
+                      ? ` · posto ${selected[0]!.departmentName}`
+                      : ' · de postos diferentes: atribuir em lote junta só ocorrências do mesmo posto'}
+                  </p>
+                  <Button variant="secondary" size="sm" onClick={() => setChecked(new Set())}>
+                    Limpar
+                  </Button>
+                  <Button
+                    size="sm"
+                    icon={<UserCheck size={16} aria-hidden="true" />}
+                    disabled={!sameStation}
+                    onClick={() => setBatchOpen(true)}
+                  >
+                    Atribuir a uma equipe
+                  </Button>
+                </div>
+              ) : null}
               <p className={styles.footer}>
                 Mostrando {rows.length} de {data?.total ?? rows.length}
                 <span className={styles.shortcuts}>
@@ -256,6 +361,13 @@ export function TriagePage() {
         </div>
         <OccurrenceDrawer tenantId={tenantId} />
       </div>
+      {batchOpen && sameStation ? (
+        <BatchAssignDialog
+          rows={selected}
+          onClose={() => setBatchOpen(false)}
+          onConfirm={confirmBatch}
+        />
+      ) : null}
     </div>
   );
 }

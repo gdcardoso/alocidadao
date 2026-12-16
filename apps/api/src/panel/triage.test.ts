@@ -137,6 +137,7 @@ describe('GET /panel/triage', () => {
       icon: 'construction',
       iconGroup: 'infrastructure',
       address: 'Rua das Flores, 100',
+      departmentId: expect.any(String),
       departmentName: 'Obras',
       requestCount: 2,
       // A do meio (30 m) e a em atendimento (30 m); a juntada não conta.

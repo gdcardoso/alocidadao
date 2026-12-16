@@ -240,6 +240,8 @@ export const triageRowSchema = z.object({
   icon: z.string().nullable(),
   iconGroup: iconGroupSchema,
   address: z.string().nullable(),
+  /** Posto da categoria: atribuir em lote só junta ocorrências do mesmo posto (mesmas equipes). */
+  departmentId: z.uuid(),
   departmentName: z.string(),
   requestCount: z.number().int(),
   suggestionCount: z.number().int(),

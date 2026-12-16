@@ -1,10 +1,8 @@
-import { ApiError } from '@alocidadao/api-client';
 import { MANAGER_INSTRUCTIONS_MAX, type OccurrenceDetail } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { EyeOff, TriangleAlert, UserCheck } from 'lucide-react';
+import { EyeOff, UserCheck } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../api';
-import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
@@ -13,7 +11,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import styles from './AssignDialog.module.css';
 import { DueDateField } from './DueDateField';
-import { teamMeta } from './team-meta';
+import { TeamOptions } from './TeamOptions';
 import { useOccurrenceActions } from './use-occurrence-actions';
 
 export interface AssignDialogProps {
@@ -37,7 +35,6 @@ export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogPr
   const actions = useOccurrenceActions(tenantId);
   const now = useNow();
   const today = todayInSaoPaulo(now);
-  const dateId = useId();
   const instructionsId = useId();
   const instructionsHelpId = useId();
   const [teamChoice, setTeamChoice] = useState<string | null>(null);
@@ -54,7 +51,6 @@ export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogPr
   const teamId = teamChoice ?? data?.suggestedTeamId ?? null;
   const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
   const selectedTeam = data?.items.find((team) => team.id === teamId);
-  const noTeams = data !== undefined && data.items.length === 0;
   const canAssign = Boolean(selectedTeam) && dueDate >= today && dueDate !== '' && !actions.pending;
 
   const subtitle = [
@@ -108,56 +104,13 @@ export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogPr
         </>
       }
     >
-      <div className={styles.field} role="radiogroup" aria-labelledby={`${dateId}-teams`}>
-        <div className={styles.labelRow}>
-          <span id={`${dateId}-teams`} className={styles.label}>
-            Equipe
-          </span>
-          <span className={styles.hint}>obrigatório</span>
-        </div>
-        {teams.isError ? (
-          <p className={styles.message} role="alert">
-            {teams.error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE}
-          </p>
-        ) : null}
-        {noTeams ? (
-          <p className={styles.message}>
-            Nenhuma equipe do posto {data.departmentName}. Cadastre uma em Equipes e agentes.
-          </p>
-        ) : null}
-        <ul className={styles.teams}>
-          {data?.items.map((team) => {
-            const selected = team.id === teamId;
-            return (
-              <li key={team.id}>
-                <label className={`${styles.team} ${selected ? styles.teamSelected : ''}`}>
-                  <input
-                    type="radio"
-                    name="team"
-                    className={styles.radio}
-                    checked={selected}
-                    onChange={() => setTeamChoice(team.id)}
-                  />
-                  <span className={styles.teamText}>
-                    <span className={styles.teamName}>{team.name}</span>
-                    <span className={styles.teamMeta}>{teamMeta(team)}</span>
-                  </span>
-                  {team.id === data.suggestedTeamId ? (
-                    <span className={styles.badge}>Sugerida: mais próxima</span>
-                  ) : null}
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-        {selectedTeam && selectedTeam.activeAgentCount === 0 ? (
-          <p className={styles.noAgents} role="status">
-            <TriangleAlert size={16} aria-hidden="true" />
-            Esta equipe não tem agente ativo: ninguém recebe a atividade até um agente entrar no
-            app.
-          </p>
-        ) : null}
-      </div>
+      <TeamOptions
+        data={data}
+        error={teams.error}
+        teamId={teamId}
+        onChange={setTeamChoice}
+        showSuggestion
+      />
 
       <DueDateField
         label="Prazo interno"

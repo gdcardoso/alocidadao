@@ -14,18 +14,29 @@ import { UNDO_WINDOW_MS } from '../occurrence/use-occurrence-actions';
 import { TriagePage } from './TriagePage';
 
 vi.mock('../api', () => ({
-  api: { panelTriage: vi.fn(), panelOccurrence: vi.fn(), panelMerge: vi.fn() },
+  api: {
+    panelTriage: vi.fn(),
+    panelOccurrence: vi.fn(),
+    panelMerge: vi.fn(),
+    panelTeams: vi.fn(),
+    panelAssign: vi.fn(),
+  },
 }));
 
 const panelTriage = vi.mocked(api.panelTriage);
 const panelOccurrence = vi.mocked(api.panelOccurrence);
 const panelMerge = vi.mocked(api.panelMerge);
+const panelTeams = vi.mocked(api.panelTeams);
+const panelAssign = vi.mocked(api.panelAssign);
 
 const tenantId = '3f2b8c1e-5a4d-4e6f-8a7b-9c0d1e2f3a4b';
 const lightId = '11111111-1111-4111-8111-111111111111';
 const holeId = '22222222-2222-4222-8222-222222222222';
 const holesCategory = '44444444-4444-4444-8444-444444444444';
 const busyHoleId = '77777777-7777-4777-8777-777777777777';
+const sidewalkId = '99999999-9999-4999-8999-999999999999';
+const obrasId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const teamId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 const context: PanelContext = {
   tenant: { id: tenantId, displayName: 'Prefeitura', status: 'active', bounds: null },
@@ -45,6 +56,7 @@ const rows: TriageRow[] = [
     icon: 'lightbulb',
     iconGroup: 'infrastructure',
     address: 'Av. Brasil, 1450',
+    departmentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     departmentName: 'Iluminação',
     requestCount: 1,
     suggestionCount: 0,
@@ -60,11 +72,27 @@ const rows: TriageRow[] = [
     icon: 'construction',
     iconGroup: 'infrastructure',
     address: 'Rua das Flores, 120',
+    departmentId: obrasId,
     departmentName: 'Obras',
     requestCount: 6,
     suggestionCount: 2,
     statusSince: hoursAgo(5),
     dueAt: new Date(Date.now() + 30 * 3_600_000).toISOString(),
+  },
+  {
+    occurrenceId: sidewalkId,
+    protocol: '2026-000130',
+    categoryName: 'Calçada',
+    categoryId: '88888888-8888-4888-8888-888888888888',
+    icon: 'footprints',
+    iconGroup: 'infrastructure',
+    address: 'Rua 7, 30',
+    departmentId: obrasId,
+    departmentName: 'Obras',
+    requestCount: 1,
+    suggestionCount: 0,
+    statusSince: hoursAgo(2),
+    dueAt: null,
   },
 ];
 
@@ -186,6 +214,7 @@ describe('triage page', () => {
     expect([...(select as HTMLSelectElement).options].map((o) => o.text)).toEqual([
       'todas',
       'Buraco na via',
+      'Calçada',
       'Iluminação',
     ]);
     await user.selectOptions(select, holesCategory);
@@ -196,7 +225,7 @@ describe('triage page', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(`?categoria=${holesCategory}`);
     expect(await screen.findByText('Categoria: Buraco na via')).toBeInTheDocument();
     // A lista não encolhe com a categoria escolhida.
-    expect((select as HTMLSelectElement).options).toHaveLength(3);
+    expect((select as HTMLSelectElement).options).toHaveLength(4);
   });
 
   it('analyze opens the point panel drawer and updates the url', async () => {
@@ -240,7 +269,7 @@ describe('triage page', () => {
 
   it('footer shows shown of total and the shortcuts', async () => {
     renderPage();
-    expect(await screen.findByText(/^Mostrando 2 de 12/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Mostrando 3 de 12/)).toBeInTheDocument();
     expect(screen.getByText('J').tagName).toBe('KBD');
   });
 
@@ -335,5 +364,84 @@ describe('triage page', () => {
       screen.queryByRole('complementary', { name: 'Painel da ocorrência' }),
     ).not.toBeInTheDocument();
     expect(screen.getByText('Esta ocorrência mudou. Atualizamos o painel.')).toBeInTheDocument();
+  });
+
+  it('batch assign: same station only, then assigns each after the undo window', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    panelTeams.mockResolvedValue({
+      suggestedTeamId: teamId,
+      defaultDueDate: '2099-01-10',
+      departmentName: 'Obras',
+      items: [
+        {
+          id: teamId,
+          name: 'Equipe Centro',
+          activeAgentCount: 2,
+          openWorkOrderCount: 1,
+          baseDistanceM: null,
+        },
+      ],
+    });
+    panelAssign.mockImplementation(async (_tenant, occurrenceId) => ({
+      occurrenceId,
+      workOrderId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    }));
+    const user = renderPage();
+    await user.click(await screen.findByRole('checkbox', { name: 'Selecionar 2026-000088' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Selecionar 2026-000123' }));
+    // Postos diferentes: a barra diz por que não dá.
+    const bar = screen.getByRole('region', { name: 'Seleção' });
+    expect(within(bar).getByText(/de postos diferentes/)).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Atribuir a uma equipe' })).toBeDisabled();
+    // A seleção não abre a gaveta.
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/triagem$/);
+
+    await user.click(screen.getByRole('checkbox', { name: 'Selecionar 2026-000088' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Selecionar 2026-000130' }));
+    expect(within(bar).getByText('2 selecionadas')).toBeInTheDocument();
+    await user.click(within(bar).getByRole('button', { name: 'Atribuir a uma equipe' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Atribuir 2 ocorrências' });
+    expect(within(dialog).getByText(/1 delas tem relato parecido/)).toBeInTheDocument();
+    // Em lote nada vem marcado: a equipe sugerida é a da primeira ocorrência só.
+    await user.click(await within(dialog).findByRole('radio', { name: /Equipe Centro/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Atribuir 2' }));
+
+    expect(screen.getByText('Atribuindo 2 ocorrências a Equipe Centro.')).toBeInTheDocument();
+    expect(panelAssign).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
+    const body = { teamId, dueDate: '2099-01-10', instructions: null };
+    expect(panelAssign).toHaveBeenCalledWith(tenantId, holeId, body);
+    expect(panelAssign).toHaveBeenCalledWith(tenantId, sidewalkId, body);
+    expect(
+      await screen.findByText('2 ocorrências atribuídas a Equipe Centro.'),
+    ).toBeInTheDocument();
+  });
+
+  it('batch undo sends nothing and brings the selection back', async () => {
+    panelTeams.mockResolvedValue({
+      suggestedTeamId: null,
+      defaultDueDate: '2099-01-10',
+      departmentName: 'Obras',
+      items: [
+        {
+          id: teamId,
+          name: 'Equipe Centro',
+          activeAgentCount: 2,
+          openWorkOrderCount: 1,
+          baseDistanceM: null,
+        },
+      ],
+    });
+    const user = renderPage();
+    await user.click(await screen.findByRole('checkbox', { name: 'Selecionar 2026-000123' }));
+    await user.click(screen.getByRole('button', { name: 'Atribuir a uma equipe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Atribuir 1 ocorrência' });
+    await user.click(await within(dialog).findByRole('radio', { name: /Equipe Centro/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Atribuir 1' }));
+    await user.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(screen.getByText('Nada foi atribuído. A seleção voltou.')).toBeInTheDocument();
+    expect(panelAssign).not.toHaveBeenCalled();
+    expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000123' })).toBeChecked();
   });
 });

@@ -1,0 +1,59 @@
+.hit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -11px;
+  cursor: pointer;
+}
+
+.wrap {
+  position: relative;
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+}
+
+.box {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 1.5px solid var(--border-input);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+  appearance: none;
+}
+
+.box:checked,
+.box:indeterminate {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.box:disabled {
+  border-color: var(--border);
+  background: var(--bg);
+  cursor: not-allowed;
+}
+
+.box:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.icon {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  color: var(--on-primary);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.box:checked + .icon,
+.box:indeterminate + .icon {
+  visibility: visible;
+}

@@ -261,5 +261,45 @@ export function useOccurrenceActions(tenantId: string) {
     });
   }
 
-  return { run, runDeferred, pending: mutation.isPending };
+  /**
+   * Atribui várias ocorrências do mesmo posto à mesma equipe, uma de cada vez. Conta as que
+   * saíram da triagem no meio do caminho (`skipped`) à parte das falhas de rede (`failed`).
+   */
+  async function assignMany(
+    occurrenceIds: readonly string[],
+    body: { teamId: string; dueDate: string; instructions: string | null },
+  ): Promise<{ done: number; skipped: number; failed: number }> {
+    const counts = { done: 0, skipped: 0, failed: 0 };
+    for (const id of occurrenceIds) {
+      try {
+        await session.withAuth(() => api.panelAssign(tenantId, id, body));
+        counts.done += 1;
+      } catch (error) {
+        const code = errorCode(error);
+        if (code === 'occurrence_unavailable' || code === 'occurrence_not_found') {
+          counts.skipped += 1;
+        } else {
+          counts.failed += 1;
+          if (code === 'not_a_member') break; // o painel troca de página
+        }
+      }
+    }
+    await Promise.all(
+      occurrenceIds.map((id) => queryClient.invalidateQueries({ queryKey: occurrenceKey(id) })),
+    );
+    const [first] = occurrenceIds;
+    if (first) {
+      await refresh({
+        kind: 'assign',
+        occurrenceId: first,
+        teamId: body.teamId,
+        teamName: '',
+        dueDate: body.dueDate,
+        instructions: body.instructions,
+      });
+    }
+    return counts;
+  }
+
+  return { run, runDeferred, assignMany, pending: mutation.isPending };
 }

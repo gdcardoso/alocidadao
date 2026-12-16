@@ -1,0 +1,73 @@
+import { ApiError } from '@alocidadao/api-client';
+import type { TeamOptionsResponse } from '@alocidadao/shared';
+import { TriangleAlert } from 'lucide-react';
+import { useId } from 'react';
+import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
+import styles from './AssignDialog.module.css';
+import { teamMeta } from './team-meta';
+
+export interface TeamOptionsProps {
+  data: TeamOptionsResponse | undefined;
+  error: unknown;
+  teamId: string | null;
+  onChange: (teamId: string) => void;
+  /** Marca a equipe sugerida (a mais próxima da ocorrência). Em lote não há uma só ocorrência. */
+  showSuggestion: boolean;
+}
+
+/** Equipes do posto para atribuir, em botões de opção, com o aviso de equipe sem agente. */
+export function TeamOptions({ data, error, teamId, onChange, showSuggestion }: TeamOptionsProps) {
+  const labelId = useId();
+  const selectedTeam = data?.items.find((team) => team.id === teamId);
+  return (
+    <div className={styles.field} role="radiogroup" aria-labelledby={labelId}>
+      <div className={styles.labelRow}>
+        <span id={labelId} className={styles.label}>
+          Equipe
+        </span>
+        <span className={styles.hint}>obrigatório</span>
+      </div>
+      {error ? (
+        <p className={styles.message} role="alert">
+          {error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE}
+        </p>
+      ) : null}
+      {data && data.items.length === 0 ? (
+        <p className={styles.message}>
+          Nenhuma equipe do posto {data.departmentName}. Cadastre uma em Equipes e agentes.
+        </p>
+      ) : null}
+      <ul className={styles.teams}>
+        {data?.items.map((team) => {
+          const selected = team.id === teamId;
+          return (
+            <li key={team.id}>
+              <label className={`${styles.team} ${selected ? styles.teamSelected : ''}`}>
+                <input
+                  type="radio"
+                  name="team"
+                  className={styles.radio}
+                  checked={selected}
+                  onChange={() => onChange(team.id)}
+                />
+                <span className={styles.teamText}>
+                  <span className={styles.teamName}>{team.name}</span>
+                  <span className={styles.teamMeta}>{teamMeta(team)}</span>
+                </span>
+                {showSuggestion && team.id === data.suggestedTeamId ? (
+                  <span className={styles.badge}>Sugerida: mais próxima</span>
+                ) : null}
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {selectedTeam && selectedTeam.activeAgentCount === 0 ? (
+        <p className={styles.noAgents} role="status">
+          <TriangleAlert size={16} aria-hidden="true" />
+          Esta equipe não tem agente ativo: ninguém recebe a atividade até um agente entrar no app.
+        </p>
+      ) : null}
+    </div>
+  );
+}

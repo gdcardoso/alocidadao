@@ -1,0 +1,136 @@
+import { MANAGER_INSTRUCTIONS_MAX, type TriageRow } from '@alocidadao/shared';
+import { useQuery } from '@tanstack/react-query';
+import { EyeOff, UserCheck } from 'lucide-react';
+import { useId, useState } from 'react';
+import { api } from '../api';
+import { todayInSaoPaulo } from '../format/due-date';
+import { useNow } from '../format/use-now';
+import styles from '../occurrence/AssignDialog.module.css';
+import { DueDateField } from '../occurrence/DueDateField';
+import { TeamOptions } from '../occurrence/TeamOptions';
+import { useSession } from '../session/SessionProvider';
+import { usePanel } from '../shell/use-panel';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { occurrencesLabel } from './batch-text';
+
+export interface BatchAssignChoice {
+  teamId: string;
+  teamName: string;
+  dueDate: string;
+  instructions: string | null;
+}
+
+export interface BatchAssignDialogProps {
+  /** Ocorrências do mesmo posto (as equipes oferecidas são as dele). */
+  rows: readonly TriageRow[];
+  onClose: () => void;
+  onConfirm: (choice: BatchAssignChoice) => void;
+}
+
+/** Atribuir várias ocorrências da triagem à mesma equipe, com o mesmo prazo e as mesmas instruções. */
+export function BatchAssignDialog({ rows, onClose, onConfirm }: BatchAssignDialogProps) {
+  const { tenantId } = usePanel();
+  const { session } = useSession();
+  const today = todayInSaoPaulo(useNow());
+  const instructionsId = useId();
+  const instructionsHelpId = useId();
+  const [teamId, setTeamId] = useState<string | null>(null);
+  const [dueChoice, setDueChoice] = useState<string | null>(null);
+  const [instructions, setInstructions] = useState('');
+
+  // As equipes e o prazo sugerido vêm da primeira: todas são do mesmo posto.
+  const first = rows[0]!;
+  const teams = useQuery({
+    queryKey: ['occurrence', first.occurrenceId, 'teams', tenantId] as const,
+    queryFn: () => session.withAuth(() => api.panelTeams(tenantId, first.occurrenceId)),
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const data = teams.data;
+  const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
+  const selectedTeam = data?.items.find((team) => team.id === teamId);
+  const canAssign = Boolean(selectedTeam) && dueDate !== '' && dueDate >= today;
+  const withSuggestion = rows.filter((row) => row.suggestionCount > 0).length;
+
+  return (
+    <Dialog
+      title={`Atribuir ${occurrencesLabel(rows.length)}`}
+      subtitle={`Posto ${first.departmentName} · a mesma equipe, prazo e instruções para todas`}
+      onClose={onClose}
+      footer={
+        <>
+          <p className={styles.effect}>
+            {!selectedTeam && data
+              ? 'Escolha uma equipe para atribuir.'
+              : dueDate === '' || dueDate < today
+                ? 'Escolha um prazo a partir de hoje.'
+                : 'A equipe recebe as atividades e os cidadãos veem "Em atendimento".'}
+          </p>
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            size="sm"
+            icon={<UserCheck size={16} aria-hidden="true" />}
+            disabled={!canAssign}
+            onClick={() => {
+              if (!selectedTeam) return;
+              onConfirm({
+                teamId: selectedTeam.id,
+                teamName: selectedTeam.name,
+                dueDate,
+                instructions: instructions.trim() === '' ? null : instructions.trim(),
+              });
+            }}
+          >
+            Atribuir {rows.length}
+          </Button>
+        </>
+      }
+    >
+      {withSuggestion > 0 ? (
+        <p className={styles.message} role="status">
+          {withSuggestion === 1
+            ? '1 delas tem relato parecido ainda não revisado: confira antes, para a equipe não ir duas vezes ao mesmo problema.'
+            : `${withSuggestion} delas têm relato parecido ainda não revisado: confira antes, para a equipe não ir duas vezes ao mesmo problema.`}
+        </p>
+      ) : null}
+      <TeamOptions
+        data={data}
+        error={teams.error}
+        teamId={teamId}
+        onChange={setTeamId}
+        showSuggestion={false}
+      />
+      <DueDateField
+        label="Prazo interno"
+        hint="o mesmo para todas"
+        help="Sugerido pelo prazo da etapa de campo, configurado no fluxo."
+        value={dueDate}
+        onChange={setDueChoice}
+      />
+      <div className={styles.field}>
+        <div className={styles.labelRow}>
+          <label htmlFor={instructionsId} className={styles.label}>
+            Instruções para o agente
+          </label>
+          <span className={styles.hint}>opcional</span>
+        </div>
+        <textarea
+          id={instructionsId}
+          className={styles.textarea}
+          rows={3}
+          maxLength={MANAGER_INSTRUCTIONS_MAX}
+          value={instructions}
+          aria-describedby={instructionsHelpId}
+          onChange={(event) => setInstructions(event.target.value)}
+        />
+        <p id={instructionsHelpId} className={styles.helpIcon}>
+          <EyeOff size={14} aria-hidden="true" />
+          Aparece no topo de cada atividade. O cidadão não vê.
+        </p>
+      </div>
+    </Dialog>
+  );
+}

@@ -349,7 +349,6 @@
   font-size: 13px;
 }
 
-
 /* No mapa, abaixo de 1100, o painel passa a flutuar sobre o mapa em vez de espremê-lo.
    Na gaveta (triagem, filas e listas) ele cobre a gaveta, que tem a largura própria de 440. */
 @media (max-width: 1099px) {

@@ -66,7 +66,7 @@ export function RescheduleDialog({
       }
     >
       <DueDateField
-        label="Novo prazo interno"
+        label="Novo prazo"
         hint="visível só para a prefeitura e a equipe"
         value={dueDate}
         onChange={setDueDate}

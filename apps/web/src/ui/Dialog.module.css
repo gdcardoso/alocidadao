@@ -90,4 +90,13 @@
   .dialog {
     max-height: calc(100vh - 32px);
   }
+
+  /* O texto de efeito ganha a linha toda; os botões vão para baixo, à direita. */
+  .footer {
+    flex-wrap: wrap;
+  }
+
+  .footer > p {
+    flex: 1 1 100%;
+  }
 }

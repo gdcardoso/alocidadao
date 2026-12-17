@@ -57,7 +57,6 @@ function stepTypeOrNull(value: string | null): 'review' | 'field' | null {
  */
 function stageDetail(row: QueueRow): string {
   return [
-    row.stationName,
     WORKFLOW_STEP_TYPE_LABELS[row.stepType],
     row.activeWorkOrder
       ? `${WORK_ORDER_STATUS_LABELS[row.activeWorkOrder.status]} · ${row.activeWorkOrder.teamName}`
@@ -377,7 +376,17 @@ export function StationQueuePage() {
                             </span>
                           </div>
                         </td>
-                        <td>{row.address ?? <span className={styles.muted}>Sem endereço</span>}</td>
+                        <td>
+                          {/* Em todos os postos, o posto fica sob o local: a etapa não encurta. */}
+                          <div className={own.stage}>
+                            {row.address ?? <span className={styles.muted}>Sem endereço</span>}
+                            {row.stationName ? (
+                              <span className={`${styles.muted} ${own.sub}`}>
+                                Posto {row.stationName}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
                         <td>
                           {/* Prazo e permanência juntos: o prazo em cima, o tempo na etapa embaixo. */}
                           <div className={own.stage}>

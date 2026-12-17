@@ -133,10 +133,10 @@ describe('StationQueuePage', () => {
     const select = screen.getByLabelText('Posto');
     expect(within(select).getByRole('option', { name: 'Todos os postos · 2' })).toBeInTheDocument();
     expect(within(select).getByRole('option', { name: 'Central 156 · 1' })).toBeInTheDocument();
-    // Vencida primeiro, com o posto na linha da etapa.
+    // Vencida primeiro, com o posto sob o local.
     const protocols = screen.getAllByText(/^2026-0000/).map((el) => el.textContent);
     expect(protocols[0]).toBe('2026-000099');
-    expect(screen.getAllByText(/^Obras · /).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Posto Obras').length).toBeGreaterThan(0);
 
     await user.selectOptions(select, obrasId);
     expect(await screen.findByText(/^Obras · 1 de 2 ocorrências dos seus postos/)).toBeVisible();

@@ -55,15 +55,17 @@ export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }:
                   onChange={() => onChange(team.id)}
                 />
                 <span className={styles.teamText}>
-                  <span className={styles.teamName}>{team.name}</span>
+                  {/* O selo segue o nome e desce para baixo dele quando falta espaço. */}
+                  <span className={styles.teamNameRow}>
+                    <span className={styles.teamName}>{team.name}</span>
+                    {idle ? (
+                      <span className={styles.badgeIdle}>Sem agente ativo</span>
+                    ) : singleOccurrence && team.id === data?.suggestedTeamId ? (
+                      <span className={styles.badge}>Sugerida: mais próxima</span>
+                    ) : null}
+                  </span>
                   <span className={styles.teamMeta}>{teamMeta(team, singleOccurrence)}</span>
                 </span>
-                {/* Sem agente, o aviso vem no cartão, antes de marcar; a sugestão só vale com agente. */}
-                {idle ? (
-                  <span className={styles.badgeIdle}>Sem agente ativo</span>
-                ) : singleOccurrence && team.id === data?.suggestedTeamId ? (
-                  <span className={styles.badge}>Sugerida: mais próxima</span>
-                ) : null}
               </label>
             </li>
           );

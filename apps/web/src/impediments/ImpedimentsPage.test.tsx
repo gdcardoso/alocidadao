@@ -215,18 +215,24 @@ describe('ImpedimentsPage', () => {
     expect(screen.getByText('Nenhum impedimento.')).toBeInTheDocument();
   });
 
-  it('confirm stays disabled until an option is complete', async () => {
+  it('confirm stays disabled until an option is complete and the footer says what is missing', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
     for (const radio of await screen.findAllByRole('radio')) expect(radio).not.toBeChecked();
     expect(confirm()).toBeDisabled();
+    expect(await screen.findByText('Escolha o próximo passo.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: /Recusar ocorrência/ }));
     expect(confirm()).toBeDisabled();
+    expect(await screen.findByText('Escreva o motivo para os cidadãos.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Motivo para os cidadãos'), 'curto');
     expect(confirm()).toBeDisabled();
+    expect(
+      await screen.findByText('Escreva pelo menos 10 caracteres no motivo.'),
+    ).toBeInTheDocument();
     await user.type(screen.getByLabelText('Motivo para os cidadãos'), ' o suficiente');
     expect(confirm()).toBeEnabled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('reassign does not preselect a team without an active agent', async () => {

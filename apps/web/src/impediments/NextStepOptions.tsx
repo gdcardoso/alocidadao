@@ -62,8 +62,11 @@ function isSimple(t: AvailableWorkflowTransition): boolean {
 
 export interface NextStepOptionsProps {
   impediment: ImpedimentDetail;
-  /** Recebe o passo quando a opção marcada está completa; `null` enquanto não está. */
-  onChange: (step: NextStep | null) => void;
+  /**
+   * Recebe o passo quando a opção marcada está completa (`null` enquanto não está) e, sem
+   * passo, o que falta para completá-la: o rodapé diz isso no lugar de um aviso genérico.
+   */
+  onChange: (step: NextStep | null, missing: string | null) => void;
 }
 
 const teamsKey = (tenantId: string, occurrenceId: string) =>
@@ -192,12 +195,36 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
     }
   }
 
+  // O que falta na opção marcada, na ordem em que a pessoa preenche.
+  let missing: string | null = null;
+  if (!step) {
+    if (!kind) missing = 'Escolha o próximo passo.';
+    else if (kind === 'reassign') {
+      if (!data) missing = 'Carregando as equipes…';
+      else if (others.length === 0) missing = 'Não há outra equipe no posto para reatribuir.';
+      else if (!selectedTeam) missing = 'Escolha a equipe.';
+      else missing = 'Escolha um prazo de hoje em diante.';
+    } else if (kind === 'reschedule') missing = 'Escolha uma data de hoje em diante.';
+    else if (kind === 'reject') {
+      missing =
+        trimmedReason === ''
+          ? 'Escreva o motivo para os cidadãos.'
+          : `Escreva pelo menos ${REJECT_REASON_MIN} caracteres no motivo.`;
+    } else {
+      const t = generic(kind);
+      missing =
+        t?.requirements.comment && !genericText.comment.trim()
+          ? 'Escreva o comentário.'
+          : 'Escreva o motivo.';
+    }
+  }
+
   const stepKey = step ? JSON.stringify(step) : null;
   useEffect(() => {
-    onChange(step);
+    onChange(step, missing);
     // `stepKey` resume o conteúdo de `step`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stepKey]);
+  }, [stepKey, missing]);
 
   const loadError = teams.isError
     ? teams.error instanceof ApiError

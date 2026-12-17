@@ -58,6 +58,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const [step, setStep] = useState<NextStep | null>(null);
+  const [missing, setMissing] = useState<string | null>('Escolha o próximo passo.');
   // Recusar chega ao cidadão e não tem volta: passa por uma confirmação com o motivo.
   const [confirmingReject, setConfirmingReject] = useState(false);
   const { pending, decide } = useWorkOrderDecision({
@@ -173,13 +174,21 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             <h3 className={styles.sectionTitle}>Próximo passo</h3>
             <span className={styles.hint}>obrigatório</span>
           </div>
-          <NextStepOptions impediment={impediment} onChange={setStep} />
+          <NextStepOptions
+            impediment={impediment}
+            onChange={(next, stillMissing) => {
+              setStep(next);
+              setMissing(stillMissing);
+            }}
+          />
         </div>
       </div>
       <footer className={styles.footer}>
-        {/* Botão desativado diz o que falta. */}
-        {!step ? (
-          <p className={styles.footerHint}>Escolha uma opção e preencha os campos dela.</p>
+        {/* Botão desativado diz o que falta na opção marcada. */}
+        {!step && missing ? (
+          <p className={styles.footerHint} role="status">
+            {missing}
+          </p>
         ) : null}
         {/* O botão diz o que vai acontecer; recusar fica em vermelho. */}
         <Button

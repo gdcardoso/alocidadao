@@ -1055,6 +1055,8 @@ export const availableWorkflowTransitionSchema = z.object({
   toStepKey: z.string(),
   toStepName: z.string(),
   toStepType: workflowStepTypeSchema,
+  /** O que o cidadão vê na etapa de destino: `rejected` marca a recusa, que pede o motivo público. */
+  toPublicStatus: requestStatusSchema.nullable().default(null),
   /** Prazo configurado da etapa de destino (dias); é o padrão da data ao entrar em campo. */
   toStepSlaDays: z.number().int().nullable().default(null),
   toDepartmentId: z.uuid().nullable(),

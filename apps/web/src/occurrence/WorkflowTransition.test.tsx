@@ -107,6 +107,7 @@ const customWorkflow: OccurrenceWorkflow = {
       toStepKey: 'parecer_obras',
       toStepName: 'Parecer de Obras',
       toStepType: 'review',
+      toPublicStatus: 'open',
       toStepSlaDays: null,
       toDepartmentId: '66666666-6666-4666-8666-666666666666',
       toDepartmentName: 'Obras',
@@ -209,7 +210,7 @@ describe('PointPanel workflow integration', () => {
 
     await user.click(screen.getByRole('button', { name: 'Encaminhar para Obras' }));
     const dialog = await screen.findByRole('dialog', { name: 'Encaminhar para Obras' });
-    const confirmBtn = within(dialog).getByRole('button', { name: 'Confirmar' });
+    const confirmBtn = within(dialog).getByRole('button', { name: 'Encaminhar para Obras' });
     expect(confirmBtn).toBeDisabled();
 
     await user.type(
@@ -224,6 +225,91 @@ describe('PointPanel workflow integration', () => {
       comment: 'Encaminhado para vistoria',
     });
     expect(await screen.findByText('Movida para Parecer de Obras.')).toBeVisible();
+  });
+
+  it('a refusal transition opens the reject dialog and sends the reason as the transition', async () => {
+    panelOccurrence.mockResolvedValue({
+      ...detail,
+      status: 'in_progress',
+      activeWorkOrder: {
+        id: '56565656-5656-4565-8565-565656565656',
+        status: 'assigned',
+        teamId: '78787878-7878-4787-8787-787878787878',
+        teamName: 'Equipe Obras – Centro',
+        dueAt: null,
+        statusSince: new Date().toISOString(),
+        impedimentReason: null,
+      },
+    } as OccurrenceDetail);
+    panelOccurrenceWorkflow.mockResolvedValue({
+      ...customWorkflow,
+      availableTransitions: [
+        {
+          ...customWorkflow.availableTransitions[0]!,
+          id: '90909090-9090-4909-8909-909090909090',
+          key: 'indeferir',
+          label: 'Indeferir',
+          toStepKey: 'indeferida',
+          toStepName: 'Indeferida',
+          toStepType: 'final',
+          toPublicStatus: 'rejected',
+          requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, reason: true },
+          visibleToCitizen: true,
+        },
+      ],
+    });
+    panelExecuteTransition.mockResolvedValue({
+      occurrenceId,
+      instanceId: customWorkflow.instanceId,
+      currentStepId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      currentStepKey: 'indeferida',
+      currentStepName: 'Indeferida',
+      currentDepartmentId: null,
+      stepDueAt: null,
+      workOrderId: null,
+    });
+    const user = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Indeferir' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Recusar ocorrência' });
+    expect(within(dialog).getByText('Buraco na via · Rua A, 10 · 1 relato')).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        'A atividade de Equipe Obras – Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".',
+      ),
+    ).toBeVisible();
+    await user.type(
+      within(dialog).getByLabelText('Motivo para os cidadãos'),
+      'Trecho é rodovia estadual.',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Recusar ocorrência' }));
+    expect(panelExecuteTransition).toHaveBeenCalledWith(tenantId, occurrenceId, {
+      transition: 'indeferir',
+      reason: 'Trecho é rodovia estadual.',
+    });
+  });
+
+  it('a transition with a reason asks only for it and says where the occurrence goes', async () => {
+    panelOccurrenceWorkflow.mockResolvedValue({
+      ...customWorkflow,
+      availableTransitions: [
+        {
+          ...customWorkflow.availableTransitions[0]!,
+          requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, reason: true },
+          visibleToCitizen: true,
+        },
+      ],
+    });
+    const user = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Encaminhar para Obras' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Encaminhar para Obras' });
+    expect(within(dialog).getByLabelText('Motivo para os cidadãos')).toBeVisible();
+    expect(within(dialog).queryByLabelText(/Observação|Comentário/)).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        'A ocorrência vai para Parecer de Obras (Obras) e os cidadãos leem o texto.',
+      ),
+    ).toBeVisible();
+    expect(within(dialog).queryByText(/Destino:/)).not.toBeInTheDocument();
   });
 
   it('allows reclassifying the occurrence via dialog', async () => {

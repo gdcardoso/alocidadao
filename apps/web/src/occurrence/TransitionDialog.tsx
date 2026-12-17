@@ -14,6 +14,7 @@ import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import fields from '../ui/Field.module.css';
+import styles from './PointPanel.module.css';
 
 export interface TransitionDialogProps {
   detail: OccurrenceDetail;
@@ -21,6 +22,10 @@ export interface TransitionDialogProps {
   pending: boolean;
   onCancel: () => void;
   onConfirm: (body: WorkflowTransitionBody) => void;
+}
+
+function reportsLabel(count: number): string {
+  return count === 1 ? '1 relato' : `${count} relatos`;
 }
 
 function defaultDueDate(days: number): string {
@@ -86,20 +91,31 @@ export function TransitionDialog({
     });
   }
 
+  // O motor grava o motivo no lugar da observação: com motivo, ele é o único texto.
+  const showComment = !req.reason;
+  const subtitle = [detail.category.name, detail.address, reportsLabel(detail.requestCount)]
+    .filter(Boolean)
+    .join(' · ');
+  const destination = `${transition.toStepName}${
+    transition.toDepartmentName ? ` (${transition.toDepartmentName})` : ''
+  }`;
+
   return (
     <Dialog
       title={transition.label}
-      subtitle={`Destino: ${transition.toStepName}${
-        transition.toDepartmentName ? ` (${transition.toDepartmentName})` : ''
-      }`}
+      subtitle={subtitle}
       onClose={onCancel}
       footer={
         <>
+          <p className={styles.dialogEffect}>
+            A ocorrência vai para {destination}
+            {transition.visibleToCitizen ? ' e os cidadãos leem o texto.' : '.'}
+          </p>
           <Button variant="secondary" size="sm" disabled={pending} onClick={onCancel}>
             Cancelar
           </Button>
           <Button size="sm" disabled={!canSubmit} onClick={submit}>
-            Confirmar
+            {transition.label}
           </Button>
         </>
       }
@@ -169,7 +185,7 @@ export function TransitionDialog({
         <div className={fields.field}>
           <div className={fields.labelRow}>
             <label htmlFor={`${id}-reason`} className={fields.label}>
-              Motivo
+              {transition.visibleToCitizen ? 'Motivo para os cidadãos' : 'Motivo'}
             </label>
             <span className={fields.hint}>obrigatório</span>
           </div>
@@ -179,7 +195,11 @@ export function TransitionDialog({
             rows={3}
             maxLength={TRANSITION_REASON_MAX}
             value={reason}
-            placeholder="Descreva o motivo desta decisão"
+            placeholder={
+              transition.visibleToCitizen
+                ? 'Os cidadãos que relataram recebem este texto'
+                : 'Fica no histórico, só para a prefeitura'
+            }
             onChange={(e) => setReason(e.target.value)}
           />
         </div>
@@ -205,23 +225,29 @@ export function TransitionDialog({
         </div>
       ) : null}
 
-      <div className={fields.field}>
-        <div className={fields.labelRow}>
-          <label htmlFor={`${id}-comment`} className={fields.label}>
-            {transition.visibleToCitizen ? 'Observação (visível ao cidadão)' : 'Comentário interno'}
-          </label>
-          <span className={fields.hint}>{req.comment ? 'obrigatório' : 'opcional'}</span>
+      {showComment ? (
+        <div className={fields.field}>
+          <div className={fields.labelRow}>
+            <label htmlFor={`${id}-comment`} className={fields.label}>
+              {transition.visibleToCitizen ? 'Observação para os cidadãos' : 'Comentário interno'}
+            </label>
+            <span className={fields.hint}>{req.comment ? 'obrigatório' : 'opcional'}</span>
+          </div>
+          <textarea
+            id={`${id}-comment`}
+            className={fields.textarea}
+            rows={3}
+            maxLength={TRANSITION_COMMENT_MAX}
+            value={comment}
+            placeholder={
+              transition.visibleToCitizen
+                ? 'Os cidadãos que relataram recebem este texto'
+                : 'Parecer para quem cuida da próxima etapa'
+            }
+            onChange={(e) => setComment(e.target.value)}
+          />
         </div>
-        <textarea
-          id={`${id}-comment`}
-          className={fields.textarea}
-          rows={3}
-          maxLength={TRANSITION_COMMENT_MAX}
-          value={comment}
-          placeholder="Registre o parecer ou informação para o próximo posto"
-          onChange={(e) => setComment(e.target.value)}
-        />
-      </div>
+      ) : null}
     </Dialog>
   );
 }

@@ -57,6 +57,7 @@ import { RescheduleDialog } from './RescheduleDialog';
 import { SplitDialog } from './SplitDialog';
 import { StepTimeline } from './StepTimeline';
 import { TransitionDialog } from './TransitionDialog';
+import { isRefusal } from './transition-kind';
 import {
   errorCode,
   OCCURRENCE_CHANGED_MESSAGE,
@@ -120,10 +121,6 @@ function StatusIcon({ status }: { status: OccurrenceDetail['status'] }) {
   return <Icon />;
 }
 
-function isRefusal(transition: AvailableWorkflowTransition): boolean {
-  return transition.toStepType === 'final' && transition.key.includes('recus');
-}
-
 /** Ícone pelo efeito da transição: recusar, encerrar ou seguir para outra etapa. */
 function TransitionIcon({ transition }: { transition: AvailableWorkflowTransition }) {
   if (isRefusal(transition)) return <CircleX size={16} />;
@@ -155,7 +152,8 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
   const [showHistory, setShowHistory] = useState(false);
   const [dialog, setDialog] = useState<
     | { kind: 'split' }
-    | { kind: 'reject' }
+    /** Sem `transition`, a recusa da triagem; com ela, a transição de recusa do fluxo. */
+    | { kind: 'reject'; transition?: AvailableWorkflowTransition }
     | { kind: 'diagram' }
     | { kind: 'reclassify' }
     | { kind: 'reassign' }
@@ -613,7 +611,13 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                     fullWidth
                     icon={<TransitionIcon transition={transition} />}
                     disabled={busy || (inTriage && hasUnchecked)}
-                    onClick={() => setDialog({ kind: 'transition', transition })}
+                    onClick={() =>
+                      setDialog(
+                        isRefusal(transition)
+                          ? { kind: 'reject', transition }
+                          : { kind: 'transition', transition },
+                      )
+                    }
                   >
                     {transition.label}
                   </Button>
@@ -728,9 +732,22 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
       {dialog?.kind === 'reject' ? (
         <RejectDialog
           detail={detail}
+          teamName={detail.activeWorkOrder?.teamName ?? null}
           pending={busy}
           onCancel={() => setDialog(null)}
-          onConfirm={(reason) => void run({ kind: 'reject', occurrenceId, reason })}
+          onConfirm={(reason) => {
+            const transition = dialog.transition;
+            void run(
+              transition
+                ? {
+                    kind: 'transition',
+                    occurrenceId,
+                    body: { transition: transition.key, reason },
+                    label: transition.label,
+                  }
+                : { kind: 'reject', occurrenceId, reason },
+            );
+          }}
         />
       ) : null}
       {dialog?.kind === 'reassign' && redirectable ? (

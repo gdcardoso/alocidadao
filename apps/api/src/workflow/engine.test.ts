@@ -509,6 +509,11 @@ describe('motor de workflow de postos', () => {
       'encaminhar_obras',
       'recusar',
     ]);
+    // O status público do destino marca a recusa para o painel (diálogo com motivo público).
+    expect(initialWf.availableTransitions.map((t) => t.toPublicStatus)).toEqual([
+      expect.not.stringMatching(/^rejected$/),
+      'rejected',
+    ]);
 
     // Exige comentário obrigatório na transição encaminhar_obras
     const missingComment = await app.inject({

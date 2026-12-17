@@ -393,6 +393,7 @@ function transition(
     toStepKey: key,
     toStepName,
     toStepType: 'review',
+    toPublicStatus: null,
     toStepSlaDays: null,
     toDepartmentId: null,
     toDepartmentName: null,

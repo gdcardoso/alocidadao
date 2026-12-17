@@ -8,6 +8,8 @@ import { rejectHelp } from './reject-help';
 
 export interface RejectDialogProps {
   detail: OccurrenceDetail;
+  /** Equipe com atividade aberta: a recusa a cancela, e o efeito diz isso. */
+  teamName?: string | null;
   pending: boolean;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
@@ -17,7 +19,13 @@ function reportsLabel(count: number): string {
   return count === 1 ? '1 relato' : `${count} relatos`;
 }
 
-export function RejectDialog({ detail, pending, onCancel, onConfirm }: RejectDialogProps) {
+export function RejectDialog({
+  detail,
+  teamName = null,
+  pending,
+  onCancel,
+  onConfirm,
+}: RejectDialogProps) {
   const fieldId = useId();
   const helpId = useId();
   const [reason, setReason] = useState('');
@@ -35,7 +43,9 @@ export function RejectDialog({ detail, pending, onCancel, onConfirm }: RejectDia
       footer={
         <>
           <p className={styles.dialogEffect}>
-            A ocorrência sai das filas e os cidadãos veem &quot;Recusada&quot;.
+            {teamName
+              ? `A atividade de ${teamName} é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".`
+              : 'A ocorrência sai das filas e os cidadãos veem "Recusada".'}
           </p>
           <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancelar
@@ -46,7 +56,7 @@ export function RejectDialog({ detail, pending, onCancel, onConfirm }: RejectDia
             disabled={!valid || pending}
             onClick={() => onConfirm(reason.trim())}
           >
-            Recusar
+            Recusar ocorrência
           </Button>
         </>
       }

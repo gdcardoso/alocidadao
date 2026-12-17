@@ -374,7 +374,7 @@ describe('point panel', () => {
     ).toBeInTheDocument();
     const field = within(dialog).getByLabelText(/Motivo para os cidadãos/);
     expect(field).toHaveFocus();
-    const confirm = within(dialog).getByRole('button', { name: 'Recusar' });
+    const confirm = within(dialog).getByRole('button', { name: 'Recusar ocorrência' });
     await user.type(field, '  curto   ');
     expect(confirm).toBeDisabled();
     await user.clear(field);
@@ -599,7 +599,7 @@ describe('point panel', () => {
     await user.click(await screen.findByRole('button', { name: 'Recusar' }));
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText(/Motivo/), 'Fora da área do município');
-    await user.click(within(dialog).getByRole('button', { name: 'Recusar' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Recusar ocorrência' }));
     expect(await screen.findByRole('status')).toHaveTextContent(
       'A ocorrência não foi recusada. Tente de novo.',
     );

@@ -146,5 +146,8 @@ describe('CitizensTab', () => {
     await user.click(screen.getByRole('button', { name: 'Próxima' }));
     await waitFor(() => expect(load).toHaveBeenLastCalledWith(tenant.id, { page: 2 }));
     expect(await screen.findByText('51–100 de 120')).toBeInTheDocument();
+    // Passado o atraso da busca, a página continua a 2 (a abertura não volta à 1).
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(screen.getByText('51–100 de 120')).toBeInTheDocument();
   });
 });

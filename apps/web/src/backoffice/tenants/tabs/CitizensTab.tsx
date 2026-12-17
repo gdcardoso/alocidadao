@@ -39,14 +39,17 @@ export function CitizensTab({ tenant }: TenantTabProps) {
   const [situation, setSituation] = useState<CitizenSituation | typeof ALL>(ALL);
   const [page, setPage] = useState(1);
 
-  // Busca por nome com atraso: cada tecla não vira uma consulta.
+  // Busca por nome com atraso: cada tecla não vira uma consulta. Só uma busca nova volta à
+  // página 1: sem a comparação, o atraso da abertura desfazia um "Próxima" clicado antes dele.
   useEffect(() => {
+    const next = input.trim();
+    if (next === q) return;
     const timer = setTimeout(() => {
-      setQ(input.trim());
+      setQ(next);
       setPage(1);
     }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [input]);
+  }, [input, q]);
 
   const params: Partial<CitizenListQuery> = { page };
   if (q) params.q = q;

@@ -15,4 +15,4 @@ GoogleService-Info.plist
 .superpowers/
 
 # Servidor local do Impeccable (porta e token da sessão)
-.impeccable/live/
+**/.impeccable/live/

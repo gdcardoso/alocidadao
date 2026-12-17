@@ -107,6 +107,16 @@
   font-weight: 600;
 }
 
+.badgeIdle {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--warning-soft);
+  color: var(--warning-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .textarea {
   min-height: 96px;
   padding: 12px;

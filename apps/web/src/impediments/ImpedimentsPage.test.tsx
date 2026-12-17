@@ -98,6 +98,14 @@ function detail(item: WorkQueueItem, extra: Partial<ImpedimentDetail> = {}): Imp
     distanceM: 8,
     activeRequestCount: 6,
     managerInstructions: 'Levar a massa fria.',
+    citizenReports: [
+      {
+        protocol: '2026-000040',
+        description: 'Buraco enorme na frente da escola.',
+        createdAt: '2026-10-20T12:00:00.000Z',
+        photoUrl: null,
+      },
+    ],
     reason: item.impedimentReason,
     note: 'Buraco maior que o previsto.',
     photoUrl: 'https://x/p.jpg',
@@ -221,6 +229,25 @@ describe('ImpedimentsPage', () => {
     expect(confirm()).toBeEnabled();
   });
 
+  it('reassign does not preselect a team without an active agent', async () => {
+    panelTeams.mockResolvedValue({
+      ...teamsResponse,
+      items: teamsResponse.items.map((team) => ({ ...team, activeAgentCount: 0 })),
+    });
+    const { user } = renderPage();
+    await screen.findByText('Próximo passo');
+    await user.click(await screen.findByRole('radio', { name: /Reatribuir a outra equipe/ }));
+    const select = (await screen.findByLabelText('Equipe')) as HTMLSelectElement;
+    expect(select).toHaveValue('');
+    expect(within(select).getByRole('option', { name: 'Escolha a equipe' })).toBeDisabled();
+    expect(
+      within(select).getByRole('option', { name: 'Sul · sem agente ativo' }),
+    ).toBeInTheDocument();
+    expect(confirm()).toBeDisabled();
+    await user.selectOptions(select, teamSul);
+    expect(confirm()).toHaveAccessibleName('Reatribuir a Sul');
+  });
+
   it('reassign lists the other teams of the department and sends team, date and instructions', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
@@ -282,6 +309,9 @@ describe('ImpedimentsPage', () => {
   it('reject from impediment sends the reason and shows the notice', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
+    // Quem recusa vê o que os cidadãos relataram.
+    expect(screen.getByRole('heading', { name: 'O que o cidadão relatou' })).toBeInTheDocument();
+    expect(screen.getByText('Buraco enorme na frente da escola.')).toBeInTheDocument();
     await user.click(await screen.findByRole('radio', { name: /Recusar ocorrência/ }));
     expect(screen.getByText('Os 6 cidadãos que relataram recebem este texto.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Motivo para os cidadãos'), '  Não é da prefeitura.  ');

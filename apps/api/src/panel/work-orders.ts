@@ -1,9 +1,7 @@
 import { schema, withContext, type Database, type Transaction } from '@alocidadao/db';
 import {
-  IMPEDIMENT_REASONS,
   QUEUE_LIMIT,
   type ImpedimentDetail,
-  type ImpedimentReason,
   type ReviewDetail,
   type WorkOrderHeader,
   type WorkQueueResponse,
@@ -12,6 +10,7 @@ import { and, asc, count, desc, eq, ne, sql, type SQL } from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
 import { currentDueAtSql } from './occurrences.js';
+import { parseImpedimentReason, workOrderStatusSinceSql } from './work-order-sql.js';
 
 const {
   categories,
@@ -29,24 +28,6 @@ const {
 const PHOTO_URL_SECONDS = 15 * 60;
 /** Fotos de abertura mostradas na revisão (uma por solicitação). */
 const CITIZEN_REPORTS_LIMIT = 8;
-
-/**
- * Desde quando a atividade (a tabela `work_orders`, sem apelido, na consulta) está no status
- * atual: o `created_at` do evento mais recente dela com `to_status` igual ao status atual.
- * Sem evento, `work_orders.updated_at`.
- */
-export function workOrderStatusSinceSql(): SQL<Date> {
-  return sql<Date>`coalesce(
-    (
-      select max(se.created_at)
-      from status_events se
-      where se.tenant_id = work_orders.tenant_id
-        and se.work_order_id = work_orders.id
-        and se.to_status = work_orders.status::text
-    ),
-    work_orders.updated_at
-  )`.mapWith(workOrders.updatedAt);
-}
 
 /** Endereço da solicitação não cancelada mais antiga da ocorrência (`occurrences` sem apelido). */
 function firstAddressSql(): SQL<string | null> {
@@ -112,10 +93,6 @@ export async function findScopedWorkOrder(
 }
 
 export type ScopedWorkOrder = NonNullable<Awaited<ReturnType<typeof findScopedWorkOrder>>>;
-
-/** O motivo vem de texto livre no banco: o que não for um motivo conhecido vira null. */
-export const parseImpedimentReason = (value: string | null): ImpedimentReason | null =>
-  IMPEDIMENT_REASONS.find((reason) => reason === value) ?? null;
 
 /** Fila de atividades no status (revisão ou impedimento): a que espera há mais tempo primeiro. */
 export async function loadWorkQueue(
@@ -247,25 +224,7 @@ export async function loadReviewDetail(
         ),
       )
       .orderBy(asc(photos.createdAt), asc(photos.id));
-    const citizen = await tx
-      .select({
-        protocol: requests.protocol,
-        description: requests.description,
-        createdAt: requests.createdAt,
-        storageKey: sql<string | null>`(
-          select p.storage_key
-          from photos p
-          where p.tenant_id = requests.tenant_id
-            and p.request_id = requests.id
-            and p.purpose = 'report'
-          order by p.created_at, p.id
-          limit 1
-        )`,
-      })
-      .from(requests)
-      .where(and(eq(requests.occurrenceId, order.occurrenceId), ne(requests.status, 'cancelled')))
-      .orderBy(asc(requests.createdAt), asc(requests.id))
-      .limit(CITIZEN_REPORTS_LIMIT);
+    const citizen = await loadCitizenReports(tx, order.occurrenceId);
     return { order, header, pending, citizen };
   });
   if (!loaded) return undefined;
@@ -277,15 +236,51 @@ export async function loadReviewDetail(
     pendingPhotos: await Promise.all(
       pending.map(async (photo) => ({ id: photo.id, url: await sign(photo.storageKey) })),
     ),
-    citizenReports: await Promise.all(
-      citizen.map(async (row) => ({
-        protocol: row.protocol,
-        description: row.description,
-        createdAt: row.createdAt.toISOString(),
-        photoUrl: storage && row.storageKey ? await sign(row.storageKey) : null,
-      })),
-    ),
+    citizenReports: await signCitizenReports(citizen, storage),
   };
+}
+
+/**
+ * Os relatos ativos da ocorrência (o que os cidadãos disseram), com a primeira foto de cada
+ * um: a Revisão compara com o serviço e o Impedimento mostra antes de recusar.
+ */
+async function loadCitizenReports(tx: Transaction, occurrenceId: string) {
+  return tx
+    .select({
+      protocol: requests.protocol,
+      description: requests.description,
+      createdAt: requests.createdAt,
+      storageKey: sql<string | null>`(
+        select p.storage_key
+        from photos p
+        where p.tenant_id = requests.tenant_id
+          and p.request_id = requests.id
+          and p.purpose = 'report'
+        order by p.created_at, p.id
+        limit 1
+      )`,
+    })
+    .from(requests)
+    .where(and(eq(requests.occurrenceId, occurrenceId), ne(requests.status, 'cancelled')))
+    .orderBy(asc(requests.createdAt), asc(requests.id))
+    .limit(CITIZEN_REPORTS_LIMIT);
+}
+
+function signCitizenReports(
+  rows: Awaited<ReturnType<typeof loadCitizenReports>>,
+  storage: Storage | undefined,
+) {
+  return Promise.all(
+    rows.map(async (row) => ({
+      protocol: row.protocol,
+      description: row.description,
+      createdAt: row.createdAt.toISOString(),
+      photoUrl:
+        storage && row.storageKey
+          ? await storage.presignGet(row.storageKey, PHOTO_URL_SECONDS)
+          : null,
+    })),
+  );
 }
 
 /**
@@ -315,7 +310,8 @@ export async function loadImpedimentDetail(
       .where(and(eq(photos.workOrderId, order.id), eq(photos.purpose, 'impediment')))
       .orderBy(desc(photos.createdAt), desc(photos.id))
       .limit(1);
-    return { order, header, note: event?.comment ?? null, photoKey: photo?.storageKey };
+    const citizen = await loadCitizenReports(tx, order.occurrenceId);
+    return { order, header, note: event?.comment ?? null, photoKey: photo?.storageKey, citizen };
   });
   if (!loaded) return undefined;
   return {
@@ -326,5 +322,6 @@ export async function loadImpedimentDetail(
       storage && loaded.photoKey
         ? await storage.presignGet(loaded.photoKey, PHOTO_URL_SECONDS)
         : null,
+    citizenReports: await signCitizenReports(loaded.citizen, storage),
   };
 }

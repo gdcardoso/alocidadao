@@ -4,7 +4,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useId } from 'react';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import styles from './AssignDialog.module.css';
-import { teamMeta } from './team-meta';
+import { byAvailability, hasActiveAgent, teamMeta } from './team-meta';
 
 export interface TeamOptionsProps {
   data: TeamOptionsResponse | undefined;
@@ -41,8 +41,9 @@ export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }:
         </p>
       ) : null}
       <ul className={styles.teams}>
-        {data?.items.map((team) => {
+        {byAvailability(data?.items ?? []).map((team) => {
           const selected = team.id === teamId;
+          const idle = !hasActiveAgent(team);
           return (
             <li key={team.id}>
               <label className={`${styles.team} ${selected ? styles.teamSelected : ''}`}>
@@ -57,7 +58,10 @@ export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }:
                   <span className={styles.teamName}>{team.name}</span>
                   <span className={styles.teamMeta}>{teamMeta(team, singleOccurrence)}</span>
                 </span>
-                {singleOccurrence && team.id === data.suggestedTeamId ? (
+                {/* Sem agente, o aviso vem no cartão, antes de marcar; a sugestão só vale com agente. */}
+                {idle ? (
+                  <span className={styles.badgeIdle}>Sem agente ativo</span>
+                ) : singleOccurrence && team.id === data?.suggestedTeamId ? (
                   <span className={styles.badge}>Sugerida: mais próxima</span>
                 ) : null}
               </label>

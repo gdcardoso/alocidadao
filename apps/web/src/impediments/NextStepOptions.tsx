@@ -16,6 +16,7 @@ import { formatDistance } from '../format/distance';
 import { todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { DueDateField } from '../occurrence/DueDateField';
+import { byAvailability, hasActiveAgent } from '../occurrence/team-meta';
 import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
 import { useSession } from '../session/SessionProvider';
@@ -147,8 +148,9 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
     gcTime: 0,
   });
   const data = teams.data;
-  const others = data?.items.filter((team) => team.id !== impediment.teamId) ?? [];
-  const selectedTeam = others.find((team) => team.id === teamChoice) ?? others[0];
+  const others = byAvailability(data?.items.filter((team) => team.id !== impediment.teamId) ?? []);
+  // Nada marcado sozinho numa equipe sem agente: ali ninguém recebe a atividade.
+  const selectedTeam = others.find((team) => team.id === teamChoice) ?? others.find(hasActiveAgent);
   const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
   const trimmedReason = reason.trim();
 
@@ -231,11 +233,22 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
                   value={selectedTeam?.id ?? ''}
                   onChange={(event) => setTeamChoice(event.target.value)}
                 >
+                  {selectedTeam ? null : (
+                    <option value="" disabled>
+                      Escolha a equipe
+                    </option>
+                  )}
                   {others.map((team) => (
                     <option key={team.id} value={team.id}>
-                      {team.baseDistanceM !== null
-                        ? `${team.name} · base a ${formatDistance(team.baseDistanceM)}`
-                        : team.name}
+                      {[
+                        team.name,
+                        hasActiveAgent(team) ? null : 'sem agente ativo',
+                        team.baseDistanceM !== null
+                          ? `base a ${formatDistance(team.baseDistanceM)}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </option>
                   ))}
                 </select>

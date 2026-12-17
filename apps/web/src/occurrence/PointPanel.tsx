@@ -1,6 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import {
   deadlineTag,
+  IMPEDIMENT_REASON_LABELS,
   MAX_SUGGESTIONS,
   PANEL_OCCURRENCE_STATUS_LABELS,
   WORK_ORDER_STATUS_LABELS,
@@ -37,6 +38,7 @@ import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatDayMonth } from '../format/date';
 import { formatDistance } from '../format/distance';
+import { formatElapsedShort } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
@@ -45,6 +47,7 @@ import { statusTone } from '../ui/status-tone';
 import { Button } from '../ui/Button';
 import { CategorySquare } from '../ui/CategorySquare';
 import { lateBand } from '../ui/late-band';
+import { REASON_ICONS } from '../ui/reason-icons';
 import { useToast } from '../ui/Toast';
 import styles from './PointPanel.module.css';
 import { AssignDialog } from './AssignDialog';
@@ -520,11 +523,24 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
         const impeded =
           detail.activeWorkOrder?.status === 'impeded' ? detail.activeWorkOrder : null;
         if (impeded) {
+          const ImpedimentIcon = REASON_ICONS[impeded.impedimentReason ?? 'other'];
           return (
             <footer className={styles.footer}>
               <p className={styles.assigned}>
                 <HardHat size={16} aria-hidden="true" />
                 {`${impeded.teamName} registrou um impedimento`}
+              </p>
+              {/* O motivo e a espera antes de abrir a decisão: dá para priorizar daqui. */}
+              <p className={styles.impediment}>
+                <ImpedimentIcon size={16} aria-hidden="true" />
+                <span>
+                  {impeded.impedimentReason
+                    ? IMPEDIMENT_REASON_LABELS[impeded.impedimentReason]
+                    : 'Motivo não informado'}
+                  <span className={styles.impedimentWait}>
+                    {` · parada há ${formatElapsedShort(new Date(impeded.statusSince), now)}`}
+                  </span>
+                </span>
               </p>
               <Button
                 fullWidth

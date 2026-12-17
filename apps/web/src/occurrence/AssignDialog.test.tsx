@@ -128,12 +128,18 @@ describe('assign dialog', () => {
       ),
     });
     const { user } = renderDialog();
-    expect(
-      await screen.findByText(/Esta equipe não tem agente ativo: ninguém recebe a atividade/),
-    ).toBeInTheDocument();
-    // Com outra equipe, o aviso some; o botão continua liberado (aviso, não bloqueio).
-    await user.click(screen.getByRole('radio', { name: /Obras · Zona Norte/ }));
+    // A sugerida não tem agente: vem por último, com o selo no cartão, e não vem marcada.
+    const idle = await screen.findByRole('radio', { name: /Sem agente ativo/ });
+    expect(idle).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /Obras · Zona Norte/ })).toBeChecked();
+    const radios = screen.getAllByRole('radio');
+    expect(radios[radios.length - 1]).toBe(idle);
     expect(screen.queryByText(/Esta equipe não tem agente ativo/)).not.toBeInTheDocument();
+    // Marcada de propósito, o aviso aparece; o botão continua liberado (aviso, não bloqueio).
+    await user.click(idle);
+    expect(
+      screen.getByText(/Esta equipe não tem agente ativo: ninguém recebe a atividade/),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();
   });
 

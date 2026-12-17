@@ -68,6 +68,15 @@ export const workOrderHeaderSchema = z.object({
 });
 export type WorkOrderHeader = z.infer<typeof workOrderHeaderSchema>;
 
+/** Relato de cidadão mostrado ao gestor: texto, protocolo, data e a primeira foto (ou null). */
+export const citizenReportSchema = z.object({
+  protocol: z.string(),
+  description: z.string(),
+  createdAt: z.iso.datetime(),
+  photoUrl: z.string().nullable(),
+});
+export type CitizenReport = z.infer<typeof citizenReportSchema>;
+
 export const reviewDetailSchema = workOrderHeaderSchema.extend({
   agentNote: z.string().nullable(),
   pendingPhotos: z.array(z.object({ id: z.uuid(), url: z.string() })),
@@ -75,14 +84,7 @@ export const reviewDetailSchema = workOrderHeaderSchema.extend({
    * Os relatos da ocorrência (o "antes"), para o gestor comparar com o serviço: texto, protocolo
    * e a primeira foto de cada um (null sem foto ou sem armazenamento).
    */
-  citizenReports: z.array(
-    z.object({
-      protocol: z.string(),
-      description: z.string(),
-      createdAt: z.iso.datetime(),
-      photoUrl: z.string().nullable(),
-    }),
-  ),
+  citizenReports: z.array(citizenReportSchema),
 });
 export type ReviewDetail = z.infer<typeof reviewDetailSchema>;
 
@@ -90,6 +92,8 @@ export const impedimentDetailSchema = workOrderHeaderSchema.extend({
   reason: impedimentReasonSchema.nullable(),
   note: z.string().nullable(),
   photoUrl: z.string().nullable(),
+  /** O que os cidadãos relataram: quem recusa escreve o motivo vendo isto. */
+  citizenReports: z.array(citizenReportSchema),
 });
 export type ImpedimentDetail = z.infer<typeof impedimentDetailSchema>;
 

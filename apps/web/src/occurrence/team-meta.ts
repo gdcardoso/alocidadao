@@ -16,3 +16,24 @@ export function teamMeta(team: TeamOption, withDistance = true): string {
     parts.push(`base a ${formatDistance(team.baseDistanceM)}`);
   return parts.join(' · ');
 }
+
+/** A equipe tem quem receba a atividade agora. */
+export const hasActiveAgent = (team: TeamOption) => team.activeAgentCount > 0;
+
+/** Equipes com agente ativo primeiro; em cada grupo, a ordem da API (a mais perto antes). */
+export function byAvailability<T extends TeamOption>(teams: readonly T[]): T[] {
+  return [...teams.filter(hasActiveAgent), ...teams.filter((team) => !hasActiveAgent(team))];
+}
+
+/**
+ * Equipe que já vem marcada: a sugerida, se tem agente ativo; senão a primeira que tem.
+ * Sem nenhuma com agente, nenhuma vem marcada: a pessoa escolhe sabendo que ninguém recebe.
+ */
+export function defaultTeamId(
+  teams: readonly TeamOption[],
+  suggestedTeamId: string | null,
+): string | null {
+  const suggested = teams.find((team) => team.id === suggestedTeamId);
+  if (suggested && hasActiveAgent(suggested)) return suggested.id;
+  return teams.find(hasActiveAgent)?.id ?? null;
+}

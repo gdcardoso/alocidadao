@@ -49,6 +49,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 const tenantId = '3f2b8c1e-5a4d-4e6f-8a7b-9c0d1e2f3a4b';
 const occurrenceId = '11111111-1111-4111-8111-111111111111';
 const otherId = '22222222-2222-4222-8222-222222222222';
@@ -410,6 +411,8 @@ describe('point panel', () => {
           teamId: teamA,
           teamName: 'Equipe Tapa-buraco Centro',
           dueAt: null,
+          statusSince: hoursAgo(50),
+          impedimentReason: 'missing_material',
         },
       }),
     );
@@ -417,6 +420,9 @@ describe('point panel', () => {
     expect(
       await screen.findByText('Equipe Tapa-buraco Centro registrou um impedimento'),
     ).toBeInTheDocument();
+    // O motivo e a espera aparecem antes de abrir a decisão.
+    expect(screen.getByText(/· parada há 2 dias/)).toBeInTheDocument();
+    expect(screen.getByText(/Falta material/)).toBeInTheDocument();
     // Uma interface só para a decisão: a gaveta não repete os botões, leva à aba.
     expect(screen.getByRole('button', { name: 'Decidir o próximo passo' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
@@ -432,6 +438,8 @@ describe('point panel', () => {
           teamId: teamA,
           teamName: 'Equipe Tapa-buraco Centro',
           dueAt: null,
+          statusSince: hoursAgo(50),
+          impedimentReason: null,
         },
       }),
     );
@@ -455,6 +463,8 @@ describe('point panel', () => {
           teamId: teamA,
           teamName: 'Equipe Tapa-buraco Centro',
           dueAt: '2099-10-24T02:59:59.000Z',
+          statusSince: hoursAgo(50),
+          impedimentReason: null,
         },
       }),
     );
@@ -508,6 +518,8 @@ describe('point panel', () => {
           teamId: teamA,
           teamName: 'Equipe Tapa-buraco Centro',
           dueAt: '2099-10-24T02:59:59.000Z',
+          statusSince: hoursAgo(50),
+          impedimentReason: null,
         },
       }),
     );
@@ -539,6 +551,8 @@ describe('point panel', () => {
           teamId: teamA,
           teamName: 'Equipe Tapa-buraco Centro',
           dueAt: null,
+          statusSince: hoursAgo(50),
+          impedimentReason: null,
         },
       }),
     );

@@ -12,6 +12,7 @@ import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { REASON_ICONS } from '../ui/reason-icons';
 import { useWorkOrderDecision } from '../work/use-work-order-decision';
+import { CitizenReports } from '../work/CitizenReports';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { impedimentKey, impedimentQueueKey } from './impediment-keys';
 import styles from './ImpedimentDetail.module.css';
@@ -160,6 +161,8 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
               <img src={impediment.photoUrl} alt="Foto do agente" className={styles.photo} />
             ) : null}
           </div>
+          {/* Recusar chega aos cidadãos: quem decide vê o que eles relataram. */}
+          <CitizenReports reports={impediment.citizenReports} hint="para decidir" />
         </div>
         <div className={styles.column}>
           <div className={styles.titleRow}>

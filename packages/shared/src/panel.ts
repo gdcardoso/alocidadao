@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { impedimentReasonSchema } from './agent.js';
 import { DEADLINE_FILTERS, DEADLINE_STATUSES } from './deadline.js';
 import { ICON_GROUPS } from './enums.js';
 import { geoPointSchema } from './geo.js';
@@ -198,6 +199,10 @@ export const occurrenceDetailSchema = z.object({
       teamName: z.string(),
       /** Prazo interno da atividade (fim do dia escolhido); `null` sem prazo. */
       dueAt: z.iso.datetime().nullable(),
+      /** Desde quando a atividade está no status atual (a espera do impedimento). */
+      statusSince: z.iso.datetime(),
+      /** Motivo do agente, só quando impedida (`null` sem motivo conhecido). */
+      impedimentReason: impedimentReasonSchema.nullable(),
     })
     .nullable(),
 });

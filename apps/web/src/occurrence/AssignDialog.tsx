@@ -15,6 +15,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import styles from './AssignDialog.module.css';
 import { DueDateField } from './DueDateField';
+import { defaultTeamId } from './team-meta';
 import { TeamOptions } from './TeamOptions';
 import { useOccurrenceActions } from './use-occurrence-actions';
 
@@ -75,7 +76,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
             loaded.suggestedTeamId === reassign.teamId ? null : loaded.suggestedTeamId,
         }
       : loaded;
-  const teamId = teamChoice ?? data?.suggestedTeamId ?? data?.items[0]?.id ?? null;
+  const teamId = teamChoice ?? (data ? defaultTeamId(data.items, data.suggestedTeamId) : null);
   const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
   const selectedTeam = data?.items.find((team) => team.id === teamId);
   const canAssign = Boolean(selectedTeam) && dueDate >= today && dueDate !== '' && !actions.pending;

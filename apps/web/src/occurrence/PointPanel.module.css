@@ -287,6 +287,26 @@
   color: var(--text-secondary);
 }
 
+/* Motivo do impedimento sob a linha da equipe, no tom âmbar do "parado". */
+.impediment {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: -4px;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.impediment svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+
+.impedimentWait {
+  color: var(--text-secondary);
+}
+
 .state {
   padding: 0 24px;
   color: var(--text-secondary);

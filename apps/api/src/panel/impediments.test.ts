@@ -149,6 +149,9 @@ describe('impedimentos na API', () => {
       activeRequestCount: 1,
     });
     expect(detail.photoUrl).toContain('/uploads/');
+    // O que os cidadãos relataram vem junto, sem o nome de quem relatou.
+    expect(detail.citizenReports).toHaveLength(1);
+    expect(detail.citizenReports[0]).toMatchObject({ protocol: expect.any(String) });
     expect(res.body).not.toContain('Cidadã Sigilosa');
 
     // Sem foto, photoUrl é null; fora de impedimento, 404.

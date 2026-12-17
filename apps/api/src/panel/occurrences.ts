@@ -28,6 +28,7 @@ import {
 import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
+import { parseImpedimentReason, workOrderStatusSinceSql } from './work-order-sql.js';
 
 const { categories, departments, occurrenceWorkflows, occurrences, requests, teams, workOrders } =
   schema;
@@ -486,6 +487,8 @@ export async function loadOccurrenceDetail(
         teamId: workOrders.teamId,
         teamName: teams.name,
         dueAt: workOrders.dueAt,
+        impedimentReason: workOrders.impedimentReason,
+        statusSince: workOrderStatusSinceSql(),
       })
       .from(workOrders)
       .innerJoin(teams, eq(teams.id, workOrders.teamId))
@@ -541,7 +544,15 @@ export async function loadOccurrenceDetail(
       description: suggestion.description?.trim() ? suggestion.description : null,
     })),
     activeWorkOrder: activeWorkOrder
-      ? { ...activeWorkOrder, dueAt: activeWorkOrder.dueAt?.toISOString() ?? null }
+      ? {
+          ...activeWorkOrder,
+          dueAt: activeWorkOrder.dueAt?.toISOString() ?? null,
+          statusSince: activeWorkOrder.statusSince.toISOString(),
+          impedimentReason:
+            activeWorkOrder.status === 'impeded'
+              ? parseImpedimentReason(activeWorkOrder.impedimentReason)
+              : null,
+        }
       : null,
   };
 }

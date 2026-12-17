@@ -11,12 +11,12 @@ import { ClipboardCopy, ImageOff, TriangleAlert, Undo2, Send, Users } from 'luci
 import { useEffect, useId, useState } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
-import { formatDayMonth } from '../format/date';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useWorkOrderDecision } from '../work/use-work-order-decision';
+import { CitizenReports } from '../work/CitizenReports';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { PhotoToggle } from './PhotoToggle';
 import { ReworkDialog } from './ReworkDialog';
@@ -174,38 +174,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             </p>
           ) : null}
           {/* O "antes": o que os cidadãos relataram, para comparar com o serviço. */}
-          <div className={styles.titleRow}>
-            <h3 className={styles.sectionTitle}>
-              {review.citizenReports.length === 1
-                ? 'O que o cidadão relatou'
-                : 'O que os cidadãos relataram'}
-            </h3>
-            <span className={styles.hint}>para comparar</span>
-          </div>
-          <ul className={styles.reports}>
-            {review.citizenReports.map((report) => (
-              <li key={report.protocol} className={styles.report}>
-                {report.photoUrl ? (
-                  <img
-                    src={report.photoUrl}
-                    alt={`Foto do relato ${report.protocol}`}
-                    className={styles.thumb}
-                  />
-                ) : (
-                  <span className={styles.noThumb}>
-                    <ImageOff size={18} aria-hidden="true" />
-                    sem foto
-                  </span>
-                )}
-                <span className={styles.reportText}>
-                  <span className={styles.reportDescription}>{report.description}</span>
-                  <span className={styles.reportMeta}>
-                    {report.protocol} · {formatDayMonth(new Date(report.createdAt))}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <CitizenReports reports={review.citizenReports} hint="para comparar" />
         </div>
         <div className={styles.column}>
           <div className={styles.titleRow}>

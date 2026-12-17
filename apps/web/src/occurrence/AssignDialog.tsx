@@ -1,6 +1,10 @@
-import { MANAGER_INSTRUCTIONS_MAX, type OccurrenceDetail } from '@alocidadao/shared';
+import {
+  MANAGER_INSTRUCTIONS_MAX,
+  type OccurrenceDetail,
+  type RedirectableWorkOrderStatus,
+} from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { EyeOff, UserCheck } from 'lucide-react';
+import { EyeOff, UserCheck, Users } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../api';
 import { todayInSaoPaulo } from '../format/due-date';
@@ -19,6 +23,16 @@ export interface AssignDialogProps {
   onClose: () => void;
   /** Chamado depois que a atribuição deu certo (o diálogo não se fecha sozinho). */
   onAssigned: () => void;
+  /**
+   * Reatribuir a atividade que já existe: a equipe atual sai da lista e a atividade dela é
+   * cancelada quando a nova nasce.
+   */
+  reassign?: {
+    workOrderId: string;
+    status: RedirectableWorkOrderStatus;
+    teamId: string;
+    teamName: string;
+  };
 }
 
 const teamOptionsKey = (tenantId: string, occurrenceId: string) =>
@@ -28,8 +42,11 @@ function reportsLabel(count: number): string {
   return count === 1 ? '1 relato' : `${count} relatos`;
 }
 
-/** W2 · Atribuir a uma equipe: equipe do posto, prazo interno e instruções. */
-export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogProps) {
+/**
+ * W2 · Atribuir a uma equipe: equipe do posto, prazo interno e instruções. Com `reassign`, o
+ * mesmo formulário passa a atividade de uma equipe para outra.
+ */
+export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: AssignDialogProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const actions = useOccurrenceActions(tenantId);
@@ -47,8 +64,18 @@ export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogPr
     staleTime: 0,
     gcTime: 0,
   });
-  const data = teams.data;
-  const teamId = teamChoice ?? data?.suggestedTeamId ?? null;
+  const loaded = teams.data;
+  // Reatribuindo, a equipe atual não é opção; a sugerida só vale se for outra.
+  const data =
+    loaded && reassign
+      ? {
+          ...loaded,
+          items: loaded.items.filter((team) => team.id !== reassign.teamId),
+          suggestedTeamId:
+            loaded.suggestedTeamId === reassign.teamId ? null : loaded.suggestedTeamId,
+        }
+      : loaded;
+  const teamId = teamChoice ?? data?.suggestedTeamId ?? data?.items[0]?.id ?? null;
   const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
   const selectedTeam = data?.items.find((team) => team.id === teamId);
   const canAssign = Boolean(selectedTeam) && dueDate >= today && dueDate !== '' && !actions.pending;
@@ -63,22 +90,31 @@ export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogPr
 
   async function assign() {
     if (!selectedTeam) return;
-    const outcome = await actions.run({
-      kind: 'assign',
+    const plan = {
       occurrenceId: occurrence.id,
       teamId: selectedTeam.id,
       teamName: selectedTeam.name,
       dueDate,
       instructions: instructions.trim() === '' ? null : instructions.trim(),
-    });
+    };
+    const outcome = await actions.run(
+      reassign
+        ? {
+            kind: 'reassign',
+            workOrderId: reassign.workOrderId,
+            expectedStatus: reassign.status,
+            ...plan,
+          }
+        : { kind: 'assign', ...plan },
+    );
     if (outcome.status === 'done') onAssigned();
     if (outcome.status === 'stale') onClose();
   }
 
   return (
     <Dialog
-      title="Atribuir a uma equipe"
-      subtitle={subtitle}
+      title={reassign ? 'Reatribuir a outra equipe' : 'Atribuir a uma equipe'}
+      subtitle={reassign ? `Hoje com ${reassign.teamName} · ${subtitle}` : subtitle}
       onClose={onClose}
       footer={
         <>
@@ -88,18 +124,26 @@ export function AssignDialog({ occurrence, onClose, onAssigned }: AssignDialogPr
               ? 'Escolha uma equipe para atribuir.'
               : dueDate === '' || dueDate < today
                 ? 'Escolha um prazo a partir de hoje.'
-                : 'A equipe recebe um aviso e o cidadão vê "Em atendimento".'}
+                : reassign
+                  ? `A atividade sai de ${reassign.teamName} e a nova equipe recebe um aviso.`
+                  : 'A equipe recebe um aviso e o cidadão vê "Em atendimento".'}
           </p>
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cancelar
           </Button>
           <Button
             size="sm"
-            icon={<UserCheck size={16} aria-hidden="true" />}
+            icon={
+              reassign ? (
+                <Users size={16} aria-hidden="true" />
+              ) : (
+                <UserCheck size={16} aria-hidden="true" />
+              )
+            }
             disabled={!canAssign}
             onClick={() => void assign()}
           >
-            Atribuir
+            {reassign ? 'Reatribuir' : 'Atribuir'}
           </Button>
         </>
       }

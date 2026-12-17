@@ -182,6 +182,41 @@ describe('CategoriesPage', () => {
     expect(await screen.findByText('Categoria salva.')).toBeInTheDocument();
   });
 
+  it('unsaved changes ask before being discarded, on close and on another row', async () => {
+    const user = renderAdminPage(<CategoriesPage />, '/categorias');
+    await user.click(await screen.findByRole('row', { name: 'Editar Buraco na via' }));
+    const panel = await screen.findByRole('complementary', { name: 'Editar: Buraco na via' });
+    const field = within(panel).getByLabelText('Nome no app');
+    await user.type(field, ' grande');
+
+    await user.click(within(panel).getByRole('button', { name: 'Fechar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Descartar as mudanças?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(field).toHaveValue('Buraco na via grande');
+
+    const other = screen
+      .getAllByRole('row', { name: /^Editar / })
+      .find((row) => row.getAttribute('aria-label') !== 'Editar Buraco na via');
+    await user.click(other!);
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Descartar as mudanças?' })).getByRole('button', {
+        name: 'Descartar',
+      }),
+    );
+    expect(
+      screen.queryByRole('complementary', { name: 'Editar: Buraco na via' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('closing without changes does not ask', async () => {
+    const user = renderAdminPage(<CategoriesPage />, '/categorias');
+    await user.click(await screen.findByRole('row', { name: 'Editar Buraco na via' }));
+    const panel = await screen.findByRole('complementary', { name: 'Editar: Buraco na via' });
+    await user.click(within(panel).getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
   it('repeated category name shows the field error', async () => {
     createCategory.mockRejectedValue(new ApiError(409, { code: 'category_name_taken' }));
     const user = renderAdminPage(<CategoriesPage />, '/categorias');

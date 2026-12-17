@@ -1,6 +1,7 @@
 import { schema, type Database, type Transaction } from '@alocidadao/db';
 import {
   applyWorkOrderAction,
+  REDIRECTABLE_WORK_ORDER_STATUSES,
   type PublishBody,
   type ReassignBody,
   type RescheduleBody,
@@ -222,7 +223,22 @@ export async function rescheduleInTx(
   return { ok: { workOrderId: order.id, status: 'assigned' as const } };
 }
 
-/** Reagenda a atividade impedida para o fim do dia escolhido (data não pode ser passada). */
+/**
+ * A atividade aceita reatribuir ou mudar o prazo: está num dos status em que o agente ainda não
+ * trabalha nela (ou parou) e no status que a tela mostrava, quando a tela disse qual era.
+ */
+function redirectable(
+  order: Pick<ScopedWorkOrder, 'status'>,
+  expectedStatus: string | undefined,
+): boolean {
+  if (expectedStatus !== undefined && order.status !== expectedStatus) return false;
+  return (REDIRECTABLE_WORK_ORDER_STATUSES as readonly string[]).includes(order.status);
+}
+
+/**
+ * Muda o prazo da atividade para o fim do dia escolhido (data não pode ser passada). Impedida,
+ * ela volta a `assigned` (reagendar); atribuída ou com ajuste pedido, só o prazo muda.
+ */
 export function rescheduleWorkOrder(
   db: Database,
   identity: PanelIdentity,
@@ -230,21 +246,39 @@ export function rescheduleWorkOrder(
   body: RescheduleBody,
 ): Promise<Result<WorkOrderResult>> {
   return run(db, identity, async (tx) => {
-    const order = await findScopedWorkOrder(tx, identity, id);
-    if (!order) return NOT_FOUND;
-    if (!applyWorkOrderAction(order.status, 'reschedule', identity.role).ok) {
-      return unavailable(order);
-    }
+    const seen = await findScopedWorkOrder(tx, identity, id);
+    if (!seen) return NOT_FOUND;
+    if (!redirectable(seen, body.expectedStatus)) return unavailable(seen);
     if (body.dueDate < todayInSaoPaulo()) return unprocessable('due_date_in_past');
-    return rescheduleInTx(tx, identity, id, {
-      dueAt: dueAtFor(body.dueDate),
-      comment: `Reagendada para ${shortDate(body.dueDate)}`,
+    if (seen.status === 'impeded') {
+      return rescheduleInTx(tx, identity, id, {
+        dueAt: dueAtFor(body.dueDate),
+        comment: `Reagendada para ${shortDate(body.dueDate)}`,
+      });
+    }
+    const order = await findScopedWorkOrder(tx, identity, id, { lock: true });
+    if (!order) return NOT_FOUND;
+    if (!redirectable(order, body.expectedStatus)) return unavailable(order);
+    await tx
+      .update(workOrders)
+      .set({ dueAt: dueAtFor(body.dueDate), updatedAt: new Date() })
+      .where(eq(workOrders.id, order.id));
+    // Mesmo status nos dois lados: o evento registra só a mudança de prazo, no histórico.
+    await tx.insert(statusEvents).values({
+      tenantId: identity.tenantId,
+      occurrenceId: order.occurrenceId,
+      workOrderId: order.id,
+      fromStatus: order.status,
+      toStatus: order.status,
+      actorUserId: identity.userId,
+      comment: `Prazo mudado para ${shortDate(body.dueDate)}`,
     });
+    return { ok: { workOrderId: order.id, status: order.status } };
   });
 }
 
 /**
- * Reatribui a atividade impedida: ela é cancelada (com o nome da equipe nova no comentário) e
+ * Reatribui a atividade (impedida, atribuída ou com ajuste pedido): ela é cancelada (com o nome da equipe nova no comentário) e
  * nasce outra, `assigned`, para a equipe nova. A ocorrência e as solicitações não mudam. Trava
  * a ocorrência antes da atividade (a mesma ordem da recusa).
  */
@@ -260,7 +294,7 @@ export function reassignWorkOrder(
     const occurrence = await lockOccurrence(tx, identity, seen.occurrenceId);
     const order = await findScopedWorkOrder(tx, identity, id, { lock: true });
     if (!order || !occurrence) return NOT_FOUND;
-    if (order.status !== 'impeded') return unavailable(order);
+    if (!redirectable(order, body.expectedStatus)) return unavailable(order);
 
     if (body.teamId === order.teamId) return unprocessable('same_team');
     const [activeInst] = await tx

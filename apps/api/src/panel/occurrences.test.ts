@@ -499,7 +499,7 @@ describe('GET /panel/occurrences/:id', () => {
     });
     const res = await get(`/panel/occurrences/${working.id}`, adminId, tenantId);
     expect(res.statusCode).toBe(200);
-    expect(occurrenceDetailSchema.parse(res.json()).activeWorkOrder).toEqual({
+    expect(occurrenceDetailSchema.parse(res.json()).activeWorkOrder).toMatchObject({
       id: active,
       status: 'in_execution',
       teamName: 'Equipe Asfalto',

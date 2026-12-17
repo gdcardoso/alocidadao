@@ -14,7 +14,7 @@ import {
 } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { api } from '../api';
 import { departmentsKey } from '../managers/managers-keys';
 import { useSession } from '../session/SessionProvider';
@@ -32,10 +32,12 @@ export interface CategoryEditorProps {
   /** Sem `category`, cria com os padrões; com `category`, edita. */
   category?: CategoryRow;
   onClose: () => void;
+  /** Avisa quando há mudança não salva (a página confirma antes de descartar). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /** Painel de 400 à direita: `Editar: {nome}` ou `Nova categoria`. */
-export function CategoryEditor({ category, onClose }: CategoryEditorProps) {
+export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEditorProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const queryClient = useQueryClient();
@@ -60,6 +62,17 @@ export function CategoryEditor({ category, onClose }: CategoryEditorProps) {
     queryFn: () => session.withAuth(() => api.panelDepartments(tenantId)),
     staleTime: 60_000,
   });
+
+  const dirty =
+    name !== (category?.name ?? '') ||
+    icon !== (category?.icon ?? 'circle-ellipsis') ||
+    iconGroup !== (category?.iconGroup ?? 'public_services') ||
+    departmentId !== (category?.departmentId ?? '') ||
+    radius !== String(category?.clusterRadiusM ?? DEFAULT_CLUSTER_RADIUS_M);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const deadlineNumber = Number(deadline);
   const radiusNumber = Number(radius);
@@ -107,6 +120,7 @@ export function CategoryEditor({ category, onClose }: CategoryEditorProps) {
         queryClient.invalidateQueries({ queryKey: departmentsKey(tenantId) }),
       ]);
       toast.show(editing ? 'Categoria salva.' : 'Categoria criada.');
+      onDirtyChange?.(false); // Salvo: fechar não descarta nada.
       onClose();
     },
     onError: (error) => {

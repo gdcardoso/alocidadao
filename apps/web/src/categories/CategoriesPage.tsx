@@ -1,7 +1,7 @@
 import type { CategoryRow } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { api } from '../api';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
@@ -9,6 +9,7 @@ import { departmentsKey } from '../managers/managers-keys';
 import { generalErrorMessage } from '../teams/team-errors';
 import { Button } from '../ui/Button';
 import { CategorySquare } from '../ui/CategorySquare';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { Switch } from '../ui/Switch';
 import { Tabs } from '../ui/Tabs';
@@ -29,6 +30,23 @@ export function CategoriesPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState<Editing | null>(null);
+  // Mudança não salva no editor: fechar ou abrir outra categoria pede confirmação.
+  const dirtyRef = useRef(false);
+  const onDirtyChange = useCallback((dirty: boolean) => {
+    dirtyRef.current = dirty;
+  }, []);
+  const [discarding, setDiscarding] = useState<{ next: Editing | null } | null>(null);
+  function changeEditing(next: Editing | null) {
+    const same =
+      next?.kind === editing?.kind &&
+      (next?.kind !== 'edit' || (editing?.kind === 'edit' && editing.id === next.id));
+    if (same) return;
+    if (dirtyRef.current) {
+      setDiscarding({ next });
+      return;
+    }
+    setEditing(next);
+  }
   const [actionError, setActionError] = useState<string | null>(null);
   // Mudança na espera do Desfazer: a chave já mostra o novo estado, mas nada foi enviado.
   const [pending, setPending] = useState<Record<string, boolean>>({});
@@ -129,7 +147,7 @@ export function CategoriesPage() {
           <Button
             size="sm"
             icon={<Plus size={16} aria-hidden="true" />}
-            onClick={() => setEditing({ kind: 'create' })}
+            onClick={() => changeEditing({ kind: 'create' })}
           >
             Nova categoria
           </Button>
@@ -154,22 +172,45 @@ export function CategoriesPage() {
               rows={rows}
               rowKey={(row) => row.id}
               rowLabel={(row) => `Editar ${row.name}`}
-              onRowClick={(row) => setEditing({ kind: 'edit', id: row.id })}
+              onRowClick={(row) => changeEditing({ kind: 'edit', id: row.id })}
               openLabel="Editar"
               isSelected={(row) => editing?.kind === 'edit' && editing.id === row.id}
             />
           ) : null}
         </div>
         {editing?.kind === 'create' ? (
-          <CategoryEditor key="new" onClose={() => setEditing(null)} />
+          <CategoryEditor
+            key="new"
+            onClose={() => changeEditing(null)}
+            onDirtyChange={onDirtyChange}
+          />
         ) : editedRow ? (
           <CategoryEditor
             key={editedRow.id}
             category={editedRow}
-            onClose={() => setEditing(null)}
+            onClose={() => changeEditing(null)}
+            onDirtyChange={onDirtyChange}
           />
         ) : null}
       </div>
+      {discarding ? (
+        <ConfirmDialog
+          title="Descartar as mudanças?"
+          text={
+            editing?.kind === 'create'
+              ? 'A nova categoria ainda não foi criada. O que você preencheu se perde.'
+              : 'As mudanças desta categoria ainda não foram salvas e se perdem.'
+          }
+          confirmLabel="Descartar"
+          tone="danger"
+          onClose={() => setDiscarding(null)}
+          onConfirm={() => {
+            dirtyRef.current = false;
+            setEditing(discarding.next);
+            setDiscarding(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

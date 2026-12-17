@@ -8,7 +8,7 @@ import {
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardCopy, ImageOff, TriangleAlert, Undo2, Send, Users } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatDayMonth } from '../format/date';
@@ -20,6 +20,7 @@ import { useWorkOrderDecision } from '../work/use-work-order-decision';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { PhotoToggle } from './PhotoToggle';
 import { ReworkDialog } from './ReworkDialog';
+import { clearReviewDraft, loadReviewDraft, saveReviewDraft } from './review-draft';
 import { reviewQueueKey } from './review-keys';
 import styles from './ReviewDetail.module.css';
 
@@ -56,9 +57,18 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const noteId = useId();
-  const [checked, setChecked] = useState<string[]>(() => review.pendingPhotos.map((p) => p.id));
+  // Trocar de item na fila não perde o que a pessoa já escreveu e marcou: volta o rascunho.
+  const [draft] = useState(() => loadReviewDraft(tenantId, review.workOrderId));
+  const [checked, setChecked] = useState<string[]>(() => {
+    const ids = review.pendingPhotos.map((p) => p.id);
+    return draft ? draft.checked.filter((id) => ids.includes(id)) : ids;
+  });
   // Começa vazio: o relato do agente é interno. "Usar o relato do agente" copia de propósito.
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(draft?.note ?? '');
+  const [touched, setTouched] = useState(draft !== null);
+  useEffect(() => {
+    if (touched) saveReviewDraft(tenantId, review.workOrderId, { note, checked });
+  }, [touched, note, checked, tenantId, review.workOrderId]);
   const agentNote = review.agentNote?.trim() ?? '';
   // Aberto com os motivos já marcados (o aviso de "sem foto" abre com "Tirar novas fotos").
   const [reworking, setReworking] = useState<ReworkReason[] | null>(null);
@@ -86,7 +96,9 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         ),
       'Publicado para os cidadãos.',
     ).then((done) => {
-      if (done) setConfirming(false);
+      if (!done) return;
+      clearReviewDraft(tenantId, review.workOrderId);
+      setConfirming(false);
     });
   }
 
@@ -95,7 +107,9 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
       () => session.withAuth(() => api.panelRework(tenantId, review.workOrderId, body)),
       'Devolvida ao agente.',
     ).then((done) => {
-      if (done) setReworking(null);
+      if (!done) return;
+      clearReviewDraft(tenantId, review.workOrderId);
+      setReworking(null);
     });
   }
 
@@ -125,11 +139,12 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
                   variant="publish"
                   url={photo.url}
                   checked={checked.includes(photo.id)}
-                  onChange={(on) =>
+                  onChange={(on) => {
+                    setTouched(true);
                     setChecked((current) =>
                       on ? [...current, photo.id] : current.filter((id) => id !== photo.id),
-                    )
-                  }
+                    );
+                  }}
                 />
               ))}
             </div>
@@ -202,7 +217,9 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             <label htmlFor={noteId} className={styles.sectionTitle}>
               Texto para o cidadão
             </label>
-            <span className={styles.hint}>obrigatório</span>
+            <span className={styles.hint}>
+              {draft?.note ? 'obrigatório · rascunho retomado' : 'obrigatório'}
+            </span>
           </div>
           <textarea
             id={noteId}
@@ -210,7 +227,10 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             rows={5}
             maxLength={PUBLIC_NOTE_MAX}
             value={note}
-            onChange={(event) => setNote(event.target.value)}
+            onChange={(event) => {
+              setTouched(true);
+              setNote(event.target.value);
+            }}
           />
           <div className={styles.noteActions}>
             <p className={styles.help}>
@@ -222,7 +242,10 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
                 variant="secondary"
                 size="sm"
                 icon={<ClipboardCopy size={16} aria-hidden="true" />}
-                onClick={() => setNote(agentNote)}
+                onClick={() => {
+                  setTouched(true);
+                  setNote(agentNote);
+                }}
               >
                 Usar o relato do agente
               </Button>

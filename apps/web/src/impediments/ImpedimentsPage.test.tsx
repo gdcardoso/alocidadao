@@ -243,6 +243,7 @@ describe('ImpedimentsPage', () => {
         teamId: teamSul,
         dueDate: '2099-01-10',
         instructions: 'Levar rolo.',
+        expectedStatus: 'impeded',
       }),
     );
     expect(await screen.findByText('Reatribuída a Sul.')).toBeInTheDocument();
@@ -270,7 +271,10 @@ describe('ImpedimentsPage', () => {
     await user.click(confirm());
 
     await waitFor(() =>
-      expect(panelReschedule).toHaveBeenCalledWith(tenantId, holeId, { dueDate: '2099-01-10' }),
+      expect(panelReschedule).toHaveBeenCalledWith(tenantId, holeId, {
+        dueDate: '2099-01-10',
+        expectedStatus: 'impeded',
+      }),
     );
     expect(await screen.findByText('Reagendada para 10 jan.')).toBeInTheDocument();
   });

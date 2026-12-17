@@ -20,6 +20,9 @@ vi.mock('../api', () => ({
     panelDismissSuggestion: vi.fn(),
     panelSplit: vi.fn(),
     panelReject: vi.fn(),
+    panelTeams: vi.fn(),
+    panelReassign: vi.fn(),
+    panelReschedule: vi.fn(),
   },
 }));
 
@@ -28,6 +31,12 @@ const panelMerge = vi.mocked(api.panelMerge);
 const panelDismissSuggestion = vi.mocked(api.panelDismissSuggestion);
 const panelSplit = vi.mocked(api.panelSplit);
 const panelReject = vi.mocked(api.panelReject);
+const panelTeams = vi.mocked(api.panelTeams);
+const panelReassign = vi.mocked(api.panelReassign);
+const panelReschedule = vi.mocked(api.panelReschedule);
+const teamA = '77777777-7777-4777-8777-777777777777';
+const teamB = '88888888-8888-4888-8888-888888888888';
+const workOrderId = '55555555-5555-4555-8555-555555555555';
 
 /** Clica em `Juntar a esta ocorrência` e deixa passar o tempo de desfazer (a junção vai para a API). */
 async function mergeAndWait(user: ReturnType<typeof userEvent.setup>) {
@@ -398,7 +407,9 @@ describe('point panel', () => {
         activeWorkOrder: {
           id: '55555555-5555-4555-8555-555555555555',
           status: 'impeded',
+          teamId: teamA,
           teamName: 'Equipe Tapa-buraco Centro',
+          dueAt: null,
         },
       }),
     );
@@ -418,7 +429,9 @@ describe('point panel', () => {
         activeWorkOrder: {
           id: '66666666-6666-4666-8666-666666666666',
           status: 'awaiting_review',
+          teamId: teamA,
           teamName: 'Equipe Tapa-buraco Centro',
+          dueAt: null,
         },
       }),
     );
@@ -432,6 +445,90 @@ describe('point panel', () => {
     expect(screen.queryByRole('button', { name: /Pedir ajuste/ })).not.toBeInTheDocument();
   });
 
+  it('assigned work order can be reassigned from the drawer, excluding the current team', async () => {
+    panelOccurrence.mockResolvedValue(
+      detail({
+        status: 'in_progress',
+        activeWorkOrder: {
+          id: workOrderId,
+          status: 'assigned',
+          teamId: teamA,
+          teamName: 'Equipe Tapa-buraco Centro',
+          dueAt: '2099-10-24T02:59:59.000Z',
+        },
+      }),
+    );
+    panelTeams.mockResolvedValue({
+      departmentName: 'Obras',
+      defaultDueDate: '2099-11-01',
+      suggestedTeamId: teamA,
+      items: [
+        {
+          id: teamA,
+          name: 'Equipe Tapa-buraco Centro',
+          activeAgentCount: 2,
+          openWorkOrderCount: 3,
+          baseDistanceM: 100,
+        },
+        {
+          id: teamB,
+          name: 'Equipe Norte',
+          activeAgentCount: 1,
+          openWorkOrderCount: 0,
+          baseDistanceM: 900,
+        },
+      ],
+    });
+    panelReassign.mockResolvedValue({ workOrderId, status: 'assigned' });
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Reatribuir' }));
+    const dialog = screen.getByRole('dialog', { name: 'Reatribuir a outra equipe' });
+    // A equipe atual não é opção; a outra vem marcada.
+    expect(await within(dialog).findByRole('radio', { name: /Equipe Norte/ })).toBeChecked();
+    expect(
+      within(dialog).queryByRole('radio', { name: /Tapa-buraco Centro/ }),
+    ).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Reatribuir' }));
+    expect(panelReassign).toHaveBeenCalledWith(tenantId, workOrderId, {
+      teamId: teamB,
+      dueDate: '2099-11-01',
+      instructions: null,
+      expectedStatus: 'assigned',
+    });
+    expect(await screen.findByText('Reatribuída a Equipe Norte.')).toBeInTheDocument();
+  });
+
+  it('rework requested: change the due date without changing the team', async () => {
+    panelOccurrence.mockResolvedValue(
+      detail({
+        status: 'in_progress',
+        activeWorkOrder: {
+          id: workOrderId,
+          status: 'rework_requested',
+          teamId: teamA,
+          teamName: 'Equipe Tapa-buraco Centro',
+          dueAt: '2099-10-24T02:59:59.000Z',
+        },
+      }),
+    );
+    panelReschedule.mockResolvedValue({ workOrderId, status: 'rework_requested' });
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Mudar prazo' }));
+    const dialog = screen.getByRole('dialog', { name: 'Mudar o prazo' });
+    const confirm = within(dialog).getByRole('button', { name: 'Mudar prazo' });
+    // Começa no prazo atual: igual não é mudança.
+    expect(confirm).toBeDisabled();
+    const field = within(dialog).getByLabelText('Novo prazo interno');
+    await user.clear(field);
+    await user.type(field, '2099-10-30');
+    await user.click(confirm);
+    expect(panelReschedule).toHaveBeenCalledWith(tenantId, workOrderId, {
+      dueDate: '2099-10-30',
+      expectedStatus: 'rework_requested',
+    });
+    expect(await screen.findByText('Prazo mudado para 30 out.')).toBeInTheDocument();
+  });
+
   it('in-progress occurrence shows the team line and only reject', async () => {
     panelOccurrence.mockResolvedValue(
       detail({
@@ -439,7 +536,9 @@ describe('point panel', () => {
         activeWorkOrder: {
           id: '55555555-5555-4555-8555-555555555555',
           status: 'in_execution',
+          teamId: teamA,
           teamName: 'Equipe Tapa-buraco Centro',
+          dueAt: null,
         },
       }),
     );

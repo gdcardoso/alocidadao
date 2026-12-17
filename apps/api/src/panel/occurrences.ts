@@ -480,7 +480,13 @@ export async function loadOccurrenceDetail(
       : [];
 
     const [activeWorkOrder] = await tx
-      .select({ id: workOrders.id, status: workOrders.status, teamName: teams.name })
+      .select({
+        id: workOrders.id,
+        status: workOrders.status,
+        teamId: workOrders.teamId,
+        teamName: teams.name,
+        dueAt: workOrders.dueAt,
+      })
       .from(workOrders)
       .innerJoin(teams, eq(teams.id, workOrders.teamId))
       .where(
@@ -534,7 +540,9 @@ export async function loadOccurrenceDetail(
       ...suggestion,
       description: suggestion.description?.trim() ? suggestion.description : null,
     })),
-    activeWorkOrder,
+    activeWorkOrder: activeWorkOrder
+      ? { ...activeWorkOrder, dueAt: activeWorkOrder.dueAt?.toISOString() ?? null }
+      : null,
   };
 }
 

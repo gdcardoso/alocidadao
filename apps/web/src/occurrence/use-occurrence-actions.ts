@@ -1,8 +1,13 @@
 import { ApiError } from '@alocidadao/api-client';
-import type { OccurrenceDetail, WorkflowTransitionBody } from '@alocidadao/shared';
+import type {
+  OccurrenceDetail,
+  RedirectableWorkOrderStatus,
+  WorkflowTransitionBody,
+} from '@alocidadao/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
+import { formatDayMonth } from '../format/date';
 import { useSession } from '../session/SessionProvider';
 import { panelCountsKey } from '../shell/use-panel';
 import { useToast } from '../ui/Toast';
@@ -26,6 +31,24 @@ export type OccurrenceAction =
       instructions: string | null;
     }
   | {
+      kind: 'reassign';
+      occurrenceId: string;
+      workOrderId: string;
+      /** Status que a gaveta mostrava: mudou no meio tempo, a API recusa (409). */
+      expectedStatus: RedirectableWorkOrderStatus;
+      teamId: string;
+      teamName: string;
+      dueDate: string;
+      instructions: string | null;
+    }
+  | {
+      kind: 'reschedule';
+      occurrenceId: string;
+      workOrderId: string;
+      expectedStatus: RedirectableWorkOrderStatus;
+      dueDate: string;
+    }
+  | {
       kind: 'transition';
       occurrenceId: string;
       body: WorkflowTransitionBody;
@@ -44,6 +67,8 @@ export type OccurrenceActionResult =
   | { kind: 'split'; newOccurrenceId: string }
   | { kind: 'reject' }
   | { kind: 'assign'; workOrderId: string }
+  | { kind: 'reassign'; workOrderId: string }
+  | { kind: 'reschedule' }
   | { kind: 'transition'; currentStepName: string; workOrderId: string | null }
   | { kind: 'reclassify'; workflowChanged: boolean; currentStepName: string };
 
@@ -119,6 +144,23 @@ export function useOccurrenceActions(tenantId: string) {
           const { workOrderId } = await session.withAuth(() => api.panelAssign(tenantId, id, body));
           return { kind: 'assign', workOrderId };
         }
+        case 'reassign': {
+          const body = {
+            teamId: action.teamId,
+            dueDate: action.dueDate,
+            instructions: action.instructions,
+            expectedStatus: action.expectedStatus,
+          };
+          const { workOrderId } = await session.withAuth(() =>
+            api.panelReassign(tenantId, action.workOrderId, body),
+          );
+          return { kind: 'reassign', workOrderId };
+        }
+        case 'reschedule': {
+          const body = { dueDate: action.dueDate, expectedStatus: action.expectedStatus };
+          await session.withAuth(() => api.panelReschedule(tenantId, action.workOrderId, body));
+          return { kind: 'reschedule' };
+        }
         case 'transition': {
           const res = await session.withAuth(() =>
             api.panelExecuteWorkflowTransition(tenantId, id, action.body),
@@ -184,6 +226,8 @@ export function useOccurrenceActions(tenantId: string) {
       if (
         code === 'occurrence_unavailable' ||
         code === 'occurrence_not_found' ||
+        code === 'work_order_unavailable' ||
+        code === 'work_order_not_found' ||
         code === 'transition_not_available'
       ) {
         toast.show(OCCURRENCE_CHANGED_MESSAGE);
@@ -222,6 +266,14 @@ export function useOccurrenceActions(tenantId: string) {
     if (result.kind === 'reject') toast.show('Ocorrência recusada.');
     if (result.kind === 'assign' && action.kind === 'assign') {
       toast.show(`Atribuída a ${action.teamName}.`);
+    }
+    if (result.kind === 'reassign' && action.kind === 'reassign') {
+      toast.show(`Reatribuída a ${action.teamName}.`);
+    }
+    if (action.kind === 'reschedule') {
+      toast.show(
+        `Prazo mudado para ${formatDayMonth(new Date(`${action.dueDate}T12:00:00-03:00`))}.`,
+      );
     }
     if (result.kind === 'transition') {
       toast.show(`Movida para ${result.currentStepName}.`);

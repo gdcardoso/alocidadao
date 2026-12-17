@@ -47,8 +47,10 @@ import { CategorySquare } from '../ui/CategorySquare';
 import { lateBand } from '../ui/late-band';
 import { useToast } from '../ui/Toast';
 import styles from './PointPanel.module.css';
+import { AssignDialog } from './AssignDialog';
 import { ReclassifyDialog } from './ReclassifyDialog';
 import { RejectDialog } from './RejectDialog';
+import { RescheduleDialog } from './RescheduleDialog';
 import { SplitDialog } from './SplitDialog';
 import { StepTimeline } from './StepTimeline';
 import { TransitionDialog } from './TransitionDialog';
@@ -153,6 +155,8 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
     | { kind: 'reject' }
     | { kind: 'diagram' }
     | { kind: 'reclassify' }
+    | { kind: 'reassign' }
+    | { kind: 'reschedule' }
     | { kind: 'transition'; transition: AvailableWorkflowTransition }
     | null
   >(null);
@@ -247,6 +251,13 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
 
   const inTriage = detail.status === 'triage';
   const inProgress = detail.status === 'in_progress';
+  // Atividade parada antes do agente começar (ou com ajuste pedido): o gestor pode trocar a
+  // equipe ou o prazo daqui, sem precisar recusar a ocorrência.
+  const active = detail.activeWorkOrder;
+  const redirectable =
+    active && (active.status === 'assigned' || active.status === 'rework_requested')
+      ? { ...active, status: active.status }
+      : null;
   // Só valem os desmarcados que ainda estão no ponto.
   const uncheckedIds = detail.requests.filter((r) => unchecked.has(r.id)).map((r) => r.id);
   const hasUnchecked = inTriage && uncheckedIds.length > 0;
@@ -473,7 +484,34 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
       </div>
 
       {(() => {
-        const dynamicTransitions = workflow?.availableTransitions ?? [];
+        // Reatribuir e reagendar do fluxo já estão nos botões próprios, com o formulário certo.
+        const dynamicTransitions = (workflow?.availableTransitions ?? []).filter(
+          (t) => !(redirectable && (t.key === 'reatribuir' || t.key === 'reagendar')),
+        );
+        const redirectRow = redirectable ? (
+          <div className={styles.footerRow}>
+            <Button
+              variant="secondary"
+              size="md"
+              className={styles.grow}
+              icon={<Users size={16} />}
+              disabled={busy}
+              onClick={() => setDialog({ kind: 'reassign' })}
+            >
+              Reatribuir
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              className={styles.grow}
+              icon={<CalendarClock size={16} />}
+              disabled={busy}
+              onClick={() => setDialog({ kind: 'reschedule' })}
+            >
+              Mudar prazo
+            </Button>
+          </div>
+        ) : null;
         const hasCustomTransitions = dynamicTransitions.some(
           (t) => !(inTriage && (t.key === 'atribuir' || t.key === 'recusar')),
         );
@@ -533,6 +571,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                   {assignedText(detail.activeWorkOrder)}
                 </p>
               ) : null}
+              {redirectRow}
               {workflow?.needsFieldAssignment ? (
                 <Button
                   fullWidth
@@ -644,6 +683,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                   Atribuir a uma equipe
                 </Button>
               ) : null}
+              {redirectRow}
               <Button
                 variant="danger-outline"
                 size="md"
@@ -675,6 +715,36 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
           pending={busy}
           onCancel={() => setDialog(null)}
           onConfirm={(reason) => void run({ kind: 'reject', occurrenceId, reason })}
+        />
+      ) : null}
+      {dialog?.kind === 'reassign' && redirectable ? (
+        <AssignDialog
+          occurrence={detail}
+          reassign={{
+            workOrderId: redirectable.id,
+            status: redirectable.status,
+            teamId: redirectable.teamId,
+            teamName: redirectable.teamName,
+          }}
+          onClose={() => setDialog(null)}
+          onAssigned={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.kind === 'reschedule' && redirectable ? (
+        <RescheduleDialog
+          occurrence={detail}
+          workOrder={redirectable}
+          pending={busy}
+          onCancel={() => setDialog(null)}
+          onConfirm={(dueDate) =>
+            void run({
+              kind: 'reschedule',
+              occurrenceId,
+              workOrderId: redirectable.id,
+              expectedStatus: redirectable.status,
+              dueDate,
+            })
+          }
         />
       ) : null}
       {dialog?.kind === 'diagram' && workflow ? (

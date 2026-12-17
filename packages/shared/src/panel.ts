@@ -191,7 +191,14 @@ export const occurrenceDetailSchema = z.object({
     }),
   ),
   activeWorkOrder: z
-    .object({ id: z.uuid(), status: workOrderStatusSchema, teamName: z.string() })
+    .object({
+      id: z.uuid(),
+      status: workOrderStatusSchema,
+      teamId: z.uuid(),
+      teamName: z.string(),
+      /** Prazo interno da atividade (fim do dia escolhido); `null` sem prazo. */
+      dueAt: z.iso.datetime().nullable(),
+    })
     .nullable(),
 });
 export type OccurrenceDetail = z.infer<typeof occurrenceDetailSchema>;

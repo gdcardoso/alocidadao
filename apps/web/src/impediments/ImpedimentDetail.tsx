@@ -78,6 +78,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
                 teamId: step.teamId,
                 dueDate: step.dueDate,
                 instructions: step.instructions,
+                expectedStatus: 'impeded',
               }),
             ),
           `Reatribuída a ${step.teamName}.`,
@@ -87,7 +88,10 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         void decide(
           () =>
             session.withAuth(() =>
-              api.panelReschedule(tenantId, workOrderId, { dueDate: step.dueDate }),
+              api.panelReschedule(tenantId, workOrderId, {
+                dueDate: step.dueDate,
+                expectedStatus: 'impeded',
+              }),
             ),
           `Reagendada para ${formatDayMonth(new Date(`${step.dueDate}T12:00:00-03:00`))}.`,
         );

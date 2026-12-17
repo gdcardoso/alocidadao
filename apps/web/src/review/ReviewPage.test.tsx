@@ -160,6 +160,7 @@ function renderPage(path = '/revisao') {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  sessionStorage.clear();
   panelReviews.mockResolvedValue({ total: 2, items: [hole, tree] });
   panelReview.mockImplementation(async (_tenant, id) =>
     id === holeId ? detail(hole) : detail(tree, { distanceM: 250, agentNote: null }),
@@ -198,6 +199,31 @@ describe('ReviewPage', () => {
         '2 atendimentos concluídos nas categorias dos seus postos. O cidadão só recebe depois que você publicar.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('keeps the draft per activity when switching items and clears it after publishing', async () => {
+    const { user } = renderPage();
+    await screen.findByText('Fotos do serviço');
+    await user.type(screen.getByLabelText('Texto para o cidadão'), 'Buraco tapado.');
+    await user.click(screen.getAllByRole('checkbox')[1]!);
+
+    await user.click(screen.getByRole('button', { name: /Poda de árvore/ }));
+    await screen.findByRole('heading', { name: 'Poda de árvore' });
+    expect(screen.getByLabelText('Texto para o cidadão')).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: /Buraco na via/ }));
+    await screen.findByRole('heading', { name: 'Buraco na via · Rua das Flores, 120' });
+    expect(await screen.findByLabelText('Texto para o cidadão')).toHaveValue('Buraco tapado.');
+    expect(screen.getByText('obrigatório · rascunho retomado')).toBeInTheDocument();
+    const [first, second] = screen.getAllByRole('checkbox') as [HTMLElement, HTMLElement];
+    expect(first).toBeChecked();
+    expect(second).not.toBeChecked();
+
+    await user.click(publishButton());
+    const dialog = screen.getByRole('dialog', { name: 'Publicar para os cidadãos?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar agora' }));
+    await screen.findByText('Publicado para os cidadãos.');
+    expect(sessionStorage.length).toBe(0);
   });
 
   it('subtitle uses the singular for one item', async () => {

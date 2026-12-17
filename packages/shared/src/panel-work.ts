@@ -113,10 +113,28 @@ export const reworkBodySchema = z.object({
 });
 export type ReworkBody = z.infer<typeof reworkBodySchema>;
 
-export const reassignBodySchema = assignBodySchema;
+/**
+ * Status em que o gestor pode reatribuir a atividade ou mudar o prazo: antes de o agente
+ * começar (`assigned`), com ajuste pedido e com impedimento.
+ */
+export const REDIRECTABLE_WORK_ORDER_STATUSES = [
+  'assigned',
+  'rework_requested',
+  'impeded',
+] as const;
+export const redirectableWorkOrderStatusSchema = z.enum(REDIRECTABLE_WORK_ORDER_STATUSES);
+export type RedirectableWorkOrderStatus = z.infer<typeof redirectableWorkOrderStatusSchema>;
+
+/**
+ * `expectedStatus`: o status que a tela mostrava. Se a atividade mudou nesse meio tempo (outra
+ * pessoa decidiu, o agente começou), a API responde 409 em vez de aplicar sobre o estado novo.
+ */
+const expectedStatus = { expectedStatus: redirectableWorkOrderStatusSchema.optional() };
+
+export const reassignBodySchema = assignBodySchema.extend(expectedStatus);
 export type ReassignBody = z.infer<typeof reassignBodySchema>;
 
-export const rescheduleBodySchema = z.object({ dueDate: z.iso.date() });
+export const rescheduleBodySchema = z.object({ dueDate: z.iso.date(), ...expectedStatus });
 export type RescheduleBody = z.infer<typeof rescheduleBodySchema>;
 
 export const workOrderResultSchema = z.object({

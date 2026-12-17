@@ -319,20 +319,93 @@ describe('impedimentos na API', () => {
         })
       ).statusCode,
     ).toBe(200);
+    // A tela do impedimento envia o status que mostrava: decidida em outra aba, a 2ª falha.
     const res = await call('POST', url('reassign'), seed.adminId, seed.tenantId, {
       teamId: seed.otherTeamId,
       dueDate: tomorrow(),
       instructions: null,
+      expectedStatus: 'impeded',
     });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual({ code: 'work_order_unavailable' });
     const again = await call('POST', url('reschedule'), seed.adminId, seed.tenantId, {
       dueDate: tomorrow(),
+      expectedStatus: 'impeded',
     });
     expect(again.statusCode).toBe(409);
     const rows = await orders(seed.occurrenceId);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.status).toBe('assigned');
+  });
+
+  it('reschedule an assigned work order changes only the due date', async () => {
+    const seed = await seedImpeded();
+    await owner.db
+      .update(workOrders)
+      .set({ status: 'rework_requested' })
+      .where(eq(workOrders.id, seed.workOrderId));
+    const res = await call(
+      'POST',
+      `/panel/work-orders/${seed.workOrderId}/reschedule`,
+      seed.adminId,
+      seed.tenantId,
+      { dueDate: '2099-10-23', expectedStatus: 'rework_requested' },
+    );
+    expect(res.statusCode).toBe(200);
+    expect(workOrderResultSchema.parse(res.json()).status).toBe('rework_requested');
+    const rows = await orders(seed.occurrenceId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ teamId: seed.teamId, status: 'rework_requested' });
+    expect(rows[0]!.dueAt?.toISOString()).toBe('2099-10-24T02:59:59.000Z');
+    const events = await owner.db
+      .select()
+      .from(statusEvents)
+      .where(eq(statusEvents.workOrderId, seed.workOrderId));
+    expect(events.find((e) => e.comment === 'Prazo mudado para 23 out')).toMatchObject({
+      fromStatus: 'rework_requested',
+      toStatus: 'rework_requested',
+    });
+  });
+
+  it('reassign an assigned work order moves it to the new team', async () => {
+    const seed = await seedImpeded();
+    await owner.db
+      .update(workOrders)
+      .set({ status: 'assigned' })
+      .where(eq(workOrders.id, seed.workOrderId));
+    const res = await call(
+      'POST',
+      `/panel/work-orders/${seed.workOrderId}/reassign`,
+      seed.adminId,
+      seed.tenantId,
+      { teamId: seed.otherTeamId, dueDate: tomorrow(), instructions: null },
+    );
+    expect(res.statusCode).toBe(200);
+    const rows = await orders(seed.occurrenceId);
+    expect(rows.map((row) => [row.teamId, row.status])).toEqual([
+      [seed.teamId, 'cancelled'],
+      [seed.otherTeamId, 'assigned'],
+    ]);
+  });
+
+  it('in execution, reassign and reschedule are 409', async () => {
+    const seed = await seedImpeded();
+    await owner.db
+      .update(workOrders)
+      .set({ status: 'in_execution' })
+      .where(eq(workOrders.id, seed.workOrderId));
+    const url = (action: string) => `/panel/work-orders/${seed.workOrderId}/${action}`;
+    const reassign = await call('POST', url('reassign'), seed.adminId, seed.tenantId, {
+      teamId: seed.otherTeamId,
+      dueDate: tomorrow(),
+      instructions: null,
+    });
+    expect(reassign.statusCode).toBe(409);
+    const reschedule = await call('POST', url('reschedule'), seed.adminId, seed.tenantId, {
+      dueDate: tomorrow(),
+    });
+    expect(reschedule.statusCode).toBe(409);
+    expect((await orders(seed.occurrenceId)).map((row) => row.status)).toEqual(['in_execution']);
   });
 
   it('reject from impediment cancels the work order', async () => {

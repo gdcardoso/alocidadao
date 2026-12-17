@@ -2,7 +2,13 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import styles from './Button.module.css';
 
 export type ButtonVariant =
-  'primary' | 'secondary' | 'danger' | 'danger-outline' | 'warning' | 'warning-outline';
+  | 'primary'
+  | 'secondary'
+  | 'danger'
+  | 'danger-outline'
+  | 'danger-text'
+  | 'warning'
+  | 'warning-outline';
 
 /** Alturas em pílula do Pencil: `lg` 48, `md` 44, `sm` 36. */
 export type ButtonSize = 'lg' | 'md' | 'sm';

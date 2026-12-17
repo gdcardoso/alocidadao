@@ -70,6 +70,21 @@
   color: var(--danger);
 }
 
+/* Destrutivo que é exceção (Recusar depois de atribuída): sem caixa, só a cor do perigo. */
+.danger-text {
+  background: transparent;
+  color: var(--danger);
+}
+
+.danger-text:not(:disabled):hover {
+  background: var(--danger-soft);
+}
+
+.danger-text:disabled {
+  border-color: transparent;
+  background: transparent;
+}
+
 .warning {
   background: var(--warning);
   color: #ffffff;

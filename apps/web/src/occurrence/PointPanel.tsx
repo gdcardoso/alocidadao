@@ -576,6 +576,15 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
         const primaryId = dynamicTransitions.find(
           (transition) => !isRefusal(transition) && transition.toStepType !== 'final',
         )?.id;
+        // Fora da triagem, recusar é exceção: vai por último e sem caixa, abaixo do que
+        // resolve (reatribuir, mudar prazo, avançar).
+        const quietRefusal = !inTriage;
+        const orderedTransitions = quietRefusal
+          ? [
+              ...dynamicTransitions.filter((t) => !isRefusal(t)),
+              ...dynamicTransitions.filter(isRefusal),
+            ]
+          : dynamicTransitions;
         if (hasCustomTransitions) {
           return (
             <footer className={styles.footer}>
@@ -597,18 +606,23 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                 </Button>
               ) : null}
               <div className={wfStyles.transitions}>
-                {dynamicTransitions.map((transition) => (
+                {orderedTransitions.map((transition) => (
                   <Button
                     key={transition.id}
                     variant={
                       isRefusal(transition)
-                        ? 'danger-outline'
+                        ? quietRefusal
+                          ? 'danger-text'
+                          : 'danger-outline'
                         : transition.id === primaryId
                           ? 'primary'
                           : 'secondary'
                     }
                     size="md"
-                    fullWidth
+                    fullWidth={!(quietRefusal && isRefusal(transition))}
+                    className={
+                      quietRefusal && isRefusal(transition) ? styles.quietRefusal : undefined
+                    }
                     icon={<TransitionIcon transition={transition} />}
                     disabled={busy || (inTriage && hasUnchecked)}
                     onClick={() =>
@@ -705,9 +719,9 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
               ) : null}
               {redirectRow}
               <Button
-                variant="danger-outline"
+                variant="danger-text"
                 size="md"
-                fullWidth
+                className={styles.quietRefusal}
                 icon={<CircleX size={16} />}
                 disabled={busy}
                 onClick={() => setDialog({ kind: 'reject' })}

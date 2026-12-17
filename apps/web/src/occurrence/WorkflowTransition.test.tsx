@@ -256,6 +256,7 @@ describe('PointPanel workflow integration', () => {
           requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, reason: true },
           visibleToCitizen: true,
         },
+        customWorkflow.availableTransitions[0]!,
       ],
     });
     panelExecuteTransition.mockResolvedValue({
@@ -269,7 +270,11 @@ describe('PointPanel workflow integration', () => {
       workOrderId: null,
     });
     const user = renderPanel();
-    await user.click(await screen.findByRole('button', { name: 'Indeferir' }));
+    // Fora da triagem, recusar é exceção: vem depois do que avança, mesmo listado antes.
+    const refuse = await screen.findByRole('button', { name: 'Indeferir' });
+    const advance = screen.getByRole('button', { name: 'Encaminhar para Obras' });
+    expect(advance.compareDocumentPosition(refuse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(refuse);
     const dialog = await screen.findByRole('dialog', { name: 'Recusar ocorrência' });
     expect(within(dialog).getByText('Buraco na via · Rua A, 10 · 1 relato')).toBeVisible();
     expect(

@@ -1,3 +1,5 @@
+import { lateDaysText } from '@alocidadao/shared';
+
 /** Quantas atrasadas de uma fila levam o marcador "Prioridade": as que mais passaram do prazo. */
 export const WORST_COUNT = 3;
 
@@ -24,7 +26,8 @@ export function lateBand(dueAt: Date | null, now: Date): LateBand {
 
 /**
  * Faixas de uma fila: as `WORST_COUNT` que mais passaram do prazo ficam `worst`, as outras
- * vencidas `late`. Com todas atrasadas, o vermelho continua apontando por onde começar.
+ * vencidas `late`. Com todas atrasadas, o vermelho continua apontando por onde começar. Numa
+ * fila de até `WORST_COUNT` itens, ninguém vira `worst`: marcar todos não separa nada.
  */
 export function queueBands<T>(
   rows: readonly T[],
@@ -38,7 +41,9 @@ export function queueBands<T>(
       return item.due !== null && Date.parse(item.due) < now.getTime();
     })
     .toSorted((a, b) => Date.parse(a.due) - Date.parse(b.due));
-  const worst = new Set(overdue.slice(0, WORST_COUNT).map((item) => item.id));
+  const worst = new Set(
+    rows.length > WORST_COUNT ? overdue.slice(0, WORST_COUNT).map((item) => item.id) : [],
+  );
   return (row) => {
     if (worst.has(key(row))) return 'worst';
     const due = dueAt(row);
@@ -47,15 +52,16 @@ export function queueBands<T>(
 }
 
 /**
- * Resumo do atraso de uma fila: `8 atrasadas, a mais antiga há 46 dias`. Vazio sem atrasos.
- * `oldest` já vem formatado (ex.: `46 dias`).
+ * Resumo do atraso de uma fila: `8 atrasadas, a mais atrasada há 46 dias`. Vazio sem atrasos.
+ * Os dias vêm da mesma conta da etiqueta de cada linha (`lateDaysText`, calendário de
+ * Brasília): o resumo nunca diz 41 quando a primeira linha diz 42.
  */
-export function lateSummary(
-  lateCount: number,
-  oldest: string | null,
-  lead = 'a mais antiga há',
-): string {
+export function lateSummary(lateCount: number, oldestDueAt: string | null, now: Date): string {
   if (lateCount === 0) return '';
   const count = lateCount === 1 ? '1 atrasada' : `${lateCount} atrasadas`;
-  return oldest ? `${count}, ${lead} ${oldest}` : count;
+  if (!oldestDueAt) return count;
+  const oldest = lateDaysText(oldestDueAt, now);
+  return oldest === 'hoje'
+    ? `${count}, a mais atrasada venceu hoje`
+    : `${count}, a mais atrasada há ${oldest}`;
 }

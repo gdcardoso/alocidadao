@@ -189,7 +189,8 @@ describe('ReviewPage', () => {
     // A espera é neutra; o prazo (relógio único) leva a faixa e o marcador de prioridade.
     expect(screen.getByText('há 1 dia')).toBeInTheDocument();
     expect(screen.getByText('Atrasada há 2 dias')).toHaveAttribute('data-late', 'true');
-    expect(screen.getByText('Prioridade')).toBeInTheDocument();
+    // Fila de 2: marcar as duas não separa nada, então "Prioridade" não aparece.
+    expect(screen.queryByText('Prioridade')).not.toBeInTheDocument();
     expect(screen.getByText(/^Vence/)).toHaveAttribute('data-late', 'false');
     // Sem endereço, a meta começa no setor.
     expect(screen.getByText('Parques · Sul')).toBeInTheDocument();

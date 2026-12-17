@@ -237,14 +237,11 @@ describe('ImpedimentsPage', () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
     await user.click(await screen.findByRole('radio', { name: /Reatribuir a outra equipe/ }));
-    const select = (await screen.findByLabelText('Equipe')) as HTMLSelectElement;
-    expect(select).toHaveValue('');
-    expect(within(select).getByRole('option', { name: 'Escolha a equipe' })).toBeDisabled();
-    expect(
-      within(select).getByRole('option', { name: 'Sul · sem agente ativo' }),
-    ).toBeInTheDocument();
+    const group = await screen.findByRole('radiogroup', { name: 'Equipe' });
+    const sul = within(group).getByRole('radio', { name: /Sul.*Sem agente ativo/ });
+    for (const radio of within(group).getAllByRole('radio')) expect(radio).not.toBeChecked();
     expect(confirm()).toBeDisabled();
-    await user.selectOptions(select, teamSul);
+    await user.click(sul);
     expect(confirm()).toHaveAccessibleName('Reatribuir a Sul');
   });
 
@@ -253,13 +250,18 @@ describe('ImpedimentsPage', () => {
     await screen.findByText('Próximo passo');
     await user.click(await screen.findByRole('radio', { name: /Reatribuir a outra equipe/ }));
 
-    const select = await screen.findByLabelText('Equipe');
-    const options = Array.from((select as HTMLSelectElement).options).map((o) => o.textContent);
-    expect(options).toEqual(['Pavimentação · base a 1,1 km', 'Sul']);
+    // Cartões como no Atribuir: a equipe atual (Centro) fica de fora; agentes e distância.
+    const group = await screen.findByRole('radiogroup', { name: 'Equipe' });
+    const names = within(group)
+      .getAllByRole('radio')
+      .map((radio) => radio.closest('label')?.textContent ?? '');
+    expect(names).toHaveLength(2);
+    expect(names[0]).toMatch(/^Pavimentação.*3 agentes.*base a 1,1 km/);
+    expect(names[1]).toMatch(/^Sul.*2 agentes/);
     const instructions = screen.getByLabelText('Instruções para o agente');
     expect(instructions).toHaveValue('Levar a massa fria.');
     expect(screen.getByLabelText('Prazo interno')).toHaveValue('2099-01-10');
-    await user.selectOptions(select, teamSul);
+    await user.click(within(group).getByRole('radio', { name: /^Sul/ }));
     await user.clear(instructions);
     await user.type(instructions, 'Levar rolo.');
     expect(confirm()).toHaveAccessibleName('Reatribuir a Sul');

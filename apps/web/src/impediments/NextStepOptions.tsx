@@ -7,16 +7,16 @@ import {
   type ImpedimentDetail,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRightLeft, CalendarClock, ChevronDown, CircleX, Users } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, CircleX, Users } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
-import { formatDistance } from '../format/distance';
 import { todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { DueDateField } from '../occurrence/DueDateField';
-import { byAvailability, hasActiveAgent } from '../occurrence/team-meta';
+import { defaultTeamId } from '../occurrence/team-meta';
+import { TeamOptions } from '../occurrence/TeamOptions';
 import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
 import { useSession } from '../session/SessionProvider';
@@ -110,7 +110,6 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
   const { session } = useSession();
   const now = useNow();
   const today = todayInSaoPaulo(now);
-  const teamId = useId();
   const instructionsId = useId();
   const rescheduleId = useId();
   const reasonId = useId();
@@ -148,9 +147,15 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
     gcTime: 0,
   });
   const data = teams.data;
-  const others = byAvailability(data?.items.filter((team) => team.id !== impediment.teamId) ?? []);
-  // Nada marcado sozinho numa equipe sem agente: ali ninguém recebe a atividade.
-  const selectedTeam = others.find((team) => team.id === teamChoice) ?? others.find(hasActiveAgent);
+  const others = data?.items.filter((team) => team.id !== impediment.teamId) ?? [];
+  // A sugerida só vale se for outra equipe; nada vem marcado numa equipe sem agente.
+  const suggested =
+    data?.suggestedTeamId && data.suggestedTeamId !== impediment.teamId
+      ? data.suggestedTeamId
+      : null;
+  const selectedTeam =
+    others.find((team) => team.id === teamChoice) ??
+    others.find((team) => team.id === defaultTeamId(others, suggested));
   const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
   const trimmedReason = reason.trim();
 
@@ -222,45 +227,14 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         ) : null}
         {others.length > 0 ? (
           <>
-            <div className={styles.field}>
-              <label htmlFor={teamId} className={styles.label}>
-                Equipe
-              </label>
-              <span className={styles.select}>
-                <select
-                  id={teamId}
-                  className={styles.selectInput}
-                  value={selectedTeam?.id ?? ''}
-                  onChange={(event) => setTeamChoice(event.target.value)}
-                >
-                  {selectedTeam ? null : (
-                    <option value="" disabled>
-                      Escolha a equipe
-                    </option>
-                  )}
-                  {others.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {[
-                        team.name,
-                        hasActiveAgent(team) ? null : 'sem agente ativo',
-                        team.baseDistanceM !== null
-                          ? `base a ${formatDistance(team.baseDistanceM)}`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={16} aria-hidden="true" />
-              </span>
-            </div>
-            {selectedTeam && selectedTeam.activeAgentCount === 0 ? (
-              <p className={styles.message} role="status">
-                Esta equipe não tem agente ativo: ninguém recebe a atividade até um agente entrar no
-                app.
-              </p>
-            ) : null}
+            {/* Os mesmos cartões do Atribuir: agentes, atividades, distância e o selo. */}
+            <TeamOptions
+              data={data ? { ...data, items: others, suggestedTeamId: suggested } : undefined}
+              error={null}
+              teamId={selectedTeam?.id ?? null}
+              onChange={setTeamChoice}
+              singleOccurrence
+            />
             <DueDateField label="Prazo interno" value={dueDate} onChange={setDueChoice} />
             <div className={styles.field}>
               <div className={styles.labelRow}>

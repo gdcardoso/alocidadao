@@ -199,11 +199,7 @@ export function StationQueuePage() {
     now,
   );
   const lateRows = rows.filter((row) => bandOf(row) !== 'none');
-  const late = lateSummary(
-    lateRows.length,
-    lateRows[0]?.stepDueAt ? formatElapsedShort(new Date(lateRows[0].stepDueAt), now) : null,
-    'a mais atrasada há',
-  );
+  const late = lateSummary(lateRows.length, lateRows[0]?.stepDueAt ?? null, now);
   useRowShortcuts(
     rows.map((row) => row.occurrenceId),
     occurrenceId,

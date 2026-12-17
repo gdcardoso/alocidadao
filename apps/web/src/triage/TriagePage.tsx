@@ -5,7 +5,6 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
-import { formatElapsedShort } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { FilterSelect } from '../map/MapFilters';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
@@ -159,11 +158,7 @@ export function TriagePage() {
   const lateRows = rows
     .filter((row) => bandOf(row) !== 'none')
     .toSorted((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!));
-  const late = lateSummary(
-    lateRows.length,
-    lateRows[0] ? formatElapsedShort(new Date(lateRows[0].dueAt!), now) : null,
-    'a mais atrasada há',
-  );
+  const late = lateSummary(lateRows.length, lateRows[0]?.dueAt ?? null, now);
   useRowShortcuts(
     rows.map((row) => row.occurrenceId),
     occurrenceId,

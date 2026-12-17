@@ -20,6 +20,20 @@ function calendarDay(date: Date): number {
 
 const plural = (n: number) => (n === 1 ? 'dia' : 'dias');
 
+/**
+ * Dias de atraso no calendário de Brasília (0 = venceu hoje), a mesma conta da etiqueta: um
+ * resumo que diga "há N dias" usa esta, para bater com as linhas da fila.
+ */
+export function daysLate(dueAt: string, now: Date): number {
+  return Math.max(0, calendarDay(now) - calendarDay(new Date(dueAt)));
+}
+
+/** "hoje", "1 dia" ou "N dias" de atraso, pela mesma conta de `deadlineTag`. */
+export function lateDaysText(dueAt: string, now: Date): string {
+  const late = daysLate(dueAt, now);
+  return late === 0 ? 'hoje' : `${late} ${plural(late)}`;
+}
+
 /** Texto da etiqueta do ponto: dias contados no calendário de Brasília. */
 export function deadlineTag(dueAt: string, now: Date): string {
   const due = new Date(dueAt);

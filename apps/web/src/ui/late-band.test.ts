@@ -40,11 +40,30 @@ describe('late band', () => {
     ]);
   });
 
-  it('summarizes the count and the oldest', () => {
-    expect(lateSummary(0, null)).toBe('');
-    expect(lateSummary(1, '3 dias')).toBe('1 atrasada, a mais antiga há 3 dias');
-    expect(lateSummary(13, '40 dias', 'a mais atrasada há')).toBe(
+  it('in a queue of up to WORST_COUNT items nobody gets the priority mark', () => {
+    const rows = [40, 20, 1].map((late, i) => ({ id: `r${i}`, due: daysAgo(late).toISOString() }));
+    const bandOf = queueBands(
+      rows,
+      (row) => row.id,
+      (row) => row.due,
+      now,
+    );
+    expect(rows.map(bandOf)).toEqual(['late', 'late', 'mild']);
+  });
+
+  it('summarizes the count and the oldest with the same day count as the rows', () => {
+    expect(lateSummary(0, null, now)).toBe('');
+    expect(lateSummary(2, null, now)).toBe('2 atrasadas');
+    // Venceu às 23h de 13/12 em Brasília; agora são 9h de 15/12: 34 h corridas, mas 2 dias de
+    // calendário, como a etiqueta da linha ("Atrasada há 2 dias").
+    expect(lateSummary(1, '2026-12-14T02:00:00Z', now)).toBe(
+      '1 atrasada, a mais atrasada há 2 dias',
+    );
+    expect(lateSummary(13, daysAgo(40).toISOString(), now)).toBe(
       '13 atrasadas, a mais atrasada há 40 dias',
+    );
+    expect(lateSummary(1, '2026-12-15T11:00:00Z', now)).toBe(
+      '1 atrasada, a mais atrasada venceu hoje',
     );
   });
 });

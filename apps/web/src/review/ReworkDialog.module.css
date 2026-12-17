@@ -63,16 +63,6 @@
   gap: 12px;
 }
 
-.textarea {
-  min-height: 88px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-input);
-  border-radius: 8px;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 15px;
-  resize: vertical;
-}
 
 .effect {
   flex: 1;

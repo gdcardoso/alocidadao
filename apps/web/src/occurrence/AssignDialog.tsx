@@ -13,6 +13,7 @@ import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import fields from '../ui/Field.module.css';
 import styles from './AssignDialog.module.css';
 import { DueDateField } from './DueDateField';
 import { defaultTeamId } from './team-meta';
@@ -174,7 +175,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
         </div>
         <textarea
           id={instructionsId}
-          className={styles.textarea}
+          className={fields.textarea}
           rows={4}
           maxLength={MANAGER_INSTRUCTIONS_MAX}
           value={instructions}

@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { PhotoToggle } from './PhotoToggle';
+import fields from '../ui/Field.module.css';
 import styles from './ReworkDialog.module.css';
 
 const REASON_ICONS: Record<ReworkReason, ReactNode> = {
@@ -147,7 +148,7 @@ export function ReworkDialog({
         </div>
         <textarea
           id={messageId}
-          className={styles.textarea}
+          className={fields.textarea}
           rows={3}
           maxLength={REWORK_MESSAGE_MAX}
           value={message}

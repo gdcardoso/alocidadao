@@ -68,16 +68,6 @@ export function ReclassifyDialog({
         </>
       }
     >
-      {/* O efeito da categoria escolhida, não um "se houver": em âmbar só quando algo se perde. */}
-      {effect ? (
-        <p
-          className={effect.warning ? styles.reclassifyWarning : styles.reclassifyNote}
-          role="status"
-        >
-          {effect.text}
-        </p>
-      ) : null}
-
       <div className={fields.field}>
         <div className={fields.labelRow}>
           <label htmlFor={`${id}-cat`} className={fields.label}>
@@ -98,6 +88,15 @@ export function ReclassifyDialog({
             </option>
           ))}
         </select>
+        {/* O efeito da categoria escolhida, não um "se houver": em âmbar só quando algo se perde. */}
+        {effect ? (
+          <p
+            className={effect.warning ? styles.reclassifyWarning : styles.reclassifyNote}
+            role="status"
+          >
+            {effect.text}
+          </p>
+        ) : null}
       </div>
 
       <div className={fields.field}>

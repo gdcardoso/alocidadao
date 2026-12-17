@@ -349,16 +349,6 @@
   font-size: 13px;
 }
 
-.textarea {
-  min-height: 112px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-input);
-  border-radius: 8px;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 14px;
-  resize: vertical;
-}
 
 /* No mapa, abaixo de 1100, o painel passa a flutuar sobre o mapa em vez de espremê-lo.
    Na gaveta (triagem, filas e listas) ele cobre a gaveta, que tem a largura própria de 440. */

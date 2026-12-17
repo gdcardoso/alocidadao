@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 import { api } from '../api';
 import { todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
+import fields from '../ui/Field.module.css';
 import styles from '../occurrence/AssignDialog.module.css';
 import batchStyles from './BatchAssignDialog.module.css';
 import { DueDateField } from '../occurrence/DueDateField';
@@ -143,7 +144,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
         </div>
         <textarea
           id={instructionsId}
-          className={styles.textarea}
+          className={fields.textarea}
           rows={3}
           maxLength={MANAGER_INSTRUCTIONS_MAX}
           value={instructions}

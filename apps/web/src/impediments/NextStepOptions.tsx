@@ -21,6 +21,7 @@ import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
+import fields from '../ui/Field.module.css';
 import styles from './NextStepOptions.module.css';
 
 /** Próximo passo completo, pronto para enviar. */
@@ -245,7 +246,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
               </div>
               <textarea
                 id={instructionsId}
-                className={styles.textarea}
+                className={fields.textarea}
                 rows={3}
                 maxLength={MANAGER_INSTRUCTIONS_MAX}
                 value={instructions}
@@ -294,7 +295,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
           </div>
           <textarea
             id={reasonId}
-            className={styles.textarea}
+            className={fields.textarea}
             rows={3}
             maxLength={REJECT_REASON_MAX}
             value={reason}
@@ -332,7 +333,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
             </div>
             <textarea
               id={genericCommentId}
-              className={styles.textarea}
+              className={fields.textarea}
               rows={3}
               value={genericText.comment}
               onChange={(event) =>
@@ -351,7 +352,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
             </div>
             <textarea
               id={genericReasonId}
-              className={styles.textarea}
+              className={fields.textarea}
               rows={3}
               value={genericText.reason}
               onChange={(event) =>

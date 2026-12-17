@@ -2,6 +2,7 @@ import { REJECT_REASON_MAX, REJECT_REASON_MIN, type OccurrenceDetail } from '@al
 import { useId, useState } from 'react';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import fields from '../ui/Field.module.css';
 import styles from './PointPanel.module.css';
 import { rejectHelp } from './reject-help';
 
@@ -59,7 +60,7 @@ export function RejectDialog({ detail, pending, onCancel, onConfirm }: RejectDia
         </div>
         <textarea
           id={fieldId}
-          className={styles.textarea}
+          className={fields.textarea}
           rows={4}
           maxLength={REJECT_REASON_MAX}
           value={reason}

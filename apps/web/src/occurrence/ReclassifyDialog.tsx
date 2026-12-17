@@ -1,4 +1,8 @@
-import { TRANSITION_REASON_MAX, type OccurrenceDetail } from '@alocidadao/shared';
+import {
+  TRANSITION_REASON_MAX,
+  type OccurrenceDetail,
+  type OccurrenceWorkflow,
+} from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { api } from '../api';
@@ -11,13 +15,21 @@ import styles from './WorkflowSection.module.css';
 
 export interface ReclassifyDialogProps {
   detail: OccurrenceDetail;
+  /** Fluxo atual da ocorrência (null enquanto carrega ou sem fluxo): base do aviso de efeito. */
+  workflow: OccurrenceWorkflow | null;
   pending: boolean;
   onCancel: () => void;
   onConfirm: (categoryId: string, reason: string | null) => void;
 }
 
 /** Diálogo para reclassificar a categoria da ocorrência. */
-export function ReclassifyDialog({ detail, pending, onCancel, onConfirm }: ReclassifyDialogProps) {
+export function ReclassifyDialog({
+  detail,
+  workflow,
+  pending,
+  onCancel,
+  onConfirm,
+}: ReclassifyDialogProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const id = useId();
@@ -29,7 +41,12 @@ export function ReclassifyDialog({ detail, pending, onCancel, onConfirm }: Recla
     queryFn: () => session.withAuth(() => api.panelCategoryOptions(tenantId)),
   });
 
-  const options = (optionsQuery.data?.items ?? []).filter((c) => c.id !== detail.category.id);
+  // Inativa não aceita reclassificar: fica fora da lista.
+  const options = (optionsQuery.data?.items ?? []).filter(
+    (c) => c.id !== detail.category.id && c.active,
+  );
+  const chosen = options.find((c) => c.id === categoryId);
+  const effect = reclassifyEffect(chosen, workflow, detail.activeWorkOrder?.teamName ?? null);
 
   return (
     <Dialog
@@ -51,10 +68,15 @@ export function ReclassifyDialog({ detail, pending, onCancel, onConfirm }: Recla
         </>
       }
     >
-      <p className={styles.reclassifyWarning}>
-        Se a nova categoria usar outro workflow, a atividade de campo ativa (se houver) será
-        cancelada e a ocorrência recomeçará na etapa inicial do novo fluxo.
-      </p>
+      {/* O efeito da categoria escolhida, não um "se houver": em âmbar só quando algo se perde. */}
+      {effect ? (
+        <p
+          className={effect.warning ? styles.reclassifyWarning : styles.reclassifyNote}
+          role="status"
+        >
+          {effect.text}
+        </p>
+      ) : null}
 
       <div className={fields.field}>
         <div className={fields.labelRow}>
@@ -97,4 +119,38 @@ export function ReclassifyDialog({ detail, pending, onCancel, onConfirm }: Recla
       </div>
     </Dialog>
   );
+}
+
+/**
+ * O que acontece ao trocar para `chosen`: mesmo fluxo, a ocorrência segue na etapa; outro
+ * fluxo, recomeça na primeira etapa dele e a atividade da equipe (se houver) é cancelada.
+ */
+function reclassifyEffect(
+  chosen: { name: string; workflowId: string | null; workflowName: string | null } | undefined,
+  workflow: OccurrenceWorkflow | null,
+  teamName: string | null,
+): { text: string; warning: boolean } | null {
+  if (!chosen) return null;
+  if (!workflow || !chosen.workflowId) {
+    return {
+      text: `Se ${chosen.name} seguir outro fluxo, a ocorrência recomeça na primeira etapa dele${
+        teamName ? ` e a atividade de ${teamName} é cancelada` : ''
+      }.`,
+      warning: true,
+    };
+  }
+  if (chosen.workflowId === workflow.workflowId) {
+    return {
+      text: `${chosen.name} segue o mesmo fluxo: a ocorrência continua em ${workflow.currentStep.name}${
+        teamName ? `, com ${teamName}` : ''
+      }.`,
+      warning: false,
+    };
+  }
+  return {
+    text: `${chosen.name} segue outro fluxo (${chosen.workflowName}): a ocorrência sai de ${
+      workflow.currentStep.name
+    } e recomeça na primeira etapa dele${teamName ? `, e a atividade de ${teamName} é cancelada` : ''}.`,
+    warning: true,
+  };
 }

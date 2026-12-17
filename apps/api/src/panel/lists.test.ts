@@ -332,9 +332,11 @@ describe('category options', () => {
       'Poste apagado',
     ]);
     const scoped = await get('/panel/category-options', managerId, seed.tenantId);
-    expect(categoryOptionsResponseSchema.parse(scoped.json()).items).toEqual([
-      { id: seed.lampId, name: 'Poste apagado' },
-    ]);
+    const [lamp] = categoryOptionsResponseSchema.parse(scoped.json()).items;
+    expect(lamp).toMatchObject({ id: seed.lampId, name: 'Poste apagado', active: true });
+    expect(categoryOptionsResponseSchema.parse(scoped.json()).items).toHaveLength(1);
+    // O fluxo que a categoria segue vem junto (sem vínculo, o padrão publicado, se houver).
+    expect(lamp!.workflowId === null).toBe(lamp!.workflowName === null);
   });
 });
 

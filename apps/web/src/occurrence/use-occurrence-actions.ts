@@ -6,8 +6,8 @@ import type {
 } from '@alocidadao/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
-import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatDayMonth } from '../format/date';
+import { actionFailedMessage } from '../work/action-errors';
 import { useSession } from '../session/SessionProvider';
 import { panelCountsKey } from '../shell/use-panel';
 import { useToast } from '../ui/Toast';
@@ -91,6 +91,30 @@ export function errorCode(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return undefined;
   const body = error.body as { code?: unknown } | null;
   return typeof body?.code === 'string' ? body.code : undefined;
+}
+
+/** O que não aconteceu quando a ação falha: a pessoa sabe que nada foi aplicado. */
+function notDone(action: OccurrenceAction): string {
+  switch (action.kind) {
+    case 'merge':
+      return 'Os relatos não foram juntados.';
+    case 'dismiss':
+      return 'A sugestão não foi descartada.';
+    case 'split':
+      return 'Os relatos não foram separados.';
+    case 'reject':
+      return 'A ocorrência não foi recusada.';
+    case 'assign':
+      return 'A ocorrência não foi atribuída.';
+    case 'reassign':
+      return 'A atividade não foi reatribuída.';
+    case 'reschedule':
+      return 'O prazo não foi mudado.';
+    case 'transition':
+      return `"${action.label}" não foi feito.`;
+    case 'reclassify':
+      return 'A categoria não foi alterada.';
+  }
 }
 
 function splitNotice(count: number): string {
@@ -242,7 +266,7 @@ export function useOccurrenceActions(tenantId: string) {
         toast.show(BOTH_HAVE_WORK_ORDERS_MESSAGE);
         return { status: 'failed' };
       }
-      toast.show(error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE);
+      toast.show(actionFailedMessage(notDone(action), error));
       return { status: 'failed' };
     }
 

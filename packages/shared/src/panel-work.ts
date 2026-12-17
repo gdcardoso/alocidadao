@@ -224,6 +224,19 @@ export function isReviewLate(statusSince: Date, now: Date): boolean {
 }
 
 export const categoryOptionsResponseSchema = z.object({
-  items: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      /** Inativa não aceita reclassificar (a API responde `category_unavailable`). */
+      active: z.boolean().default(true),
+      /**
+       * Fluxo que uma ocorrência desta categoria segue (o vinculado com versão publicada ou o
+       * padrão da prefeitura): o Reclassificar compara com o da ocorrência para dizer o efeito.
+       */
+      workflowId: z.uuid().nullable().default(null),
+      workflowName: z.string().nullable().default(null),
+    }),
+  ),
 });
 export type CategoryOptionsResponse = z.infer<typeof categoryOptionsResponseSchema>;

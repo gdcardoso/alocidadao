@@ -83,6 +83,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
               }),
             ),
           `Reatribuída a ${step.teamName}.`,
+          'A atividade não foi reatribuída.',
         );
         break;
       case 'reschedule':
@@ -95,6 +96,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
               }),
             ),
           `Reagendada para ${formatDayMonth(new Date(`${step.dueDate}T12:00:00-03:00`))}.`,
+          'A atividade não foi reagendada.',
         );
         break;
       case 'reject':
@@ -112,6 +114,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
               }),
             ),
           `${step.label}: feito.`,
+          `"${step.label}" não foi feito.`,
         );
         break;
     }
@@ -126,6 +129,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
           api.panelReject(tenantId, impediment.occurrenceId, { reason: citizenReason }),
         ),
       'Ocorrência recusada.',
+      'A ocorrência não foi recusada.',
     ).then((done) => {
       if (done) setConfirmingReject(false);
     });

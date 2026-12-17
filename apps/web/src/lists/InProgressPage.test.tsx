@@ -86,7 +86,15 @@ beforeEach(() => {
     source: 'tenant',
   });
   vi.mocked(api.panelCategoryOptions).mockResolvedValue({
-    items: [{ id: holesCategory, name: 'Buraco na via' }],
+    items: [
+      {
+        id: holesCategory,
+        name: 'Buraco na via',
+        active: true,
+        workflowId: null,
+        workflowName: null,
+      },
+    ],
   });
   panelInProgress.mockImplementation(async (_tenant, params) => {
     let items = rows;

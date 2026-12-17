@@ -593,7 +593,7 @@ describe('point panel', () => {
     );
   });
 
-  it('unexpected error shows the generic notice and keeps the reject dialog', async () => {
+  it('unexpected error says what was not done and keeps the reject dialog', async () => {
     panelReject.mockRejectedValue(new ApiError(500, { code: 'internal' }));
     const { user } = renderPanel();
     await user.click(await screen.findByRole('button', { name: 'Recusar' }));
@@ -601,7 +601,7 @@ describe('point panel', () => {
     await user.type(within(dialog).getByLabelText(/Motivo/), 'Fora da área do município');
     await user.click(within(dialog).getByRole('button', { name: 'Recusar' }));
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Não foi possível concluir. Tente de novo.',
+      'A ocorrência não foi recusada. Tente de novo.',
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });

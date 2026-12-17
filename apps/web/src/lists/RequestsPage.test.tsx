@@ -54,9 +54,27 @@ beforeEach(() => {
   });
   vi.mocked(api.panelCategoryOptions).mockResolvedValue({
     items: [
-      { id: holesCategory, name: 'Buraco na via' },
-      { id: '66666666-6666-4666-8666-666666666666', name: 'Iluminação' },
-      { id: '77777777-7777-4777-8777-777777777777', name: 'Zeladoria' },
+      {
+        id: holesCategory,
+        name: 'Buraco na via',
+        active: true,
+        workflowId: null,
+        workflowName: null,
+      },
+      {
+        id: '66666666-6666-4666-8666-666666666666',
+        name: 'Iluminação',
+        active: true,
+        workflowId: null,
+        workflowName: null,
+      },
+      {
+        id: '77777777-7777-4777-8777-777777777777',
+        name: 'Zeladoria',
+        active: true,
+        workflowId: null,
+        workflowName: null,
+      },
     ],
   });
   panelRequests.mockImplementation(async (_tenant, params) => ({

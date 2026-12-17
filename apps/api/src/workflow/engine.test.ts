@@ -11,6 +11,7 @@ import {
   occurrenceSummarySchema,
   occurrenceWorkflowSchema,
   panelWorkflowReadOnlySchema,
+  categoryOptionsResponseSchema,
   reclassifyResponseSchema,
   requestDetailSchema,
   stationQueueResponseSchema,
@@ -737,6 +738,19 @@ describe('motor de workflow de postos', () => {
       },
     });
     const woId = workflowTransitionResponseSchema.parse(toField.json()).workOrderId!;
+
+    // As opções do Reclassificar dizem o fluxo de cada categoria: Buraco segue o de 3 postos,
+    // Poste apagado o padrão; é isso que o diálogo compara para avisar o efeito.
+    const options = categoryOptionsResponseSchema.parse(
+      (
+        await app.inject({ method: 'GET', url: '/panel/category-options', headers: adminHeaders })
+      ).json(),
+    ).items;
+    const pothole = options.find((o) => o.id === s.potholeId)!;
+    const lamp = options.find((o) => o.id === s.lampId)!;
+    expect(pothole.workflowId).toBe(s.workflowId);
+    expect(lamp.workflowId).not.toBeNull();
+    expect(lamp.workflowId).not.toBe(s.workflowId);
 
     // Reclassifica de Buraco (workflow 3 postos) para Poste apagado (fluxo padrão)
     const reclassRes = await app.inject({

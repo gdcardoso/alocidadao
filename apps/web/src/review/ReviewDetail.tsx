@@ -104,6 +104,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
           }),
         ),
       'Publicado para os cidadãos.',
+      'Nada foi publicado.',
     ).then((done) => {
       if (!done) return;
       clearReviewDraft(tenantId, review.workOrderId);
@@ -115,6 +116,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
     void decide(
       () => session.withAuth(() => api.panelRework(tenantId, review.workOrderId, body)),
       'Devolvida ao agente.',
+      'A atividade não foi devolvida.',
     ).then((done) => {
       if (!done) return;
       clearReviewDraft(tenantId, review.workOrderId);

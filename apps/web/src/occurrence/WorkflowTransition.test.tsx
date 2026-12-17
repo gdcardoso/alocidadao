@@ -165,8 +165,27 @@ beforeEach(() => {
   panelOccurrenceWorkflow.mockResolvedValue(customWorkflow);
   panelCategoryOptions.mockResolvedValue({
     items: [
-      { id: catPothole, name: 'Buraco na via' },
-      { id: catLight, name: 'Poste apagado' },
+      {
+        id: catPothole,
+        name: 'Buraco na via',
+        active: true,
+        workflowId: '99999999-9999-4999-8999-999999999999',
+        workflowName: 'Buraco 3 Postos',
+      },
+      {
+        id: catLight,
+        name: 'Poste apagado',
+        active: true,
+        workflowId: '12121212-1212-4121-8121-121212121212',
+        workflowName: 'Fluxo padrão',
+      },
+      {
+        id: '34343434-3434-4343-8343-343434343434',
+        name: 'Categoria desativada',
+        active: false,
+        workflowId: null,
+        workflowName: null,
+      },
     ],
   });
 });
@@ -220,7 +239,14 @@ describe('PointPanel workflow integration', () => {
     const user = renderPanel();
     await user.click(await screen.findByRole('button', { name: 'Reclassificar' }));
     const dialog = await screen.findByRole('dialog', { name: 'Reclassificar ocorrência' });
+    // Inativa não aparece; sem categoria escolhida, sem aviso.
+    expect(within(dialog).queryByRole('option', { name: 'Categoria desativada' })).toBeNull();
+    expect(within(dialog).queryByRole('status')).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText('Nova categoria'), catLight);
+    // O aviso diz o efeito da categoria escolhida, em "fluxo", sem "se houver".
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      'Poste apagado segue outro fluxo (Fluxo padrão): a ocorrência sai de Triagem na Central e recomeça na primeira etapa dele.',
+    );
     await user.type(within(dialog).getByLabelText('Justificativa'), 'É problema elétrico');
     await user.click(within(dialog).getByRole('button', { name: 'Reclassificar' }));
 

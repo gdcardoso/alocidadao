@@ -1,8 +1,7 @@
-import { ApiError } from '@alocidadao/api-client';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useState } from 'react';
-import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { errorCode } from '../occurrence/use-occurrence-actions';
+import { actionFailedMessage } from './action-errors';
 import { panelCountsKey } from '../shell/use-panel';
 import { useToast } from '../ui/Toast';
 
@@ -30,7 +29,12 @@ export function useWorkOrderDecision(options: { tenantId: string; queueKey: Quer
   const toast = useToast();
   const [pending, setPending] = useState(false);
 
-  async function decide(action: () => Promise<unknown>, success: string): Promise<boolean> {
+  /** `notDone`: o que não aconteceu se falhar (ex.: "Nada foi publicado."). */
+  async function decide(
+    action: () => Promise<unknown>,
+    success: string,
+    notDone: string,
+  ): Promise<boolean> {
     setPending(true);
     try {
       await action();
@@ -41,7 +45,7 @@ export function useWorkOrderDecision(options: { tenantId: string; queueKey: Quer
       if (code && CHANGED_CODES.includes(code)) {
         toast.show(WORK_ORDER_CHANGED_MESSAGE);
       } else {
-        toast.show(error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE);
+        toast.show(actionFailedMessage(notDone, error));
         return false;
       }
     } finally {

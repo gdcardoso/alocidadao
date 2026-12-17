@@ -213,14 +213,49 @@ export async function loadCategoryOptions(
   identity: PanelIdentity,
 ): Promise<CategoryOptionsResponse> {
   const { tenantId } = identity;
+  // O fluxo segue a mesma regra de `resolvePublishedVersionForCategory`: o vinculado, se tem
+  // versão publicada; senão, o padrão publicado da prefeitura.
   const result = await withContext(db, panelDbContext(identity), (tx) =>
-    tx.execute<{ id: string; name: string }>(sql`
-      SELECT categories.id, categories.name
+    tx.execute<{
+      id: string;
+      name: string;
+      active: boolean;
+      workflow_id: string | null;
+      workflow_name: string | null;
+    }>(sql`
+      SELECT categories.id, categories.name, categories.active,
+        coalesce(linked.id, fallback.id) AS workflow_id,
+        coalesce(linked.name, fallback.name) AS workflow_name
       FROM categories
+      LEFT JOIN workflows linked
+        ON linked.tenant_id = categories.tenant_id
+        AND linked.id = categories.workflow_id
+        AND EXISTS (
+          SELECT 1 FROM workflow_versions v
+          WHERE v.tenant_id = linked.tenant_id AND v.workflow_id = linked.id
+            AND v.status = 'published'
+        )
+      LEFT JOIN LATERAL (
+        SELECT w.id, w.name FROM workflows w
+        WHERE w.tenant_id = categories.tenant_id AND w.is_default
+          AND EXISTS (
+            SELECT 1 FROM workflow_versions v
+            WHERE v.tenant_id = w.tenant_id AND v.workflow_id = w.id AND v.status = 'published'
+          )
+        LIMIT 1
+      ) fallback ON true
       WHERE categories.tenant_id = ${tenantId}
         AND ${departmentScope(identity) ?? sql`true`}
       ORDER BY lower(categories.name), categories.id
     `),
   );
-  return { items: result.rows.map((row) => ({ id: row.id, name: row.name })) };
+  return {
+    items: result.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      active: row.active,
+      workflowId: row.workflow_id,
+      workflowName: row.workflow_name,
+    })),
+  };
 }

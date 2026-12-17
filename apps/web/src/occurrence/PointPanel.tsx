@@ -769,6 +769,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
       {dialog?.kind === 'reclassify' ? (
         <ReclassifyDialog
           detail={detail}
+          workflow={workflow ?? null}
           pending={busy}
           onCancel={() => setDialog(null)}
           onConfirm={(categoryId, reason) =>

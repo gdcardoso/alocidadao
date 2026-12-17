@@ -177,14 +177,14 @@ describe('assign dialog', () => {
   });
 
   it.each(['team_not_eligible', 'due_date_in_past'])(
-    '%s shows the generic error and keeps the dialog open',
+    '%s says the occurrence was not assigned and keeps the dialog open',
     async (code) => {
       panelAssign.mockRejectedValue(new ApiError(422, { code }));
       const { user, onClose, onAssigned } = renderDialog();
       await screen.findByRole('radio', { name: /Obras · Centro/ });
       await user.click(screen.getByRole('button', { name: 'Atribuir' }));
       expect(
-        await screen.findByText('Não foi possível concluir. Tente de novo.'),
+        await screen.findByText('A ocorrência não foi atribuída. Tente de novo.'),
       ).toBeInTheDocument();
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();

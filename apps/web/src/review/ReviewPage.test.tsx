@@ -276,14 +276,35 @@ describe('ReviewPage', () => {
     const { user } = renderPage();
     await screen.findByText('Fotos do serviço');
     const note = screen.getByLabelText('Texto para o cidadão');
+    // Desativado, o rodapé diz o que falta (e o botão aponta para essa frase).
+    expect(screen.getByText('Escreva o texto para o cidadão para publicar.')).toBeInTheDocument();
     await user.clear(note);
     await user.type(note, '  curto   ');
     expect(publishButton()).toBeDisabled();
+    expect(publishButton()).toHaveAccessibleDescription('Faltam 5 caracteres no texto.');
     await user.type(note, ' agora sim');
     expect(publishButton()).toBeEnabled();
+    expect(screen.queryByText(/caracteres no texto/)).not.toBeInTheDocument();
     expect(
-      screen.getByText('Os 6 cidadãos recebem este texto e as fotos marcadas.'),
+      screen.getByText('Os 6 cidadãos recebem este texto e as 2 fotos marcadas.'),
     ).toBeInTheDocument();
+    // Sem foto marcada, a ajuda diz que vai só o texto.
+    for (const box of screen.getAllByRole('checkbox')) await user.click(box);
+    expect(
+      screen.getByText('Os 6 cidadãos recebem só este texto: nenhuma foto marcada.'),
+    ).toBeInTheDocument();
+  });
+
+  it('the resumed-draft label goes away once the text is emptied', async () => {
+    sessionStorage.setItem(
+      `revisao:rascunho:${tenantId}:${holeId}`,
+      JSON.stringify({ note: 'Buraco tapado.', checked: [] }),
+    );
+    const { user } = renderPage();
+    expect(await screen.findByText('obrigatório · rascunho retomado')).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Texto para o cidadão'));
+    expect(screen.queryByText('obrigatório · rascunho retomado')).not.toBeInTheDocument();
+    expect(screen.getByText('obrigatório')).toBeInTheDocument();
   });
 
   it('opening an activity that left the queue shows "Esta atividade já saiu da fila."', async () => {

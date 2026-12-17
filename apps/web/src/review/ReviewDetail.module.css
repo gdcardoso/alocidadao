@@ -137,6 +137,13 @@
   background: var(--surface);
 }
 
+.footerHint {
+  align-self: center;
+  margin-right: auto;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
 /* Prévia na confirmação de publicar: o texto e as fotos como o cidadão vai receber. */
 .preview {
   margin: 16px 0 0;

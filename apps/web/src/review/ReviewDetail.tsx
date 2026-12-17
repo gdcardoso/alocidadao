@@ -26,10 +26,18 @@ import styles from './ReviewDetail.module.css';
 
 const reviewKey = (tenantId: string, id: string) => ['review', tenantId, id] as const;
 
-function citizensHelp(count: number): string {
-  return count > 1
-    ? `Os ${count} cidadãos recebem este texto e as fotos marcadas.`
-    : 'O cidadão recebe este texto e as fotos marcadas.';
+/** Quem recebe e o quê: sem foto marcada, diz que vai só o texto (como a confirmação). */
+function citizensHelp(count: number, photos: number): string {
+  const who = count > 1 ? `Os ${count} cidadãos recebem` : 'O cidadão recebe';
+  if (photos === 0) return `${who} só este texto: nenhuma foto marcada.`;
+  return `${who} este texto e ${photos === 1 ? 'a foto marcada' : `as ${photos} fotos marcadas`}.`;
+}
+
+/** Por que "Publicar" está desativado: o que falta no texto. */
+function missingNote(length: number): string {
+  if (length === 0) return 'Escreva o texto para o cidadão para publicar.';
+  const left = PUBLIC_NOTE_MIN - length;
+  return left === 1 ? 'Falta 1 caractere no texto.' : `Faltam ${left} caracteres no texto.`;
 }
 
 /** Detalhe da W3: fotos do serviço, relato do agente, texto para o cidadão e as duas decisões. */
@@ -57,6 +65,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const noteId = useId();
+  const missingId = useId();
   // Trocar de item na fila não perde o que a pessoa já escreveu e marcou: volta o rascunho.
   const [draft] = useState(() => loadReviewDraft(tenantId, review.workOrderId));
   const [checked, setChecked] = useState<string[]>(() => {
@@ -187,7 +196,8 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
               Texto para o cidadão
             </label>
             <span className={styles.hint}>
-              {draft?.note ? 'obrigatório · rascunho retomado' : 'obrigatório'}
+              {/* Só enquanto há texto: esvaziado, não há rascunho para retomar. */}
+              {draft?.note && trimmed ? 'obrigatório · rascunho retomado' : 'obrigatório'}
             </span>
           </div>
           <textarea
@@ -204,7 +214,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
           <div className={styles.noteActions}>
             <p className={styles.help}>
               <Users size={16} aria-hidden="true" />
-              {citizensHelp(count)}
+              {citizensHelp(count, selectedPhotos.length)}
             </p>
             {agentNote ? (
               <Button
@@ -223,6 +233,12 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         </div>
       </div>
       <footer className={styles.footer}>
+        {/* Botão desativado diz o que falta. */}
+        {validNote ? null : (
+          <p id={missingId} className={styles.footerHint}>
+            {missingNote(trimmed.length)}
+          </p>
+        )}
         <Button
           variant="secondary"
           icon={<Undo2 size={18} aria-hidden="true" />}
@@ -234,6 +250,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         <Button
           icon={<Send size={18} aria-hidden="true" />}
           disabled={!validNote || pending}
+          aria-describedby={validNote ? undefined : missingId}
           onClick={() => setConfirming(true)}
         >
           Publicar para os cidadãos

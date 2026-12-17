@@ -113,21 +113,32 @@ describe('StationQueuePage', () => {
     expect(stationQueue).toHaveBeenLastCalledWith(tenantId, obrasId, {});
   });
 
-  it('opens the station with the most occurrences and shows each station total', async () => {
+  it('opens on all stations, merged by due date, and a station shows its share', async () => {
+    const obrasItem = {
+      ...sampleQueue.items[0]!,
+      occurrenceId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      protocol: '2026-000099',
+      stepDueAt: new Date(Date.now() - 86_400_000).toISOString(),
+    };
     stationQueue.mockImplementation(async (_tenant, stationId) =>
       stationId === obrasId
-        ? { ...sampleQueue, stationId: obrasId, stationName: 'Obras', total: 13 }
-        : { ...sampleQueue, total: 2 },
+        ? { ...sampleQueue, stationId: obrasId, stationName: 'Obras', total: 1, items: [obrasItem] }
+        : { ...sampleQueue, total: 1 },
     );
-    renderQueue();
-    // O menu soma os postos (15); a fila abre no maior e diz a parte dele.
+    const user = renderQueue();
+    // O menu soma os postos; a fila abre em todos e a lista bate com a soma.
     expect(
-      await screen.findByText(
-        'Obras · 13 de 15 ocorrências dos seus postos · prazo mais próximo primeiro',
-      ),
+      await screen.findByText(/^Todos os postos · 2 ocorrências aguardando ação/),
     ).toBeVisible();
     const select = screen.getByLabelText('Posto');
-    expect(within(select).getByRole('option', { name: 'Central 156 · 2' })).toBeInTheDocument();
-    expect(within(select).getByRole('option', { name: 'Obras · 13' })).toBeInTheDocument();
+    expect(within(select).getByRole('option', { name: 'Todos os postos · 2' })).toBeInTheDocument();
+    expect(within(select).getByRole('option', { name: 'Central 156 · 1' })).toBeInTheDocument();
+    // Vencida primeiro, com o posto na linha da etapa.
+    const protocols = screen.getAllByText(/^2026-0000/).map((el) => el.textContent);
+    expect(protocols[0]).toBe('2026-000099');
+    expect(screen.getAllByText(/^Obras · /).length).toBeGreaterThan(0);
+
+    await user.selectOptions(select, obrasId);
+    expect(await screen.findByText(/^Obras · 1 de 2 ocorrências dos seus postos/)).toBeVisible();
   });
 });

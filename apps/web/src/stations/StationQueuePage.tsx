@@ -29,6 +29,19 @@ import own from './StationQueuePage.module.css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALL = 'todas';
+/** `?posto=todos`: as filas de todos os postos da pessoa, juntas pelo prazo. */
+const ALL_STATIONS = 'todos';
+
+/** Linha da fila com o posto (na visão de todos os postos). */
+type QueueRow = StationQueueItem & { stationName?: string };
+
+/** Prazo mais próximo primeiro (vencidas no topo); sem prazo por último. */
+function byDue(a: StationQueueItem, b: StationQueueItem): number {
+  if (a.stepDueAt === b.stepDueAt) return a.enteredAt.localeCompare(b.enteredAt);
+  if (!a.stepDueAt) return 1;
+  if (!b.stepDueAt) return -1;
+  return a.stepDueAt.localeCompare(b.stepDueAt);
+}
 
 function uuidOrNull(value: string | null): string | null {
   return value && UUID.test(value) ? value : null;
@@ -42,8 +55,9 @@ function stepTypeOrNull(value: string | null): 'review' | 'field' | null {
  * Segunda linha da etapa: o tipo e, se houver, a situação da atividade e a equipe. A situação
  * vem antes da equipe para sobreviver às reticências em coluna estreita.
  */
-function stageDetail(row: StationQueueItem): string {
+function stageDetail(row: QueueRow): string {
   return [
+    row.stationName,
     WORKFLOW_STEP_TYPE_LABELS[row.stepType],
     row.activeWorkOrder
       ? `${WORK_ORDER_STATUS_LABELS[row.activeWorkOrder.status]} · ${row.activeWorkOrder.teamName}`
@@ -79,6 +93,7 @@ export function StationQueuePage() {
   const { tenantId, context } = usePanel();
   const { session } = useSession();
   const [params, setParams] = useSearchParams();
+  const requestedAll = params.get('posto') === ALL_STATIONS;
   const requestedStationId = uuidOrNull(params.get('posto'));
   const categoryId = uuidOrNull(params.get('categoria'));
   const stepType = stepTypeOrNull(params.get('tipo'));
@@ -104,16 +119,15 @@ export function StationQueuePage() {
     if (total !== undefined) totals.set(station.id, total);
   });
   const totalsSettled = stationTotals.every((q) => !q.isPending);
-  const busiest = stations.toSorted((a, b) => (totals.get(b.id) ?? 0) - (totals.get(a.id) ?? 0))[0];
-
-  const stationId =
-    (requestedStationId && stations.some((s) => s.id === requestedStationId)
-      ? requestedStationId
-      : stations.length <= 1
-        ? stations[0]?.id
-        : totalsSettled
-          ? busiest?.id
-          : null) ?? null;
+  // Com mais de um posto, a fila abre em todos: o número do menu (a soma) bate com a lista.
+  const showAll =
+    stations.length > 1 &&
+    (requestedAll || !requestedStationId || !stations.some((s) => s.id === requestedStationId));
+  const stationId = showAll
+    ? ALL_STATIONS
+    : ((requestedStationId && stations.some((s) => s.id === requestedStationId)
+        ? requestedStationId
+        : stations[0]?.id) ?? null);
   const allTotal = totalsSettled
     ? [...totals.values()].reduce((sum, value) => sum + value, 0)
     : null;
@@ -142,13 +156,27 @@ export function StationQueuePage() {
 
   const queue = useQuery({
     queryKey: ['station-queue', tenantId, stationId, categoryId, stepType],
-    queryFn: () =>
-      session.withAuth(() =>
-        api.panelStationQueue(tenantId, stationId!, {
-          ...(categoryId ? { categoryId } : {}),
-          ...(stepType ? { stepType } : {}),
-        }),
-      ),
+    queryFn: async (): Promise<{ stationName: string; total: number; items: QueueRow[] }> => {
+      const filters = {
+        ...(categoryId ? { categoryId } : {}),
+        ...(stepType ? { stepType } : {}),
+      };
+      if (stationId !== ALL_STATIONS) {
+        return session.withAuth(() => api.panelStationQueue(tenantId, stationId!, filters));
+      }
+      const all = await Promise.all(
+        stations.map((station) =>
+          session.withAuth(() => api.panelStationQueue(tenantId, station.id, filters)),
+        ),
+      );
+      // Uma ocorrência está num posto por vez; o `seen` só protege de uma troca no meio.
+      const seen = new Set<string>();
+      const items = all
+        .flatMap((res) => res.items.map((item) => ({ ...item, stationName: res.stationName })))
+        .filter((item) => !seen.has(item.occurrenceId) && Boolean(seen.add(item.occurrenceId)))
+        .toSorted(byDue);
+      return { stationName: 'Todos os postos', total: items.length, items };
+    },
     enabled: stationId !== null,
     placeholderData: keepPreviousData,
   });
@@ -163,7 +191,7 @@ export function StationQueuePage() {
 
   const categoryName = categories.find((item) => item.id === categoryId)?.name;
   const data = queue.data;
-  const rows: StationQueueItem[] = data?.items ?? [];
+  const rows: QueueRow[] = data?.items ?? [];
   // A fila vem pelo prazo mais próximo: a primeira atrasada é a que está há mais tempo vencida.
   const bandOf = queueBands(
     rows,
@@ -195,10 +223,17 @@ export function StationQueuePage() {
         tabs={<QueueTabs />}
         subtitle={
           data
-            ? subtitle(data.stationName, data.total, stations.length > 1 ? allTotal : null, late)
-            : selectedStation
-              ? selectedStation.name
-              : 'Nenhum posto vinculado à sua conta'
+            ? subtitle(
+                data.stationName,
+                data.total,
+                stations.length > 1 && !showAll ? allTotal : null,
+                late,
+              )
+            : showAll
+              ? 'Todos os postos'
+              : selectedStation
+                ? selectedStation.name
+                : 'Nenhum posto vinculado à sua conta'
         }
         actions={
           <Link to="/mapa" className={styles.mapLink}>
@@ -211,12 +246,23 @@ export function StationQueuePage() {
             <>
               <FilterSelect
                 name="Posto"
-                valueLabel={selectedStation?.name ?? 'Selecione'}
+                valueLabel={showAll ? 'todos' : (selectedStation?.name ?? 'Selecione')}
                 value={stationId ?? ''}
-                options={stations.map((s) => ({
-                  value: s.id,
-                  label: totals.has(s.id) ? `${s.name} · ${totals.get(s.id)}` : s.name,
-                }))}
+                options={[
+                  ...(stations.length > 1
+                    ? [
+                        {
+                          value: ALL_STATIONS,
+                          label:
+                            allTotal !== null ? `Todos os postos · ${allTotal}` : 'Todos os postos',
+                        },
+                      ]
+                    : []),
+                  ...stations.map((s) => ({
+                    value: s.id,
+                    label: totals.has(s.id) ? `${s.name} · ${totals.get(s.id)}` : s.name,
+                  })),
+                ]}
                 onChange={(value) => update({ stationId: value, categoryId: null })}
               />
               <FilterSelect
@@ -257,7 +303,14 @@ export function StationQueuePage() {
           ) : null}
           {error ? <p className={styles.state}>{error}</p> : null}
           {data && rows.length === 0 ? (
-            <EmptyQueue current="stationQueue" text="Nenhuma ocorrência na fila deste posto." />
+            <EmptyQueue
+              current="stationQueue"
+              text={
+                showAll
+                  ? 'Nenhuma ocorrência na fila dos seus postos.'
+                  : 'Nenhuma ocorrência na fila deste posto.'
+              }
+            />
           ) : null}
 
           {rows.length > 0 ? (

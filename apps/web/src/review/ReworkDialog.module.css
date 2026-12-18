@@ -16,6 +16,12 @@
   padding: 0;
 }
 
+/* O legend do fieldset fica fora do gap do flex: a mesma distância vem da margem, para o anel
+   de foco da primeira opção não encostar no rótulo. */
+legend.legend {
+  margin-bottom: 10px;
+}
+
 .label {
   color: var(--text-primary);
   font-size: 15px;

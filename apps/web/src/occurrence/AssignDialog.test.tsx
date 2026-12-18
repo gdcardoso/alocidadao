@@ -111,6 +111,23 @@ describe('assign dialog', () => {
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();
   });
 
+  it('when the teams arrive, focus goes to the marked team, not the date', async () => {
+    renderDialog();
+    const suggested = await screen.findByRole('radio', { name: /Obras · Centro/ });
+    expect(suggested).toHaveFocus();
+  });
+
+  it('does not steal focus once the person has moved it', async () => {
+    let resolve: (value: TeamOptionsResponse) => void = () => undefined;
+    panelTeams.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { user } = renderDialog();
+    await user.tab();
+    const moved = document.activeElement;
+    resolve(teamsResponse);
+    await screen.findByRole('radio', { name: /Obras · Centro/ });
+    expect(document.activeElement).toBe(moved);
+  });
+
   it('no team in the department disables assign with the message', async () => {
     panelTeams.mockResolvedValue({ ...teamsResponse, suggestedTeamId: null, items: [] });
     renderDialog();

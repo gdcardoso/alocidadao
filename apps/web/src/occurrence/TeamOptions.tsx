@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { TeamOptionsResponse } from '@alocidadao/shared';
 import { TriangleAlert } from 'lucide-react';
-import { useId } from 'react';
+import { useEffect, useId, useRef, type RefObject } from 'react';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import styles from './AssignDialog.module.css';
 import { byAvailability, hasActiveAgent, teamMeta } from './team-meta';
@@ -21,9 +21,11 @@ export interface TeamOptionsProps {
 /** Equipes do posto para atribuir, em botões de opção, com o aviso de equipe sem agente. */
 export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }: TeamOptionsProps) {
   const labelId = useId();
+  const groupRef = useRef<HTMLDivElement>(null);
   const selectedTeam = data?.items.find((team) => team.id === teamId);
+  useFocusWhenLoaded(groupRef, Boolean(data?.items.length));
   return (
-    <div className={styles.field} role="radiogroup" aria-labelledby={labelId}>
+    <div ref={groupRef} className={styles.field} role="radiogroup" aria-labelledby={labelId}>
       <div className={styles.labelRow}>
         <span id={labelId} className={styles.label}>
           Equipe
@@ -79,4 +81,40 @@ export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }:
       ) : null}
     </div>
   );
+}
+
+/**
+ * Num diálogo, o foco inicial cai no primeiro campo antes de as equipes chegarem (o prazo).
+ * Quando elas chegam e a pessoa ainda não mexeu em nada, o foco vai para a equipe marcada (ou
+ * a primeira): é a escolha obrigatória. Fora de diálogo, ou depois de interagir, não mexe.
+ */
+function useFocusWhenLoaded(groupRef: RefObject<HTMLDivElement | null>, loaded: boolean) {
+  const touched = useRef(false);
+  const done = useRef(false);
+  useEffect(() => {
+    const dialog = groupRef.current?.closest<HTMLElement>('[role="dialog"]');
+    if (!dialog) return;
+    const mark = () => {
+      touched.current = true;
+    };
+    dialog.addEventListener('keydown', mark);
+    dialog.addEventListener('pointerdown', mark);
+    return () => {
+      dialog.removeEventListener('keydown', mark);
+      dialog.removeEventListener('pointerdown', mark);
+    };
+  }, [groupRef]);
+  useEffect(() => {
+    if (!loaded || done.current) return;
+    done.current = true;
+    const group = groupRef.current;
+    const dialog = group?.closest('[role="dialog"]');
+    if (!group || !dialog || touched.current) return;
+    if (!(document.activeElement instanceof Node) || !dialog.contains(document.activeElement))
+      return;
+    (
+      group.querySelector<HTMLInputElement>('input[type="radio"]:checked') ??
+      group.querySelector<HTMLInputElement>('input[type="radio"]')
+    )?.focus();
+  }, [loaded, groupRef]);
 }

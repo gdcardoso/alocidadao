@@ -384,3 +384,13 @@
     align-self: center;
   }
 }
+
+/* Celular: alvo de toque de 44. */
+@media (max-width: 767px) {
+  .analyze,
+  .mapLink,
+  .toggle {
+    height: 44px;
+    border-radius: 22px;
+  }
+}

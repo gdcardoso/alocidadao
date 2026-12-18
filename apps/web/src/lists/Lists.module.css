@@ -113,6 +113,11 @@
 }
 
 @media (max-width: 767px) {
+  .pagerButton,
+  .searchInput {
+    height: 44px;
+  }
+
   .content {
     padding: 16px;
   }

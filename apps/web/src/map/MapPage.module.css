@@ -262,5 +262,36 @@
   .legend {
     bottom: 12px;
     left: 12px;
+    padding-block: 0;
+  }
+
+  .legend[open] {
+    padding-bottom: 14px;
+  }
+
+  /* Alvo de toque de 44 no título da legenda, sem crescer a caixa fechada. */
+  .legendTitle {
+    padding-block: 13px;
+  }
+
+  .filter,
+  .clear,
+  .searchBox {
+    height: 44px;
+  }
+
+  /* O campo e o select invisível cobrem a caixa toda, borda inclusive. */
+  .searchInput {
+    align-self: stretch;
+  }
+
+  .filterSelect {
+    inset: -1px;
+    width: calc(100% + 2px);
+  }
+
+  .zoomButton {
+    width: 44px;
+    height: 44px;
   }
 }

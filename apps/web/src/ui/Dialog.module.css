@@ -83,6 +83,11 @@
 }
 
 @media (max-width: 767px) {
+  .close {
+    width: 44px;
+    height: 44px;
+  }
+
   .overlay {
     padding-top: 16px;
   }

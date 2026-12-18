@@ -140,6 +140,11 @@
 
 /* Celular: o sino fica na barra inferior; a lista abre acima dela, na largura da tela. */
 @media (max-width: 767px) {
+  .trigger {
+    width: 44px;
+    height: 44px;
+  }
+
   .popover {
     position: fixed;
     top: auto;

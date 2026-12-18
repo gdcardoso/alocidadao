@@ -192,7 +192,6 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         ) : null}
         {/* O botão diz o que vai acontecer; recusar fica em vermelho. */}
         <Button
-          size="sm"
           variant={step?.kind === 'reject' ? 'danger' : 'primary'}
           icon={
             step?.kind === 'reject' ? (

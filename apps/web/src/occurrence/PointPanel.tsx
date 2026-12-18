@@ -471,6 +471,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                 <button
                   type="button"
                   className={wfStyles.linkBtn}
+                  aria-expanded={showHistory}
                   onClick={() => setShowHistory((v) => !v)}
                 >
                   {showHistory

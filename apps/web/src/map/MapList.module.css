@@ -120,6 +120,12 @@
 
 /* Celular: a lista ocupa a largura do mapa. */
 @media (max-width: 767px) {
+  .toggle,
+  .close {
+    min-width: 44px;
+    height: 44px;
+  }
+
   .toggle {
     top: 12px;
     right: 12px;

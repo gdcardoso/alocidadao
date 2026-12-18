@@ -99,3 +99,13 @@
   border-color: var(--warning);
   color: var(--warning-strong);
 }
+
+/* Celular: alvo de toque de 44. */
+@media (max-width: 767px) {
+  .sm {
+    height: 44px;
+    border-radius: 22px;
+    padding: 0 18px;
+    font-size: 15px;
+  }
+}

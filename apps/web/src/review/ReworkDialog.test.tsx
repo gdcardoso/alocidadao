@@ -28,15 +28,20 @@ describe('ReworkDialog', () => {
     expect(screen.getByText('João Pereira · Buraco na via · Rua das Flores, 120')).toBeVisible();
     const send = screen.getByRole('button', { name: 'Devolver' });
     expect(send).toBeDisabled();
+    // Desativado, o rodapé diz o que falta, na ordem do formulário.
+    expect(screen.getByText('Marque o que precisa ajustar.')).toBeVisible();
 
     await user.click(screen.getByRole('checkbox', { name: 'Tirar novas fotos' }));
     expect(send).toBeDisabled();
+    expect(screen.getByText('Escreva a mensagem para o agente.')).toBeVisible();
 
     const message = screen.getByLabelText('Mensagem para o agente');
     await user.type(message, '  ab ');
     expect(send).toBeDisabled();
+    expect(screen.getByText('Escreva pelo menos 3 caracteres na mensagem.')).toBeVisible();
     await user.type(message, 'c');
     expect(send).toBeEnabled();
+    expect(screen.getByText(/A atividade volta para a lista do agente/)).toBeVisible();
 
     await user.click(screen.getByRole('checkbox', { name: 'Descartar foto 2' }));
     await user.click(send);

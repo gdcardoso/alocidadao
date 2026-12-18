@@ -48,6 +48,15 @@ export function ReworkDialog({
     reasons.length > 0 &&
     trimmed.length >= REWORK_MESSAGE_MIN &&
     trimmed.length <= REWORK_MESSAGE_MAX;
+  // Desativado, o rodapé diz o que falta, na ordem do formulário.
+  const missing =
+    reasons.length === 0
+      ? 'Marque o que precisa ajustar.'
+      : trimmed === ''
+        ? 'Escreva a mensagem para o agente.'
+        : trimmed.length < REWORK_MESSAGE_MIN
+          ? `Escreva pelo menos ${REWORK_MESSAGE_MIN} caracteres na mensagem.`
+          : null;
   const subtitle = [review.agentName, review.categoryName, review.address]
     .filter(Boolean)
     .join(' · ');
@@ -75,9 +84,9 @@ export function ReworkDialog({
       onClose={onCancel}
       footer={
         <>
-          <p className={styles.effect}>
-            A atividade volta para a lista do agente. O cidadão continua vendo &quot;Em
-            atendimento&quot;.
+          <p className={styles.effect} role={missing ? 'status' : undefined}>
+            {missing ??
+              'A atividade volta para a lista do agente. O cidadão continua vendo "Em atendimento".'}
           </p>
           <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancelar

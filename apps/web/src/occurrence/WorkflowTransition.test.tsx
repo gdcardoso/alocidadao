@@ -277,15 +277,15 @@ describe('PointPanel workflow integration', () => {
     await user.click(refuse);
     const dialog = await screen.findByRole('dialog', { name: 'Recusar ocorrência' });
     expect(within(dialog).getByText('Buraco na via · Rua A, 10 · 1 relato')).toBeVisible();
+    await user.type(
+      within(dialog).getByLabelText('Motivo para os cidadãos'),
+      'Trecho é rodovia estadual.',
+    );
     expect(
       within(dialog).getByText(
         'A atividade de Equipe Obras – Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".',
       ),
     ).toBeVisible();
-    await user.type(
-      within(dialog).getByLabelText('Motivo para os cidadãos'),
-      'Trecho é rodovia estadual.',
-    );
     await user.click(within(dialog).getByRole('button', { name: 'Recusar ocorrência' }));
     expect(panelExecuteTransition).toHaveBeenCalledWith(tenantId, occurrenceId, {
       transition: 'indeferir',

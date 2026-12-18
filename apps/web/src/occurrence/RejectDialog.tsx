@@ -33,7 +33,15 @@ export function RejectDialog({
   const subtitle = [detail.category.name, detail.address, reportsLabel(count)]
     .filter(Boolean)
     .join(' · ');
-  const valid = reason.trim().length >= REJECT_REASON_MIN;
+  const trimmed = reason.trim();
+  const valid = trimmed.length >= REJECT_REASON_MIN;
+  // Desativado, o rodapé diz o que falta; pronto, o efeito.
+  const missing =
+    trimmed === ''
+      ? 'Escreva o motivo para os cidadãos.'
+      : !valid
+        ? `Escreva pelo menos ${REJECT_REASON_MIN} caracteres no motivo.`
+        : null;
 
   return (
     <Dialog
@@ -42,10 +50,11 @@ export function RejectDialog({
       onClose={onCancel}
       footer={
         <>
-          <p className={styles.dialogEffect}>
-            {teamName
-              ? `A atividade de ${teamName} é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".`
-              : 'A ocorrência sai das filas e os cidadãos veem "Recusada".'}
+          <p className={styles.dialogEffect} role={missing ? 'status' : undefined}>
+            {missing ??
+              (teamName
+                ? `A atividade de ${teamName} é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".`
+                : 'A ocorrência sai das filas e os cidadãos veem "Recusada".')}
           </p>
           <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancelar

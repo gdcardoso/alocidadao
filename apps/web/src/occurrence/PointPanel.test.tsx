@@ -369,17 +369,22 @@ describe('point panel', () => {
     expect(
       within(dialog).getByText('Os 6 cidadãos que relataram recebem este texto.'),
     ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText('A ocorrência sai das filas e os cidadãos veem "Recusada".'),
-    ).toBeInTheDocument();
+    // Desativado, o rodapé diz o que falta; pronto, o efeito.
+    expect(within(dialog).getByText('Escreva o motivo para os cidadãos.')).toBeInTheDocument();
     const field = within(dialog).getByLabelText(/Motivo para os cidadãos/);
     expect(field).toHaveFocus();
     const confirm = within(dialog).getByRole('button', { name: 'Recusar ocorrência' });
     await user.type(field, '  curto   ');
     expect(confirm).toBeDisabled();
+    expect(
+      within(dialog).getByText('Escreva pelo menos 10 caracteres no motivo.'),
+    ).toBeInTheDocument();
     await user.clear(field);
     await user.type(field, 'Não é da prefeitura');
     expect(confirm).toBeEnabled();
+    expect(
+      within(dialog).getByText('A ocorrência sai das filas e os cidadãos veem "Recusada".'),
+    ).toBeInTheDocument();
     await user.click(confirm);
     expect(panelReject).toHaveBeenCalledWith(tenantId, occurrenceId, {
       reason: 'Não é da prefeitura',

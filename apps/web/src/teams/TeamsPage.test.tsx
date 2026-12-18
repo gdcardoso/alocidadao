@@ -307,6 +307,22 @@ describe('TeamsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('add agent with an email of an account with another phone says to check the phone', async () => {
+    addAgent.mockRejectedValueOnce(new ApiError(409, { code: 'email_in_use' }));
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Adicionar agente' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar agente' });
+    await user.type(within(dialog).getByLabelText('Nome'), 'Ana');
+    await user.type(within(dialog).getByLabelText('Celular'), '11988771020');
+    await user.type(within(dialog).getByLabelText('E-mail'), 'ana@goiania.go.gov.br');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    expect(
+      await within(dialog).findByText(
+        'Este e-mail já está cadastrado com outro celular. Confira o celular ou use outro e-mail.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('resend invite is offered only with an email and not to inactive agents', async () => {
     const user = renderPage();
     await screen.findByText('Marcos Lima');

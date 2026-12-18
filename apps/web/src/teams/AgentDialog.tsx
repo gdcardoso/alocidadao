@@ -161,7 +161,10 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
       } else if (code === 'email_mismatch') {
         setEmailError(inviteErrorMessage(error));
       } else if (code === 'email_in_use') {
-        setEmailError('Este e-mail já é de outra pessoa.');
+        // A pessoa é achada pelo celular: o e-mail já é de uma conta com outro número.
+        setEmailError(
+          'Este e-mail já está cadastrado com outro celular. Confira o celular ou use outro e-mail.',
+        );
       } else {
         setGeneralError(generalErrorMessage(error));
       }

@@ -20,3 +20,8 @@ export function dueDateHint(dueDate: string, today: string): string {
   if (days <= 0) return '(hoje)';
   return days === 1 ? '(1 dia)' : `(${days} dias)`;
 }
+
+/** `date` (`YYYY-MM-DD`) mais `days` dias, no mesmo formato. */
+export function addDays(date: string, days: number): string {
+  return new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
+}

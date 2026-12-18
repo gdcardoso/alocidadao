@@ -309,12 +309,78 @@ describe('PointPanel workflow integration', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Encaminhar para Obras' });
     expect(within(dialog).getByLabelText('Motivo para os cidadãos')).toBeVisible();
     expect(within(dialog).queryByLabelText(/Observação|Comentário/)).not.toBeInTheDocument();
+    // Desativado, o rodapé diz o que falta; preenchido, diz o efeito.
+    expect(within(dialog).getByText('Escreva o motivo.')).toBeVisible();
+    await user.type(within(dialog).getByLabelText('Motivo para os cidadãos'), 'ok');
+    expect(within(dialog).getByText('Escreva pelo menos 3 caracteres no motivo.')).toBeVisible();
+    await user.type(within(dialog).getByLabelText('Motivo para os cidadãos'), ' sim');
     expect(
       within(dialog).getByText(
         'A ocorrência vai para Parecer de Obras (Obras) e os cidadãos leem o texto.',
       ),
     ).toBeVisible();
     expect(within(dialog).queryByText(/Destino:/)).not.toBeInTheDocument();
+  });
+
+  it('a transition to a field step picks the team in cards with the suggested one marked', async () => {
+    const teamA = 'abababab-abab-4bab-8bab-abababababab';
+    const teamB = 'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd';
+    vi.mocked(api.panelTeams).mockResolvedValue({
+      suggestedTeamId: teamA,
+      defaultDueDate: '2099-01-10',
+      departmentName: 'Obras',
+      items: [
+        {
+          id: teamA,
+          name: 'Obras · Centro',
+          activeAgentCount: 2,
+          openWorkOrderCount: 3,
+          baseDistanceM: 900,
+        },
+        {
+          id: teamB,
+          name: 'Obras · Norte',
+          activeAgentCount: 0,
+          openWorkOrderCount: 0,
+          baseDistanceM: 5000,
+        },
+      ],
+    });
+    panelOccurrenceWorkflow.mockResolvedValue({
+      ...customWorkflow,
+      availableTransitions: [
+        {
+          ...customWorkflow.availableTransitions[0]!,
+          label: 'Enviar para campo',
+          toStepType: 'field',
+          toStepSlaDays: 4,
+          requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, team: true },
+        },
+      ],
+    });
+    panelExecuteTransition.mockResolvedValue({
+      occurrenceId,
+      instanceId: customWorkflow.instanceId,
+      currentStepId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      currentStepKey: 'parecer_obras',
+      currentStepName: 'Parecer de Obras',
+      currentDepartmentId: null,
+      stepDueAt: null,
+      workOrderId: null,
+    });
+    const user = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Enviar para campo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Enviar para campo' });
+    expect(await within(dialog).findByRole('radio', { name: /Obras · Centro/ })).toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: /Sem agente ativo/ })).not.toBeChecked();
+    expect(within(dialog).getByLabelText('Prazo interno')).toHaveAttribute('min');
+    expect(within(dialog).getByText('(4 dias)')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Enviar para campo' }));
+    expect(panelExecuteTransition).toHaveBeenCalledWith(
+      tenantId,
+      occurrenceId,
+      expect.objectContaining({ transition: 'encaminhar_obras', teamId: teamA }),
+    );
   });
 
   it('allows reclassifying the occurrence via dialog', async () => {

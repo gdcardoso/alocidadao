@@ -9,12 +9,17 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { api } from '../api';
+import { addDays, todayInSaoPaulo } from '../format/due-date';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import fields from '../ui/Field.module.css';
+import { useNow } from '../format/use-now';
+import { DueDateField } from './DueDateField';
 import styles from './PointPanel.module.css';
+import { defaultTeamId } from './team-meta';
+import { TeamOptions } from './TeamOptions';
 
 export interface TransitionDialogProps {
   detail: OccurrenceDetail;
@@ -28,12 +33,10 @@ function reportsLabel(count: number): string {
   return count === 1 ? '1 relato' : `${count} relatos`;
 }
 
-function defaultDueDate(days: number): string {
-  const target = new Date(Date.now() + Math.max(1, days) * 24 * 60 * 60 * 1000);
-  return target.toISOString().slice(0, 10);
-}
-
-/** Diálogo dinâmico que pede apenas os campos exigidos pela transição selecionada. */
+/**
+ * Diálogo das transições do fluxo: pede só os campos que a transição exige, com as mesmas
+ * peças do Atribuir (equipes em cartões, prazo interno) e o rodapé dizendo o que falta.
+ */
 export function TransitionDialog({
   detail,
   transition,
@@ -43,21 +46,25 @@ export function TransitionDialog({
 }: TransitionDialogProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
+  const today = todayInSaoPaulo(useNow());
   const id = useId();
   const req = transition.requirements;
   const needsTeam = req.team || transition.toStepType === 'field';
   const needsDueDate = req.dueDate || needsTeam;
+  // Etapa do cidadão: o motor publica a mensagem (ou, sem ela, o comentário). Um campo só.
   const toCitizen = transition.toStepType === 'citizen';
+  // O motor grava o motivo no lugar do comentário: com motivo, ele é o único texto.
+  const showComment = !req.reason && !toCitizen;
 
   const [comment, setComment] = useState('');
   const [reason, setReason] = useState('');
-  const [teamId, setTeamId] = useState('');
+  const [teamChoice, setTeamChoice] = useState<string | null>(null);
   // O padrão é o prazo configurado na etapa de destino; sem ele, o da categoria.
   const [dueDate, setDueDate] = useState(() =>
-    defaultDueDate(transition.toStepSlaDays ?? detail.category.defaultDeadlineDays),
+    addDays(today, Math.max(1, transition.toStepSlaDays ?? detail.category.defaultDeadlineDays)),
   );
   const [instructions, setInstructions] = useState('');
-  const [publicNote, setPublicNote] = useState('');
+  const [citizenText, setCitizenText] = useState('');
 
   const teamsQuery = useQuery({
     queryKey: ['occurrence-teams', tenantId, detail.id, transition.toDepartmentId],
@@ -69,36 +76,46 @@ export function TransitionDialog({
       ),
     enabled: needsTeam,
   });
+  const teams = teamsQuery.data;
+  const teamId = teamChoice ?? (teams ? defaultTeamId(teams.items, teams.suggestedTeamId) : null);
 
-  const teams = teamsQuery.data?.items ?? [];
-  const effectiveTeamId = teamId || (teams.length === 1 ? teams[0]!.id : '');
-
-  const commentOk = !req.comment || comment.trim().length > 0;
-  const reasonOk = !req.reason || reason.trim().length >= TRANSITION_REASON_MIN;
-  const teamOk = !req.team || Boolean(effectiveTeamId);
-  const dueDateOk = !req.dueDate || Boolean(dueDate);
-  const canSubmit = !pending && commentOk && reasonOk && teamOk && dueDateOk;
+  const trimmedReason = reason.trim();
+  // O que falta, na ordem dos campos; `null` quando dá para confirmar.
+  let missing: string | null = null;
+  if (req.team && !teamId) missing = teams ? 'Escolha a equipe.' : 'Carregando as equipes…';
+  else if (needsDueDate && (req.dueDate || dueDate !== '') && !(dueDate >= today))
+    missing = 'Escolha um prazo de hoje em diante.';
+  else if (req.reason && trimmedReason.length < TRANSITION_REASON_MIN)
+    missing =
+      trimmedReason === ''
+        ? 'Escreva o motivo.'
+        : `Escreva pelo menos ${TRANSITION_REASON_MIN} caracteres no motivo.`;
+  else if (req.comment && toCitizen && !citizenText.trim())
+    missing = 'Escreva a mensagem para os cidadãos.';
+  else if (req.comment && !toCitizen && !req.reason && !comment.trim())
+    missing = 'Escreva o comentário.';
+  const canSubmit = !pending && missing === null;
 
   function submit() {
+    const text = toCitizen ? citizenText.trim() : comment.trim();
     onConfirm({
       transition: transition.key,
-      ...(comment.trim() ? { comment: comment.trim() } : {}),
-      ...(reason.trim() ? { reason: reason.trim() } : {}),
-      ...(effectiveTeamId ? { teamId: effectiveTeamId } : {}),
+      ...(text && (showComment || (toCitizen && req.comment)) ? { comment: text } : {}),
+      ...(toCitizen && text ? { publicNote: text } : {}),
+      ...(trimmedReason ? { reason: trimmedReason } : {}),
+      ...(needsTeam && teamId ? { teamId } : {}),
       ...(needsDueDate && dueDate ? { dueDate } : {}),
       ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
-      ...(publicNote.trim() ? { publicNote: publicNote.trim() } : {}),
     });
   }
 
-  // O motor grava o motivo no lugar da observação: com motivo, ele é o único texto.
-  const showComment = !req.reason;
   const subtitle = [detail.category.name, detail.address, reportsLabel(detail.requestCount)]
     .filter(Boolean)
     .join(' · ');
   const destination = `${transition.toStepName}${
     transition.toDepartmentName ? ` (${transition.toDepartmentName})` : ''
   }`;
+  const citizensRead = transition.visibleToCitizen || toCitizen;
 
   return (
     <Dialog
@@ -107,9 +124,12 @@ export function TransitionDialog({
       onClose={onCancel}
       footer={
         <>
-          <p className={styles.dialogEffect}>
-            A ocorrência vai para {destination}
-            {transition.visibleToCitizen ? ' e os cidadãos leem o texto.' : '.'}
+          {/* Desativado, diz o que falta; pronto, diz o efeito. */}
+          <p className={styles.dialogEffect} role={missing ? 'status' : undefined}>
+            {missing ??
+              `A ocorrência vai para ${destination}${
+                citizensRead ? ' e os cidadãos leem o texto.' : '.'
+              }`}
           </p>
           <Button variant="secondary" size="sm" disabled={pending} onClick={onCancel}>
             Cancelar
@@ -121,133 +141,128 @@ export function TransitionDialog({
       }
     >
       {needsTeam ? (
-        <div className={fields.field}>
-          <div className={fields.labelRow}>
-            <label htmlFor={`${id}-team`} className={fields.label}>
-              Equipe de campo
-            </label>
-            <span className={fields.hint}>{req.team ? 'obrigatório' : 'opcional'}</span>
-          </div>
-          <select
-            id={`${id}-team`}
-            className={fields.select}
-            value={effectiveTeamId}
-            onChange={(e) => setTeamId(e.target.value)}
-          >
-            <option value="">Selecione uma equipe…</option>
-            {teams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name} ({team.openWorkOrderCount} em aberto)
-              </option>
-            ))}
-          </select>
-        </div>
+        <TeamOptions
+          data={teams}
+          error={teamsQuery.error}
+          teamId={teamId}
+          onChange={setTeamChoice}
+          singleOccurrence
+        />
       ) : null}
 
       {needsDueDate ? (
-        <div className={fields.field}>
-          <div className={fields.labelRow}>
-            <label htmlFor={`${id}-due`} className={fields.label}>
-              Prazo de execução
-            </label>
-            <span className={fields.hint}>{req.dueDate ? 'obrigatório' : 'opcional'}</span>
-          </div>
-          <input
-            id={`${id}-due`}
-            type="date"
-            className={fields.input}
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-          />
-        </div>
+        <DueDateField
+          label="Prazo interno"
+          hint={req.dueDate ? 'obrigatório' : 'visível só para a prefeitura e a equipe'}
+          help="Sugerido pelo prazo da etapa, configurado no fluxo."
+          value={dueDate}
+          onChange={setDueDate}
+        />
       ) : null}
 
       {needsTeam ? (
-        <div className={fields.field}>
-          <div className={fields.labelRow}>
-            <label htmlFor={`${id}-instructions`} className={fields.label}>
-              Instruções para a equipe
-            </label>
-            <span className={fields.hint}>opcional</span>
-          </div>
-          <textarea
-            id={`${id}-instructions`}
-            className={fields.textarea}
-            rows={2}
-            maxLength={TRANSITION_COMMENT_MAX}
-            value={instructions}
-            onChange={(e) => setInstructions(e.target.value)}
-          />
-        </div>
+        <TextField
+          id={`${id}-instructions`}
+          label="Instruções para o agente"
+          hint="opcional"
+          help="Aparece no topo da atividade do agente. O cidadão não vê."
+          rows={2}
+          max={TRANSITION_COMMENT_MAX}
+          value={instructions}
+          onChange={setInstructions}
+        />
       ) : null}
 
       {req.reason ? (
-        <div className={fields.field}>
-          <div className={fields.labelRow}>
-            <label htmlFor={`${id}-reason`} className={fields.label}>
-              {transition.visibleToCitizen ? 'Motivo para os cidadãos' : 'Motivo'}
-            </label>
-            <span className={fields.hint}>obrigatório</span>
-          </div>
-          <textarea
-            id={`${id}-reason`}
-            className={fields.textarea}
-            rows={3}
-            maxLength={TRANSITION_REASON_MAX}
-            value={reason}
-            placeholder={
-              transition.visibleToCitizen
-                ? 'Os cidadãos que relataram recebem este texto'
-                : 'Fica no histórico, só para a prefeitura'
-            }
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </div>
+        <TextField
+          id={`${id}-reason`}
+          label={transition.visibleToCitizen ? 'Motivo para os cidadãos' : 'Motivo'}
+          hint="obrigatório"
+          help={
+            transition.visibleToCitizen
+              ? 'Os cidadãos que relataram recebem este texto.'
+              : 'Fica no histórico, só para a prefeitura.'
+          }
+          rows={3}
+          max={TRANSITION_REASON_MAX}
+          value={reason}
+          onChange={setReason}
+        />
       ) : null}
 
       {toCitizen ? (
-        <div className={fields.field}>
-          <div className={fields.labelRow}>
-            <label htmlFor={`${id}-public-note`} className={fields.label}>
-              Mensagem para o cidadão
-            </label>
-            <span className={fields.hint}>opcional</span>
-          </div>
-          <textarea
-            id={`${id}-public-note`}
-            className={fields.textarea}
-            rows={3}
-            maxLength={TRANSITION_COMMENT_MAX}
-            value={publicNote}
-            placeholder="Texto exibido ao cidadão sobre a conclusão do atendimento"
-            onChange={(e) => setPublicNote(e.target.value)}
-          />
-        </div>
+        <TextField
+          id={`${id}-citizen`}
+          label="Mensagem para os cidadãos"
+          hint={req.comment ? 'obrigatório' : 'opcional'}
+          help="Os cidadãos que relataram recebem este texto com a conclusão do atendimento."
+          rows={3}
+          max={TRANSITION_COMMENT_MAX}
+          value={citizenText}
+          onChange={setCitizenText}
+        />
       ) : null}
 
       {showComment ? (
-        <div className={fields.field}>
-          <div className={fields.labelRow}>
-            <label htmlFor={`${id}-comment`} className={fields.label}>
-              {transition.visibleToCitizen ? 'Observação para os cidadãos' : 'Comentário interno'}
-            </label>
-            <span className={fields.hint}>{req.comment ? 'obrigatório' : 'opcional'}</span>
-          </div>
-          <textarea
-            id={`${id}-comment`}
-            className={fields.textarea}
-            rows={3}
-            maxLength={TRANSITION_COMMENT_MAX}
-            value={comment}
-            placeholder={
-              transition.visibleToCitizen
-                ? 'Os cidadãos que relataram recebem este texto'
-                : 'Parecer para quem cuida da próxima etapa'
-            }
-            onChange={(e) => setComment(e.target.value)}
-          />
-        </div>
+        <TextField
+          id={`${id}-comment`}
+          label={transition.visibleToCitizen ? 'Observação para os cidadãos' : 'Comentário interno'}
+          hint={req.comment ? 'obrigatório' : 'opcional'}
+          help={
+            transition.visibleToCitizen
+              ? 'Os cidadãos que relataram recebem este texto.'
+              : 'Fica no histórico, para quem cuida da próxima etapa.'
+          }
+          rows={3}
+          max={TRANSITION_COMMENT_MAX}
+          value={comment}
+          onChange={setComment}
+        />
       ) : null}
     </Dialog>
+  );
+}
+
+/** Texto livre com rótulo, marca (obrigatório/opcional) e ajuda visível abaixo. */
+function TextField({
+  id,
+  label,
+  hint,
+  help,
+  rows,
+  max,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  help: string;
+  rows: number;
+  max: number;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className={fields.field}>
+      <div className={fields.labelRow}>
+        <label htmlFor={id} className={fields.label}>
+          {label}
+        </label>
+        <span className={fields.hint}>{hint}</span>
+      </div>
+      <textarea
+        id={id}
+        className={fields.textarea}
+        rows={rows}
+        maxLength={max}
+        value={value}
+        aria-describedby={`${id}-help`}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p id={`${id}-help`} className={fields.hint}>
+        {help}
+      </p>
+    </div>
   );
 }

@@ -15,9 +15,15 @@
   outline: none;
 }
 
+/* No celular, a gaveta e o painel de dentro ocupam a tela acima da barra inferior. */
 @media (max-width: 767px) {
   .drawer {
+    position: fixed;
+    top: var(--shell-top, 0);
+    bottom: 64px;
     left: 0;
+    z-index: 30;
     width: auto;
+    box-shadow: none;
   }
 }

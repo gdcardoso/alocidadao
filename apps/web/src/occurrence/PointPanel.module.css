@@ -367,11 +367,24 @@
   }
 }
 
-/* No celular, ocupa a largura toda. */
+/* No celular, vira tela cheia acima da barra inferior (64): cobre o cabeçalho, os filtros e a
+   lista da página, que deixavam só 110 a 230 de painel. Abaixo da faixa de suporte, se houver. */
 @media (max-width: 767px) {
   .panel {
-    width: 100%;
+    position: fixed;
+    top: var(--shell-top, 0);
+    right: 0;
+    bottom: 64px;
+    left: 0;
+    z-index: 30;
+    width: auto;
+    height: auto;
     border-left: 0;
+    box-shadow: none;
+  }
+
+  .content {
+    overscroll-behavior: contain;
   }
 
   .footer {

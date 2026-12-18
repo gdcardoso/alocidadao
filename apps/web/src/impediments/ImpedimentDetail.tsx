@@ -214,7 +214,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             count === 1
               ? 'O cidadão que relatou recebe'
               : `Os ${count} cidadãos que relataram recebem`
-          } este motivo, a atividade da equipe é encerrada e não dá para desfazer.`}
+          } este motivo, a atividade de ${impediment.teamName} é cancelada e não dá para desfazer.`}
           confirmLabel="Recusar e avisar"
           tone="danger"
           pending={pending}

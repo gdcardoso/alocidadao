@@ -1,7 +1,7 @@
 import { PLAN_LABELS, STAFF_AUDIT_ACTION_LABELS, type TenantDetail } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FilePenLine, ScrollText, Users } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { formatLastActive } from '../../format/last-active';
@@ -12,6 +12,7 @@ import { setSupportTenant } from '../../session/support-tenant';
 import { generalErrorMessage } from '../../teams/team-errors';
 import { Button } from '../../ui/Button';
 import tabStyles from '../../ui/Tabs.module.css';
+import { useActiveTabInView } from '../../ui/use-active-tab-in-view';
 import { useToast } from '../../ui/Toast';
 import { useBackofficeContext } from '../use-backoffice-context';
 import { formatCount, formatDays, formatIsoDate } from './format';
@@ -69,6 +70,10 @@ export function TenantDetailPage() {
     queryFn: () => session.withAuth(() => api.backofficeTenant(id)),
   });
   const tenant = query.data;
+  // No celular a faixa de abas rola de lado: a ativa não fica fora da vista (as abas só existem
+  // depois que a prefeitura carrega, por isso a chave inclui o carregamento).
+  const tabsRef = useRef<HTMLElement>(null);
+  useActiveTabInView(tabsRef, `${tabFromSearch(searchParams)}:${tenant ? 'ok' : ''}`);
 
   const enter = useMutation({
     mutationFn: (_target: string) => session.withAuth(() => api.backofficeEnterSupport(id)),
@@ -180,7 +185,7 @@ export function TenantDetailPage() {
             />
           ) : null}
         </div>
-        <nav className={styles.tabs} aria-label="Seções">
+        <nav ref={tabsRef} className={styles.tabs} aria-label="Seções">
           {visibleTabs.map((def) => {
             const active = def.key === activeTab;
             return (

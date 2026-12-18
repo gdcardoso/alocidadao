@@ -75,7 +75,7 @@ export function registerTenantListRoutes(
   app.get('/backoffice/tenants/:id/teams', options(teamsResponseSchema), async (request, reply) => {
     const identity = await resolve(request, reply);
     if (!identity) return reply;
-    return { items: await loadTeams(db, identity) };
+    return loadTeams(db, identity);
   });
 
   app.get(

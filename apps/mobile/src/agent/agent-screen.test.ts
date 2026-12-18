@@ -17,6 +17,7 @@ const view = (over: Partial<AgentCardView> = {}): AgentCardView => ({
   location: { lat: -23.55, lng: -46.63 },
   status: 'assigned',
   queued: false,
+  teamName: null,
   ...over,
 });
 
@@ -60,6 +61,12 @@ describe('workOrderCardLabel', () => {
   it('reads the card in order, with the new mark and the distance', () => {
     expect(workOrderCardLabel(view())).toBe(
       'Iluminação, Nova, Av. Brasil, 1450, a 1,2 km, Atribuída, 1 relato, Chegou há 10 min',
+    );
+  });
+
+  it('reads the team when the agent has more than one', () => {
+    expect(workOrderCardLabel(view({ isNew: false, teamName: 'Poda' }))).toBe(
+      'Iluminação, Av. Brasil, 1450, equipe Poda, a 1,2 km, Atribuída, 1 relato, Chegou há 10 min',
     );
   });
 

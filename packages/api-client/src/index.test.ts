@@ -426,9 +426,9 @@ describe('panel calls', () => {
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual(body);
   });
 
-  it('panelAddAgent surfaces 409 with teamName in the error body', async () => {
+  it('panelAddAgent surfaces 409 with the masked email in the error body', async () => {
     const { calls, fakeFetch } = recorder(() =>
-      Response.json({ code: 'agent_in_other_team', teamName: 'Equipe Norte' }, { status: 409 }),
+      Response.json({ code: 'email_mismatch', maskedEmail: 'm•••@exemplo.com' }, { status: 409 }),
     );
     const api = createApiClient({ baseUrl: 'http://api', fetch: fakeFetch });
     const error = await api
@@ -441,8 +441,8 @@ describe('panel calls', () => {
     expect(calls[0]?.url).toBe(`http://api/panel/teams/${REQUEST_ID}/agents`);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).body).toEqual({
-      code: 'agent_in_other_team',
-      teamName: 'Equipe Norte',
+      code: 'email_mismatch',
+      maskedEmail: 'm•••@exemplo.com',
     });
   });
 
@@ -723,8 +723,8 @@ describe('backoffice calls', () => {
         call: (a) => a.backofficeTenantTeams(U),
         method: 'GET',
         path: `/backoffice/tenants/${U}/teams`,
-        response: () => Response.json({ items: [] }),
-        result: { items: [] },
+        response: () => Response.json({ items: [], activeAgentCount: 0 }),
+        result: { items: [], activeAgentCount: 0 },
       },
       {
         name: 'tenant citizens',

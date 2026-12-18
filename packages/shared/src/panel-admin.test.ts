@@ -47,8 +47,13 @@ describe('agentUpdateBodySchema', () => {
     expect(
       agentUpdateBodySchema.safeParse({ action: 'change_phone', phone: '+551134567890' }).success,
     ).toBe(false);
-    expect(agentUpdateBodySchema.safeParse({ action: 'move', teamId: ID }).success).toBe(true);
-    expect(agentUpdateBodySchema.safeParse({ action: 'move' }).success).toBe(false);
+    expect(agentUpdateBodySchema.safeParse({ action: 'add_team', teamId: ID }).success).toBe(true);
+    expect(agentUpdateBodySchema.safeParse({ action: 'remove_team', teamId: ID }).success).toBe(
+      true,
+    );
+    expect(agentUpdateBodySchema.safeParse({ action: 'add_team' }).success).toBe(false);
+    // "Mudar de equipe" saiu: o agente pode estar em várias.
+    expect(agentUpdateBodySchema.safeParse({ action: 'move', teamId: ID }).success).toBe(false);
     expect(agentUpdateBodySchema.safeParse({ action: 'deactivate' }).success).toBe(true);
     expect(agentUpdateBodySchema.safeParse({ action: 'reactivate' }).success).toBe(true);
     expect(agentUpdateBodySchema.safeParse({ action: 'delete' }).success).toBe(false);

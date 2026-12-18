@@ -94,19 +94,25 @@ export function panelInviteEmail(p: {
   };
 }
 
+/** "da equipe X" ou "das equipes X e Y" (nomes já formatados). */
+export function teamsPhrase(names: string[]): string {
+  if (names.length === 1) return `da equipe ${names[0]}`;
+  return `das equipes ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(names)}`;
+}
+
 /** Convite do agente: baixar o app e entrar com o celular. */
 export function agentInviteEmail(p: {
   to: string;
   name: string;
   tenantName: string;
-  teamName: string;
+  teamNames: string[];
   phone: string;
   links: InviteLinks;
 }): EmailMessage {
   const greeting = `Olá, ${firstName(p.name)}.`;
   const phone = maskPhone(p.phone);
   const intro = (esc: (s: string) => string, bold: (s: string) => string) =>
-    `A ${esc(p.tenantName)} cadastrou você como agente da equipe ${bold(esc(p.teamName))} no Alô Cidadão. Pelo app, você recebe as solicitações dos moradores e registra o atendimento.`;
+    `A ${esc(p.tenantName)} cadastrou você como agente ${teamsPhrase(p.teamNames.map((name) => bold(esc(name))))} no Alô Cidadão. Pelo app, você recebe as solicitações dos moradores e registra o atendimento.`;
   const after = `Depois de instalar, abra o app e digite o seu celular ${phone}. Você recebe um código pelo WhatsApp. Não existe senha. O app já abre na sua lista de atividades.`;
 
   const stores: { label: string; href: string }[] = [];

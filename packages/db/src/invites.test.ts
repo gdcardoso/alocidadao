@@ -73,7 +73,7 @@ async function createTenant(label: string, ibgeCode: string) {
     .insert(teams)
     .values({ tenantId, departmentId: department!.id, name: `Equipe ${label}` })
     .returning();
-  return { tenantId, teamId: team!.id };
+  return { tenantId, teamId: team!.id, departmentId: department!.id };
 }
 
 async function createUser(values: Partial<typeof users.$inferInsert> = {}): Promise<string> {
@@ -503,6 +503,14 @@ describe('agentes com convite pendente', () => {
     const invitedPhone = newPhone();
     const invited = await agent('Convidado', { email: newEmail(), phone: invitedPhone }, 'invited');
     const activeNoTeam = await agent('Ativo sem equipe', { email: newEmail() }, 'active', false);
+    // Em duas equipes: uma linha só, com as duas por nome.
+    const [secondTeam] = await owner.db
+      .insert(teams)
+      .values({ tenantId: c.tenantId, departmentId: c.departmentId, name: 'Apoio Convite C' })
+      .returning();
+    await owner.db
+      .insert(teamMembers)
+      .values({ tenantId: c.tenantId, teamId: secondTeam!.id, userId: invited });
     const panelOnly = await agent('Só convite de gestão', { email: newEmail() }, 'active');
     await agent('Sem e-mail', {}, 'invited');
     await agent('Vínculo desativado', { email: newEmail() }, 'inactive');
@@ -523,16 +531,16 @@ describe('agentes com convite pendente', () => {
       name: string;
       email: string;
       phone: string;
-      team_name: string | null;
+      team_names: string[];
     }>(asPlatformAdmin(), sql`select * from invite_pending_agents(${c.tenantId}) order by name`);
     expect(rows.map((r) => r.user_id)).toEqual([activeNoTeam, invited, panelOnly]);
     expect(rows[1]).toMatchObject({
       name: 'Convidado',
       email: (await userRow(invited)).email,
       phone: invitedPhone,
-      team_name: 'Equipe Convite C',
+      team_names: ['Apoio Convite C', 'Equipe Convite C'],
     });
-    expect(rows[0]!.team_name).toBeNull();
+    expect(rows[0]!.team_names).toEqual([]);
   });
 
   it('pendentes só para o admin da plataforma', async () => {

@@ -150,7 +150,7 @@ type PendingAgentRow = {
   name: string;
   email: string;
   phone: string | null;
-  team_name: string | null;
+  team_names: string[];
 };
 
 export function registerTenantRoutes(
@@ -384,7 +384,7 @@ export function registerTenantRoutes(
           );
           for (const row of rows) {
             // Agente sempre tem equipe e celular; sem eles o e-mail não tem o que dizer.
-            if (row.team_name === null || row.phone === null) continue;
+            if (row.team_names.length === 0 || row.phone === null) continue;
             pending.push({
               kind: 'agent',
               userId: row.user_id,
@@ -392,7 +392,7 @@ export function registerTenantRoutes(
               to: row.email,
               name: row.name,
               tenantName: tenant.name,
-              teamName: row.team_name,
+              teamNames: row.team_names,
               phone: row.phone,
             });
           }

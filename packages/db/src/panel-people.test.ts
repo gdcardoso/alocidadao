@@ -487,7 +487,7 @@ describe('equipes', () => {
     await newTeam(tenantB, departmentB!.id, 'Equipe Vila Nova');
   });
 
-  it('agente em duas equipes da mesma prefeitura é recusado', async () => {
+  it('agente em duas equipes da mesma prefeitura é aceito, mas não duas vezes na mesma', async () => {
     const [first, second] = await owner.db
       .insert(teams)
       .values([
@@ -498,11 +498,14 @@ describe('equipes', () => {
     await owner.db
       .insert(teamMembers)
       .values({ tenantId: tenantA, teamId: first!.id, userId: agentId });
+    await owner.db
+      .insert(teamMembers)
+      .values({ tenantId: tenantA, teamId: second!.id, userId: agentId });
     const twice = await pgError(
       owner.db
         .insert(teamMembers)
         .values({ tenantId: tenantA, teamId: second!.id, userId: agentId }),
     );
-    expect(twice).toMatchObject({ code: '23505', constraint: 'team_members_tenant_user_idx' });
+    expect(twice).toMatchObject({ code: '23505', constraint: 'team_members_team_id_user_id_pk' });
   });
 });

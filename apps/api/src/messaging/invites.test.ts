@@ -21,12 +21,12 @@ const panel = () =>
     role: 'manager',
     links,
   });
-const agent = (l = links) =>
+const agent = (l = links, teamNames = ['Iluminação Pública']) =>
   agentInviteEmail({
     to: 'joao@exemplo.com',
     name: 'João Lima',
     tenantName: 'Prefeitura de Goiânia',
-    teamName: 'Iluminação Pública',
+    teamNames,
     phone: '+5562991234321',
     links: l,
   });
@@ -68,6 +68,16 @@ describe('agentInviteEmail', () => {
     expect(m.html).toContain('(62) •••••-4321');
     expect(m.text).toContain('código pelo WhatsApp');
     expect(m.text).toContain('Não existe senha');
+    expect(m.text).toContain('agente da equipe Iluminação Pública no');
+  });
+
+  it('names every team of an agent in more than one', () => {
+    expect(agent(links, ['Limpeza', 'Poda']).text).toContain(
+      'agente das equipes Limpeza e Poda no',
+    );
+    expect(agent(links, ['A', 'B', 'C']).html).toContain(
+      'agente das equipes <b>A</b>, <b>B</b> e <b>C</b> no',
+    );
   });
 
   it('falls back to a store search hint without links', () => {

@@ -11,7 +11,8 @@ export interface WorkOrderCardProps {
 }
 
 /**
- * Cartão de atividade da A1: categoria, tipo (+ selo "Nova"), endereço e distância; embaixo o
+ * Cartão de atividade da A1: categoria, tipo (+ selo "Nova"), endereço (e a equipe, se o agente
+ * tem mais de uma) e distância; embaixo o
  * selo de status (sem ícone), o chip de relatos e o tempo. A nova tem borda `primary` 2.
  */
 export function WorkOrderCard({ view, onPress }: WorkOrderCardProps) {
@@ -40,6 +41,7 @@ export function WorkOrderCard({ view, onPress }: WorkOrderCardProps) {
             ) : null}
           </View>
           {view.address ? <Text style={styles.address}>{view.address}</Text> : null}
+          {view.teamName ? <Text style={styles.team}>Equipe {view.teamName}</Text> : null}
         </View>
         {view.distance ? (
           <View style={styles.distance}>
@@ -83,6 +85,7 @@ const useStyles = makeStyles((colors) => ({
   },
   newText: { fontFamily: fonts.bodySemibold, fontSize: 12, color: colors.onPrimary },
   address: { fontFamily: fonts.body, fontSize: 15, color: colors.textSecondary },
+  team: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
   distance: { alignItems: 'flex-end', gap: 2 },
   distanceText: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.primary },
   bottom: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },

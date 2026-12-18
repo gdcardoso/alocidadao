@@ -15,12 +15,12 @@ import { useToast } from '../ui/Toast';
 import { TopBar } from '../ui/TopBar';
 import {
   AddAgentDialog,
+  AddToTeamDialog,
   ChangeEmailDialog,
   ChangePhoneDialog,
-  MoveAgentDialog,
 } from './AgentDialog';
 import { AgentsTable, type AgentAction } from './AgentsTable';
-import { generalErrorMessage } from './team-errors';
+import { generalErrorMessage, OUT_OF_SCOPE_MESSAGE, teamsLabel } from './team-errors';
 import { agentsKey, teamsKey } from './team-keys';
 import { TeamDialog } from './TeamDialog';
 import styles from './Teams.module.css';
@@ -28,9 +28,19 @@ import styles from './Teams.module.css';
 const plural = (count: number, one: string, many: string) =>
   count === 1 ? `1 ${one}` : `${count} ${many}`;
 
-function subtitle(teams: TeamSummary[]): string {
-  const agents = teams.reduce((sum, team) => sum + team.activeAgentCount, 0);
-  return `${plural(teams.length, 'equipe', 'equipes')} · ${plural(agents, 'agente ativo', 'agentes ativos')}`;
+/** Quem está em duas equipes conta uma vez no total (`activeAgentCount` da lista). */
+function subtitle(teams: TeamSummary[], activeAgents: number): string {
+  return `${plural(teams.length, 'equipe', 'equipes')} · ${plural(activeAgents, 'agente ativo', 'agentes ativos')}`;
+}
+
+/** Texto da confirmação de desativar: com mais de uma equipe, diz que sai de todas. */
+function deactivateText(agent: AgentRow): string {
+  if (agent.teams.length <= 1) {
+    return 'Ele deixa de ver as atividades no app. Dá para reativar depois.';
+  }
+  return `Ele deixa de ver as atividades no app em todas as equipes (${agent.teams
+    .map((team) => team.name)
+    .join(', ')}). Dá para reativar depois.`;
 }
 
 function cardMeta(team: TeamSummary): string {
@@ -47,7 +57,8 @@ type Dialogs =
   | { kind: 'add-agent' }
   | { kind: 'change-phone'; agent: AgentRow }
   | { kind: 'change-email'; agent: AgentRow }
-  | { kind: 'move'; agent: AgentRow }
+  | { kind: 'add-team'; agent: AgentRow }
+  | { kind: 'remove-team'; agent: AgentRow; team: TeamSummary }
   | { kind: 'deactivate'; agent: AgentRow };
 
 /** W6 · Equipes e agentes: lista de equipes à esquerda e a equipe aberta à direita. */
@@ -104,10 +115,36 @@ export function TeamsPage() {
       setDialog(null);
     },
     onError: (error) => {
+      const code = errorCode(error);
       // Reativar agente que entrou na equipe Alô Cidadão: o banco recusa.
       setActionError(
-        errorCode(error) === 'staff_account_not_allowed'
+        code === 'staff_account_not_allowed'
           ? 'Este número é de alguém da equipe Alô Cidadão. Use outro número.'
+          : code === 'agent_out_of_scope'
+            ? OUT_OF_SCOPE_MESSAGE
+            : generalErrorMessage(error),
+      );
+      setDialog(null);
+    },
+  });
+
+  const removeTeam = useMutation({
+    mutationFn: (input: { agent: AgentRow; team: TeamSummary }) =>
+      session.withAuth(() =>
+        api.panelUpdateAgent(tenantId, input.agent.userId, {
+          action: 'remove_team',
+          teamId: input.team.id,
+        }),
+      ),
+    onSuccess: async (_row, input) => {
+      await queryClient.invalidateQueries({ queryKey: teamsKey(tenantId) });
+      toast.show(`${input.agent.name} removido da equipe ${input.team.name}.`);
+      setDialog(null);
+    },
+    onError: (error, input) => {
+      setActionError(
+        errorCode(error) === 'agent_last_team'
+          ? `${input.team.name} é a única equipe de ${input.agent.name}. Para tirá-lo do app, use "Desativar".`
           : generalErrorMessage(error),
       );
       setDialog(null);
@@ -126,8 +163,10 @@ export function TeamsPage() {
     if (action === 'change_phone') setDialog({ kind: 'change-phone', agent });
     else if (action === 'change_email') setDialog({ kind: 'change-email', agent });
     else if (action === 'resend_invite') resend.mutate(agent);
-    else if (action === 'move') setDialog({ kind: 'move', agent });
-    else if (action === 'deactivate') setDialog({ kind: 'deactivate', agent });
+    else if (action === 'add_team') setDialog({ kind: 'add-team', agent });
+    else if (action === 'remove_team' && selected) {
+      setDialog({ kind: 'remove-team', agent, team: selected });
+    } else if (action === 'deactivate') setDialog({ kind: 'deactivate', agent });
     else toggle.mutate({ agent, action: 'reactivate' });
   }
 
@@ -140,7 +179,9 @@ export function TeamsPage() {
     <div className={styles.page}>
       <TopBar
         title="Equipes e agentes"
-        {...(teamsQuery.data ? { subtitle: subtitle(teams) } : {})}
+        {...(teamsQuery.data
+          ? { subtitle: subtitle(teams, teamsQuery.data.activeAgentCount) }
+          : {})}
         actions={
           <Button
             variant="secondary"
@@ -220,14 +261,17 @@ export function TeamsPage() {
                 ) : agentsQuery.data ? (
                   <AgentsTable
                     agents={agentsQuery.data.items}
+                    teamId={selected.id}
+                    scopeTeamIds={teams.map((team) => team.id)}
                     onAction={onAgentAction}
                     canInvite={context.tenant.status === 'active'}
                   />
                 ) : null}
                 <p className={styles.note}>
                   <Info size={16} aria-hidden="true" />O agente entra no app com o celular
-                  cadastrado aqui. Em "⋯": trocar número, trocar e-mail, reenviar convite, mudar de
-                  equipe ou desativar.
+                  cadastrado aqui. Ele pode estar em mais de uma equipe. Em "⋯": trocar número,
+                  trocar e-mail, reenviar convite, adicionar a outra equipe, remover desta equipe ou
+                  desativar.
                 </p>
               </section>
             ) : null}
@@ -256,17 +300,32 @@ export function TeamsPage() {
       {dialog?.kind === 'change-email' ? (
         <ChangeEmailDialog agent={dialog.agent} onClose={close} />
       ) : null}
-      {dialog?.kind === 'move' ? (
-        <MoveAgentDialog
+      {dialog?.kind === 'add-team' ? (
+        <AddToTeamDialog
           agent={dialog.agent}
-          teams={teams.filter((team) => team.id !== selected?.id)}
+          teams={teams.filter((team) => !dialog.agent.teams.some((item) => item.id === team.id))}
+          onClose={close}
+        />
+      ) : null}
+      {dialog?.kind === 'remove-team' ? (
+        <ConfirmDialog
+          title={`Remover ${dialog.agent.name} da equipe ${dialog.team.name}?`}
+          text={`Ele deixa de ver as atividades da ${dialog.team.name} e continua na ${teamsLabel(
+            dialog.agent.teams
+              .filter((team) => team.id !== dialog.team.id)
+              .map((team) => team.name),
+          )}.`}
+          confirmLabel="Remover"
+          tone="danger"
+          pending={removeTeam.isPending}
+          onConfirm={() => removeTeam.mutate({ agent: dialog.agent, team: dialog.team })}
           onClose={close}
         />
       ) : null}
       {dialog?.kind === 'deactivate' ? (
         <ConfirmDialog
           title={`Desativar ${dialog.agent.name}?`}
-          text="Ele deixa de ver as atividades no app. Dá para reativar depois."
+          text={deactivateText(dialog.agent)}
           confirmLabel="Desativar"
           tone="danger"
           pending={toggle.isPending}

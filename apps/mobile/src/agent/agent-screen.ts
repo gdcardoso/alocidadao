@@ -40,6 +40,7 @@ export function workOrderCardLabel(view: AgentCardView): string {
     view.categoryName,
     view.isNew ? 'Nova' : null,
     view.address,
+    view.teamName ? `equipe ${view.teamName}` : null,
     view.distance ? `a ${view.distance}` : null,
     view.badge.label,
     view.reportsLabel,

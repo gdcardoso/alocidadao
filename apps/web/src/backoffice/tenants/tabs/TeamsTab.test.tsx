@@ -51,6 +51,7 @@ describe('TeamsTab', () => {
           openWorkOrderCount: 4,
         },
       ],
+      activeAgentCount: 2,
     });
     const onOpenPanel = renderTab();
 

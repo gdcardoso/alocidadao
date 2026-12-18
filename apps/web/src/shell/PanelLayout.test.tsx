@@ -176,7 +176,7 @@ describe('menu by role', () => {
   });
 
   it('manager is sent from the managers tab back to the teams', async () => {
-    vi.mocked(api.panelTeamsList).mockResolvedValue({ items: [] });
+    vi.mocked(api.panelTeamsList).mockResolvedValue({ items: [], activeAgentCount: 0 });
     await renderApp('/equipes/gestores');
     expect(
       await screen.findByText('Nenhuma equipe cadastrada. Crie a primeira em "Nova equipe".'),

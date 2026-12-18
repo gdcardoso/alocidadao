@@ -17,7 +17,7 @@ import { Dialog } from '../ui/Dialog';
 import { inviteErrorMessage } from '../ui/invite-errors';
 import { useToast } from '../ui/Toast';
 import { errorCode } from '../occurrence/use-occurrence-actions';
-import { apiErrorField, generalErrorMessage } from './team-errors';
+import { generalErrorMessage, OUT_OF_SCOPE_MESSAGE, teamsLabel } from './team-errors';
 import { teamsKey } from './team-keys';
 import styles from './Teams.module.css';
 
@@ -142,24 +142,25 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
       ),
     onSuccess: async (agent: AgentRow) => {
       await refresh();
-      toast.show(`${agent.name} adicionado à equipe.`);
+      // Já agente de outra equipe: entra nesta também, e o aviso diz onde mais ele está.
+      const others = agent.teams.filter((item) => item.id !== team.id).map((item) => item.name);
+      toast.show(
+        others.length > 0
+          ? `${agent.name} já fazia parte da ${teamsLabel(others)} e agora também está em ${team.name}.`
+          : `${agent.name} adicionado à equipe.`,
+      );
       onClose();
     },
     onError: (error) => {
       const code = errorCode(error);
-      if (code === 'agent_in_other_team') {
-        const teamName = apiErrorField(error, 'teamName');
-        setPhoneError(
-          teamName
-            ? `Este celular já é de um agente da equipe ${teamName}.`
-            : 'Este celular já é de um agente de outra equipe.',
-        );
-      } else if (code === 'agent_already_in_team') {
+      if (code === 'agent_already_in_team') {
         setPhoneError('Este agente já está nesta equipe.');
       } else if (code === 'staff_account_not_allowed') {
         setPhoneError('Este número é de alguém da equipe Alô Cidadão. Use outro número.');
       } else if (code === 'email_mismatch') {
         setEmailError(inviteErrorMessage(error));
+      } else if (code === 'agent_out_of_scope') {
+        setGeneralError(OUT_OF_SCOPE_MESSAGE);
       } else if (code === 'email_in_use') {
         // A pessoa é achada pelo celular: o e-mail já é de uma conta com outro número.
         setEmailError(
@@ -392,15 +393,15 @@ export function ChangeEmailDialog({ agent, onClose }: ChangeEmailDialogProps) {
   );
 }
 
-export interface MoveAgentDialogProps {
+export interface AddToTeamDialogProps {
   agent: AgentRow;
-  /** Equipes do alcance, sem a atual. */
+  /** Equipes do alcance em que o agente ainda não está. */
   teams: TeamSummary[];
   onClose: () => void;
 }
 
-/** Mudar de equipe: select com as outras equipes do alcance. */
-export function MoveAgentDialog({ agent, teams, onClose }: MoveAgentDialogProps) {
+/** Adicionar a outra equipe: o agente continua nas que já tem. */
+export function AddToTeamDialog({ agent, teams, onClose }: AddToTeamDialogProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const toast = useToast();
@@ -409,15 +410,15 @@ export function MoveAgentDialog({ agent, teams, onClose }: MoveAgentDialogProps)
   const [teamId, setTeamId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const move = useMutation({
+  const add = useMutation({
     mutationFn: () =>
       session.withAuth(() =>
-        api.panelUpdateAgent(tenantId, agent.userId, { action: 'move', teamId }),
+        api.panelUpdateAgent(tenantId, agent.userId, { action: 'add_team', teamId }),
       ),
     onSuccess: async () => {
       await refresh();
       const target = teams.find((team) => team.id === teamId);
-      toast.show(`${agent.name} agora está na equipe ${target?.name ?? ''}.`);
+      toast.show(`${agent.name} agora também está na equipe ${target?.name ?? ''}.`);
       onClose();
     },
     onError: (failure) => {
@@ -425,8 +426,8 @@ export function MoveAgentDialog({ agent, teams, onClose }: MoveAgentDialogProps)
       setError(
         code === 'team_not_eligible'
           ? 'Esta equipe não está disponível para você.'
-          : code === 'staff_account_not_allowed'
-            ? 'Este número é de alguém da equipe Alô Cidadão. Use outro número.'
+          : code === 'agent_already_in_team'
+            ? 'Este agente já está nesta equipe.'
             : generalErrorMessage(failure),
       );
     },
@@ -434,7 +435,7 @@ export function MoveAgentDialog({ agent, teams, onClose }: MoveAgentDialogProps)
 
   return (
     <Dialog
-      title="Mudar de equipe"
+      title="Adicionar a outra equipe"
       subtitle={agent.name}
       onClose={onClose}
       footer={
@@ -447,12 +448,8 @@ export function MoveAgentDialog({ agent, teams, onClose }: MoveAgentDialogProps)
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cancelar
           </Button>
-          <Button
-            size="sm"
-            disabled={teamId === '' || move.isPending}
-            onClick={() => move.mutate()}
-          >
-            Mudar
+          <Button size="sm" disabled={teamId === '' || add.isPending} onClick={() => add.mutate()}>
+            Adicionar
           </Button>
         </>
       }
@@ -477,6 +474,7 @@ export function MoveAgentDialog({ agent, teams, onClose }: MoveAgentDialogProps)
             </option>
           ))}
         </select>
+        <p className={styles.hint}>Ele continua nas equipes em que já está.</p>
       </div>
     </Dialog>
   );

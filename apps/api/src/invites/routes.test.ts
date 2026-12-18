@@ -233,6 +233,30 @@ describe('invites on creation', () => {
     expect(await deliveriesOf(row.userId)).toMatchObject([{ kind: 'agent' }]);
   });
 
+  it('adding an agent to a second team sends no new invite', async () => {
+    const base = await seedTenant();
+    const southId = await fx.addTeam(base.tenantId, {
+      departmentId: base.worksId,
+      name: 'Equipe Sul',
+    });
+    const email = newEmail('agente');
+    const phone = newPhone();
+    const add = (teamId: string) =>
+      panel('POST', `/panel/teams/${teamId}/agents`, base.managerId, base.tenantId, {
+        name: 'Agente Duplo',
+        phone,
+        email,
+      });
+    expect((await add(base.teamId)).statusCode).toBe(201);
+    const second = await add(southId);
+    expect(second.statusCode).toBe(201);
+    expect(agentRowSchema.parse(second.json()).teams.map((team) => team.name)).toEqual([
+      'Equipe Norte',
+      'Equipe Sul',
+    ]);
+    expect(mailsTo(email)).toHaveLength(1);
+  });
+
   it('a person found by phone with another email is 409 email_mismatch', async () => {
     const base = await seedTenant();
     const citizen = await fx.createCitizen();
@@ -322,6 +346,17 @@ describe('invites on activation', () => {
     const inactive = await seedAgent(base.tenantId, base.teamId, 'inactive');
     const noEmail = await seedAgent(base.tenantId, base.teamId, 'invited', null);
     const delivered = await seedAgent(base.tenantId, base.teamId, 'invited');
+    // Em duas equipes: um convite só, com as duas.
+    const southId = await fx.addTeam(base.tenantId, {
+      departmentId: base.worksId,
+      name: 'Equipe Sul',
+    });
+    const twoTeams = await seedAgent(base.tenantId, base.teamId, 'invited');
+    await withContext(owner.db, { tenantId: base.tenantId }, (tx) =>
+      tx
+        .insert(teamMembers)
+        .values({ tenantId: base.tenantId, teamId: southId, userId: twoTeams.userId }),
+    );
     await owner.db
       .insert(inviteDeliveries)
       .values({ userId: delivered.userId, tenantId: base.tenantId, kind: 'agent' });
@@ -339,6 +374,8 @@ describe('invites on activation', () => {
     expect(mailsTo(inactive.email!)).toHaveLength(0);
     expect(mailsTo(delivered.email!)).toHaveLength(0);
     expect(await deliveriesOf(noEmail.userId)).toHaveLength(0);
+    expect(mailsTo(twoTeams.email!)).toHaveLength(1);
+    expect(mailsTo(twoTeams.email!)[0]!.text).toContain('das equipes Equipe Norte e Equipe Sul');
 
     const again = await activate();
     expect(again.statusCode).toBe(409);

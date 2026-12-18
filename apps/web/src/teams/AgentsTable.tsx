@@ -9,10 +9,20 @@ import { RowMenu, type RowMenuItem } from '../ui/RowMenu';
 import styles from './Teams.module.css';
 
 export type AgentAction =
-  'change_phone' | 'change_email' | 'resend_invite' | 'move' | 'deactivate' | 'reactivate';
+  | 'change_phone'
+  | 'change_email'
+  | 'resend_invite'
+  | 'add_team'
+  | 'remove_team'
+  | 'deactivate'
+  | 'reactivate';
 
 export interface AgentsTableProps {
   agents: AgentRow[];
+  /** Equipe aberta: as outras do agente aparecem como "também em". */
+  teamId: string;
+  /** Equipes do alcance de quem vê: "Adicionar a outra equipe" só se sobrar alguma. */
+  scopeTeamIds: readonly string[];
   onAction: (action: AgentAction, agent: AgentRow) => void;
   /** Só com a prefeitura ativa o convite chega ao agente. */
   canInvite: boolean;
@@ -55,10 +65,12 @@ function sortAgents(agents: readonly AgentRow[]): AgentRow[] {
   );
 }
 
+/** Desativar e reativar valem para a prefeitura toda: só com todas as equipes no alcance. */
+const canToggleAgent = (agent: AgentRow) => agent.teams.every((team) => team.inScope);
+
 function menuItems(
   agent: AgentRow,
-  onAction: AgentsTableProps['onAction'],
-  canInvite: boolean,
+  { onAction, canInvite, scopeTeamIds }: AgentsTableProps,
 ): RowMenuItem[] {
   const items: RowMenuItem[] = [];
   if (agent.lastActiveAt === null) {
@@ -70,17 +82,26 @@ function menuItems(
       items.push({ label: 'Reenviar convite', onSelect: () => onAction('resend_invite', agent) });
     }
   }
-  items.push({ label: 'Mudar de equipe', onSelect: () => onAction('move', agent) });
-  items.push(
-    agent.status === 'inactive'
-      ? { label: 'Reativar', onSelect: () => onAction('reactivate', agent) }
-      : { label: 'Desativar', tone: 'danger', onSelect: () => onAction('deactivate', agent) },
-  );
+  const mine = new Set(agent.teams.map((team) => team.id));
+  if (agent.status !== 'inactive' && scopeTeamIds.some((id) => !mine.has(id))) {
+    items.push({ label: 'Adicionar a outra equipe', onSelect: () => onAction('add_team', agent) });
+  }
+  if (agent.teams.length > 1) {
+    items.push({ label: 'Remover desta equipe', onSelect: () => onAction('remove_team', agent) });
+  }
+  if (canToggleAgent(agent)) {
+    items.push(
+      agent.status === 'inactive'
+        ? { label: 'Reativar', onSelect: () => onAction('reactivate', agent) }
+        : { label: 'Desativar', tone: 'danger', onSelect: () => onAction('deactivate', agent) },
+    );
+  }
   return items;
 }
 
 /** Tabela de agentes da equipe (W6): sem a coluna "Em aberto". */
-export function AgentsTable({ agents, onAction, canInvite }: AgentsTableProps) {
+export function AgentsTable(props: AgentsTableProps) {
+  const { agents, teamId } = props;
   const now = useNow();
   const columns: DataTableColumn<AgentRow>[] = [
     {
@@ -92,7 +113,18 @@ export function AgentsTable({ agents, onAction, canInvite }: AgentsTableProps) {
           <span className={styles.avatar} aria-hidden="true">
             {initials(agent.name)}
           </span>
-          <span className={styles.name}>{agent.name}</span>
+          <span className={styles.agentNames}>
+            <span className={styles.name}>{agent.name}</span>
+            {agent.teams.length > 1 ? (
+              <span className={styles.alsoIn}>
+                também em:{' '}
+                {agent.teams
+                  .filter((team) => team.id !== teamId)
+                  .map((team) => team.name)
+                  .join(', ')}
+              </span>
+            ) : null}
+          </span>
         </div>
       ),
     },
@@ -124,9 +156,7 @@ export function AgentsTable({ agents, onAction, canInvite }: AgentsTableProps) {
       header: '',
       width: 64,
       stickyEnd: true,
-      render: (agent) => (
-        <RowMenu label={agent.name} items={menuItems(agent, onAction, canInvite)} />
-      ),
+      render: (agent) => <RowMenu label={agent.name} items={menuItems(agent, props)} />,
     },
   ];
   return (

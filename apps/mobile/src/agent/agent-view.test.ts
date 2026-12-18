@@ -227,6 +227,18 @@ describe('agent list', () => {
     expect(offlineBanner(false, 2)).toBe('Sem conexão · 2 envios aguardando sinal');
   });
 
+  it('cards name their team only when the list has more than one', () => {
+    const one = list({ cards: [makeCard({ id: wo(1) }), makeCard({ id: wo(2) })] });
+    expect(one.items.map((item) => item.teamName)).toEqual([null, null]);
+    const two = list({
+      cards: [makeCard({ id: wo(1) }), makeCard({ id: wo(2), teamName: 'Equipe Luz' })],
+    });
+    expect(two.items.map((item) => item.teamName).toSorted()).toEqual([
+      'Equipe Luz',
+      'Equipe Obras · Centro',
+    ]);
+  });
+
   it('team header names one team or counts several', () => {
     expect(teamHeader([])).toBeNull();
     expect(teamHeader([makeCard({ id: wo(1) }), makeCard({ id: wo(2) })])).toBe(

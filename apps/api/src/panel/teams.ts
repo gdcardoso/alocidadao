@@ -7,6 +7,8 @@ import type {
   DepartmentsResponse,
   GeoPoint,
   TeamCreateBody,
+  AgentTeam,
+  TeamsResponse,
   TeamSummary,
   TeamUpdateBody,
 } from '@alocidadao/shared';
@@ -35,6 +37,8 @@ type TeamsError =
       code:
         | 'team_name_taken'
         | 'agent_already_in_team'
+        | 'agent_last_team'
+        | 'agent_out_of_scope'
         | 'phone_change_not_allowed'
         | 'phone_in_use'
         | 'staff_account_not_allowed'
@@ -44,7 +48,6 @@ type TeamsError =
         | 'invite_not_allowed'
         | 'email_missing';
     }
-  | { status: 409; code: 'agent_in_other_team'; teamName?: string }
   | { status: 409; code: 'email_mismatch'; maskedEmail: string }
   | { status: 422; code: 'department_not_eligible' | 'team_not_eligible' };
 
@@ -125,8 +128,22 @@ async function queryTeams(
   }));
 }
 
-export function loadTeams(db: Database, identity: PanelIdentity) {
-  return run(db, identity, (tx) => queryTeams(tx, identity));
+/** Equipes do alcance e quantas pessoas distintas estão ativas nelas. */
+export function loadTeams(db: Database, identity: PanelIdentity): Promise<TeamsResponse> {
+  return run(db, identity, async (tx) => {
+    const items = await queryTeams(tx, identity);
+    const active = await tx.execute<{ count: number }>(sql`
+      SELECT count(DISTINCT tm.user_id)::int AS count
+      FROM team_members tm
+      JOIN teams t ON t.tenant_id = tm.tenant_id AND t.id = tm.team_id
+      JOIN memberships m ON m.tenant_id = tm.tenant_id AND m.user_id = tm.user_id
+        AND m.role = 'field_agent'
+      WHERE tm.tenant_id = ${identity.tenantId}
+        AND m.status = 'active'
+        AND ${scopeSql(identity, sql`t.department_id`)}
+    `);
+    return { items, activeAgentCount: Number(active.rows[0]!.count) };
+  });
 }
 
 const pointValue = (point: GeoPoint | null) => (point === null ? null : geoPoint(point));
@@ -171,6 +188,7 @@ const STAFF_ACCOUNT_NOT_ALLOWED = { status: 409, code: 'staff_account_not_allowe
 /** Conta da equipe interna não vira agente: cadastro (0026) ou reativação (trigger de memberships). */
 const isStaffAccount = (error: unknown) => isPgError(error, '23514', 'staff_account_not_allowed');
 const TEAM_NOT_ELIGIBLE = { status: 422, code: 'team_not_eligible' } as const;
+const AGENT_OUT_OF_SCOPE = { status: 409, code: 'agent_out_of_scope' } as const;
 
 export async function updateTeam(
   db: Database,
@@ -208,8 +226,19 @@ type AgentQueryRow = {
   email: string | null;
   status: AgentRow['status'];
   last_active_ms: number | null;
+  teams: AgentTeam[];
 };
 
+/** Equipes da pessoa na prefeitura (subconsulta sobre `m`, a membership de agente). */
+const personTeamsSql = sql`
+  FROM team_members tm
+  JOIN teams t ON t.tenant_id = tm.tenant_id AND t.id = tm.team_id
+  WHERE tm.tenant_id = m.tenant_id AND tm.user_id = m.user_id`;
+
+/**
+ * Agentes visíveis: uma linha por pessoa com alguma equipe no alcance (com `teamId`, que esteja
+ * nessa equipe), com todas as equipes dela na prefeitura.
+ */
 async function queryAgents(
   tx: Transaction,
   identity: PanelIdentity,
@@ -217,16 +246,25 @@ async function queryAgents(
 ): Promise<AgentRow[]> {
   const result = await tx.execute<AgentQueryRow>(sql`
     SELECT u.id AS user_id, u.name, u.phone, u.email, m.status,
-      (extract(epoch FROM u.last_active_at) * 1000)::float8 AS last_active_ms
-    FROM team_members tm
-    JOIN teams t ON t.tenant_id = tm.tenant_id AND t.id = tm.team_id
-    JOIN memberships m ON m.tenant_id = tm.tenant_id AND m.user_id = tm.user_id
+      (extract(epoch FROM u.last_active_at) * 1000)::float8 AS last_active_ms,
+      coalesce((
+        SELECT json_agg(
+          json_build_object(
+            'id', t.id, 'name', t.name,
+            'inScope', (${scopeSql(identity, sql`t.department_id`)})
+          ) ORDER BY lower(t.name), t.id)
+        ${personTeamsSql}
+      ), '[]'::json) AS teams
+    FROM memberships m
+    JOIN users u ON u.id = m.user_id
+    WHERE m.tenant_id = ${identity.tenantId}
       AND m.role = 'field_agent'
-    JOIN users u ON u.id = tm.user_id
-    WHERE tm.tenant_id = ${identity.tenantId}
-      AND ${filter.teamId ? sql`tm.team_id = ${filter.teamId}` : sql`true`}
-      AND ${filter.userId ? sql`tm.user_id = ${filter.userId}` : sql`true`}
-      AND ${scopeSql(identity, sql`t.department_id`)}
+      AND ${filter.userId ? sql`m.user_id = ${filter.userId}` : sql`true`}
+      AND EXISTS (
+        SELECT 1 ${personTeamsSql}
+          AND ${filter.teamId ? sql`tm.team_id = ${filter.teamId}` : sql`true`}
+          AND ${scopeSql(identity, sql`t.department_id`)}
+      )
     ORDER BY (m.status = 'inactive'), lower(u.name), u.id
   `);
   return result.rows.map((row) => ({
@@ -236,7 +274,48 @@ async function queryAgents(
     email: row.email,
     status: row.status,
     lastActiveAt: row.last_active_ms === null ? null : new Date(row.last_active_ms).toISOString(),
+    teams: row.teams,
   }));
+}
+
+/**
+ * Trava a membership de agente da pessoa (inclusão, remoção e status em série) e devolve o status;
+ * `undefined` se ela não é agente da prefeitura.
+ */
+async function lockAgentMembership(
+  tx: Transaction,
+  identity: PanelIdentity,
+  userId: string,
+): Promise<AgentRow['status'] | undefined> {
+  const [row] = await tx
+    .select({ status: memberships.status })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.tenantId, identity.tenantId),
+        eq(memberships.userId, userId),
+        eq(memberships.role, 'field_agent'),
+      ),
+    )
+    .for('update');
+  return row?.status;
+}
+
+/**
+ * Desativar e reativar valem para a prefeitura toda: só quem alcança todas as equipes da pessoa.
+ * Quem não alcança alguma tira a pessoa só da sua equipe ("Remover desta equipe").
+ */
+async function requireAllTeamsInScope(tx: Transaction, identity: PanelIdentity, userId: string) {
+  if (identity.departmentIds === null) return;
+  const outside = await tx.execute<{ id: string }>(sql`
+    SELECT t.id FROM team_members tm
+    JOIN teams t ON t.tenant_id = tm.tenant_id AND t.id = tm.team_id
+    WHERE tm.tenant_id = ${identity.tenantId}
+      AND tm.user_id = ${userId}
+      AND NOT (${scopeSql(identity, sql`t.department_id`)})
+    LIMIT 1
+  `);
+  if (outside.rows.length > 0) throw new Refusal(AGENT_OUT_OF_SCOPE);
 }
 
 export async function loadTeamAgents(
@@ -284,46 +363,33 @@ export async function addAgent(
         throw new Refusal({ status: 409, code: 'email_mismatch', maskedEmail: maskEmail(email) });
       }
 
-      const current = await tx
-        .select({ teamId: teamMembers.teamId, teamName: teams.name })
+      // Já agente de outra equipe: entra nesta também (o painel avisa onde mais ela está).
+      const status = await lockAgentMembership(tx, identity, userId);
+      const already = await tx
+        .select({ teamId: teamMembers.teamId })
         .from(teamMembers)
-        .innerJoin(
-          teams,
-          and(eq(teams.tenantId, teamMembers.tenantId), eq(teams.id, teamMembers.teamId)),
-        )
-        .where(and(eq(teamMembers.tenantId, identity.tenantId), eq(teamMembers.userId, userId)))
-        .limit(1);
-      if (current[0]) {
-        throw new Refusal(
-          current[0].teamId === teamId
-            ? { status: 409, code: 'agent_already_in_team' }
-            : { status: 409, code: 'agent_in_other_team', teamName: current[0].teamName },
-        );
-      }
+        .where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
+      if (already.length > 0) throw new Refusal({ status: 409, code: 'agent_already_in_team' });
 
-      const existing = await tx
-        .select({ status: memberships.status })
-        .from(memberships)
-        .where(
-          and(
-            eq(memberships.tenantId, identity.tenantId),
-            eq(memberships.userId, userId),
-            eq(memberships.role, 'field_agent'),
-          ),
-        );
-      if (existing.length === 0) {
+      // Convite só para quem passa a ser agente agora (novo ou reativado); quem já é agente em
+      // outra equipe não recebe outro.
+      let invited = false;
+      if (status === undefined) {
         await tx
           .insert(memberships)
           .values({ tenantId: identity.tenantId, userId, role: 'field_agent', status: 'invited' });
-      } else if (existing[0]!.status === 'inactive') {
+        invited = true;
+      } else if (status === 'inactive') {
+        await requireAllTeamsInScope(tx, identity, userId);
         await setAgentStatus(tx, identity, userId, 'invited');
+        invited = true;
       }
       await tx.insert(teamMembers).values({ tenantId: identity.tenantId, teamId, userId });
 
       const agent = (await queryAgents(tx, identity, { userId }))[0]!;
       const tenant = await queryTenant(tx, identity.tenantId);
       const invite: InviteTarget | null =
-        tenant.status === 'active'
+        invited && tenant.status === 'active'
           ? {
               kind: 'agent',
               userId,
@@ -331,7 +397,7 @@ export async function addAgent(
               to: email ?? body.email,
               name: agent.name,
               tenantName: tenant.name,
-              teamName: team.name,
+              teamNames: agent.teams.map((item) => item.name),
               phone: agent.phone ?? body.phone,
             }
           : null;
@@ -344,9 +410,9 @@ export async function addAgent(
     if (isUniqueViolation(error) && violatedConstraint(error) === PHONE_ACTIVE_CONSTRAINT) {
       return fail({ status: 409, code: 'phone_in_use' });
     }
-    // Outro pedido pôs o agente em outra equipe entre a conferência e a inclusão.
+    // Outro pedido pôs o agente nesta equipe entre a conferência e a inclusão.
     if (isUniqueViolation(error) && violatedConstraint(error) === TEAM_MEMBER_CONSTRAINT) {
-      return fail({ status: 409, code: 'agent_in_other_team' });
+      return fail({ status: 409, code: 'agent_already_in_team' });
     }
     throw error;
   }
@@ -399,22 +465,54 @@ export async function updateAgent(
         case 'change_email':
           await tx.execute(sql`SELECT panel_change_agent_email(${userId}, ${body.email})`);
           break;
-        case 'move': {
+        case 'add_team': {
           if ((await queryTeams(tx, identity, body.teamId)).length === 0) {
             throw new Refusal(TEAM_NOT_ELIGIBLE);
           }
+          await lockAgentMembership(tx, identity, userId);
+          if (agent.teams.some((team) => team.id === body.teamId)) {
+            throw new Refusal({ status: 409, code: 'agent_already_in_team' });
+          }
           await tx
-            .update(teamMembers)
-            .set({ teamId: body.teamId })
+            .insert(teamMembers)
+            .values({ tenantId: identity.tenantId, teamId: body.teamId, userId });
+          break;
+        }
+        case 'remove_team': {
+          if ((await queryTeams(tx, identity, body.teamId)).length === 0) {
+            throw new Refusal(TEAM_NOT_ELIGIBLE);
+          }
+          // Com a membership travada, duas remoções simultâneas não deixam a pessoa sem equipe.
+          await lockAgentMembership(tx, identity, userId);
+          const current = await tx
+            .select({ teamId: teamMembers.teamId })
+            .from(teamMembers)
             .where(
               and(eq(teamMembers.tenantId, identity.tenantId), eq(teamMembers.userId, userId)),
             );
-          break;
+          if (!current.some((row) => row.teamId === body.teamId)) {
+            throw new Refusal(TEAM_NOT_ELIGIBLE);
+          }
+          if (current.length === 1) throw new Refusal({ status: 409, code: 'agent_last_team' });
+          await tx
+            .delete(teamMembers)
+            .where(
+              and(
+                eq(teamMembers.tenantId, identity.tenantId),
+                eq(teamMembers.teamId, body.teamId),
+                eq(teamMembers.userId, userId),
+              ),
+            );
+          // Fora do alcance depois da remoção: devolve a linha sem a equipe removida.
+          const after = (await queryAgents(tx, identity, { userId }))[0];
+          return after ?? { ...agent, teams: agent.teams.filter((t) => t.id !== body.teamId) };
         }
         case 'deactivate':
+          await requireAllTeamsInScope(tx, identity, userId);
           await setAgentStatus(tx, identity, userId, 'inactive');
           break;
         case 'reactivate': {
+          await requireAllTeamsInScope(tx, identity, userId);
           const [row] = await tx
             .select({ lastActiveAt: users.lastActiveAt })
             .from(users)
@@ -433,6 +531,10 @@ export async function updateAgent(
       return fail({ status: 409, code: 'phone_change_not_allowed' });
     }
     if (isPgError(error, 'P0002')) return fail(AGENT_NOT_FOUND);
+    // Outro pedido pôs a pessoa nesta equipe entre a conferência e a inclusão.
+    if (isUniqueViolation(error) && violatedConstraint(error) === TEAM_MEMBER_CONSTRAINT) {
+      return fail({ status: 409, code: 'agent_already_in_team' });
+    }
     if (isUniqueViolation(error) && violatedConstraint(error) === PHONE_ACTIVE_CONSTRAINT) {
       return fail({ status: 409, code: 'phone_in_use' });
     }
@@ -456,18 +558,17 @@ export async function loadAgentInvite(
       phone: string | null;
       status: AgentRow['status'];
       account_active: boolean;
-      team_name: string;
+      team_names: string[];
     }>(sql`
-      SELECT u.name, u.email, u.phone, m.status, t.name AS team_name,
+      SELECT u.name, u.email, u.phone, m.status,
+        ARRAY(SELECT t.name ${personTeamsSql} ORDER BY lower(t.name), t.id) AS team_names,
         (u.account_status = 'active' AND u.deleted_at IS NULL) AS account_active
-      FROM team_members tm
-      JOIN teams t ON t.tenant_id = tm.tenant_id AND t.id = tm.team_id
-      JOIN memberships m ON m.tenant_id = tm.tenant_id AND m.user_id = tm.user_id
+      FROM memberships m
+      JOIN users u ON u.id = m.user_id
+      WHERE m.tenant_id = ${identity.tenantId}
+        AND m.user_id = ${userId}
         AND m.role = 'field_agent'
-      JOIN users u ON u.id = tm.user_id
-      WHERE tm.tenant_id = ${identity.tenantId}
-        AND tm.user_id = ${userId}
-        AND ${scopeSql(identity, sql`t.department_id`)}
+        AND EXISTS (SELECT 1 ${personTeamsSql} AND ${scopeSql(identity, sql`t.department_id`)})
     `);
     const agent = result.rows[0];
     if (!agent) throw new Refusal(AGENT_NOT_FOUND);
@@ -484,7 +585,7 @@ export async function loadAgentInvite(
       to: agent.email,
       name: agent.name,
       tenantName: tenant.name,
-      teamName: agent.team_name,
+      teamNames: agent.team_names,
       phone: agent.phone,
     };
   });

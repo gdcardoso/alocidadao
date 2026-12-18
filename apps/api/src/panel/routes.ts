@@ -134,10 +134,7 @@ const actionErrors = {
 const sendActionError = (reply: FastifyReply, { error }: ActionError) =>
   reply.code(error.status).send({ code: error.code });
 
-const teamsErrorSchema = apiErrorSchema.extend({
-  teamName: z.string().optional(),
-  maskedEmail: z.string().optional(),
-});
+const teamsErrorSchema = apiErrorSchema.extend({ maskedEmail: z.string().optional() });
 const userParamsSchema = z.object({ userId: z.uuid() });
 
 const sendTeamsError = (
@@ -147,11 +144,9 @@ const sendTeamsError = (
   reply
     .code(error.status)
     .send(
-      'teamName' in error
-        ? { code: error.code, teamName: error.teamName }
-        : 'maskedEmail' in error
-          ? { code: error.code, maskedEmail: error.maskedEmail }
-          : { code: error.code },
+      'maskedEmail' in error
+        ? { code: error.code, maskedEmail: error.maskedEmail }
+        : { code: error.code },
     );
 
 /**
@@ -672,7 +667,7 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
     async (request, reply) => {
       const identity = await requirePanelMember(db, request, reply);
       if (!identity) return reply;
-      return { items: await loadTeams(db, identity) };
+      return loadTeams(db, identity);
     },
   );
 

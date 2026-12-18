@@ -127,6 +127,19 @@
   font-weight: 600;
 }
 
+.agentNames {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.alsoIn {
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .muted {
   color: var(--text-secondary);
 }

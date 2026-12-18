@@ -57,7 +57,11 @@ export const teamSummarySchema = z.object({
 });
 export type TeamSummary = z.infer<typeof teamSummarySchema>;
 
-export const teamsResponseSchema = z.object({ items: z.array(teamSummarySchema) });
+export const teamsResponseSchema = z.object({
+  items: z.array(teamSummarySchema),
+  /** Pessoas distintas ativas nas equipes da lista (quem está em duas equipes conta uma vez). */
+  activeAgentCount: z.number().int(),
+});
 export type TeamsResponse = z.infer<typeof teamsResponseSchema>;
 
 export const teamCreateBodySchema = z.object({
@@ -81,6 +85,13 @@ export type TeamUpdateBody = z.infer<typeof teamUpdateBodySchema>;
 /** E-mail de gestor e agente: guardado em minúsculas. */
 const lowercaseEmailSchema = z.email().transform((value) => value.toLowerCase());
 
+export const agentTeamSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  inScope: z.boolean(),
+});
+export type AgentTeam = z.infer<typeof agentTeamSchema>;
+
 export const agentRowSchema = z.object({
   userId: z.uuid(),
   name: z.string(),
@@ -89,6 +100,8 @@ export const agentRowSchema = z.object({
   email: z.string().nullable(),
   status: membershipStatusSchema,
   lastActiveAt: z.iso.datetime().nullable(),
+  /** Todas as equipes da pessoa na prefeitura, por nome; `inScope`: no alcance de quem vê. */
+  teams: z.array(agentTeamSchema),
 });
 export type AgentRow = z.infer<typeof agentRowSchema>;
 
@@ -105,7 +118,8 @@ export type AgentCreateBody = z.infer<typeof agentCreateBodySchema>;
 export const agentUpdateBodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('change_phone'), phone: phoneSchema }),
   z.object({ action: z.literal('change_email'), email: lowercaseEmailSchema }),
-  z.object({ action: z.literal('move'), teamId: z.uuid() }),
+  z.object({ action: z.literal('add_team'), teamId: z.uuid() }),
+  z.object({ action: z.literal('remove_team'), teamId: z.uuid() }),
   z.object({ action: z.literal('deactivate') }),
   z.object({ action: z.literal('reactivate') }),
 ]);

@@ -1,4 +1,4 @@
-import { createDatabase, schema } from '@alocidadao/db';
+import { createDatabase, schema, withContext } from '@alocidadao/db';
 import {
   agentRowSchema,
   agentsResponseSchema,
@@ -85,6 +85,11 @@ const membershipOf = async (tenantId: string, userId: string) => {
     );
   return row;
 };
+
+const addToTeam = (tenantId: string, teamId: string, userId: string) =>
+  withContext(owner.db, { tenantId }, (tx) =>
+    tx.insert(teamMembers).values({ tenantId, teamId, userId }),
+  );
 
 const teamOf = async (userId: string) => {
   const rows = await owner.db.select().from(teamMembers).where(eq(teamMembers.userId, userId));
@@ -269,7 +274,7 @@ describe('equipes e agentes na API', () => {
     expect(row.name).toBe(base.citizen.name);
   });
 
-  it('adding an agent already in another team is 409', async () => {
+  it('adding an agent already in another team adds her to this one too', async () => {
     const base = await seedBase();
     const agentId = await fx.addAgent(base.tenantId, base.teamId, 'active');
     const [agent] = await owner.db.select().from(users).where(eq(users.id, agentId));
@@ -277,34 +282,54 @@ describe('equipes e agentes na API', () => {
       departmentId: base.worksId,
       name: 'Equipe Sul',
     });
-
-    const other = await call(
-      'POST',
-      `/panel/teams/${otherTeamId}/agents`,
-      base.adminId,
-      base.tenantId,
-      {
+    const email = newEmail();
+    const add = (teamId: string) =>
+      call('POST', `/panel/teams/${teamId}/agents`, base.adminId, base.tenantId, {
         name: 'Qualquer',
         phone: agent!.phone,
-        email: newEmail(),
-      },
-    );
-    expect(other.statusCode).toBe(409);
-    expect(other.json()).toEqual({ code: 'agent_in_other_team', teamName: 'Equipe Norte' });
+        email,
+      });
 
-    const same = await call(
-      'POST',
-      `/panel/teams/${base.teamId}/agents`,
-      base.adminId,
-      base.tenantId,
-      {
-        name: 'Qualquer',
-        phone: agent!.phone,
-        email: newEmail(),
-      },
-    );
+    const other = await add(otherTeamId);
+    expect(other.statusCode).toBe(201);
+    const row = agentRowSchema.parse(other.json());
+    expect(row.userId).toBe(agentId);
+    expect(row.status).toBe('active');
+    expect(row.teams).toEqual([
+      { id: base.teamId, name: 'Equipe Norte', inScope: true },
+      { id: otherTeamId, name: 'Equipe Sul', inScope: true },
+    ]);
+    expect((await teamOf(agentId)).toSorted()).toEqual([base.teamId, otherTeamId].toSorted());
+
+    const same = await add(base.teamId);
     expect(same.statusCode).toBe(409);
     expect(same.json()).toEqual({ code: 'agent_already_in_team' });
+  });
+
+  it('an agent in two teams is listed once in each and counted once', async () => {
+    const base = await seedBase();
+    const agentId = await fx.addAgent(base.tenantId, base.teamId, 'active');
+    await addToTeam(base.tenantId, base.lightTeamId, agentId);
+
+    const teamsList = teamsResponseSchema.parse(
+      (await call('GET', '/panel/teams', base.adminId, base.tenantId)).json(),
+    );
+    expect(teamsList.items.map((team) => team.activeAgentCount)).toEqual([1, 1]);
+    expect(teamsList.activeAgentCount).toBe(1);
+
+    // O gestor de Obras vê a pessoa, com a equipe de Iluminação fora do alcance.
+    const list = await call(
+      'GET',
+      `/panel/teams/${base.teamId}/agents`,
+      base.managerId,
+      base.tenantId,
+    );
+    const { items } = agentsResponseSchema.parse(list.json());
+    expect(items).toHaveLength(1);
+    expect(items[0]!.teams).toEqual([
+      { id: base.lightTeamId, name: 'Equipe Luz', inScope: false },
+      { id: base.teamId, name: 'Equipe Norte', inScope: true },
+    ]);
   });
 
   it('manager cannot add an agent to a team of another department', async () => {
@@ -362,27 +387,44 @@ describe('equipes e agentes na API', () => {
     expect(blocked.json()).toEqual({ code: 'phone_change_not_allowed' });
   });
 
-  it('moving an agent changes the team row', async () => {
+  it('add_team and remove_team change only the team rows in scope', async () => {
     const base = await seedBase();
     const otherTeamId = await fx.addTeam(base.tenantId, {
       departmentId: base.worksId,
       name: 'Equipe Sul',
     });
     const agentId = await fx.addAgent(base.tenantId, base.teamId, 'active');
+    const patch = (body: object) =>
+      call('PATCH', `/panel/agents/${agentId}`, base.managerId, base.tenantId, body);
 
-    const moved = await call('PATCH', `/panel/agents/${agentId}`, base.managerId, base.tenantId, {
-      action: 'move',
-      teamId: otherTeamId,
-    });
-    expect(moved.statusCode).toBe(200);
-    expect(await teamOf(agentId)).toEqual([otherTeamId]);
+    const added = await patch({ action: 'add_team', teamId: otherTeamId });
+    expect(added.statusCode).toBe(200);
+    expect(agentRowSchema.parse(added.json()).teams.map((team) => team.id)).toEqual([
+      base.teamId,
+      otherTeamId,
+    ]);
 
-    const outside = await call('PATCH', `/panel/agents/${agentId}`, base.managerId, base.tenantId, {
-      action: 'move',
-      teamId: base.lightTeamId,
-    });
+    const twice = await patch({ action: 'add_team', teamId: otherTeamId });
+    expect(twice.statusCode).toBe(409);
+    expect(twice.json()).toEqual({ code: 'agent_already_in_team' });
+
+    const outside = await patch({ action: 'add_team', teamId: base.lightTeamId });
     expect(outside.statusCode).toBe(422);
     expect(outside.json()).toEqual({ code: 'team_not_eligible' });
+
+    const removed = await patch({ action: 'remove_team', teamId: base.teamId });
+    expect(removed.statusCode).toBe(200);
+    expect(agentRowSchema.parse(removed.json()).teams.map((team) => team.id)).toEqual([
+      otherTeamId,
+    ]);
+    expect(await teamOf(agentId)).toEqual([otherTeamId]);
+
+    const notIn = await patch({ action: 'remove_team', teamId: base.teamId });
+    expect(notIn.statusCode).toBe(422);
+
+    const last = await patch({ action: 'remove_team', teamId: otherTeamId });
+    expect(last.statusCode).toBe(409);
+    expect(last.json()).toEqual({ code: 'agent_last_team' });
     expect(await teamOf(agentId)).toEqual([otherTeamId]);
 
     const lightAgent = await fx.addAgent(base.tenantId, base.lightTeamId, 'active');
@@ -397,6 +439,49 @@ describe('equipes e agentes na API', () => {
     );
     expect(hidden.statusCode).toBe(404);
     expect(hidden.json()).toEqual({ code: 'agent_not_found' });
+  });
+
+  it('a manager removes a shared agent from her team but cannot deactivate her', async () => {
+    const base = await seedBase();
+    const agentId = await fx.addAgent(base.tenantId, base.teamId, 'active');
+    await addToTeam(base.tenantId, base.lightTeamId, agentId);
+    const patch = (userId: string, body: object) =>
+      call('PATCH', `/panel/agents/${agentId}`, userId, base.tenantId, body);
+
+    const off = await patch(base.managerId, { action: 'deactivate' });
+    expect(off.statusCode).toBe(409);
+    expect(off.json()).toEqual({ code: 'agent_out_of_scope' });
+    expect((await membershipOf(base.tenantId, agentId))!.status).toBe('active');
+
+    // Sai da única equipe no alcance do gestor: a resposta vem sem ela.
+    const removed = await patch(base.managerId, { action: 'remove_team', teamId: base.teamId });
+    expect(removed.statusCode).toBe(200);
+    expect(agentRowSchema.parse(removed.json()).teams).toEqual([
+      { id: base.lightTeamId, name: 'Equipe Luz', inScope: false },
+    ]);
+    expect(await teamOf(agentId)).toEqual([base.lightTeamId]);
+
+    // O admin alcança todas as equipes e desativa.
+    await addToTeam(base.tenantId, base.teamId, agentId);
+    const adminOff = await patch(base.adminId, { action: 'deactivate' });
+    expect(adminOff.statusCode).toBe(200);
+    expect(agentRowSchema.parse(adminOff.json()).status).toBe('inactive');
+
+    // Reativar pelo cadastro também pede todas as equipes no alcance.
+    const [agent] = await owner.db.select().from(users).where(eq(users.id, agentId));
+    const southId = await fx.addTeam(base.tenantId, {
+      departmentId: base.worksId,
+      name: 'Equipe Sul',
+    });
+    const readd = await call(
+      'POST',
+      `/panel/teams/${southId}/agents`,
+      base.managerId,
+      base.tenantId,
+      { name: 'Qualquer', phone: agent!.phone, email: newEmail() },
+    );
+    expect(readd.statusCode).toBe(409);
+    expect(readd.json()).toEqual({ code: 'agent_out_of_scope' });
   });
 
   it('deactivate and reactivate follow last_active_at', async () => {

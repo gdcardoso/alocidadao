@@ -35,7 +35,8 @@ export type InviteTarget =
       to: string;
       name: string;
       tenantName: string;
-      teamName: string;
+      /** Todas as equipes da pessoa na prefeitura, por nome. */
+      teamNames: string[];
       phone: string;
     }
   | { kind: 'staff'; userId: string; to: string; name: string; platformRole: PlatformRole };

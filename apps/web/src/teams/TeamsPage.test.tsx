@@ -91,6 +91,7 @@ function agent(overrides: Partial<AgentRow>): AgentRow {
     email: 'joao@goiania.go.gov.br',
     status: 'active',
     lastActiveAt: '2026-10-20T15:00:00Z',
+    teams: [{ id: teamA, name: 'Obras · Centro', inScope: true }],
     ...overrides,
   };
 }
@@ -148,7 +149,7 @@ function renderPage(
 
 beforeEach(() => {
   vi.resetAllMocks();
-  teamsList.mockResolvedValue({ items: teams });
+  teamsList.mockResolvedValue({ items: teams, activeAgentCount: 3 });
   agentsList.mockResolvedValue({ items: [joao, marcos, carla] });
   departments.mockResolvedValue({
     items: [
@@ -255,13 +256,18 @@ describe('TeamsPage', () => {
     expect(within(dialog).getByLabelText('Nome')).toBeInvalid();
   });
 
-  it('add agent converts the mask and shows the other team error', async () => {
-    addAgent.mockRejectedValueOnce(
-      new ApiError(409, { code: 'agent_in_other_team', teamName: 'Obras · Zona Norte' }),
+  it('add agent converts the mask and warns when the agent is already in another team', async () => {
+    addAgent.mockRejectedValueOnce(new ApiError(409, { code: 'agent_already_in_team' }));
+    addAgent.mockResolvedValueOnce(
+      agent({
+        name: 'Ana Souza',
+        teams: [
+          { id: teamA, name: 'Obras · Centro', inScope: true },
+          { id: teamB, name: 'Obras · Zona Norte', inScope: true },
+        ],
+      }),
     );
-    // Sem o nome da equipe (o índice único pegou uma inclusão simultânea).
-    addAgent.mockRejectedValueOnce(new ApiError(409, { code: 'agent_in_other_team' }));
-    addAgent.mockResolvedValueOnce(agent({ name: 'Ana Souza' }));
+    addAgent.mockResolvedValueOnce(agent({ name: 'Bia Reis' }));
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Adicionar agente' }));
     const dialog = await screen.findByRole('dialog', { name: 'Adicionar agente' });
@@ -277,16 +283,36 @@ describe('TeamsPage', () => {
       email: 'ana@goiania.go.gov.br',
     });
     expect(
-      await within(dialog).findByText(
-        'Este celular já é de um agente da equipe Obras · Zona Norte.',
-      ),
+      await within(dialog).findByText('Este agente já está nesta equipe.'),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     expect(
-      await within(dialog).findByText('Este celular já é de um agente de outra equipe.'),
+      await screen.findByText(
+        'Ana Souza já fazia parte da equipe Obras · Zona Norte e agora também está em Obras · Centro.',
+      ),
     ).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: 'Adicionar agente' }));
+    const again = await screen.findByRole('dialog', { name: 'Adicionar agente' });
+    await user.type(within(again).getByLabelText('Nome'), 'Bia');
+    await user.type(within(again).getByLabelText('Celular'), '11977771020');
+    await user.type(within(again).getByLabelText('E-mail'), 'bia@goiania.go.gov.br');
+    await user.click(within(again).getByRole('button', { name: 'Adicionar' }));
+    expect(await screen.findByText('Bia Reis adicionado à equipe.')).toBeInTheDocument();
+  });
+
+  it('add agent who is inactive with teams out of scope shows who can reactivate', async () => {
+    addAgent.mockRejectedValueOnce(new ApiError(409, { code: 'agent_out_of_scope' }));
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Adicionar agente' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar agente' });
+    await user.type(within(dialog).getByLabelText('Nome'), 'Ana');
+    await user.type(within(dialog).getByLabelText('Celular'), '11988771020');
+    await user.type(within(dialog).getByLabelText('E-mail'), 'ana@goiania.go.gov.br');
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
-    expect(await screen.findByText('Ana Souza adicionado à equipe.')).toBeInTheDocument();
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Só o admin da prefeitura pode desativá-lo ou reativá-lo.',
+    );
   });
 
   it('add agent with another email on the account shows the masked email', async () => {
@@ -448,42 +474,117 @@ describe('TeamsPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('move agent offers the other teams', async () => {
+  it('add to another team offers only the teams the agent is not in', async () => {
     updateAgent.mockResolvedValue(joao);
     const user = renderPage();
     await screen.findByText('João Pereira');
     await user.click(screen.getByRole('button', { name: 'Ações de João Pereira' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Mudar de equipe' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mudar de equipe' });
+    expect(
+      screen.queryByRole('menuitem', { name: 'Remover desta equipe' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Adicionar a outra equipe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar a outra equipe' });
+    const options = within(within(dialog).getByLabelText('Equipe')).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Selecione',
+      'Obras · Zona Norte',
+    ]);
     await user.selectOptions(within(dialog).getByLabelText('Equipe'), 'Obras · Zona Norte');
-    await user.click(within(dialog).getByRole('button', { name: 'Mudar' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     expect(updateAgent).toHaveBeenCalledWith(tenantId, joao.userId, {
-      action: 'move',
+      action: 'add_team',
       teamId: teamB,
     });
     expect(
-      await screen.findByText('João Pereira agora está na equipe Obras · Zona Norte.'),
+      await screen.findByText('João Pereira agora também está na equipe Obras · Zona Norte.'),
     ).toBeInTheDocument();
   });
 
-  it('staff_account_not_allowed on move and reactivate shows the staff phone message', async () => {
-    updateAgent.mockRejectedValue(new ApiError(409, { code: 'staff_account_not_allowed' }));
+  it('an agent in two teams shows the other and can be removed from this one', async () => {
+    const shared = agent({
+      teams: [
+        { id: teamA, name: 'Obras · Centro', inScope: true },
+        { id: teamB, name: 'Obras · Zona Norte', inScope: true },
+      ],
+    });
+    agentsList.mockResolvedValue({ items: [shared] });
+    updateAgent.mockRejectedValueOnce(new ApiError(409, { code: 'agent_last_team' }));
+    updateAgent.mockResolvedValueOnce(joao);
     const user = renderPage();
-    await screen.findByText('João Pereira');
+    expect(await screen.findByText('também em: Obras · Zona Norte')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ações de João Pereira' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Mudar de equipe' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mudar de equipe' });
-    await user.selectOptions(within(dialog).getByLabelText('Equipe'), 'Obras · Zona Norte');
-    await user.click(within(dialog).getByRole('button', { name: 'Mudar' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Este número é de alguém da equipe Alô Cidadão. Use outro número.',
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Adicionar a outra equipe' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Remover desta equipe' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Remover João Pereira da equipe Obras · Centro?',
+    });
+    expect(
+      within(dialog).getByText(
+        'Ele deixa de ver as atividades da Obras · Centro e continua na equipe Obras · Zona Norte.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Remover' }));
+    expect(updateAgent).toHaveBeenCalledWith(tenantId, joao.userId, {
+      action: 'remove_team',
+      teamId: teamA,
+    });
+    expect(
+      await screen.findByText(
+        'Obras · Centro é a única equipe de João Pereira. Para tirá-lo do app, use "Desativar".',
+      ),
+    ).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'Ações de João Pereira' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Remover desta equipe' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remover' }),
+    );
+    expect(
+      await screen.findByText('João Pereira removido da equipe Obras · Centro.'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ações de João Pereira' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Desativar' }));
+    expect(
+      within(await screen.findByRole('dialog')).getByText(
+        'Ele deixa de ver as atividades no app em todas as equipes (Obras · Centro, Obras · Zona Norte). Dá para reativar depois.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('an agent with a team out of scope cannot be deactivated here', async () => {
+    agentsList.mockResolvedValue({
+      items: [
+        agent({
+          teams: [
+            { id: teamA, name: 'Obras · Centro', inScope: true },
+            { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: 'Luz', inScope: false },
+          ],
+        }),
+      ],
+    });
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Ações de João Pereira' }));
+    expect(screen.getByRole('menuitem', { name: 'Remover desta equipe' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Desativar' })).not.toBeInTheDocument();
+  });
+
+  it('staff_account_not_allowed and agent_out_of_scope on reactivate show their messages', async () => {
+    updateAgent.mockRejectedValueOnce(new ApiError(409, { code: 'staff_account_not_allowed' }));
+    updateAgent.mockRejectedValueOnce(new ApiError(409, { code: 'agent_out_of_scope' }));
+    const user = renderPage();
+    await screen.findByText('Carla Dias');
     await user.click(screen.getByRole('button', { name: 'Ações de Carla Dias' }));
     await user.click(screen.getByRole('menuitem', { name: 'Reativar' }));
     expect(
       await screen.findByText('Este número é de alguém da equipe Alô Cidadão. Use outro número.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ações de Carla Dias' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Reativar' }));
+    expect(
+      await screen.findByText(/Só o admin da prefeitura pode desativá-lo ou reativá-lo\./),
     ).toBeInTheDocument();
   });
 
@@ -526,7 +627,7 @@ describe('TeamsPage', () => {
   });
 
   it('empty scope shows the invitation to create a team', async () => {
-    teamsList.mockResolvedValue({ items: [] });
+    teamsList.mockResolvedValue({ items: [], activeAgentCount: 0 });
     renderPage();
     expect(
       await screen.findByText('Nenhuma equipe cadastrada. Crie a primeira em "Nova equipe".'),

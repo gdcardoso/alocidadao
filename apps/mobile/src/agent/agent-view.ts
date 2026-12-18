@@ -38,6 +38,8 @@ export interface AgentCardView {
   status: WorkOrderStatus;
   /** Há um envio desta atividade esperando na fila. */
   queued: boolean;
+  /** Equipe da atividade, só quando a lista tem mais de uma (com uma, ela está no cabeçalho). */
+  teamName: string | null;
 }
 
 /** Envio do agente que o servidor não aplicou: aviso no topo da A1 com "Remover envio". */
@@ -190,6 +192,9 @@ function noticeText(card: AgentWorkOrderCard | undefined, item: ActionItem) {
   return `${place}: o gestor mudou esta atividade e seu envio não foi aplicado.`;
 }
 
+/** A mesma equipe: nome dentro da prefeitura (o agente pode estar em várias, de uma ou mais). */
+const teamKey = (card: AgentWorkOrderCard) => `${card.tenantId}:${card.teamName}`;
+
 /**
  * Lista da A1: primeiro as que pedem ação (pela distância; sem posição, pelo prazo), depois as
  * só de leitura (a mudança mais recente primeiro). Envios do agente que o servidor não aplicou
@@ -204,6 +209,7 @@ export function toAgentList({ cards, queue, seen, here, now }: AgentListInput): 
     byWorkOrder.set(item.payload.workOrderId, list);
   }
 
+  const manyTeams = new Set(cards.map(teamKey)).size > 1;
   const rows = cards.map((card): Row => {
     const effective = effectiveStatus(card, byWorkOrder.get(card.id) ?? []);
     const isNew = effective.status === 'assigned' && !seen.has(seenKey(card));
@@ -230,6 +236,7 @@ export function toAgentList({ cards, queue, seen, here, now }: AgentListInput): 
         location: card.location,
         status: effective.status,
         queued: effective.queued,
+        teamName: manyTeams ? card.teamName : null,
       },
     };
   });
@@ -270,7 +277,7 @@ export function offlineBanner(online: boolean, pendingCount: number): string | n
 /** Cabeçalho da A1: o nome da equipe quando é uma só; com várias, `{n} equipes`. */
 export function teamHeader(cards: readonly AgentWorkOrderCard[]): string | null {
   const teams = new Map<string, string>();
-  for (const card of cards) teams.set(`${card.tenantId}:${card.teamName}`, card.teamName);
+  for (const card of cards) teams.set(teamKey(card), card.teamName);
   if (teams.size === 0) return null;
   if (teams.size === 1) return [...teams.values()][0]!;
   return `${teams.size} equipes`;

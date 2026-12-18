@@ -546,6 +546,31 @@ describe('point panel', () => {
     expect(await screen.findByText('Prazo mudado para 30 out.')).toBeInTheDocument();
   });
 
+  it('overdue: change the due date starts at today plus the step deadline, not today', async () => {
+    panelOccurrence.mockResolvedValue(
+      detail({
+        status: 'in_progress',
+        activeWorkOrder: {
+          id: workOrderId,
+          status: 'assigned',
+          teamId: teamA,
+          teamName: 'Equipe Tapa-buraco Centro',
+          dueAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+          statusSince: hoursAgo(50),
+          impedimentReason: null,
+        },
+      }),
+    );
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Mudar prazo' }));
+    const dialog = screen.getByRole('dialog', { name: 'Mudar o prazo' });
+    // Sem fluxo carregado, vale o prazo da categoria (5 dias), contado de hoje.
+    expect(within(dialog).getByText('(5 dias)')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Sugerido pelo prazo da etapa de campo, contado a partir de hoje.'),
+    ).toBeInTheDocument();
+  });
+
   it('in-progress occurrence shows the team line and only reject', async () => {
     panelOccurrence.mockResolvedValue(
       detail({

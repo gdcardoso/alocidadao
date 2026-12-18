@@ -2,7 +2,7 @@ import type { OccurrenceDetail, RedirectableWorkOrderStatus } from '@alocidadao/
 import { CalendarClock } from 'lucide-react';
 import { useState } from 'react';
 import { formatDayMonth } from '../format/date';
-import { todayInSaoPaulo } from '../format/due-date';
+import { addDays, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -12,6 +12,11 @@ import { DueDateField } from './DueDateField';
 export interface RescheduleDialogProps {
   occurrence: OccurrenceDetail;
   workOrder: { status: RedirectableWorkOrderStatus; teamName: string; dueAt: string | null };
+  /**
+   * Dias do prazo da etapa de campo (do fluxo; sem ele, o da categoria). Com o prazo vencido,
+   * a data sugerida é hoje mais esses dias, a mesma regra do Reagendar no Impedimento.
+   */
+  stepDays: number;
   pending: boolean;
   onCancel: () => void;
   onConfirm: (dueDate: string) => void;
@@ -21,6 +26,7 @@ export interface RescheduleDialogProps {
 export function RescheduleDialog({
   occurrence,
   workOrder,
+  stepDays,
   pending,
   onCancel,
   onConfirm,
@@ -28,8 +34,12 @@ export function RescheduleDialog({
   const now = useNow();
   const today = todayInSaoPaulo(now);
   const current = workOrder.dueAt ? todayInSaoPaulo(new Date(workOrder.dueAt)) : null;
-  // Começa no prazo atual; vencido (ou sem prazo), em hoje, para a pessoa só avançar.
-  const [dueDate, setDueDate] = useState(current && current >= today ? current : today);
+  // Começa no prazo atual; vencido (ou sem prazo), no prazo da etapa contado de hoje. "Hoje"
+  // deixaria a atividade vencendo no mesmo dia com um clique.
+  const [dueDate, setDueDate] = useState(() =>
+    current && current >= today ? current : addDays(today, Math.max(1, stepDays)),
+  );
+  const suggested = !(current && current >= today);
   const valid = dueDate !== '' && dueDate >= today && dueDate !== current;
   const subtitle = [
     workOrder.teamName,
@@ -68,6 +78,9 @@ export function RescheduleDialog({
       <DueDateField
         label="Novo prazo"
         hint="visível só para a prefeitura e a equipe"
+        help={
+          suggested ? 'Sugerido pelo prazo da etapa de campo, contado a partir de hoje.' : undefined
+        }
         value={dueDate}
         onChange={setDueDate}
       />

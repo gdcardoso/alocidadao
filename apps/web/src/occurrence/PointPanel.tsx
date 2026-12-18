@@ -781,6 +781,10 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
         <RescheduleDialog
           occurrence={detail}
           workOrder={redirectable}
+          stepDays={
+            (workflow?.currentStep.stepType === 'field' ? workflow.currentStep.slaDays : null) ??
+            detail.category.defaultDeadlineDays
+          }
           pending={busy}
           onCancel={() => setDialog(null)}
           onConfirm={(dueDate) =>

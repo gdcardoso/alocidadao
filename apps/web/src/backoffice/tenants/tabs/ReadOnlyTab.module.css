@@ -40,3 +40,10 @@
 .off {
   color: var(--text-secondary);
 }
+
+/* Select dentro da linha da tabela: o do painel, mais baixo para caber na linha. */
+.compactSelect {
+  height: 36px;
+  max-width: 100%;
+  font-size: 14px;
+}

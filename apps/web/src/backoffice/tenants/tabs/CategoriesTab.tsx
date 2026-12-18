@@ -1,11 +1,14 @@
 import type { CategoryRow } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { api } from '../../../api';
 import { useSession } from '../../../session/SessionProvider';
 import { generalErrorMessage } from '../../../teams/team-errors';
 import { Button } from '../../../ui/Button';
+import { ConfirmDialog } from '../../../ui/ConfirmDialog';
 import { CategorySquare } from '../../../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../../../ui/DataTable';
+import fields from '../../../ui/Field.module.css';
 import { useToast } from '../../../ui/Toast';
 import type { ReadOnlyTabProps } from '../tenant-tabs';
 import styles from './ReadOnlyTab.module.css';
@@ -29,6 +32,14 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
   const publishedWorkflows = (workflowsQuery.data?.items ?? []).filter(
     (wf) => wf.publishedVersionNumber !== null,
   );
+  // Trocar o fluxo muda a configuração da cidade: passa por confirmação com o efeito.
+  const [pending, setPending] = useState<{ row: CategoryRow; workflowId: string | null } | null>(
+    null,
+  );
+  const workflowLabel = (workflowId: string | null) =>
+    workflowId === null
+      ? 'o fluxo padrão'
+      : (publishedWorkflows.find((wf) => wf.id === workflowId)?.name ?? 'o fluxo escolhido');
 
   const assignWorkflow = useMutation({
     mutationFn: ({ categoryId, workflowId }: { categoryId: string; workflowId: string | null }) =>
@@ -42,7 +53,8 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
         }),
         queryClient.invalidateQueries({ queryKey: ['backoffice', 'workflows', tenant.id] }),
       ]);
-      toast.show(`Workflow de ${updated.name} atualizado.`);
+      setPending(null);
+      toast.show(`${updated.name} passa a seguir ${workflowLabel(updated.workflowId)}.`);
     },
     onError: (error) => toast.show(generalErrorMessage(error)),
   });
@@ -68,24 +80,10 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
         isAdmin ? (
           <select
             aria-label={`Workflow de ${row.name}`}
+            className={`${fields.select} ${styles.compactSelect}`}
             value={row.workflowId ?? ''}
             disabled={assignWorkflow.isPending}
-            style={{
-              height: 32,
-              padding: '0 8px',
-              borderRadius: 6,
-              border: '1px solid var(--border-input)',
-              background: 'var(--surface)',
-              color: 'var(--text-primary)',
-              fontSize: 13,
-              maxWidth: '100%',
-            }}
-            onChange={(event) =>
-              assignWorkflow.mutate({
-                categoryId: row.id,
-                workflowId: event.target.value || null,
-              })
-            }
+            onChange={(event) => setPending({ row, workflowId: event.target.value || null })}
           >
             <option value="">Fluxo padrão (herdado)</option>
             {publishedWorkflows
@@ -143,6 +141,25 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
             rowLabel={(row) => row.name}
           />
         )
+      ) : null}
+
+      {pending ? (
+        <ConfirmDialog
+          title={`Trocar o fluxo de ${pending.row.name}?`}
+          text={`As novas ocorrências de ${pending.row.name} passam a seguir ${workflowLabel(
+            pending.workflowId,
+          )}. As que já estão abertas continuam no fluxo em que estão.`}
+          confirmLabel="Trocar fluxo"
+          tone="primary"
+          pending={assignWorkflow.isPending}
+          onConfirm={() =>
+            assignWorkflow.mutate({
+              categoryId: pending.row.id,
+              workflowId: pending.workflowId,
+            })
+          }
+          onClose={() => setPending(null)}
+        />
       ) : null}
     </div>
   );

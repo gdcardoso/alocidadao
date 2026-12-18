@@ -1,6 +1,6 @@
 import type { TenantDetail } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../../api';
@@ -101,11 +101,34 @@ describe('CategoriesTab', () => {
     });
     renderTab(true);
 
+    const user = userEvent.setup();
     const select = await screen.findByLabelText('Workflow de Buraco');
-    await userEvent.setup().selectOptions(select, '55555555-5555-4555-8555-555555555555');
+    await user.selectOptions(select, '55555555-5555-4555-8555-555555555555');
+    // Não salva ao escolher: a confirmação diz o efeito antes.
+    expect(setCategoryWorkflow).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog', { name: 'Trocar o fluxo de Buraco?' });
+    expect(
+      within(dialog).getByText(
+        'As novas ocorrências de Buraco passam a seguir Buraco 3 Postos. As que já estão abertas continuam no fluxo em que estão.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Trocar fluxo' }));
     expect(setCategoryWorkflow).toHaveBeenCalledWith(tenant.id, pothole.id, {
       workflowId: '55555555-5555-4555-8555-555555555555',
     });
+    expect(await screen.findByText('Buraco passa a seguir Buraco 3 Postos.')).toBeInTheDocument();
+  });
+
+  it('cancelling the workflow change saves nothing and keeps the current workflow', async () => {
+    load.mockResolvedValue({ items: [pothole] });
+    renderTab(true);
+    const user = userEvent.setup();
+    const select = await screen.findByLabelText('Workflow de Buraco');
+    await user.selectOptions(select, '55555555-5555-4555-8555-555555555555');
+    await user.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    expect(setCategoryWorkflow).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(select).toHaveValue(pothole.workflowId ?? '');
   });
 
   it('shows an alert when loading fails', async () => {

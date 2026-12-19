@@ -314,7 +314,7 @@ export function StationQueuePage() {
                 <colgroup>
                   <col className={own.colOccurrence} />
                   <col className={own.colStep} />
-                  <col />
+                  <col className={own.placeCol} />
                   <col className={own.colDue} />
                   <col className={own.colAction} />
                 </colgroup>
@@ -322,7 +322,9 @@ export function StationQueuePage() {
                   <tr>
                     <th scope="col">Ocorrência</th>
                     <th scope="col">Etapa atual</th>
-                    <th scope="col">Local</th>
+                    <th scope="col" className={own.placeCol}>
+                      Local
+                    </th>
                     <th scope="col">Prazo</th>
                     <th scope="col">
                       <span className={styles.srOnly}>Ações</span>
@@ -357,6 +359,12 @@ export function StationQueuePage() {
                                     : `${row.requestCount} relatos`}
                                 </span>
                               </span>
+                              {/* Tablet estreito (768–1023): o Local sai da coluna e vem aqui,
+                                  com espaço para o endereço não quebrar palavra por linha. */}
+                              <span className={`${styles.muted} ${own.inlinePlace}`}>
+                                {row.address ?? 'Sem endereço'}
+                                {row.stationName ? ` · Posto ${row.stationName}` : ''}
+                              </span>
                             </div>
                           </div>
                         </td>
@@ -372,7 +380,7 @@ export function StationQueuePage() {
                             </span>
                           </div>
                         </td>
-                        <td>
+                        <td className={own.placeCol}>
                           {/* Em todos os postos, o posto fica sob o local: a etapa não encurta. */}
                           <div className={own.stage}>
                             {row.address ?? <span className={styles.muted}>Sem endereço</span>}

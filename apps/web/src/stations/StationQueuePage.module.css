@@ -73,3 +73,29 @@
     width: 90px;
   }
 }
+
+/* O Local dentro da célula da ocorrência só aparece no tablet estreito (abaixo). */
+.inlinePlace {
+  display: none;
+}
+
+/*
+ * Tablet estreito (768–1023): a coluna Local ficava com ~60 (o endereço quebrava uma palavra por
+ * linha). Ela sai e o endereço vai para baixo do protocolo, na coluna da ocorrência, que fica
+ * com o que sobra.
+ */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .placeCol {
+    display: none;
+  }
+
+  .colOccurrence {
+    width: auto;
+  }
+
+  .inlinePlace {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+  }
+}

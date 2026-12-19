@@ -122,7 +122,7 @@ export function InProgressPage() {
     {
       key: 'occurrence',
       header: 'Ocorrência',
-      width: 240,
+      width: 200,
       render: (row) => (
         <div className={styles.cell}>
           <CategorySquare
@@ -137,28 +137,34 @@ export function InProgressPage() {
         </div>
       ),
     },
-    { key: 'place', header: 'Local', width: 210, render: (row) => row.address ?? '—' },
+    { key: 'place', header: 'Local', width: 200, render: (row) => row.address ?? '—' },
     {
       key: 'team',
       header: 'Equipe',
       width: 160,
+      // No tablet sai da tabela e aparece embaixo da Atividade.
+      secondary: true,
       render: (row) => <span className={styles.muted}>{row.teamName}</span>,
     },
     {
       key: 'activity',
       header: 'Atividade',
-      width: 160,
+      // Cabe o selo mais longo ("Aguardando revisão") a 820, sem invadir o Prazo.
+      width: 210,
       render: (row) => (
-        <Badge tone={workOrderTone(row.workOrderStatus)}>
-          {WORK_ORDER_STATUS_LABELS[row.workOrderStatus]}
-        </Badge>
+        <div className={styles.activity}>
+          <Badge tone={workOrderTone(row.workOrderStatus)}>
+            {WORK_ORDER_STATUS_LABELS[row.workOrderStatus]}
+          </Badge>
+          <span className={styles.tabletOnly}>{row.teamName}</span>
+        </div>
       ),
     },
     {
       key: 'due',
       header: 'Prazo',
-      // Cabe "Atrasada há 42 dias" numa linha até no menu em trilho (1024).
-      width: 240,
+      // Cabe "Atrasada há 42 dias" numa linha até no tablet (820).
+      width: 220,
       render: (row) => {
         if (!row.dueAt) return '—';
         return <LateText band={bandOf(row)}>{deadlineTag(row.dueAt, now)}</LateText>;

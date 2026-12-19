@@ -112,7 +112,8 @@ describe('in progress page', () => {
     renderListPage(<InProgressPage />, '/em-atendimento');
     await screen.findByText('2026-000123');
     const [hole, light] = screen.getAllByRole('row').slice(1) as [HTMLElement, HTMLElement];
-    expect(within(hole).getByText('Equipe Pavimentação')).toBeInTheDocument();
+    // Na coluna Equipe (desktop) e embaixo da Atividade (tablet); o CSS mostra uma.
+    expect(within(hole).getAllByText('Equipe Pavimentação')).toHaveLength(2);
     expect(within(hole).getByText('Em execução')).toBeInTheDocument();
     expect(within(hole).getByText('2 dias')).toBeInTheDocument();
     // O prazo vai como texto ("Atrasada há N dias"), com a faixa de atraso.

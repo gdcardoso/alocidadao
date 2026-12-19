@@ -121,6 +121,8 @@ export function ManagersPage() {
       key: 'cpf',
       header: 'CPF',
       width: 150,
+      // Sai no tablet (768–1279) para a tabela caber; o CPF continua no Editar.
+      secondary: true,
       render: (row) => <span className={styles.muted}>{row.cpf ? maskCpf(row.cpf) : '—'}</span>,
     },
     {

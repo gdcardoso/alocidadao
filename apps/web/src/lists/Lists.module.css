@@ -122,3 +122,23 @@
     padding: 16px;
   }
 }
+
+/* Atividade com a equipe embaixo: a equipe só aparece aqui no tablet, onde a coluna dela sai. */
+.activity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.tabletOnly {
+  display: none;
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  .tabletOnly {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+}

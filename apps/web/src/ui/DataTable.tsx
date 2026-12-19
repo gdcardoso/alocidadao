@@ -62,11 +62,19 @@ export function DataTable<T>({
   // apertam juntas. Abaixo de 70% da soma, ela para de apertar e rola de lado.
   const total =
     columns.reduce((sum, column) => sum + column.width, 0) + (showOpen ? OPEN_WIDTH : 0);
+  // Entre 768 e 1279 as secundárias saem: o mínimo conta só as que ficam, senão a tabela rola
+  // à toa e a coluna presa cobre a vizinha (o Prazo de Em atendimento a 820).
+  const compact = total - columns.reduce((sum, c) => sum + (c.secondary ? c.width : 0), 0);
   return (
     <div className={styles.wrap}>
       <table
         className={styles.table}
-        style={{ '--table-min': `${Math.round(total * 0.7)}px` } as CSSProperties}
+        style={
+          {
+            '--table-min': `${Math.round(total * 0.7)}px`,
+            '--table-min-compact': `${Math.round(compact * 0.7)}px`,
+          } as CSSProperties
+        }
       >
         <colgroup>
           {columns.map((column) => (

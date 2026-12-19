@@ -76,6 +76,8 @@ const columns: DataTableColumn<RequestRow>[] = [
     key: 'createdAt',
     header: 'Aberta em',
     width: 130,
+    // Sai no tablet (768–1279) para a tabela caber sem a coluna presa cobrir o Status.
+    secondary: true,
     render: (row) => <span className={styles.muted}>{formatDate(new Date(row.createdAt))}</span>,
   },
 ];

@@ -370,11 +370,6 @@
 /* No celular, vira tela cheia acima da barra inferior (64): cobre o cabeçalho, os filtros e a
    lista da página, que deixavam só 110 a 230 de painel. Abaixo da faixa de suporte, se houver. */
 @media (max-width: 767px) {
-  .close {
-    width: 44px;
-    height: 44px;
-  }
-
   .panel {
     position: fixed;
     top: var(--shell-top, 0);
@@ -394,5 +389,13 @@
 
   .footer {
     padding: 12px 16px 16px;
+  }
+}
+
+/* Toque (celular e tablet): alvo de 44. */
+@media (max-width: 767px), (pointer: coarse) {
+  .close {
+    width: 44px;
+    height: 44px;
   }
 }

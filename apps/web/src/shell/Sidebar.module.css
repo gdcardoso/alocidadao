@@ -417,3 +417,15 @@
     border-top: 1px solid var(--border);
   }
 }
+
+/* Toque (tablet; no celular estes ficam em "Mais"): alvo de 44. */
+@media (pointer: coarse) {
+  .signOut {
+    width: 44px;
+    height: 44px;
+  }
+
+  .legal button {
+    min-height: 44px;
+  }
+}

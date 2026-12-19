@@ -32,8 +32,8 @@
   background: #fff;
 }
 
-/* Celular: a área de toque passa de 44 sem crescer o desenho do interruptor. */
-@media (max-width: 767px) {
+/* Toque (celular e tablet): a área de toque passa de 44 sem crescer o desenho do interruptor. */
+@media (max-width: 767px), (pointer: coarse) {
   .switch {
     position: relative;
   }

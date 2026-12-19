@@ -83,11 +83,6 @@
 }
 
 @media (max-width: 767px) {
-  .close {
-    width: 44px;
-    height: 44px;
-  }
-
   .overlay {
     padding-top: 16px;
   }
@@ -103,5 +98,13 @@
 
   .footer > p {
     flex: 1 1 100%;
+  }
+}
+
+/* Toque (celular e tablet): alvo de 44. */
+@media (max-width: 767px), (pointer: coarse) {
+  .close {
+    width: 44px;
+    height: 44px;
   }
 }

@@ -66,8 +66,8 @@
   color: var(--danger);
 }
 
-/* Celular: alvo de toque de 44. */
-@media (max-width: 767px) {
+/* Toque (celular e tablet): alvo de 44. */
+@media (max-width: 767px), (pointer: coarse) {
   .trigger {
     width: 44px;
     height: 44px;

@@ -59,3 +59,10 @@
   color: var(--text-secondary);
   font-size: 14px;
 }
+
+/* Toque (celular e tablet): alvo de 44. */
+@media (max-width: 767px), (pointer: coarse) {
+  .dateBox {
+    height: 44px;
+  }
+}

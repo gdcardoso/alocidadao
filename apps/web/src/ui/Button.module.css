@@ -100,8 +100,8 @@
   color: var(--warning-strong);
 }
 
-/* Celular: alvo de toque de 44. */
-@media (max-width: 767px) {
+/* Toque (celular e tablet): alvo de 44. */
+@media (max-width: 767px), (pointer: coarse) {
   .sm {
     height: 44px;
     border-radius: 22px;

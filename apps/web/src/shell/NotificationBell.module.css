@@ -140,11 +140,6 @@
 
 /* Celular: o sino fica na barra inferior; a lista abre acima dela, na largura da tela. */
 @media (max-width: 767px) {
-  .trigger {
-    width: 44px;
-    height: 44px;
-  }
-
   .popover {
     position: fixed;
     top: auto;
@@ -155,5 +150,13 @@
     max-width: none;
     max-height: calc(100vh - 96px);
     margin-top: 0;
+  }
+}
+
+/* Toque (celular e tablet): alvo de 44. */
+@media (max-width: 767px), (pointer: coarse) {
+  .trigger {
+    width: 44px;
+    height: 44px;
   }
 }

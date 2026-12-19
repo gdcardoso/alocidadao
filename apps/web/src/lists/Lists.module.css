@@ -113,11 +113,6 @@
 }
 
 @media (max-width: 767px) {
-  .pagerButton,
-  .searchInput {
-    height: 44px;
-  }
-
   .content {
     padding: 16px;
   }
@@ -140,5 +135,13 @@
     display: block;
     color: var(--text-secondary);
     font-size: 13px;
+  }
+}
+
+/* Toque (celular e tablet): alvo de 44. */
+@media (max-width: 767px), (pointer: coarse) {
+  .pagerButton,
+  .searchInput {
+    height: 44px;
   }
 }

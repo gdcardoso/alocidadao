@@ -111,26 +111,41 @@
   width: 96px;
 }
 
-/* Abaixo de 1280 (menu em trilho), as colunas apertam para o "Abrir" caber sem rolar. */
-@media (max-width: 1279px) {
+/* O Relatos e o Posto, dentro da célula da ocorrência, só aparecem no tablet (abaixo). */
+.inlineMeta {
+  display: none;
+}
+
+/*
+ * Tablet e notebook pequeno (768–1279, menu em trilho): as colunas Relatos e Posto saem e o que
+ * elas diziam vai para baixo do protocolo. Assim o Local (a informação principal) fica com ~200
+ * a 820 em vez de 0, e o "Abrir" cabe sem rolar.
+ */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .wideOnly {
+    display: none;
+  }
+
   .colRequest {
-    width: 220px;
-  }
-
-  .colReports {
-    width: 140px;
-  }
-
-  .colStation {
-    width: 110px;
+    width: 240px;
   }
 
   .colElapsed {
-    width: 170px;
+    width: 180px;
   }
 
   .colAction {
     width: 104px;
+  }
+
+  .inlineMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 12px;
   }
 }
 

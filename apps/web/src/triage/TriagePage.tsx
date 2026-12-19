@@ -219,9 +219,9 @@ export function TriagePage() {
                   <colgroup>
                     <col className={styles.colRequest} />
                     <col />
-                    <col className={styles.colReports} />
+                    <col className={`${styles.colReports} ${styles.wideOnly}`} />
                     <col className={styles.colElapsed} />
-                    <col className={styles.colStation} />
+                    <col className={`${styles.colStation} ${styles.wideOnly}`} />
                     <col className={styles.colAction} />
                   </colgroup>
                   <thead>
@@ -243,9 +243,13 @@ export function TriagePage() {
                         </span>
                       </th>
                       <th scope="col">Local</th>
-                      <th scope="col">Relatos</th>
+                      <th scope="col" className={styles.wideOnly}>
+                        Relatos
+                      </th>
                       <th scope="col">Prazo</th>
-                      <th scope="col">Posto</th>
+                      <th scope="col" className={styles.wideOnly}>
+                        Posto
+                      </th>
                       <th scope="col">
                         <span className={styles.srOnly}>Ações</span>
                       </th>
@@ -278,6 +282,24 @@ export function TriagePage() {
                               <div className={styles.requestText}>
                                 <strong>{row.categoryName}</strong>
                                 <span className={styles.protocol}>{row.protocol}</span>
+                                {/* Tablet (768–1279): Relatos e Posto saem das colunas e vêm aqui,
+                                    para o Local caber. */}
+                                <span className={styles.inlineMeta}>
+                                  <span>
+                                    {row.requestCount === 1
+                                      ? '1 relato'
+                                      : `${row.requestCount} relatos`}
+                                    {row.departmentName ? ` · Posto ${row.departmentName}` : ''}
+                                  </span>
+                                  {row.suggestionCount > 0 ? (
+                                    <span className={styles.suggestion}>
+                                      <Merge size={12} aria-hidden="true" />
+                                      {row.suggestionCount === 1
+                                        ? '+1 parecida'
+                                        : `+${row.suggestionCount} parecidas`}
+                                    </span>
+                                  ) : null}
+                                </span>
                               </div>
                             </div>
                           </td>
@@ -286,7 +308,7 @@ export function TriagePage() {
                               {row.address}
                             </span>
                           </td>
-                          <td>
+                          <td className={styles.wideOnly}>
                             <div className={styles.reports}>
                               <Users size={14} aria-hidden="true" className={styles.muted} />
                               <strong>{row.requestCount}</strong>
@@ -307,7 +329,9 @@ export function TriagePage() {
                               <span className={styles.muted}>Sem prazo</span>
                             )}
                           </td>
-                          <td className={styles.department}>{row.departmentName}</td>
+                          <td className={`${styles.department} ${styles.wideOnly}`}>
+                            {row.departmentName}
+                          </td>
                           <td className={styles.actions}>
                             <button
                               type="button"

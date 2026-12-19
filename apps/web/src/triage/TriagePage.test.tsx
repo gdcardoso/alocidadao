@@ -186,7 +186,9 @@ describe('triage page', () => {
     expect(within(lights).queryByText(/parecida/)).not.toBeInTheDocument();
 
     expect(within(hole).getByText('6')).toBeInTheDocument();
-    expect(within(hole).getByText('+2 parecidas')).toBeInTheDocument();
+    // Duas vezes no DOM: na coluna (desktop) e embaixo do protocolo (tablet); o CSS mostra uma.
+    expect(within(hole).getAllByText('+2 parecidas')).toHaveLength(2);
+    expect(within(hole).getByText('6 relatos · Posto Obras')).toBeInTheDocument();
     expect(within(hole).getByText(/^Vence/)).toHaveAttribute('data-late', 'false');
     expect(within(hole).getByText('Obras')).toBeInTheDocument();
     expect(

@@ -158,7 +158,8 @@ export function ManagersPage() {
     {
       key: 'actions',
       header: '',
-      width: 60,
+      // O ⋯ tem 44 de toque: com 60, no tablet a coluna ficava com 47 e o botão passava dela.
+      width: 80,
       stickyEnd: true,
       render: (row) =>
         row.role === 'tenant_admin' ? null : (

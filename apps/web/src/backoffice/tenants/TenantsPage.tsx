@@ -68,6 +68,8 @@ export function TenantsPage() {
       key: 'plan',
       header: 'Plano',
       width: 120,
+      // Sai no tablet (768–1279) para a tabela caber sem a coluna presa cobrir os Alertas.
+      secondary: true,
       render: (row) => (row.plan ? PLAN_LABELS[row.plan] : '—'),
     },
     {
@@ -81,6 +83,7 @@ export function TenantsPage() {
       key: 'avg',
       header: 'Tempo médio',
       width: 110,
+      secondary: true,
       render: (row) => formatDays(row.avgResolutionDays),
     },
     {

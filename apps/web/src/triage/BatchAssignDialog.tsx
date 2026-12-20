@@ -9,6 +9,7 @@ import fields from '../ui/Field.module.css';
 import styles from '../occurrence/AssignDialog.module.css';
 import batchStyles from './BatchAssignDialog.module.css';
 import { DueDateField } from '../occurrence/DueDateField';
+import { hasActiveAgent } from '../occurrence/team-meta';
 import { TeamOptions } from '../occurrence/TeamOptions';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
@@ -89,6 +90,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
             }}
           >
             Atribuir {rows.length}
+            {selectedTeam && !hasActiveAgent(selectedTeam) ? ' mesmo assim' : ''}
           </Button>
         </>
       }

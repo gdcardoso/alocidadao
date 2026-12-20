@@ -16,7 +16,7 @@ import { Dialog } from '../ui/Dialog';
 import fields from '../ui/Field.module.css';
 import styles from './AssignDialog.module.css';
 import { DueDateField } from './DueDateField';
-import { defaultTeamId } from './team-meta';
+import { defaultTeamId, hasActiveAgent } from './team-meta';
 import { TeamOptions } from './TeamOptions';
 import { useOccurrenceActions } from './use-occurrence-actions';
 
@@ -146,6 +146,9 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
             onClick={() => void assign()}
           >
             {reassign ? 'Reatribuir' : 'Atribuir'}
+            {/* Equipe sem agente ativo (o aviso está logo abaixo das equipes): o botão diz que é
+                de propósito, em vez de parecer o caminho de sempre. */}
+            {selectedTeam && !hasActiveAgent(selectedTeam) ? ' mesmo assim' : ''}
           </Button>
         </>
       }

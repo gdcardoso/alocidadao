@@ -248,7 +248,8 @@ describe('ImpedimentsPage', () => {
     for (const radio of within(group).getAllByRole('radio')) expect(radio).not.toBeChecked();
     expect(confirm()).toBeDisabled();
     await user.click(sul);
-    expect(confirm()).toHaveAccessibleName('Reatribuir a Sul');
+    // Sem agente ativo: o botão diz que é "mesmo assim".
+    expect(confirm()).toHaveAccessibleName('Reatribuir a Sul mesmo assim');
   });
 
   it('reassign lists the other teams of the department and sends team, date and instructions', async () => {

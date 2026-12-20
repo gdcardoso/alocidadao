@@ -20,13 +20,11 @@
   background: var(--primary-soft);
 }
 
-/*
- * Anel de foco só com o teclado no botão de opção: com o foco num campo dentro dela (o motivo,
- * a data), o campo já tem o seu, e o anel de fora somado à borda marcada ficava duplo.
- */
-.option:has(.radio:focus-visible) {
+/* Foco como no Atribuir: só pelo teclado e no botão de opção, não no cartão (o contorno em volta
+   do cartão parecia a opção já escolhida, que é a borda de 2 com o fundo azul). */
+.radio:focus-visible {
   outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .optionHead {

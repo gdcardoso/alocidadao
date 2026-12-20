@@ -15,7 +15,7 @@ import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-e
 import { todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { DueDateField } from '../occurrence/DueDateField';
-import { defaultTeamId } from '../occurrence/team-meta';
+import { defaultTeamId, hasActiveAgent } from '../occurrence/team-meta';
 import { TeamOptions } from '../occurrence/TeamOptions';
 import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
@@ -30,6 +30,8 @@ export type NextStep =
       kind: 'reassign';
       teamId: string;
       teamName: string;
+      /** A equipe não tem agente ativo: o botão avisa que é "mesmo assim". */
+      idle: boolean;
       dueDate: string;
       instructions: string | null;
     }
@@ -169,6 +171,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
       kind,
       teamId: selectedTeam.id,
       teamName: selectedTeam.name,
+      idle: !hasActiveAgent(selectedTeam),
       dueDate,
       instructions: instructions.trim() === '' ? null : instructions.trim(),
     };

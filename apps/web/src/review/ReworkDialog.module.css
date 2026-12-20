@@ -58,9 +58,11 @@ legend.legend {
   accent-color: var(--primary);
 }
 
-.reason:focus-within {
+/* Foco como no Atribuir: só pelo teclado e na caixa, não no cartão (o contorno em volta do
+   cartão parecia o motivo já marcado, que é a borda de 2 com o fundo azul). */
+.reason input:focus-visible {
   outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .photos {

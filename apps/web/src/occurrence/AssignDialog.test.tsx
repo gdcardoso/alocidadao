@@ -157,7 +157,7 @@ describe('assign dialog', () => {
     expect(
       screen.getByText(/Esta equipe não tem agente ativo: ninguém recebe a atividade/),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Atribuir mesmo assim' })).toBeEnabled();
   });
 
   it('a single team comes marked, even without an active agent, and keeps the warning', async () => {
@@ -172,7 +172,7 @@ describe('assign dialog', () => {
     expect(
       screen.getByText(/Esta equipe não tem agente ativo: ninguém recebe a atividade/),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Atribuir mesmo assim' })).toBeEnabled();
   });
 
   it('with no team the footer says what is missing', async () => {

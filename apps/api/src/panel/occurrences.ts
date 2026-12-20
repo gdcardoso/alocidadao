@@ -13,6 +13,7 @@ import {
   MAX_SUGGESTIONS,
   NO_NEIGHBORHOOD,
   PANEL_SEARCH_LIMIT,
+  reworkReasonSchema,
   type DeadlineStatus,
   type MapStatusFilter,
   type NeighborhoodsResponse,
@@ -23,6 +24,7 @@ import {
   type OccurrenceSummaryQuery,
   type OccurrenceStatus,
   type PanelSearchResponse,
+  type ReworkReason,
   type TeamOptionsResponse,
 } from '@alocidadao/shared';
 import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
@@ -30,8 +32,24 @@ import type { Storage } from '../storage/s3.js';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
 import { parseImpedimentReason, workOrderStatusSinceSql } from './work-order-sql.js';
 
-const { categories, departments, occurrenceWorkflows, occurrences, requests, teams, workOrders } =
-  schema;
+const {
+  categories,
+  departments,
+  occurrenceWorkflows,
+  occurrences,
+  requests,
+  statusEvents,
+  teams,
+  users,
+  workOrders,
+} = schema;
+
+/** Motivos da devolução guardados no evento (`details.reasons`), só os conhecidos. */
+function reworkReasonsOf(details: unknown): ReworkReason[] {
+  const reasons = (details as { reasons?: unknown } | null)?.reasons;
+  if (!Array.isArray(reasons)) return [];
+  return reasons.filter((r): r is ReworkReason => reworkReasonSchema.safeParse(r).success);
+}
 
 /** Máximo de pontos devolvidos pelo mapa; `total` traz a contagem real. */
 export const MAP_POINTS_LIMIT = 5000;
@@ -488,6 +506,7 @@ export async function loadOccurrenceDetail(
         teamName: teams.name,
         dueAt: workOrders.dueAt,
         impedimentReason: workOrders.impedimentReason,
+        managerInstructions: workOrders.managerInstructions,
         statusSince: workOrderStatusSinceSql(),
       })
       .from(workOrders)
@@ -500,16 +519,41 @@ export async function loadOccurrenceDetail(
       )
       .limit(1);
 
+    // Em "Ajuste pedido" e "Impedida", o evento que levou à situação atual traz o que foi dito
+    // (a mensagem do gestor e os motivos, ou a nota do agente) e quem disse.
+    const [statusNote] =
+      activeWorkOrder &&
+      (activeWorkOrder.status === 'rework_requested' || activeWorkOrder.status === 'impeded')
+        ? await tx
+            .select({
+              comment: statusEvents.comment,
+              details: statusEvents.details,
+              authorName: users.name,
+              at: statusEvents.createdAt,
+            })
+            .from(statusEvents)
+            .leftJoin(users, eq(users.id, statusEvents.actorUserId))
+            .where(
+              and(
+                eq(statusEvents.workOrderId, activeWorkOrder.id),
+                eq(statusEvents.toStatus, activeWorkOrder.status),
+              ),
+            )
+            .orderBy(desc(statusEvents.createdAt))
+            .limit(1)
+        : [];
+
     return {
       occurrence,
       reports,
       cancelled,
       suggestions,
       activeWorkOrder: activeWorkOrder ?? null,
+      statusNote: statusNote ?? null,
     };
   });
   if (!loaded) return undefined;
-  const { occurrence, reports, cancelled, suggestions, activeWorkOrder } = loaded;
+  const { occurrence, reports, cancelled, suggestions, activeWorkOrder, statusNote } = loaded;
 
   return {
     id: occurrence.id,
@@ -552,6 +596,17 @@ export async function loadOccurrenceDetail(
             activeWorkOrder.status === 'impeded'
               ? parseImpedimentReason(activeWorkOrder.impedimentReason)
               : null,
+          managerInstructions: activeWorkOrder.managerInstructions?.trim()
+            ? activeWorkOrder.managerInstructions
+            : null,
+          statusNote: statusNote
+            ? {
+                text: statusNote.comment?.trim() ? statusNote.comment : null,
+                reasons: reworkReasonsOf(statusNote.details),
+                authorName: statusNote.authorName,
+                at: statusNote.at.toISOString(),
+              }
+            : null,
         }
       : null,
   };

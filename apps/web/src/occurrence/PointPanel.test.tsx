@@ -442,6 +442,8 @@ describe('point panel', () => {
           dueAt: null,
           statusSince: hoursAgo(50),
           impedimentReason: 'missing_material',
+          managerInstructions: null,
+          statusNote: null,
         },
       }),
     );
@@ -469,6 +471,8 @@ describe('point panel', () => {
           dueAt: null,
           statusSince: hoursAgo(50),
           impedimentReason: null,
+          managerInstructions: null,
+          statusNote: null,
         },
       }),
     );
@@ -494,6 +498,8 @@ describe('point panel', () => {
           dueAt: '2099-10-24T02:59:59.000Z',
           statusSince: hoursAgo(50),
           impedimentReason: null,
+          managerInstructions: null,
+          statusNote: null,
         },
       }),
     );
@@ -549,6 +555,8 @@ describe('point panel', () => {
           dueAt: '2099-10-24T02:59:59.000Z',
           statusSince: hoursAgo(50),
           impedimentReason: null,
+          managerInstructions: null,
+          statusNote: null,
         },
       }),
     );
@@ -582,6 +590,8 @@ describe('point panel', () => {
           dueAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
           statusSince: hoursAgo(50),
           impedimentReason: null,
+          managerInstructions: null,
+          statusNote: null,
         },
       }),
     );
@@ -607,6 +617,8 @@ describe('point panel', () => {
           dueAt: null,
           statusSince: hoursAgo(50),
           impedimentReason: null,
+          managerInstructions: null,
+          statusNote: null,
         },
       }),
     );

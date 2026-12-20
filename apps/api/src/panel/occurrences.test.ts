@@ -503,7 +503,58 @@ describe('GET /panel/occurrences/:id', () => {
       id: active,
       status: 'in_execution',
       teamName: 'Equipe Asfalto',
+      managerInstructions: null,
+      // Fora de "Ajuste pedido" e "Impedida", sem nota da situação.
+      statusNote: null,
     });
+  });
+
+  it('detail of an activity in rework brings the instructions and the latest request', async () => {
+    const seed = await fx.seedPanelTenant();
+    const { tenantId, potholeId, worksId } = seed;
+    const adminId = await fx.newAdmin(tenantId);
+    const working = await occurrenceWithReports(seed, {
+      categoryId: potholeId,
+      at: CENTER,
+      status: 'in_progress',
+    });
+    const teamId = await fx.addTeam(tenantId, { departmentId: worksId, name: 'Equipe Asfalto' });
+    const active = await fx.addWorkOrder(tenantId, {
+      occurrenceId: working.id,
+      teamId,
+      status: 'rework_requested',
+      managerInstructions: 'Isolar a faixa antes de começar.',
+    });
+    // Um pedido antigo e o mais recente: vale o último que levou a "Ajuste pedido".
+    await fx.addWorkOrderEvent(tenantId, {
+      occurrenceId: working.id,
+      workOrderId: active,
+      toStatus: 'rework_requested',
+      at: new Date('2026-01-01T10:00:00Z'),
+      actorUserId: adminId,
+      comment: 'Pedido antigo',
+      details: { reasons: ['new_note'] },
+    });
+    await fx.addWorkOrderEvent(tenantId, {
+      occurrenceId: working.id,
+      workOrderId: active,
+      toStatus: 'rework_requested',
+      at: new Date('2026-01-02T10:00:00Z'),
+      actorUserId: adminId,
+      comment: 'Faltou a foto do buraco tapado.',
+      details: { reasons: ['new_photos', 'desconhecido'], discardedPhotoIds: [] },
+    });
+    const res = await get(`/panel/occurrences/${working.id}`, adminId, tenantId);
+    expect(res.statusCode).toBe(200);
+    const order = occurrenceDetailSchema.parse(res.json()).activeWorkOrder!;
+    expect(order.managerInstructions).toBe('Isolar a faixa antes de começar.');
+    expect(order.statusNote).toMatchObject({
+      text: 'Faltou a foto do buraco tapado.',
+      // Motivo desconhecido fica de fora.
+      reasons: ['new_photos'],
+      at: '2026-01-02T10:00:00.000Z',
+    });
+    expect(order.statusNote!.authorName).toEqual(expect.any(String));
   });
 
   it('manager of another department gets 404 on detail', async () => {

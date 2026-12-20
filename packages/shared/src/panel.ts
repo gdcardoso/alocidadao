@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { impedimentReasonSchema } from './agent.js';
+import { impedimentReasonSchema, reworkReasonSchema } from './agent.js';
 import { DEADLINE_FILTERS, DEADLINE_STATUSES } from './deadline.js';
 import { ICON_GROUPS } from './enums.js';
 import { geoPointSchema } from './geo.js';
@@ -205,6 +205,20 @@ export const occurrenceDetailSchema = z.object({
       statusSince: z.iso.datetime(),
       /** Motivo do agente, só quando impedida (`null` sem motivo conhecido). */
       impedimentReason: impedimentReasonSchema.nullable(),
+      /** Orientações do gestor para a equipe, dadas ao atribuir ou reatribuir. */
+      managerInstructions: z.string().nullable(),
+      /**
+       * O que levou a atividade à situação atual, só em "Ajuste pedido" (a mensagem e os motivos
+       * do gestor) e "Impedida" (a nota do agente): quem escreveu, quando e o texto.
+       */
+      statusNote: z
+        .object({
+          text: z.string().nullable(),
+          reasons: z.array(reworkReasonSchema),
+          authorName: z.string().nullable(),
+          at: z.iso.datetime(),
+        })
+        .nullable(),
     })
     .nullable(),
 });

@@ -50,6 +50,7 @@ import { lateBand } from '../ui/late-band';
 import { REASON_ICONS } from '../ui/reason-icons';
 import { useToast } from '../ui/Toast';
 import styles from './PointPanel.module.css';
+import { ActivityCard } from './ActivityCard';
 import { AssignDialog } from './AssignDialog';
 import { ReclassifyDialog } from './ReclassifyDialog';
 import { RejectDialog } from './RejectDialog';
@@ -434,6 +435,11 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
             )}
           </section>
         ))}
+
+        {/* A atividade da equipe, antes de reatribuir ou mudar o prazo: o que está acontecendo. */}
+        {detail.activeWorkOrder ? (
+          <ActivityCard workOrder={detail.activeWorkOrder} now={now} />
+        ) : null}
 
         {/* O andamento vem depois: os relatos são o que o gestor lê para decidir. */}
         {workflow ? (

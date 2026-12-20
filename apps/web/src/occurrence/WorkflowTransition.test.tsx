@@ -239,6 +239,8 @@ describe('PointPanel workflow integration', () => {
         dueAt: null,
         statusSince: new Date().toISOString(),
         impedimentReason: null,
+        managerInstructions: null,
+        statusNote: null,
       },
     } as OccurrenceDetail);
     panelOccurrenceWorkflow.mockResolvedValue({

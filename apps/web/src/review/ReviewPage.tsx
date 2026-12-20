@@ -1,7 +1,6 @@
 import { ApiError } from '@alocidadao/api-client';
 import { deadlineTag, type WorkQueueItem } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Hourglass } from 'lucide-react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatElapsed } from '../format/elapsed';
@@ -56,13 +55,10 @@ export function ReviewPage() {
       <>
         <span className={styles.cardTop}>
           <span className={styles.category}>{item.categoryName}</span>
-          <span className={styles.wait}>
-            <Hourglass size={14} aria-hidden="true" />
-            <span className={styles.srOnly}>aguardando </span>
-            {formatElapsed(since, now)}
-          </span>
         </span>
         <span className={styles.meta}>{meta}</span>
+        {/* Rótulo à vista (antes era só a ampulheta): de quando conta e o que mede. */}
+        <span className={styles.wait}>concluída {formatElapsed(since, now)}</span>
         {item.dueAt ? (
           <LateText band={bandOf(item)}>{deadlineTag(item.dueAt, now)}</LateText>
         ) : null}

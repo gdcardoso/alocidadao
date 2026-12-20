@@ -215,6 +215,19 @@ describe('ImpedimentsPage', () => {
     expect(screen.getByText('Nenhum impedimento.')).toBeInTheDocument();
   });
 
+  it('the footer note takes you to what is missing', async () => {
+    const { user } = renderPage();
+    await screen.findByText('Próximo passo');
+    // Sem opção marcada, leva à primeira; com Recusar marcado, ao campo do motivo.
+    await user.click(await screen.findByRole('button', { name: 'Escolha o próximo passo.' }));
+    expect(screen.getAllByRole('radio')[0]).toHaveFocus();
+    await user.click(screen.getByRole('radio', { name: /Recusar ocorrência/ }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Escreva o motivo para os cidadãos.' }),
+    );
+    expect(document.activeElement?.tagName).toBe('TEXTAREA');
+  });
+
   it('confirm stays disabled until an option is complete and the footer says what is missing', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');

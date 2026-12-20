@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import { deadlineTag, IMPEDIMENT_REASON_LABELS, type WorkQueueItem } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Hourglass, OctagonAlert } from 'lucide-react';
+import { OctagonAlert } from 'lucide-react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatElapsed } from '../format/elapsed';
@@ -54,17 +54,16 @@ export function ImpedimentsPage() {
       <>
         <span className={styles.cardTop}>
           <span className={styles.category}>{item.categoryName}</span>
-          <span className={styles.wait}>
-            <Hourglass size={14} aria-hidden="true" />
-            <span className={styles.srOnly}>parada há </span>
-            {formatElapsed(new Date(item.statusSince), now)}
-          </span>
         </span>
-        {item.address ? <span className={styles.address}>{item.address}</span> : null}
+        {/* Mesma linha da Revisão: local, posto e equipe. */}
+        <span className={styles.address}>
+          {[item.address, item.departmentName, item.teamName].filter(Boolean).join(' · ')}
+        </span>
         <span className={styles.reason}>
           <OctagonAlert size={13} aria-hidden="true" />
           {reason ?? IMPEDIMENT_REASON_LABELS.other}
         </span>
+        <span className={styles.wait}>parada {formatElapsed(new Date(item.statusSince), now)}</span>
         {item.dueAt ? (
           <LateText band={bandOf(item)}>{deadlineTag(item.dueAt, now)}</LateText>
         ) : null}

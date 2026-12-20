@@ -8,7 +8,7 @@ import {
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardCopy, ImageOff, TriangleAlert, Undo2, Send, Users } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { useSession } from '../session/SessionProvider';
@@ -66,6 +66,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
   const { session } = useSession();
   const noteId = useId();
   const missingId = useId();
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   // Trocar de item na fila não perde o que a pessoa já escreveu e marcou: volta o rascunho.
   const [draft] = useState(() => loadReviewDraft(tenantId, review.workOrderId));
   const [checked, setChecked] = useState<string[]>(() => {
@@ -203,6 +204,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             </span>
           </div>
           <textarea
+            ref={noteRef}
             id={noteId}
             className={styles.textarea}
             rows={5}
@@ -238,7 +240,17 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         {/* Botão desativado diz o que falta. */}
         {validNote ? null : (
           <p id={missingId} className={styles.footerHint}>
-            {missingNote(trimmed.length)}
+            {/* Leva até o campo: empilhado (celular, tablet), ele fica abaixo da dobra. */}
+            <button
+              type="button"
+              className={styles.hintLink}
+              onClick={() => {
+                noteRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+                noteRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              {missingNote(trimmed.length)}
+            </button>
           </p>
         )}
         <Button

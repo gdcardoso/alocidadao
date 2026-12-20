@@ -113,6 +113,24 @@
   font-size: 14px;
 }
 
+/* O aviso é um atalho para o que falta: texto com sublinhado, sem cara de botão. */
+.hintLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.hintLink:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 /* Motivo que o cidadão vai receber, na confirmação da recusa. */
 .preview {
   margin: 16px 0 0;

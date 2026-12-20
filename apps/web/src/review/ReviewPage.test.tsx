@@ -187,7 +187,7 @@ describe('ReviewPage', () => {
       expect(screen.getByTestId('location')).toHaveTextContent(`atividade=${holeId}`),
     );
     // A espera é neutra; o prazo (relógio único) leva a faixa e o marcador de prioridade.
-    expect(screen.getByText('há 1 dia')).toBeInTheDocument();
+    expect(screen.getByText('concluída há 1 dia')).toBeInTheDocument();
     expect(screen.getByText('Atrasada há 2 dias')).toHaveAttribute('data-late', 'true');
     // Fila de 2: marcar as duas não separa nada, então "Prioridade" não aparece.
     expect(screen.queryByText('Prioridade')).not.toBeInTheDocument();
@@ -271,6 +271,16 @@ describe('ReviewPage', () => {
       }),
     );
     expect(await screen.findByText('Publicado para os cidadãos.')).toBeInTheDocument();
+  });
+
+  it('the footer note takes you to the text field', async () => {
+    const { user } = renderPage();
+    await screen.findByText('Fotos do serviço');
+    // Empilhado, o campo fica abaixo da dobra: o aviso do rodapé leva até ele.
+    await user.click(
+      screen.getByRole('button', { name: 'Escreva o texto para o cidadão para publicar.' }),
+    );
+    expect(screen.getByLabelText('Texto para o cidadão')).toHaveFocus();
   });
 
   it('publish is disabled with fewer than 10 characters', async () => {

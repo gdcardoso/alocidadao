@@ -2,7 +2,7 @@ import { ApiError } from '@alocidadao/api-client';
 import { IMPEDIMENT_REASON_LABELS, type ImpedimentDetail } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Check, CircleX, Users } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatDayMonth } from '../format/date';
@@ -35,6 +35,33 @@ function stepLabel(step: NextStep | null): string {
   }
 }
 
+/**
+ * Leva ao que falta no próximo passo: sem opção marcada, à primeira opção; com uma marcada, ao
+ * primeiro grupo de equipes sem escolha ou ao primeiro campo vazio dela. Empilhado (celular,
+ * tablet), isso fica abaixo da dobra, longe do aviso no rodapé.
+ */
+function focusMissing(root: HTMLElement | null) {
+  if (!root) return;
+  const checked = root.querySelector<HTMLInputElement>('input[name="next-step"]:checked');
+  const option = checked?.closest('label')?.parentElement;
+  let target: HTMLElement | null | undefined = null;
+  if (!option) {
+    target = root.querySelector<HTMLInputElement>('input[name="next-step"]');
+  } else {
+    const group = [...option.querySelectorAll<HTMLElement>('[role="radiogroup"]')].find(
+      (g) => !g.querySelector('input:checked'),
+    );
+    target =
+      group?.querySelector<HTMLInputElement>('input[type="radio"]') ??
+      [...option.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input')].find(
+        (field) => field.type !== 'radio' && field.type !== 'checkbox' && field.value.trim() === '',
+      ) ??
+      checked;
+  }
+  target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  target?.focus({ preventScroll: true });
+}
+
 /** Detalhe da W4: relato do agente, próximo passo e confirmação. */
 export function ImpedimentDetailView({ workOrderId }: { workOrderId: string }) {
   const { tenantId } = usePanel();
@@ -61,6 +88,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
   const { session } = useSession();
   const [step, setStep] = useState<NextStep | null>(null);
   const [missing, setMissing] = useState<string | null>('Escolha o próximo passo.');
+  const nextStepRef = useRef<HTMLDivElement>(null);
   // Recusar chega ao cidadão e não tem volta: passa por uma confirmação com o motivo.
   const [confirmingReject, setConfirmingReject] = useState(false);
   const { pending, decide } = useWorkOrderDecision({
@@ -171,7 +199,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
           {/* Recusar chega aos cidadãos: quem decide vê o que eles relataram. */}
           <CitizenReports reports={impediment.citizenReports} hint="para decidir" />
         </div>
-        <div className={styles.column}>
+        <div ref={nextStepRef} className={styles.column}>
           <div className={styles.titleRow}>
             <h3 className={styles.sectionTitle}>Próximo passo</h3>
             <span className={styles.hint}>obrigatório</span>
@@ -189,7 +217,14 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         {/* Botão desativado diz o que falta na opção marcada. */}
         {!step && missing ? (
           <p className={styles.footerHint} role="status">
-            {missing}
+            {/* Leva até o que falta: empilhado (celular, tablet), fica abaixo da dobra. */}
+            <button
+              type="button"
+              className={styles.hintLink}
+              onClick={() => focusMissing(nextStepRef.current)}
+            >
+              {missing}
+            </button>
           </p>
         ) : null}
         {/* O botão diz o que vai acontecer; recusar fica em vermelho. */}

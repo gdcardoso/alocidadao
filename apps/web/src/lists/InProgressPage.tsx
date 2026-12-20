@@ -170,9 +170,15 @@ export function InProgressPage() {
         if (!row.dueAt) return '—';
         // Aguardando revisão ou impedida, o prazo é da decisão do painel, não da equipe ao lado.
         return (
-          <LateText band={bandOf(row)}>
-            {deadlineFor(row.workOrderStatus, deadlineTag(row.dueAt, now))}
-          </LateText>
+          <div className={styles.activity}>
+            <LateText band={bandOf(row)}>
+              {deadlineFor(row.workOrderStatus, deadlineTag(row.dueAt, now))}
+            </LateText>
+            {/* No tablet a coluna "Em atendimento" sai: o tempo vem aqui, embaixo do prazo. */}
+            <span className={styles.tabletOnly}>
+              em atendimento {formatElapsed(new Date(row.statusSince), now)}
+            </span>
+          </div>
         );
       },
     },

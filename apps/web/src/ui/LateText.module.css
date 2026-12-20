@@ -1,6 +1,8 @@
 .text {
   /* Ancora o texto só para leitor de tela: sem isso ele sai da faixa rolável e alarga a página. */
   position: relative;
+  /* Tamanho de corpo da escala densa: nos cartões (corpo 16) o prazo ficava maior que o título. */
+  font-size: 14px;
   display: inline-flex;
   gap: 4px;
   /* O alarme fica preso à primeira linha quando o prazo quebra em coluna estreita. */

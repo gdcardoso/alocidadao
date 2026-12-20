@@ -247,6 +247,8 @@ describe('findMergeSuggestions', () => {
         description: 'Buraco perto do ponto de ônibus',
         distanceM: 10,
         requestCount: 2,
+        // Sem atividade de equipe: ao juntar, fica a aberta no painel.
+        hasActiveWorkOrder: false,
       },
     ]);
   });

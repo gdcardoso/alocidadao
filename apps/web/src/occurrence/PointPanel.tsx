@@ -404,16 +404,20 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
               </p>
             ) : (
               <div className={styles.suggestionActions}>
+                {/* O botão diz para onde vão os relatos: fica a que já tem atividade (senão,
+                    esta). Em contorno, para não disputar com a ação principal da gaveta. */}
                 <Button
-                  variant="warning"
+                  variant="warning-outline"
                   size="sm"
                   disabled={busy}
                   onClick={() => void merge(suggestion.occurrenceId)}
                 >
-                  Juntar a esta ocorrência
+                  {suggestion.hasActiveWorkOrder
+                    ? `Levar os relatos para a ${suggestion.protocol}`
+                    : `Trazer os relatos da ${suggestion.protocol} para cá`}
                 </Button>
                 <Button
-                  variant="warning-outline"
+                  variant="secondary"
                   size="sm"
                   disabled={busy}
                   onClick={() =>
@@ -439,9 +443,8 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                 <div className={wfStyles.wfName}>{workflow.workflowName}</div>
                 <div className={wfStyles.stepTitle}>{workflow.currentStep.name}</div>
               </div>
-              <Badge tone={workflow.currentStep.stepType === 'field' ? 'warning' : 'primary'}>
-                {WORKFLOW_STEP_TYPE_LABELS[workflow.currentStep.stepType]}
-              </Badge>
+              {/* Tipo de etapa é rótulo, não alerta: o âmbar fica para atraso e impedimento. */}
+              <Badge tone="muted">{WORKFLOW_STEP_TYPE_LABELS[workflow.currentStep.stepType]}</Badge>
             </div>
             <div className={wfStyles.meta}>
               {workflow.currentStep.departmentName ? (

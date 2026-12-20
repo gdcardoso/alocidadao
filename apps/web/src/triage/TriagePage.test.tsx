@@ -338,6 +338,7 @@ describe('triage page', () => {
             description: null,
             distanceM: 8,
             requestCount: 2,
+            hasActiveWorkOrder: false,
           },
         ],
       };
@@ -348,7 +349,9 @@ describe('triage page', () => {
     });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = renderPage(`/triagem?ocorrencia=${holeId}`);
-    await user.click(await screen.findByRole('button', { name: 'Juntar a esta ocorrência' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Trazer os relatos da 2026-000140 para cá' }),
+    );
     await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
 
     await waitFor(() =>

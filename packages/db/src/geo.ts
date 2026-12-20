@@ -1,4 +1,5 @@
 import {
+  ACTIVE_WORK_ORDER_STATUSES,
   CLUSTERABLE_OCCURRENCE_STATUSES,
   type GeoPoint,
   type OccurrenceStatus,
@@ -112,6 +113,11 @@ export interface MergeSuggestion {
   description: string | null;
   distanceM: number;
   requestCount: number;
+  /**
+   * A sugerida já tem atividade de equipe: ao juntar, é ela que fica (os relatos desta vão para
+   * lá). Sem atividade, a que fica é a aberta no painel.
+   */
+  hasActiveWorkOrder: boolean;
 }
 
 /** Par de ids em ordem (menor, maior), a forma gravada em `occurrence_separations`. */
@@ -133,6 +139,10 @@ export async function findMergeSuggestions(
     CLUSTERABLE_OCCURRENCE_STATUSES.map((status) => sql`${status}`),
     sql`, `,
   );
+  const activeOrderStatuses = sql.join(
+    ACTIVE_WORK_ORDER_STATUSES.map((status) => sql`${status}`),
+    sql`, `,
+  );
   // O cast para geography casa com o índice occurrences_location_geog_idx.
   const result = await tx.execute<{
     occurrence_id: string;
@@ -141,6 +151,7 @@ export async function findMergeSuggestions(
     description: string | null;
     distance_m: number;
     request_count: number;
+    has_active_work_order: boolean;
   }>(sql`
     SELECT
       o.id AS occurrence_id,
@@ -148,7 +159,13 @@ export async function findMergeSuggestions(
       c.name AS category_name,
       oldest.description,
       round(ST_Distance(o.location::geography, origin.location::geography))::int AS distance_m,
-      oldest.request_count
+      oldest.request_count,
+      EXISTS (
+        SELECT 1 FROM work_orders w
+        WHERE w.tenant_id = o.tenant_id
+          AND w.occurrence_id = o.id
+          AND w.status IN (${activeOrderStatuses})
+      ) AS has_active_work_order
     FROM occurrences origin
     JOIN categories c ON c.tenant_id = origin.tenant_id AND c.id = origin.category_id
     JOIN occurrences o
@@ -185,5 +202,6 @@ export async function findMergeSuggestions(
     description: row.description,
     distanceM: row.distance_m,
     requestCount: row.request_count,
+    hasActiveWorkOrder: row.has_active_work_order,
   }));
 }

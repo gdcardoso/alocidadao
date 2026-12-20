@@ -189,6 +189,8 @@ export const occurrenceDetailSchema = z.object({
       description: z.string().nullable(),
       distanceM: z.number(),
       requestCount: z.number().int(),
+      /** A sugerida já tem atividade: ao juntar, ela é a que fica. */
+      hasActiveWorkOrder: z.boolean(),
     }),
   ),
   activeWorkOrder: z

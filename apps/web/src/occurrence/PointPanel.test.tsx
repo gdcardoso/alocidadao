@@ -38,10 +38,12 @@ const teamA = '77777777-7777-4777-8777-777777777777';
 const teamB = '88888888-8888-4888-8888-888888888888';
 const workOrderId = '55555555-5555-4555-8555-555555555555';
 
-/** Clica em `Juntar a esta ocorrência` e deixa passar o tempo de desfazer (a junção vai para a API). */
+/** Clica em `Trazer os relatos da … para cá` e deixa passar o tempo de desfazer (a junção vai para a API). */
 async function mergeAndWait(user: ReturnType<typeof userEvent.setup>) {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  await user.click(await screen.findByRole('button', { name: 'Juntar a esta ocorrência' }));
+  await user.click(
+    await screen.findByRole('button', { name: 'Trazer os relatos da 2026-000140 para cá' }),
+  );
   await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
 }
 
@@ -104,6 +106,7 @@ function detail(overrides: Partial<OccurrenceDetail> = {}): OccurrenceDetail {
         description: 'Buraco na esquina com a Rua Ipê',
         distanceM: 22.2,
         requestCount: 1,
+        hasActiveWorkOrder: false,
       },
     ],
     activeWorkOrder: null,
@@ -289,7 +292,9 @@ describe('point panel', () => {
     expect(
       screen.getByText('2026-000140 · Buraco na via · "Buraco na esquina com a Rua Ipê"'),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Juntar a esta ocorrência' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Trazer os relatos da 2026-000140 para cá' }),
+    );
     // Antes do fim do tempo de desfazer, nada vai para a API.
     expect(screen.getByRole('status')).toHaveTextContent('Juntando os relatos a esta ocorrência.');
     expect(panelMerge).not.toHaveBeenCalled();
@@ -303,18 +308,37 @@ describe('point panel', () => {
     expect(onChanged).toHaveBeenCalledWith({ kind: 'merge', survivorId: otherId });
   });
 
+  it('merge button says the reports go to the suggested one when it already has an activity', async () => {
+    const base = detail();
+    panelOccurrence.mockResolvedValue(
+      detail({
+        suggestions: base.suggestions.map((s) => ({ ...s, hasActiveWorkOrder: true })),
+      }),
+    );
+    renderPanel();
+    // A que tem atividade é a que fica: o botão diz que os relatos vão para lá.
+    expect(
+      await screen.findByRole('button', { name: 'Levar os relatos para a 2026-000140' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /para cá/ })).not.toBeInTheDocument();
+  });
+
   it('undo during the merge window keeps everything as it was', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const onChanged = vi.fn();
     const { user } = renderPanel({ onChanged });
-    await user.click(await screen.findByRole('button', { name: 'Juntar a esta ocorrência' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Trazer os relatos da 2026-000140 para cá' }),
+    );
     expect(screen.getByRole('button', { name: 'Recusar' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Desfazer' }));
     expect(screen.getByRole('status')).toHaveTextContent('Junção desfeita. Nada mudou.');
     await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
     expect(panelMerge).not.toHaveBeenCalled();
     expect(onChanged).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Juntar a esta ocorrência' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Trazer os relatos da 2026-000140 para cá' }),
+    ).toBeEnabled();
   });
 
   it('dismissing a suggestion removes the card', async () => {

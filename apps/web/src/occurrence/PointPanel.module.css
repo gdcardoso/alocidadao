@@ -232,9 +232,15 @@
   font-size: 14px;
 }
 
+/* Os dois botões dividem a largura; num cartão estreito (celular), cada um ganha a linha. */
 .suggestionActions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.suggestionActions > * {
+  flex: 1 1 auto;
 }
 
 .suggestionPending {

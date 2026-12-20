@@ -40,22 +40,33 @@ describe('late band', () => {
     ]);
   });
 
-  it('ties in whole days with the third get the mark too; all tied, nobody does', () => {
-    // 45, 45, 45, 45, 45 e 44 dias (horas diferentes): o corte é na 3ª, em dias inteiros, então
-    // as cinco de 45 levam o marcador e a de 44, não.
-    const tied = [45, 45.2, 45.4, 45.6, 45.1, 44].map((late, i) => ({
-      id: `t${i}`,
-      due: daysAgo(late).toISOString(),
+  it('whole day groups enter from the top while they fit in WORST_COUNT', () => {
+    // 46, 45 (x9) e 26: o topo é a de 46, sozinha; as de 45 ficam sem o marcador.
+    const lot = [46, ...Array(9).fill(45), 26].map((late, i) => ({
+      id: `l${i}`,
+      due: daysAgo(late + i * 0.01).toISOString(),
     }));
     const bandOf = queueBands(
-      tied,
+      lot,
       (row) => row.id,
       (row) => row.due,
       now,
     );
-    expect(tied.map(bandOf)).toEqual(['worst', 'worst', 'worst', 'worst', 'worst', 'late']);
+    expect(lot.map(bandOf)).toEqual(['worst', ...Array(9).fill('late'), 'late']);
+    // Cinco empatadas no topo (mais que WORST_COUNT): ninguém leva.
+    const five = [45, 45.01, 45.02, 45.03, 45.04, 26].map((late, i) => ({
+      id: `f${i}`,
+      due: daysAgo(late).toISOString(),
+    }));
+    const fiveBand = queueBands(
+      five,
+      (row) => row.id,
+      (row) => row.due,
+      now,
+    );
+    expect(five.map(fiveBand)).toEqual(['late', 'late', 'late', 'late', 'late', 'late']);
     // Todas no mesmo dia: marcar todas não separa nada.
-    const same = [45, 45.2, 45.4, 45.6].map((late, i) => ({
+    const same = [45, 45.01, 45.02, 45.03].map((late, i) => ({
       id: `s${i}`,
       due: daysAgo(late).toISOString(),
     }));

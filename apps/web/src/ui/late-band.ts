@@ -25,11 +25,12 @@ export function lateBand(dueAt: Date | null, now: Date): LateBand {
 }
 
 /**
- * Faixas de uma fila: as que mais passaram do prazo ficam `worst`, as outras vencidas `late`.
- * O corte é em dias de calendário (a mesma conta da etiqueta "Atrasada há N dias"): quem empata
- * com a `WORST_COUNT`ª também leva o marcador, e ninguém o perde por milissegundos que a pessoa
- * não vê. Sem separar nada (fila de até `WORST_COUNT` itens, ou todas empatadas), ninguém leva.
- * O marcador é relativo à fila aberta, e o rótulo diz isso ("Mais atrasada", com a dica).
+ * Faixas de uma fila: as que mais passaram do prazo ficam `worst` (marcador "Mais atrasada"), as
+ * outras vencidas `late`. Entram grupos inteiros de mesmo atraso em dias de calendário (a conta da
+ * etiqueta "Atrasada há N dias"), do maior para o menor, enquanto o total couber em `WORST_COUNT`;
+ * um grupo que não cabe inteiro não entra, e se ninguém ficar de fora, ninguém leva. Com dados que
+ * chegam em lote, empatar em dias é comum, e marcar dez de quinze não diz por onde começar. Depende só do atraso, não da posição: a mesma ocorrência leva ou não leva
+ * o marcador em todas as listas onde o grupo do topo é o mesmo.
  */
 export function queueBands<T>(
   rows: readonly T[],
@@ -44,12 +45,18 @@ export function queueBands<T>(
     })
     .map((item) => ({ id: item.id, days: daysLate(item.due, now) }))
     .toSorted((a, b) => b.days - a.days);
-  const cut = overdue[WORST_COUNT - 1]?.days;
-  const marked =
-    rows.length > WORST_COUNT && cut !== undefined
-      ? overdue.filter((item) => item.days >= cut)
-      : [];
-  const worst = new Set(marked.length < overdue.length ? marked.map((item) => item.id) : []);
+  // Grupos inteiros de mesmo atraso em dias, do maior para o menor, enquanto couberem.
+  const marked: string[] = [];
+  let i = 0;
+  while (i < overdue.length) {
+    const days = overdue[i]!.days;
+    const group = overdue.filter((item) => item.days === days);
+    if (marked.length + group.length > WORST_COUNT) break;
+    marked.push(...group.map((item) => item.id));
+    i += group.length;
+  }
+  const separates = marked.length < overdue.length;
+  const worst = new Set(rows.length > WORST_COUNT && separates ? marked : []);
   return (row) => {
     if (worst.has(key(row))) return 'worst';
     const due = dueAt(row);

@@ -20,6 +20,7 @@ import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
 import { queueBands } from '../ui/late-band';
+import { deadlineFor } from '../format/owned-deadline';
 import { LateText } from '../ui/LateText';
 import { CategorySquare } from '../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
@@ -167,7 +168,12 @@ export function InProgressPage() {
       width: 220,
       render: (row) => {
         if (!row.dueAt) return '—';
-        return <LateText band={bandOf(row)}>{deadlineTag(row.dueAt, now)}</LateText>;
+        // Aguardando revisão ou impedida, o prazo é da decisão do painel, não da equipe ao lado.
+        return (
+          <LateText band={bandOf(row)}>
+            {deadlineFor(row.workOrderStatus, deadlineTag(row.dueAt, now))}
+          </LateText>
+        );
       },
     },
     {

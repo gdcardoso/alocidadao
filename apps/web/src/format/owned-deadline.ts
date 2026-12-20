@@ -7,3 +7,20 @@
 export function ownedDeadline(subject: string, tag: string): string {
   return `${subject} ${tag.charAt(0).toLowerCase()}${tag.slice(1)}`;
 }
+
+/**
+ * Dono do prazo pela situação da atividade, onde a lista mistura situações (Em atendimento, a
+ * Fila): aguardando revisão, o prazo é o da revisão; impedida, o da decisão. Nos dois a etapa
+ * atual é de quem está no painel. Com a equipe (ou sem atividade), sem dono: fica como está.
+ */
+export function deadlineOwner(workOrderStatus: string | null | undefined): string | null {
+  if (workOrderStatus === 'awaiting_review') return 'Revisão';
+  if (workOrderStatus === 'impeded') return 'Decisão';
+  return null;
+}
+
+/** A etiqueta do prazo com o dono, se a situação tiver um (senão, a etiqueta como veio). */
+export function deadlineFor(workOrderStatus: string | null | undefined, tag: string): string {
+  const owner = deadlineOwner(workOrderStatus);
+  return owner ? ownedDeadline(owner, tag) : tag;
+}

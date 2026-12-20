@@ -22,6 +22,7 @@ import styles from '../triage/TriagePage.module.css';
 import { CategorySquare } from '../ui/CategorySquare';
 import { EmptyQueue } from '../ui/EmptyQueue';
 import { lateSummary, queueBands } from '../ui/late-band';
+import { deadlineFor } from '../format/owned-deadline';
 import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
@@ -396,7 +397,10 @@ export function StationQueuePage() {
                           <div className={own.stage}>
                             {row.stepDueAt ? (
                               <LateText band={bandOf(row)}>
-                                {deadlineTag(row.stepDueAt, now)}
+                                {deadlineFor(
+                                  row.activeWorkOrder?.status,
+                                  deadlineTag(row.stepDueAt, now),
+                                )}
                               </LateText>
                             ) : (
                               <span>Sem prazo</span>

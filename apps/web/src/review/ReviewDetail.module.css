@@ -188,6 +188,11 @@
   .footer {
     flex-wrap: wrap;
     padding: 12px 16px;
+    /* A ação principal fica à vista: o rodapé gruda no fim da tela enquanto a página rola. */
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    box-shadow: 0 -4px 16px #0f172a14;
   }
 
   .footer > * {

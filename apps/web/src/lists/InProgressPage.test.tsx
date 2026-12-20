@@ -115,7 +115,7 @@ describe('in progress page', () => {
     // Na coluna Equipe (desktop) e embaixo da Atividade (tablet); o CSS mostra uma.
     expect(within(hole).getAllByText('Equipe Pavimentação')).toHaveLength(2);
     expect(within(hole).getByText('Em execução')).toBeInTheDocument();
-    expect(within(hole).getByText('2 dias')).toBeInTheDocument();
+    expect(within(hole).getByText('há 2 dias')).toBeInTheDocument();
     // O prazo vai como texto ("Atrasada há N dias"), com a faixa de atraso.
     const due = within(hole).getByText(/^Atrasada (há \d+ dias?|hoje)$/);
     expect(due).toHaveAttribute('data-late', 'true');
@@ -126,7 +126,7 @@ describe('in progress page', () => {
     for (const header of ['Ocorrência', 'Local', 'Equipe', 'Atividade', 'Prazo']) {
       expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument();
     }
-    expect(screen.getByRole('columnheader', { name: 'Tempo' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Em atendimento' })).toBeInTheDocument();
   });
 
   it('clicking a row opens the drawer with the occurrence', async () => {

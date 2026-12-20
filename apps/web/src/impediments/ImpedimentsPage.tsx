@@ -11,6 +11,7 @@ import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import { EmptyQueue } from '../ui/EmptyQueue';
 import { queueBands } from '../ui/late-band';
+import { ownedDeadline } from '../format/owned-deadline';
 import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { WorkQueueLayout } from '../work/WorkQueueLayout';
@@ -65,7 +66,10 @@ export function ImpedimentsPage() {
         </span>
         <span className={styles.wait}>parada {formatElapsed(new Date(item.statusSince), now)}</span>
         {item.dueAt ? (
-          <LateText band={bandOf(item)}>{deadlineTag(item.dueAt, now)}</LateText>
+          <LateText band={bandOf(item)}>
+            {/* O prazo é o da etapa atual: a decisão de quem está no painel, não da equipe. */}
+            {ownedDeadline('Decisão', deadlineTag(item.dueAt, now))}
+          </LateText>
         ) : null}
       </>
     );

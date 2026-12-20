@@ -10,7 +10,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
-import { formatElapsedShort } from '../format/elapsed';
+import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { FilterSelect, NeighborhoodFilter } from '../map/MapFilters';
 import { knownNeighborhood, neighborhoodOrNull } from '../map/map-query';
@@ -172,11 +172,12 @@ export function InProgressPage() {
     },
     {
       key: 'since',
-      // A página já diz "Em atendimento": o cabeçalho curto cabe numa linha.
-      header: 'Tempo',
-      width: 100,
+      // Diz de quê: desde quando a ocorrência está em atendimento ("Em atendimento: há 46 dias").
+      header: 'Em atendimento',
+      // Cabe o cabeçalho numa linha a 1440.
+      width: 150,
       secondary: true,
-      render: (row) => formatElapsedShort(new Date(row.statusSince), now),
+      render: (row) => formatElapsed(new Date(row.statusSince), now),
     },
   ];
 

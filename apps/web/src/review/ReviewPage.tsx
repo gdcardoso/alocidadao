@@ -10,6 +10,7 @@ import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import { EmptyQueue } from '../ui/EmptyQueue';
 import { queueBands } from '../ui/late-band';
+import { ownedDeadline } from '../format/owned-deadline';
 import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { WorkQueueLayout } from '../work/WorkQueueLayout';
@@ -60,7 +61,10 @@ export function ReviewPage() {
         {/* Rótulo à vista (antes era só a ampulheta): de quando conta e o que mede. */}
         <span className={styles.wait}>concluída {formatElapsed(since, now)}</span>
         {item.dueAt ? (
-          <LateText band={bandOf(item)}>{deadlineTag(item.dueAt, now)}</LateText>
+          <LateText band={bandOf(item)}>
+            {/* O prazo é o da etapa atual: a decisão de quem está no painel, não da equipe. */}
+            {ownedDeadline('Revisão', deadlineTag(item.dueAt, now))}
+          </LateText>
         ) : null}
       </>
     );

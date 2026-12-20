@@ -27,16 +27,24 @@
   gap: 10px;
 }
 
+/* O campo ocupa a caixa toda (o ícone fica por baixo, sem pegar o clique): tocar em qualquer
+   ponto dela abre a data, não só na linha do texto. */
 .dateBox {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 8px;
   width: 240px;
   height: 40px;
-  padding: 0 12px;
   border: 1px solid var(--border-input);
   border-radius: 8px;
   color: var(--text-secondary);
+}
+
+.dateBox > svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .dateBox:focus-within {
@@ -47,6 +55,8 @@
 .dateInput {
   flex: 1;
   min-width: 0;
+  height: 100%;
+  padding: 0 12px 0 36px;
   border: 0;
   outline: 0;
   background: transparent;

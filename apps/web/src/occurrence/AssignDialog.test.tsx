@@ -160,6 +160,21 @@ describe('assign dialog', () => {
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();
   });
 
+  it('a single team comes marked, even without an active agent, and keeps the warning', async () => {
+    panelTeams.mockResolvedValue({
+      ...teamsResponse,
+      suggestedTeamId: null,
+      items: [{ ...teamsResponse.items[1]!, activeAgentCount: 0 }],
+    });
+    renderDialog();
+    // Não há o que escolher: a única vem marcada e o aviso aparece; o botão fica liberado.
+    expect(await screen.findByRole('radio', { name: /Obras · Zona Norte/ })).toBeChecked();
+    expect(
+      screen.getByText(/Esta equipe não tem agente ativo: ninguém recebe a atividade/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();
+  });
+
   it('with no team the footer says what is missing', async () => {
     panelTeams.mockResolvedValue({ ...teamsResponse, suggestedTeamId: null, items: [] });
     renderDialog();

@@ -24,6 +24,12 @@ export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }:
   const groupRef = useRef<HTMLDivElement>(null);
   const selectedTeam = data?.items.find((team) => team.id === teamId);
   useFocusWhenLoaded(groupRef, Boolean(data?.items.length));
+  // Uma equipe só no posto: não há o que escolher, ela já vem marcada (o aviso de "Sem agente
+  // ativo", se for o caso, aparece embaixo do mesmo jeito).
+  const onlyTeamId = data?.items.length === 1 ? data.items[0]!.id : null;
+  useEffect(() => {
+    if (onlyTeamId && teamId === null) onChange(onlyTeamId);
+  }, [onlyTeamId, teamId, onChange]);
   return (
     <div ref={groupRef} className={styles.field} role="radiogroup" aria-labelledby={labelId}>
       <div className={styles.labelRow}>

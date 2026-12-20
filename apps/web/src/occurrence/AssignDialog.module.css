@@ -58,9 +58,13 @@
   background: var(--primary-soft);
 }
 
-.team:focus-within {
+/*
+ * Foco só pelo teclado e no botão de opção, não no cartão: o contorno em volta do cartão
+ * inteiro parecia a equipe já escolhida (a escolhida é a borda de 2 com o fundo azul).
+ */
+.radio:focus-visible {
   outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .radio {

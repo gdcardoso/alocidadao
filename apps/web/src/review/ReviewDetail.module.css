@@ -203,3 +203,34 @@
   justify-content: space-between;
   gap: 8px 12px;
 }
+
+/*
+ * Detalhe estreito (tablet, ao lado da lista): as duas colunas empilham e o aviso do rodapé
+ * ganha a linha dele, acima dos botões, em vez de espremer uma palavra por linha.
+ */
+@container detail (max-width: 719px) {
+  .body {
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* Empilhadas, as colunas não esticam na altura (sem vão entre as seções). */
+  .column {
+    flex: none;
+    align-self: stretch;
+  }
+
+  .footer {
+    flex-wrap: wrap;
+  }
+
+  .footerHint {
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+
+  /* Os botões dividem a largura; sem espaço, cada um ganha a linha inteira. */
+  .footer > :not(.footerHint) {
+    flex: 1 1 180px;
+  }
+}

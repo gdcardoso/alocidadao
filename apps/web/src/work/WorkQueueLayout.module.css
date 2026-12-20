@@ -48,6 +48,9 @@
   flex-direction: column;
   min-width: 0;
   background: var(--bg);
+  /* O detalhe (Revisão, Impedimento) se arranja pela largura dele, não da tela: ao lado da
+     lista, a 820 ele tem ~470. */
+  container: detail / inline-size;
 }
 
 .empty {

@@ -119,3 +119,24 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Detalhe estreito (tablet, ao lado da lista): as colunas empilham e o aviso fica acima do botão. */
+@container detail (max-width: 719px) {
+  .body {
+    flex-direction: column;
+  }
+
+  /* Empilhadas, as colunas não esticam na altura (sem vão entre as seções). */
+  .column {
+    flex: none;
+    align-self: stretch;
+  }
+
+  .footer {
+    flex-wrap: wrap;
+  }
+
+  .footerHint {
+    flex: 1 1 100%;
+  }
+}

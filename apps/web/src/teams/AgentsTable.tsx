@@ -6,6 +6,7 @@ import { useNow } from '../format/use-now';
 import { Badge } from '../ui/Badge';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { RowMenu, type RowMenuItem } from '../ui/RowMenu';
+import { EmailText } from '../ui/EmailText';
 import styles from './Teams.module.css';
 
 export type AgentAction =
@@ -107,7 +108,7 @@ export function AgentsTable(props: AgentsTableProps) {
     {
       key: 'agent',
       header: 'Agente',
-      width: 220,
+      width: 210,
       render: (agent) => (
         <div className={styles.cell}>
           <span className={styles.avatar} aria-hidden="true">
@@ -132,15 +133,18 @@ export function AgentsTable(props: AgentsTableProps) {
       // Celular (o login do app) em cima, e-mail embaixo: uma coluna em vez de duas.
       key: 'contact',
       header: 'Contato',
-      width: 250,
+      width: 220,
       render: (agent) => (
         <div className={styles.contact}>
           <span>{agent.phone ? formatPhoneBR(agent.phone) : '—'}</span>
-          <span className={styles.muted}>{agent.email ?? 'sem e-mail'}</span>
+          <span className={styles.muted}>
+            {agent.email ? <EmailText email={agent.email} /> : 'sem e-mail'}
+          </span>
         </div>
       ),
     },
-    { key: 'status', header: 'Situação', width: 130, render: (agent) => statusBadge(agent.status) },
+    // Cabe o selo mais longo ("Convidado") com o detalhe da equipe a 1024 (tabela de ~620).
+    { key: 'status', header: 'Situação', width: 170, render: (agent) => statusBadge(agent.status) },
     {
       key: 'last',
       header: 'Último acesso',

@@ -1,0 +1,4 @@
+/* Só quebra dentro de um pedaço quando ele sozinho não cabe; antes disso, no "@". */
+.email {
+  overflow-wrap: break-word;
+}

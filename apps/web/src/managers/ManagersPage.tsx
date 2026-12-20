@@ -19,6 +19,7 @@ import { useToast } from '../ui/Toast';
 import { TopBar } from '../ui/TopBar';
 import { ManagerDialog } from './ManagerDialog';
 import { departmentsKey, managersKey } from './managers-keys';
+import { EmailText } from '../ui/EmailText';
 import styles from './Managers.module.css';
 
 const plural = (count: number, one: string, many: string) =>
@@ -129,7 +130,7 @@ export function ManagersPage() {
       key: 'email',
       header: 'E-mail (recebe o código)',
       width: 270,
-      render: (row) => row.email ?? '—',
+      render: (row) => (row.email ? <EmailText email={row.email} /> : '—'),
     },
     {
       key: 'departments',

@@ -26,11 +26,17 @@
   color: var(--warning);
 }
 
+/* O marcador vai sempre na linha de baixo: a coluna de prazo tem um ritmo só, com ou sem ele. */
 .wrap {
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* O alarme mantém o tamanho quando o prazo quebra de linha numa coluna estreita. */
+.text svg {
+  flex-shrink: 0;
 }
 
 /* As que mais passaram do prazo na fila: marcador de texto, não outra cor. */

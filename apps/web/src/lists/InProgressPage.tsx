@@ -176,7 +176,8 @@ export function InProgressPage() {
             </LateText>
             {/* No tablet a coluna "Em atendimento" sai: o tempo vem aqui, embaixo do prazo. */}
             <span className={styles.tabletOnly}>
-              em atendimento {formatElapsed(new Date(row.statusSince), now)}
+              {/* "há 46 dias" junto, sem partir no fim da linha. */}
+              em atendimento {formatElapsed(new Date(row.statusSince), now).replace(/ /g, '\u00a0')}
             </span>
           </div>
         );

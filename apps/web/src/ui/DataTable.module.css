@@ -38,8 +38,10 @@
 }
 
 .table td {
+  /* Em célula de tabela a altura vale como mínima; o respiro em cima e embaixo impede que
+     conteúdo de 3 linhas encoste nas divisórias (mesmo respiro da tabela da Triagem). */
   height: 64px;
-  padding: 0 16px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--border);
   color: var(--text-primary);
   overflow-wrap: anywhere;
@@ -117,9 +119,12 @@
   }
 
   /* Recuo menor: as colunas apertam sem o conteúdo encostar na vizinha. */
-  .table th,
-  .table td {
+  .table th {
     padding: 0 12px;
+  }
+
+  .table td {
+    padding: 10px 12px;
   }
 
   .table th.stickyEnd,

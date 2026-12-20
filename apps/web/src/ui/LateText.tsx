@@ -27,11 +27,15 @@ export function LateText({ band, children }: LateTextProps) {
       <span className={styles.text} data-late="true" data-band={band}>
         <AlarmClock size={14} aria-hidden="true" />
         {children}
-        <span className={styles.srOnly}> (atrasada)</span>
+        {/* Leitor de tela: uma frase só, sem repetir "atrasada" quando há o marcador. */}
+        <span className={styles.srOnly}>
+          {band === 'worst' ? ' (entre as mais atrasadas desta lista)' : ' (atrasada)'}
+        </span>
       </span>
       {band === 'worst' ? (
-        // Relativo à fila aberta: a dica diz isso, para ninguém ler como prioridade definida.
-        <span className={styles.priority} title="Entre as que mais passaram do prazo nesta lista">
+        // Visual: o texto já dito acima para leitor de tela fica fora da árvore de acessibilidade.
+        // O resumo da fila ("a mais atrasada há N dias") usa a mesma palavra.
+        <span className={styles.priority} aria-hidden="true">
           <ArrowUp size={12} aria-hidden="true" />
           Mais atrasada
         </span>

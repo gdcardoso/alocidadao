@@ -24,12 +24,8 @@ export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }:
   const groupRef = useRef<HTMLDivElement>(null);
   const selectedTeam = data?.items.find((team) => team.id === teamId);
   useFocusWhenLoaded(groupRef, Boolean(data?.items.length));
-  // Uma equipe só no posto: não há o que escolher, ela já vem marcada (o aviso de "Sem agente
-  // ativo", se for o caso, aparece embaixo do mesmo jeito).
-  const onlyTeamId = data?.items.length === 1 ? data.items[0]!.id : null;
-  useEffect(() => {
-    if (onlyTeamId && teamId === null) onChange(onlyTeamId);
-  }, [onlyTeamId, teamId, onChange]);
+  // Pré-marcação (equipe única inclusive) vem de `defaultTeamId` e só vale para equipe com
+  // agente ativo: a sem agente nunca vem marcada, a pessoa toca nela sabendo que ninguém recebe.
   return (
     <div ref={groupRef} className={styles.field} role="radiogroup" aria-labelledby={labelId}>
       <div className={styles.labelRow}>

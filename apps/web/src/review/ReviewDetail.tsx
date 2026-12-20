@@ -22,6 +22,7 @@ import { PhotoToggle } from './PhotoToggle';
 import { ReworkDialog } from './ReworkDialog';
 import { clearReviewDraft, loadReviewDraft, saveReviewDraft } from './review-draft';
 import { reviewQueueKey } from './review-keys';
+import { focusAndFlash } from '../ui/focus-and-flash';
 import styles from './ReviewDetail.module.css';
 
 const reviewKey = (tenantId: string, id: string) => ['review', tenantId, id] as const;
@@ -245,8 +246,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
               type="button"
               className={styles.hintLink}
               onClick={() => {
-                noteRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-                noteRef.current?.focus({ preventScroll: true });
+                if (noteRef.current) focusAndFlash(noteRef.current);
               }}
             >
               {missingNote(trimmed.length)}

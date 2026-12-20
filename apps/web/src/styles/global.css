@@ -50,3 +50,27 @@ textarea {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/*
+ * Realce breve de onde um atalho levou o foco (o aviso do rodapé que leva ao campo que falta):
+ * um halo que some sozinho. Sem animação para quem pediu menos movimento; o anel de foco fica.
+ */
+[data-flash] {
+  animation: flash-target 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes flash-target {
+  from {
+    box-shadow: 0 0 0 6px var(--primary-soft);
+  }
+
+  to {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-flash] {
+    animation: none;
+  }
+}

@@ -146,6 +146,7 @@
 
 /* O aviso é um atalho para o campo: texto com sublinhado, sem cara de botão. */
 .hintLink {
+  position: relative;
   padding: 0;
   border: 0;
   background: none;
@@ -155,6 +156,13 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+/* Área de toque de 44 sem crescer o texto (o aviso tem ~20 de altura). */
+.hintLink::before {
+  position: absolute;
+  inset: -12px -4px;
+  content: '';
 }
 
 .hintLink:focus-visible {

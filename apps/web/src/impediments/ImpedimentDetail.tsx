@@ -17,6 +17,7 @@ import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { impedimentKey, impedimentQueueKey } from './impediment-keys';
 import styles from './ImpedimentDetail.module.css';
 import { NextStepOptions, type NextStep } from './NextStepOptions';
+import { focusAndFlash } from '../ui/focus-and-flash';
 
 /** Rótulo do botão pelo passo escolhido: a pessoa lê o que vai acontecer antes de clicar. */
 function stepLabel(step: NextStep | null): string {
@@ -58,8 +59,13 @@ function focusMissing(root: HTMLElement | null) {
       ) ??
       checked;
   }
-  target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-  target?.focus({ preventScroll: true });
+  if (!target) return;
+  // Rádio: o halo vai no cartão da opção (o rádio sozinho é pequeno demais para se notar).
+  const highlight =
+    target instanceof HTMLInputElement && target.type === 'radio'
+      ? (target.closest('label')?.parentElement ?? target)
+      : target;
+  focusAndFlash(target, highlight);
 }
 
 /** Detalhe da W4: relato do agente, próximo passo e confirmação. */

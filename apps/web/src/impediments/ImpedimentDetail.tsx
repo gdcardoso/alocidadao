@@ -23,8 +23,9 @@ function stepLabel(step: NextStep | null): string {
   if (!step) return 'Confirmar próximo passo';
   switch (step.kind) {
     case 'reassign':
-      // Equipe sem agente ativo: o aviso está na opção, o botão repete que é "mesmo assim".
-      return `Reatribuir a ${step.teamName}${step.idle ? ' mesmo assim' : ''}`;
+      // Equipe sem agente ativo: o nome dela e o aviso estão logo acima, na opção; o botão diz
+      // só que é "mesmo assim", igual ao diálogo (com o nome, o rótulo não cabia no celular).
+      return step.idle ? 'Reatribuir mesmo assim' : `Reatribuir a ${step.teamName}`;
     case 'reschedule':
       return `Reagendar para ${formatDayMonth(new Date(`${step.dueDate}T12:00:00-03:00`))}`;
     case 'reject':

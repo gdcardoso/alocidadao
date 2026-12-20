@@ -234,8 +234,18 @@
     margin-right: 0;
   }
 
-  /* Os botões dividem a largura; sem espaço, cada um ganha a linha inteira. */
+  /* Rótulo longo (nome de equipe, de transição) quebra linha em vez de sair do rodapé. */
   .footer > :not(.footerHint) {
     flex: 1 1 180px;
+    height: auto;
+    min-height: 48px;
+    padding-block: 8px;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  /* O ícone não encolhe quando o texto quebra. */
+  .footer > :not(.footerHint) svg {
+    flex: none;
   }
 }

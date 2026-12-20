@@ -178,7 +178,7 @@ beforeEach(() => {
 /** Botão do rodapé: o rótulo diz o passo escolhido ("Reatribuir a Sul", "Recusar ocorrência"…). */
 const confirm = () =>
   screen.getByRole('button', {
-    name: /^(Confirmar próximo passo|Reatribuir a |Reagendar para |Recusar ocorrência|Devolver para triagem)/,
+    name: /^(Confirmar próximo passo|Reatribuir a |Reatribuir mesmo assim|Reagendar para |Recusar ocorrência|Devolver para triagem)/,
   });
 
 describe('ImpedimentsPage', () => {
@@ -249,7 +249,7 @@ describe('ImpedimentsPage', () => {
     expect(confirm()).toBeDisabled();
     await user.click(sul);
     // Sem agente ativo: o botão diz que é "mesmo assim".
-    expect(confirm()).toHaveAccessibleName('Reatribuir a Sul mesmo assim');
+    expect(confirm()).toHaveAccessibleName('Reatribuir mesmo assim');
   });
 
   it('reassign lists the other teams of the department and sends team, date and instructions', async () => {

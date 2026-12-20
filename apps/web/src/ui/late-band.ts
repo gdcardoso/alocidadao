@@ -1,6 +1,6 @@
-import { lateDaysText } from '@alocidadao/shared';
+import { daysLate, lateDaysText } from '@alocidadao/shared';
 
-/** Quantas atrasadas de uma fila levam o marcador "Prioridade": as que mais passaram do prazo. */
+/** Quantas atrasadas de uma fila levam o marcador "Mais atrasada": as que mais passaram do prazo. */
 export const WORST_COUNT = 3;
 
 /**
@@ -12,7 +12,7 @@ export const SEVERE_LATE_DAYS = 7;
 /**
  * Faixa do prazo: `none` sem prazo vencido; `mild` vencido há até `SEVERE_LATE_DAYS` dias
  * (texto neutro, relógio âmbar); `late` vencido há mais (âmbar forte); `worst` entre as
- * `WORST_COUNT` que mais passaram do prazo na fila (âmbar forte e "Prioridade").
+ * `WORST_COUNT` que mais passaram do prazo na fila (âmbar forte e "Mais atrasada").
  */
 export type LateBand = 'none' | 'mild' | 'late' | 'worst';
 
@@ -25,9 +25,11 @@ export function lateBand(dueAt: Date | null, now: Date): LateBand {
 }
 
 /**
- * Faixas de uma fila: as `WORST_COUNT` que mais passaram do prazo ficam `worst`, as outras
- * vencidas `late`. Com todas atrasadas, o vermelho continua apontando por onde começar. Numa
- * fila de até `WORST_COUNT` itens, ninguém vira `worst`: marcar todos não separa nada.
+ * Faixas de uma fila: as que mais passaram do prazo ficam `worst`, as outras vencidas `late`.
+ * O corte é em dias de calendário (a mesma conta da etiqueta "Atrasada há N dias"): quem empata
+ * com a `WORST_COUNT`ª também leva o marcador, e ninguém o perde por milissegundos que a pessoa
+ * não vê. Sem separar nada (fila de até `WORST_COUNT` itens, ou todas empatadas), ninguém leva.
+ * O marcador é relativo à fila aberta, e o rótulo diz isso ("Mais atrasada", com a dica).
  */
 export function queueBands<T>(
   rows: readonly T[],
@@ -40,10 +42,14 @@ export function queueBands<T>(
     .filter((item): item is { id: string; due: string } => {
       return item.due !== null && Date.parse(item.due) < now.getTime();
     })
-    .toSorted((a, b) => Date.parse(a.due) - Date.parse(b.due));
-  const worst = new Set(
-    rows.length > WORST_COUNT ? overdue.slice(0, WORST_COUNT).map((item) => item.id) : [],
-  );
+    .map((item) => ({ id: item.id, days: daysLate(item.due, now) }))
+    .toSorted((a, b) => b.days - a.days);
+  const cut = overdue[WORST_COUNT - 1]?.days;
+  const marked =
+    rows.length > WORST_COUNT && cut !== undefined
+      ? overdue.filter((item) => item.days >= cut)
+      : [];
+  const worst = new Set(marked.length < overdue.length ? marked.map((item) => item.id) : []);
   return (row) => {
     if (worst.has(key(row))) return 'worst';
     const due = dueAt(row);

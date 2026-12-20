@@ -27,7 +27,7 @@ describe('late band', () => {
       now,
     );
     expect(WORST_COUNT).toBe(3);
-    // As três que mais passaram do prazo (40, 30 e 20 dias) levam "Prioridade"; das outras,
+    // As três que mais passaram do prazo (40, 30 e 20 dias) levam "Mais atrasada"; das outras,
     // 5 dias é leve e 1 dia também.
     expect(rows.map((row) => [row.id, bandOf(row)])).toEqual([
       ['r0', 'mild'],
@@ -38,6 +38,34 @@ describe('late band', () => {
       ['r5', 'none'],
       ['none', 'none'],
     ]);
+  });
+
+  it('ties in whole days with the third get the mark too; all tied, nobody does', () => {
+    // 45, 45, 45, 45, 45 e 44 dias (horas diferentes): o corte é na 3ª, em dias inteiros, então
+    // as cinco de 45 levam o marcador e a de 44, não.
+    const tied = [45, 45.2, 45.4, 45.6, 45.1, 44].map((late, i) => ({
+      id: `t${i}`,
+      due: daysAgo(late).toISOString(),
+    }));
+    const bandOf = queueBands(
+      tied,
+      (row) => row.id,
+      (row) => row.due,
+      now,
+    );
+    expect(tied.map(bandOf)).toEqual(['worst', 'worst', 'worst', 'worst', 'worst', 'late']);
+    // Todas no mesmo dia: marcar todas não separa nada.
+    const same = [45, 45.2, 45.4, 45.6].map((late, i) => ({
+      id: `s${i}`,
+      due: daysAgo(late).toISOString(),
+    }));
+    const sameBand = queueBands(
+      same,
+      (row) => row.id,
+      (row) => row.due,
+      now,
+    );
+    expect(same.map(sameBand)).toEqual(['late', 'late', 'late', 'late']);
   });
 
   it('in a queue of up to WORST_COUNT items nobody gets the priority mark', () => {

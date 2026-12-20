@@ -12,7 +12,7 @@ export interface LateTextProps {
  * Tempo ou prazo numa linha de fila. Atrasada leva sempre o alarme âmbar e "(atrasada)" para
  * leitor de tela: a cor nunca é o único sinal. O texto fica âmbar forte no atraso grave (mais de
  * `SEVERE_LATE_DAYS` dias) e nas que mais passaram do prazo na fila (`worst`), que ganham também
- * o marcador "Prioridade" (texto, não outra cor); no atraso leve, o texto fica neutro.
+ * o marcador "Mais atrasada" (texto, não outra cor); no atraso leve, o texto fica neutro.
  */
 export function LateText({ band, children }: LateTextProps) {
   if (band === 'none') {
@@ -30,9 +30,10 @@ export function LateText({ band, children }: LateTextProps) {
         <span className={styles.srOnly}> (atrasada)</span>
       </span>
       {band === 'worst' ? (
-        <span className={styles.priority}>
+        // Relativo à fila aberta: a dica diz isso, para ninguém ler como prioridade definida.
+        <span className={styles.priority} title="Entre as que mais passaram do prazo nesta lista">
           <ArrowUp size={12} aria-hidden="true" />
-          Prioridade
+          Mais atrasada
         </span>
       ) : null}
     </span>

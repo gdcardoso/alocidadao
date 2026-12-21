@@ -4,6 +4,7 @@ import type {
   WorkflowTransitionTrigger,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { ArrowRight, Check, MapPin } from 'lucide-react';
 import { api } from '../api';
 import { useSession } from '../session/SessionProvider';
@@ -174,6 +175,13 @@ export function WorkflowStepsDialog({
   });
 
   const currentId = workflow.currentStep.id;
+  // Ao abrir, a etapa atual entra inteira na área visível: um desvio fica no fim da lista e,
+  // em tela baixa, caía atrás do rodapé.
+  const currentRef = useRef<HTMLLIElement>(null);
+  const loaded = Boolean(query.data);
+  useEffect(() => {
+    if (loaded) currentRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [loaded]);
   // Por id e por nome: depois de migrar de versão, o histórico guarda ids da versão antiga.
   const visited = new Set<string>();
   for (const event of workflow.history) {
@@ -208,6 +216,7 @@ export function WorkflowStepsDialog({
         key={step.id}
         className={`${styles.step} ${isCurrent ? styles.current : ''}`}
         aria-current={isCurrent ? 'step' : undefined}
+        ref={isCurrent ? currentRef : undefined}
       >
         <span
           className={`${styles.marker} ${done ? styles.done : ''} ${isCurrent ? styles.here : ''}`}

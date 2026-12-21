@@ -139,57 +139,9 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         }
       />
       <div className={styles.body}>
-        <div className={styles.column}>
-          <div className={styles.titleRow}>
-            <h3 className={styles.sectionTitle}>Fotos do serviço</h3>
-            <span className={styles.hint}>marque as que o cidadão vai ver</span>
-          </div>
-          {review.pendingPhotos.length > 0 ? (
-            <div className={styles.photos}>
-              {review.pendingPhotos.map((photo) => (
-                <PhotoToggle
-                  key={photo.id}
-                  variant="publish"
-                  url={photo.url}
-                  checked={checked.includes(photo.id)}
-                  onChange={(on) => {
-                    setTouched(true);
-                    setChecked((current) =>
-                      on ? [...current, photo.id] : current.filter((id) => id !== photo.id),
-                    );
-                  }}
-                />
-              ))}
-            </div>
-          ) : (
-            // Sem foto, o cidadão não vê o "depois": o aviso oferece devolver pedindo fotos.
-            <div className={styles.noPhotos} role="status">
-              <p>
-                <ImageOff size={18} aria-hidden="true" />
-                Sem foto do serviço: o cidadão não vai ver o resultado.
-              </p>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Undo2 size={16} aria-hidden="true" />}
-                disabled={pending}
-                onClick={() => setReworking(['new_photos'])}
-              >
-                Devolver: tirar novas fotos
-              </Button>
-            </div>
-          )}
-          {/* O aviso de privacidade só aparece quando há foto para conferir. */}
-          {review.pendingPhotos.length > 0 ? (
-            <p className={styles.warning}>
-              <TriangleAlert size={18} aria-hidden="true" />
-              Antes de publicar, confira se nenhuma foto mostra rostos ou placas de carro.
-            </p>
-          ) : null}
-          {/* O "antes": o que os cidadãos relataram, para comparar com o serviço. */}
-          <CitizenReports reports={review.citizenReports} hint="para comparar" />
-        </div>
-        <div className={styles.column}>
+        {/* Primeiro no código: empilhado (tablet, celular), o único campo obrigatório fica perto
+            do topo, e a ordem do teclado acompanha. Lado a lado, o CSS a põe à direita. */}
+        <div className={`${styles.column} ${styles.writeColumn}`}>
           <div className={styles.titleRow}>
             <h3 className={styles.sectionTitle}>Relato do agente</h3>
             <span className={styles.hint}>interno · não é enviado</span>
@@ -235,6 +187,58 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
               </Button>
             ) : null}
           </div>
+        </div>
+        <div className={styles.column}>
+          <div className={styles.titleRow}>
+            <h3 className={styles.sectionTitle}>Fotos do serviço</h3>
+            {review.pendingPhotos.length > 0 ? (
+              <span className={styles.hint}>marque as que o cidadão vai ver</span>
+            ) : null}
+          </div>
+          {review.pendingPhotos.length > 0 ? (
+            <div className={styles.photos}>
+              {review.pendingPhotos.map((photo) => (
+                <PhotoToggle
+                  key={photo.id}
+                  variant="publish"
+                  url={photo.url}
+                  checked={checked.includes(photo.id)}
+                  onChange={(on) => {
+                    setTouched(true);
+                    setChecked((current) =>
+                      on ? [...current, photo.id] : current.filter((id) => id !== photo.id),
+                    );
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            // Sem foto, o cidadão não vê o "depois": o aviso oferece devolver pedindo fotos.
+            <div className={styles.noPhotos} role="status">
+              <p>
+                <ImageOff size={18} aria-hidden="true" />
+                Sem foto do serviço: o cidadão não vai ver o resultado.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Undo2 size={16} aria-hidden="true" />}
+                disabled={pending}
+                onClick={() => setReworking(['new_photos'])}
+              >
+                Devolver: tirar novas fotos
+              </Button>
+            </div>
+          )}
+          {/* O aviso de privacidade só aparece quando há foto para conferir. */}
+          {review.pendingPhotos.length > 0 ? (
+            <p className={styles.warning}>
+              <TriangleAlert size={18} aria-hidden="true" />
+              Antes de publicar, confira se nenhuma foto mostra rostos ou placas de carro.
+            </p>
+          ) : null}
+          {/* O "antes": o que os cidadãos relataram, para comparar com o serviço. */}
+          <CitizenReports reports={review.citizenReports} hint="para comparar" />
         </div>
       </div>
       <footer className={styles.footer}>

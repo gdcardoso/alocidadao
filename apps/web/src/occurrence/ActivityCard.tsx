@@ -1,4 +1,5 @@
 import {
+  IMPEDIMENT_REASON_LABELS,
   REWORK_REASON_LABELS,
   WORK_ORDER_STATUS_LABELS,
   type OccurrenceDetail,
@@ -21,7 +22,11 @@ function noteTitle(workOrder: ActiveWorkOrder, now: Date): string {
       ? `Ajuste pedido por ${note.authorName}, ${when}`
       : `Ajuste pedido ${when}`;
   }
-  return note.authorName ? `Nota de ${note.authorName}, ${when}` : `Nota do agente, ${when}`;
+  // Impedida: o motivo vem junto da nota (antes só aparecia no rodapé, longe do texto).
+  const reason = workOrder.impedimentReason
+    ? IMPEDIMENT_REASON_LABELS[workOrder.impedimentReason]
+    : 'motivo não informado';
+  return `Impedimento: ${reason} · ${note.authorName ?? 'agente'}, ${when}`;
 }
 
 /**

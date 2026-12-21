@@ -61,9 +61,24 @@ describe('ActivityCard', () => {
     render(
       <ActivityCard
         now={now}
-        workOrder={{ ...base, status: 'impeded', managerInstructions: null, statusNote: null }}
+        workOrder={{
+          ...base,
+          status: 'impeded',
+          impedimentReason: 'missing_material',
+          managerInstructions: null,
+          statusNote: {
+            text: 'Precisa de uma carga inteira.',
+            reasons: [],
+            authorName: 'Ana',
+            at: '2026-12-13T12:00:00Z',
+          },
+        }}
       />,
     );
     expect(screen.getByText('Prazo combinado com a equipe era')).toBeInTheDocument();
+    // O motivo vem junto da nota do agente.
+    expect(
+      screen.getByText('Impedimento: Falta material ou equipamento · Ana, há 2 dias'),
+    ).toBeInTheDocument();
   });
 });

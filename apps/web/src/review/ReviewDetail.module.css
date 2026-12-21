@@ -22,6 +22,11 @@
   align-self: flex-start;
 }
 
+/* Lado a lado, o texto para o cidadão fica à direita das fotos (empilhado, vem primeiro). */
+.writeColumn {
+  order: 2;
+}
+
 .titleRow {
   display: flex;
   flex-wrap: wrap;
@@ -243,6 +248,10 @@
   .body {
     flex-direction: column;
     gap: 24px;
+  }
+
+  .writeColumn {
+    order: 0;
   }
 
   /* Empilhadas, as colunas não esticam na altura (sem vão entre as seções). */

@@ -1,4 +1,4 @@
-import { createDatabase } from '@alocidadao/db';
+import { createDatabase, schema } from '@alocidadao/db';
 import {
   EMPTY_TRANSITION_REQUIREMENTS,
   categoryRowSchema,
@@ -6,6 +6,7 @@ import {
   workflowValidationResultSchema,
   workflowsResponseSchema,
 } from '@alocidadao/shared';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { staffAuthHeader } from '../test/panel.js';
@@ -336,6 +337,265 @@ describe('workflows no backoffice', () => {
     expect(body.issues).toEqual([
       expect.objectContaining({ code: 'duplicate_step_key', stepKey: 'concluida' }),
     ]);
+  });
+});
+
+describe('clonar workflow no backoffice', () => {
+  async function getDetail(tenantId: string, workflowId: string, headers: Record<string, string>) {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/backoffice/tenants/${tenantId}/workflows/${workflowId}`,
+      headers,
+    });
+    return workflowDetailSchema.parse(res.json());
+  }
+
+  function clone(
+    tenantId: string,
+    workflowId: string,
+    headers: Record<string, string>,
+    payload: Record<string, unknown>,
+  ) {
+    return app.inject({
+      method: 'POST',
+      url: `/backoffice/tenants/${tenantId}/workflows/${workflowId}/clone`,
+      headers,
+      payload,
+    });
+  }
+
+  it('clona o Fluxo padrão em rascunho, sem posto da categoria, sem categoria e sem alterar o original', async () => {
+    const seed = await fx.seedPanelTenant();
+    const adminId = await fx.newStaff('admin');
+    const headers = await staffAuthHeader(appDb.db, adminId);
+    const list = workflowsResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+          headers,
+        })
+      ).json(),
+    );
+    const defaultWf = list.items.find((w) => w.isDefault)!;
+    const before = await getDetail(seed.tenantId, defaultWf.id, headers);
+    const source = before.versions.find((v) => v.status === 'published')!;
+    expect(source.steps.some((s) => s.useCategoryDepartment)).toBe(true);
+
+    const res = await clone(seed.tenantId, defaultWf.id, headers, {
+      name: 'Cópia do padrão',
+      description: 'Para ajustar',
+    });
+
+    expect(res.statusCode).toBe(201);
+    const copy = workflowDetailSchema.parse(res.json());
+    expect(copy.id).not.toBe(defaultWf.id);
+    expect(copy).toMatchObject({
+      name: 'Cópia do padrão',
+      description: 'Para ajustar',
+      isDefault: false,
+      categories: [],
+    });
+    expect(copy.versions.map((v) => [v.versionNumber, v.status])).toEqual([[1, 'draft']]);
+    const draft = copy.versions[0]!;
+    expect(draft.steps.map((s) => s.key)).toEqual(source.steps.map((s) => s.key));
+    draft.steps.forEach((step, index) => {
+      const original = source.steps[index]!;
+      expect(step).toMatchObject({
+        name: original.name,
+        stepType: original.stepType,
+        publicStatus: original.publicStatus,
+        slaDays: original.slaDays,
+        isInitial: original.isInitial,
+        visibleToCitizen: original.visibleToCitizen,
+        position: original.position,
+        sortOrder: original.sortOrder,
+        useCategoryDepartment: false,
+        departmentId: original.useCategoryDepartment ? null : original.departmentId,
+      });
+    });
+    const strip = (t: (typeof source.transitions)[number]) => {
+      const { id: _id, fromStepId: _from, toStepId: _to, ...rest } = t;
+      return rest;
+    };
+    // Transições com a mesma chave e ordem saem de etapas diferentes: compara sem depender do desempate.
+    const byEdge = (
+      a: { fromStepKey: string; key: string },
+      b: { fromStepKey: string; key: string },
+    ) => `${a.fromStepKey}/${a.key}`.localeCompare(`${b.fromStepKey}/${b.key}`);
+    expect(draft.transitions.map(strip).toSorted(byEdge)).toEqual(
+      source.transitions.map(strip).toSorted(byEdge),
+    );
+
+    // O original continua igual: mesmas versões, grafo e categorias.
+    expect(await getDetail(seed.tenantId, defaultWf.id, headers)).toEqual(before);
+
+    // A cópia do padrão só pede os postos ao validar.
+    const validation = workflowValidationResultSchema.parse(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/backoffice/tenants/${seed.tenantId}/workflows/${copy.id}/validate`,
+          headers,
+        })
+      ).json(),
+    );
+    expect(new Set(validation.issues.map((i) => i.code))).toEqual(new Set(['department_required']));
+
+    const [audit] = await owner.db
+      .select()
+      .from(schema.staffAuditEvents)
+      .where(
+        and(
+          eq(schema.staffAuditEvents.tenantId, seed.tenantId),
+          eq(schema.staffAuditEvents.action, 'workflow.clone'),
+        ),
+      );
+    expect(audit).toMatchObject({
+      staffUserId: adminId,
+      targetType: 'workflow',
+      targetId: copy.id,
+      details: { sourceWorkflowId: defaultWf.id, sourceVersionId: source.id },
+    });
+  });
+
+  it('copia a versão publicada quando não há rascunho, e o rascunho quando há', async () => {
+    const { seed, headers, workflowId } = await createDraftWorkflow('Fluxo Original');
+    await fx.addTeam(seed.tenantId, { departmentId: seed.worksId, name: 'Equipe Obras' });
+    const save = (stepName: string) =>
+      app.inject({
+        method: 'PUT',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows/${workflowId}/draft`,
+        headers,
+        payload: {
+          steps: triageAndFinalSteps(seed.worksId).map((s) =>
+            s.key === 'triagem' ? { ...s, name: stepName } : s,
+          ),
+          transitions: [
+            {
+              ...manualTransition({
+                key: 'concluir',
+                label: 'Concluir',
+                fromStepKey: 'triagem',
+                toStepKey: 'concluida',
+              }),
+              allowedActors: ['manager', 'tenant_admin'],
+              requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, comment: true, reason: true },
+              visibleToCitizen: true,
+            },
+          ],
+        },
+      });
+    expect((await save('Triagem publicada')).statusCode).toBe(200);
+    const published = await app.inject({
+      method: 'POST',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${workflowId}/publish`,
+      headers,
+    });
+    expect(published.statusCode).toBe(200);
+
+    const fromPublished = workflowDetailSchema.parse(
+      (await clone(seed.tenantId, workflowId, headers, { name: 'Cópia da publicada' })).json(),
+    );
+    expect(fromPublished.versions[0]!.steps.find((s) => s.key === 'triagem')!.name).toBe(
+      'Triagem publicada',
+    );
+    expect(fromPublished.versions[0]!.steps.find((s) => s.key === 'triagem')!.departmentId).toBe(
+      seed.worksId,
+    );
+    expect(fromPublished.versions[0]!.transitions).toEqual([
+      expect.objectContaining({
+        key: 'concluir',
+        label: 'Concluir',
+        fromStepKey: 'triagem',
+        toStepKey: 'concluida',
+        trigger: 'manual',
+        allowedActors: ['manager', 'tenant_admin'],
+        requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, comment: true, reason: true },
+        visibleToCitizen: true,
+        autoAfterDays: null,
+      }),
+    ]);
+
+    const newDraft = await app.inject({
+      method: 'POST',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${workflowId}/draft`,
+      headers,
+    });
+    expect(newDraft.statusCode).toBe(201);
+    expect((await save('Triagem em rascunho')).statusCode).toBe(200);
+    const fromDraft = workflowDetailSchema.parse(
+      (await clone(seed.tenantId, workflowId, headers, { name: 'Cópia do rascunho' })).json(),
+    );
+    expect(fromDraft.versions[0]!.steps.find((s) => s.key === 'triagem')!.name).toBe(
+      'Triagem em rascunho',
+    );
+
+    // O original mantém a v1 publicada e o rascunho.
+    const original = await getDetail(seed.tenantId, workflowId, headers);
+    expect(original.versions.map((v) => v.status).toSorted()).toEqual(['draft', 'published']);
+  });
+
+  it('espera a gravação do rascunho em andamento antes de ler o original', async () => {
+    const { seed, headers, workflowId } = await createDraftWorkflow('Fluxo em edição');
+    let releaseLock!: () => void;
+    const lockHeld = new Promise<void>((resolve) => {
+      releaseLock = resolve;
+    });
+    let locked!: () => void;
+    const lockTaken = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    // Segura a linha do workflow como o salvar rascunho faz (FOR UPDATE).
+    const writer = owner.db.transaction(async (tx) => {
+      await tx.execute(sql`select id from workflows where id = ${workflowId} for update`);
+      locked();
+      await lockHeld;
+    });
+    await lockTaken;
+
+    let settled = false;
+    const cloning = clone(seed.tenantId, workflowId, headers, { name: 'Cópia na espera' }).then(
+      (res) => {
+        settled = true;
+        return res;
+      },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(settled).toBe(false);
+
+    releaseLock();
+    await writer;
+    expect((await cloning).statusCode).toBe(201);
+  });
+
+  it('responde 409 com nome repetido, 404 para workflow de outra prefeitura ou sem versão e 403 para o suporte', async () => {
+    const { seed, headers, workflowId } = await createDraftWorkflow('Fluxo Único');
+
+    const taken = await clone(seed.tenantId, workflowId, headers, { name: 'Fluxo Único' });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json()).toEqual({ code: 'workflow_name_taken' });
+
+    const other = await fx.seedPanelTenant();
+    const notFound = await clone(other.tenantId, workflowId, headers, { name: 'Outra cópia' });
+    expect(notFound.statusCode).toBe(404);
+    expect(notFound.json()).toEqual({ code: 'workflow_not_found' });
+
+    // Só versões arquivadas: não há o que copiar.
+    await owner.db
+      .update(schema.workflowVersions)
+      .set({ status: 'archived' })
+      .where(eq(schema.workflowVersions.workflowId, workflowId));
+    const noVersion = await clone(seed.tenantId, workflowId, headers, { name: 'Sem versão' });
+    expect(noVersion.statusCode).toBe(404);
+    expect(noVersion.json()).toEqual({ code: 'version_not_found' });
+
+    const supportId = await fx.newStaff('support');
+    const supportHeaders = await staffAuthHeader(appDb.db, supportId);
+    const forbidden = await clone(seed.tenantId, workflowId, supportHeaders, {
+      name: 'Cópia do suporte',
+    });
+    expect(forbidden.statusCode).toBe(403);
   });
 });
 

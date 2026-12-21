@@ -138,6 +138,7 @@ import {
   type StationUpdateBody,
   type StationsResponse,
   type VersionActiveStepsResponse,
+  type WorkflowCloneBody,
   type WorkflowCreateBody,
   type WorkflowDetail,
   type WorkflowDraftSaveBody,
@@ -825,6 +826,22 @@ export function createApiClient({
     ): Promise<WorkflowDetail> =>
       workflowDetailSchema.parse(
         await send('POST', tenantPath(tenantId, 'workflows'), body, options),
+      ),
+
+    /** Cria outro workflow com a v1 em rascunho e a cópia do grafo deste (rascunho, senão publicada). */
+    backofficeCloneWorkflow: async (
+      tenantId: string,
+      workflowId: string,
+      body: WorkflowCloneBody,
+      options?: RequestOptions,
+    ): Promise<WorkflowDetail> =>
+      workflowDetailSchema.parse(
+        await send(
+          'POST',
+          tenantPath(tenantId, `workflows/${encodeURIComponent(workflowId)}/clone`),
+          body,
+          options,
+        ),
       ),
 
     backofficeWorkflow: async (

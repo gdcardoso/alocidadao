@@ -1,4 +1,4 @@
-import { REJECT_REASON_MAX, REJECT_REASON_MIN, type OccurrenceDetail } from '@alocidadao/shared';
+import { REJECT_REASON_MAX, REJECT_REASON_MIN } from '@alocidadao/shared';
 import { useId, useState } from 'react';
 import { Button } from '../ui/Button';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
@@ -6,8 +6,15 @@ import fields from '../ui/Field.module.css';
 import styles from './PointPanel.module.css';
 import { rejectHelp } from './reject-help';
 
+/** O que o subtítulo precisa: a gaveta passa a ocorrência; a Revisão, o cabeçalho da atividade. */
+export interface RejectSubject {
+  category: { name: string };
+  address: string | null;
+  requestCount: number;
+}
+
 export interface RejectDialogProps {
-  detail: OccurrenceDetail;
+  detail: RejectSubject;
   /** Equipe com atividade aberta: a recusa a cancela, e o efeito diz isso. */
   teamName?: string | null;
   pending: boolean;

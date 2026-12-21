@@ -135,6 +135,7 @@
 .footer {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 12px;
   padding: 16px 32px;
@@ -142,11 +143,17 @@
   background: var(--surface);
 }
 
+/* O aviso ganha a linha dele, acima dos botões: ao lado deles e de Recusar, espremeria. */
 .footerHint {
-  align-self: center;
-  margin-right: auto;
+  flex: 1 1 100%;
+  order: -1;
   color: var(--text-secondary);
   font-size: 14px;
+}
+
+/* Recusar é exceção: fica no canto oposto às ações que resolvem. */
+.refuse {
+  margin-right: auto;
 }
 
 /* O aviso é um atalho para o campo: texto com sublinhado, sem cara de botão. */
@@ -226,7 +233,7 @@
     box-shadow: 0 -4px 16px #0f172a14;
   }
 
-  .footer > * {
+  .footer > :not(.footerHint) {
     flex: 1 1 160px;
   }
 }
@@ -264,11 +271,6 @@
     flex-wrap: wrap;
   }
 
-  .footerHint {
-    flex: 1 1 100%;
-    margin-right: 0;
-  }
-
   /* Rótulo longo (nome de equipe, de transição) quebra linha em vez de sair do rodapé. */
   .footer > :not(.footerHint) {
     flex: 1 1 180px;
@@ -277,6 +279,12 @@
     padding-block: 8px;
     white-space: normal;
     text-wrap: balance;
+  }
+
+  /* Empilhado, a exceção vai para baixo das ações, numa linha só dela. */
+  .footer > .refuse {
+    order: 1;
+    flex-basis: 100%;
   }
 
   /* O ícone não encolhe quando o texto quebra. */

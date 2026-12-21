@@ -20,6 +20,7 @@ vi.mock('../api', () => ({
     panelReview: vi.fn(),
     panelPublish: vi.fn(),
     panelRework: vi.fn(),
+    panelReject: vi.fn(),
     panelCounts: vi.fn(),
   },
 }));
@@ -28,6 +29,7 @@ const panelReviews = vi.mocked(api.panelReviews);
 const panelReview = vi.mocked(api.panelReview);
 const panelPublish = vi.mocked(api.panelPublish);
 const panelCounts = vi.mocked(api.panelCounts);
+const panelReject = vi.mocked(api.panelReject);
 
 const tenantId = '3f2b8c1e-5a4d-4e6f-8a7b-9c0d1e2f3a4b';
 const holeId = '11111111-1111-4111-8111-111111111111';
@@ -180,6 +182,27 @@ async function publishAndConfirm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ReviewPage', () => {
+  it('recusar abre o diálogo de recusa e recusa a ocorrência, cancelando a atividade', async () => {
+    panelReject.mockResolvedValue(undefined as never);
+    const { user } = renderPage();
+    await screen.findByText('Fotos do serviço');
+    await user.click(screen.getByRole('button', { name: 'Recusar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Recusar ocorrência' });
+    expect(within(dialog).getByText(/Buraco na via · Rua das Flores, 120/)).toBeInTheDocument();
+    await user.type(
+      within(dialog).getByLabelText('Motivo para os cidadãos'),
+      'Área particular, não é da prefeitura.',
+    );
+    expect(within(dialog).getByText(/A atividade de Centro é cancelada/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Recusar ocorrência' }));
+    await waitFor(() =>
+      expect(panelReject).toHaveBeenCalledWith(tenantId, 'bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbbb', {
+        reason: 'Área particular, não é da prefeitura.',
+      }),
+    );
+    expect(await screen.findByText('Ocorrência recusada.')).toBeInTheDocument();
+  });
+
   it('review queue opens the first item and shows the deadline with the queue rule', async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Buraco na via · Rua das Flores, 120' });

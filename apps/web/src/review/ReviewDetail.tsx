@@ -7,7 +7,7 @@ import {
   type ReworkReason,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ClipboardCopy, ImageOff, TriangleAlert, Undo2, Send, Users } from 'lucide-react';
+import { CircleX, ClipboardCopy, ImageOff, TriangleAlert, Undo2, Send, Users } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -18,6 +18,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useWorkOrderDecision } from '../work/use-work-order-decision';
 import { CitizenReports } from '../work/CitizenReports';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
+import { RejectDialog } from '../occurrence/RejectDialog';
 import { PhotoToggle } from './PhotoToggle';
 import { ReworkDialog } from './ReworkDialog';
 import { clearReviewDraft, loadReviewDraft, saveReviewDraft } from './review-draft';
@@ -84,6 +85,8 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
   // Aberto com os motivos já marcados (o aviso de "sem foto" abre com "Tirar novas fotos").
   const [reworking, setReworking] = useState<ReworkReason[] | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // Recusar depois do serviço (ex.: o problema não era da prefeitura): o mesmo diálogo da gaveta.
+  const [rejecting, setRejecting] = useState(false);
   const trimmed = note.trim();
   const validNote = trimmed.length >= PUBLIC_NOTE_MIN && trimmed.length <= PUBLIC_NOTE_MAX;
   const count = review.activeRequestCount;
@@ -123,6 +126,18 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
       if (!done) return;
       clearReviewDraft(tenantId, review.workOrderId);
       setReworking(null);
+    });
+  }
+
+  function reject(reason: string) {
+    void decide(
+      () => session.withAuth(() => api.panelReject(tenantId, review.occurrenceId, { reason })),
+      'Ocorrência recusada.',
+      'A ocorrência não foi recusada.',
+    ).then((done) => {
+      if (!done) return;
+      clearReviewDraft(tenantId, review.workOrderId);
+      setRejecting(false);
     });
   }
 
@@ -242,6 +257,16 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         </div>
       </div>
       <footer className={styles.footer}>
+        {/* Exceção, longe do que resolve: à esquerda e sem caixa, como na gaveta. */}
+        <Button
+          variant="danger-text"
+          icon={<CircleX size={16} aria-hidden="true" />}
+          className={styles.refuse}
+          disabled={pending}
+          onClick={() => setRejecting(true)}
+        >
+          Recusar
+        </Button>
         {/* Botão desativado diz o que falta. */}
         {validNote ? null : (
           <p id={missingId} className={styles.footerHint}>
@@ -274,6 +299,19 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
           Publicar para os cidadãos
         </Button>
       </footer>
+      {rejecting ? (
+        <RejectDialog
+          detail={{
+            category: { name: review.categoryName },
+            address: review.address,
+            requestCount: review.activeRequestCount,
+          }}
+          teamName={review.teamName}
+          pending={pending}
+          onCancel={() => setRejecting(false)}
+          onConfirm={reject}
+        />
+      ) : null}
       {confirming ? (
         <ConfirmDialog
           title="Publicar para os cidadãos?"

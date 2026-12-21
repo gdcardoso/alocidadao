@@ -4,7 +4,6 @@ import {
   IMPEDIMENT_REASON_LABELS,
   MAX_SUGGESTIONS,
   PANEL_OCCURRENCE_STATUS_LABELS,
-  WORK_ORDER_STATUS_LABELS,
   WORKFLOW_STEP_TYPE_LABELS,
   type AvailableWorkflowTransition,
   type OccurrenceDetail,
@@ -128,14 +127,6 @@ function TransitionIcon({ transition }: { transition: AvailableWorkflowTransitio
   if (isRefusal(transition)) return <CircleX size={16} />;
   if (transition.toStepType === 'final') return <CircleCheck size={16} />;
   return <ArrowRight size={16} />;
-}
-
-/** "Atribuída a Equipe X" sem repetir "Atribuída" quando a atividade ainda não começou. */
-function assignedText(workOrder: NonNullable<OccurrenceDetail['activeWorkOrder']>): string {
-  const base = `Atribuída a ${workOrder.teamName}`;
-  return workOrder.status === 'assigned'
-    ? `${base} · ainda não iniciada`
-    : `${base} · ${WORK_ORDER_STATUS_LABELS[workOrder.status]}`;
 }
 
 /**
@@ -310,9 +301,12 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
           <Badge tone="subtle" icon={<Users />}>
             {reportsLabel(detail.requestCount)}
           </Badge>
-          <Badge tone="subtle" icon={<Radius />}>
-            Junta até {detail.category.clusterRadiusM} m
-          </Badge>
+          {/* Juntar é decisão da triagem: depois dela, o raio é só configuração da categoria. */}
+          {detail.status === 'triage' ? (
+            <Badge tone="subtle" icon={<Radius />}>
+              Junta até {detail.category.clusterRadiusM} m
+            </Badge>
+          ) : null}
         </div>
       </header>
 
@@ -536,10 +530,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
           const ImpedimentIcon = REASON_ICONS[impeded.impedimentReason ?? 'other'];
           return (
             <footer className={styles.footer}>
-              <p className={styles.assigned}>
-                <HardHat size={16} aria-hidden="true" />
-                {`${impeded.teamName} registrou um impedimento`}
-              </p>
+              {/* Equipe e situação já estão no cartão "Atividade": aqui só o motivo e a espera. */}
               {/* O motivo e a espera antes de abrir a decisão: dá para priorizar daqui. */}
               <p className={styles.impediment}>
                 <ImpedimentIcon size={16} aria-hidden="true" />
@@ -569,10 +560,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
         if (inReview) {
           return (
             <footer className={styles.footer}>
-              <p className={styles.assigned}>
-                <HardHat size={16} aria-hidden="true" />
-                {`${inReview.teamName} concluiu o serviço`}
-              </p>
+              {/* Equipe e situação já estão no cartão "Atividade". */}
               <Button
                 fullWidth
                 icon={<ArrowRight size={18} />}
@@ -600,12 +588,6 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
         if (hasCustomTransitions) {
           return (
             <footer className={styles.footer}>
-              {detail.activeWorkOrder ? (
-                <p className={styles.assigned}>
-                  <HardHat size={16} aria-hidden="true" />
-                  {assignedText(detail.activeWorkOrder)}
-                </p>
-              ) : null}
               {redirectRow}
               {workflow?.needsFieldAssignment ? (
                 <Button
@@ -714,12 +696,8 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
         if (inProgress) {
           return (
             <footer className={styles.footer}>
-              {detail.activeWorkOrder ? (
-                <p className={styles.assigned}>
-                  <HardHat size={16} aria-hidden="true" />
-                  {assignedText(detail.activeWorkOrder)}
-                </p>
-              ) : workflow?.needsFieldAssignment ? (
+              {/* Com atividade, equipe e situação estão no cartão "Atividade", não aqui. */}
+              {detail.activeWorkOrder ? null : workflow?.needsFieldAssignment ? (
                 <Button
                   fullWidth
                   icon={<UserCheck size={18} />}

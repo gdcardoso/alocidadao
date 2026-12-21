@@ -448,9 +448,13 @@ describe('point panel', () => {
       }),
     );
     renderPanel();
+    // Equipe e situação ficam no cartão "Atividade", não repetidas no rodapé.
+    const activity = await screen.findByRole('region', { name: 'Atividade da equipe' });
+    expect(within(activity).getByText('Equipe Tapa-buraco Centro')).toBeInTheDocument();
+    expect(within(activity).getByText('Impedida')).toBeInTheDocument();
     expect(
-      await screen.findByText('Equipe Tapa-buraco Centro registrou um impedimento'),
-    ).toBeInTheDocument();
+      screen.queryByText('Equipe Tapa-buraco Centro registrou um impedimento'),
+    ).not.toBeInTheDocument();
     // O motivo e a espera aparecem antes de abrir a decisão.
     expect(screen.getByText(/· parada há 2 dias/)).toBeInTheDocument();
     expect(screen.getByText(/Falta material/)).toBeInTheDocument();
@@ -477,9 +481,13 @@ describe('point panel', () => {
       }),
     );
     renderPanel();
+    // Equipe e situação ficam no cartão "Atividade", não repetidas no rodapé.
+    const activity = await screen.findByRole('region', { name: 'Atividade da equipe' });
+    expect(within(activity).getByText('Equipe Tapa-buraco Centro')).toBeInTheDocument();
+    expect(within(activity).getByText('Aguardando revisão')).toBeInTheDocument();
     expect(
-      await screen.findByText('Equipe Tapa-buraco Centro concluiu o serviço'),
-    ).toBeInTheDocument();
+      screen.queryByText('Equipe Tapa-buraco Centro concluiu o serviço'),
+    ).not.toBeInTheDocument();
     // Publicar e devolver ficam na Revisão (fotos, texto e aviso de "sem foto"): sem atalho.
     expect(screen.getByRole('button', { name: 'Revisar o serviço' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Publicar/ })).not.toBeInTheDocument();
@@ -623,9 +631,13 @@ describe('point panel', () => {
       }),
     );
     renderPanel();
+    // Equipe e situação ficam no cartão "Atividade", não repetidas no rodapé.
+    const activity = await screen.findByRole('region', { name: 'Atividade da equipe' });
+    expect(within(activity).getByText('Equipe Tapa-buraco Centro')).toBeInTheDocument();
+    expect(within(activity).getByText('Em execução')).toBeInTheDocument();
     expect(
-      await screen.findByText('Atribuída a Equipe Tapa-buraco Centro · Em execução'),
-    ).toBeInTheDocument();
+      screen.queryByText('Atribuída a Equipe Tapa-buraco Centro · Em execução'),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Em atendimento')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Recusar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Atribuir a uma equipe' })).not.toBeInTheDocument();

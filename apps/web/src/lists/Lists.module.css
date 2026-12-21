@@ -145,3 +145,9 @@
     height: 44px;
   }
 }
+
+/* Desde quando está em atendimento, embaixo do prazo (todas as larguras). */
+.elapsed {
+  color: var(--text-secondary);
+  font-size: 13px;
+}

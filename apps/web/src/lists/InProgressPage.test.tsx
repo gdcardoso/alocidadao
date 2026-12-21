@@ -115,18 +115,20 @@ describe('in progress page', () => {
     // Na coluna Equipe (desktop) e embaixo da Atividade (tablet); o CSS mostra uma.
     expect(within(hole).getAllByText('Equipe Pavimentação')).toHaveLength(2);
     expect(within(hole).getByText('Em execução')).toBeInTheDocument();
-    expect(within(hole).getByText('há 2 dias')).toBeInTheDocument();
+    // O tempo em atendimento vem embaixo do prazo, em todas as larguras.
+    expect(within(hole).getByText('em atendimento há 2 dias')).toBeInTheDocument();
     // O prazo vai como texto ("Atrasada há N dias"), com a faixa de atraso.
     const due = within(hole).getByText(/^Atrasada (há \d+ dias?|hoje)$/);
     expect(due).toHaveAttribute('data-late', 'true');
     expect(within(light).getByText('Atribuída')).toBeInTheDocument();
-    expect(within(light).getByText('—')).toBeInTheDocument();
+    // Sem prazo, diz em texto (e o tempo em atendimento continua embaixo).
+    expect(within(light).getByText('Sem prazo')).toBeInTheDocument();
     expect(screen.getByText('2 ocorrências em atendimento')).toBeInTheDocument();
     expect(screen.getByText('Mostrando 2 de 2')).toBeInTheDocument();
     for (const header of ['Ocorrência', 'Local', 'Equipe', 'Atividade', 'Prazo']) {
       expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument();
     }
-    expect(screen.getByRole('columnheader', { name: 'Em atendimento' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Em atendimento' })).not.toBeInTheDocument();
   });
 
   it('clicking a row opens the drawer with the occurrence', async () => {

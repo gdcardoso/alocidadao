@@ -96,10 +96,10 @@ describe('late band', () => {
     // Venceu às 23h de 13/12 em Brasília; agora são 9h de 15/12: 34 h corridas, mas 2 dias de
     // calendário, como a etiqueta da linha ("Atrasada há 2 dias").
     expect(lateSummary(1, '2026-12-14T02:00:00Z', now)).toBe(
-      '1 atrasada, a mais atrasada há 2 dias',
+      '1 atrasada, a mais atrasada há\u00a02\u00a0dias',
     );
     expect(lateSummary(13, daysAgo(40).toISOString(), now)).toBe(
-      '13 atrasadas, a mais atrasada há 40 dias',
+      '13 atrasadas, a mais atrasada há\u00a040\u00a0dias',
     );
     expect(lateSummary(1, '2026-12-15T11:00:00Z', now)).toBe(
       '1 atrasada, a mais atrasada venceu hoje',

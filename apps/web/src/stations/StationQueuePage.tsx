@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
-import { formatElapsedShort } from '../format/elapsed';
+import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { FilterSelect } from '../map/MapFilters';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
@@ -406,7 +406,7 @@ export function StationQueuePage() {
                               <span>Sem prazo</span>
                             )}
                             <span className={`${styles.muted} ${own.sub}`}>
-                              na etapa há {formatElapsedShort(new Date(row.enteredAt), now)}
+                              na etapa {formatElapsed(new Date(row.enteredAt), now)}
                             </span>
                           </div>
                         </td>

@@ -76,5 +76,5 @@ export function lateSummary(lateCount: number, oldestDueAt: string | null, now: 
   const oldest = lateDaysText(oldestDueAt, now);
   return oldest === 'hoje'
     ? `${count}, a mais atrasada venceu hoje`
-    : `${count}, a mais atrasada há ${oldest}`;
+    : `${count}, a mais atrasada há\u00a0${oldest}`;
 }

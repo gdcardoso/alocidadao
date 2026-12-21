@@ -21,6 +21,12 @@ function calendarDay(date: Date): number {
 const plural = (n: number) => (n === 1 ? 'dia' : 'dias');
 
 /**
+ * Espaço inseparável: "há 45 dias" não se parte no fim da linha, em nenhuma tela, porque o
+ * texto já sai assim daqui (antes cada tela remendava).
+ */
+const NBSP = '\u00a0';
+
+/**
  * Dias de atraso no calendário de Brasília (0 = venceu hoje), a mesma conta da etiqueta: um
  * resumo que diga "há N dias" usa esta, para bater com as linhas da fila.
  */
@@ -31,7 +37,7 @@ export function daysLate(dueAt: string, now: Date): number {
 /** "hoje", "1 dia" ou "N dias" de atraso, pela mesma conta de `deadlineTag`. */
 export function lateDaysText(dueAt: string, now: Date): string {
   const late = daysLate(dueAt, now);
-  return late === 0 ? 'hoje' : `${late} ${plural(late)}`;
+  return late === 0 ? 'hoje' : `${late}${NBSP}${plural(late)}`;
 }
 
 /** Texto da etiqueta do ponto: dias contados no calendário de Brasília. */
@@ -41,9 +47,9 @@ export function deadlineTag(dueAt: string, now: Date): string {
   if (due.getTime() < now.getTime()) {
     if (days === 0) return 'Atrasada hoje';
     const late = -days;
-    return `Atrasada há ${late} ${plural(late)}`;
+    return `Atrasada há${NBSP}${late}${NBSP}${plural(late)}`;
   }
   if (days === 0) return 'Vence hoje';
   if (days === 1) return 'Vence amanhã';
-  return `Vence em ${days} dias`;
+  return `Vence em${NBSP}${days}${NBSP}dias`;
 }

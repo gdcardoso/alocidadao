@@ -18,19 +18,19 @@ describe('deadlineTag', () => {
   });
 
   it('due in several days counts the days', () => {
-    expect(deadlineTag('2026-06-14T02:59:59Z', NOW)).toBe('Vence em 3 dias');
+    expect(deadlineTag('2026-06-14T02:59:59Z', NOW)).toBe('Vence em\u00a03\u00a0dias');
   });
 
   it('due earlier today is "Atrasada hoje"', () => {
     expect(deadlineTag('2026-06-10T14:00:00Z', NOW)).toBe('Atrasada hoje');
   });
 
-  it('overdue since yesterday is "Atrasada há 1 dia"', () => {
-    expect(deadlineTag('2026-06-10T02:59:59Z', NOW)).toBe('Atrasada há 1 dia');
+  it('overdue since yesterday is "Atrasada há\u00a01\u00a0dia"', () => {
+    expect(deadlineTag('2026-06-10T02:59:59Z', NOW)).toBe('Atrasada há\u00a01\u00a0dia');
   });
 
   it('overdue for several days counts the days', () => {
-    expect(deadlineTag('2026-06-08T02:59:59Z', NOW)).toBe('Atrasada há 3 dias');
+    expect(deadlineTag('2026-06-08T02:59:59Z', NOW)).toBe('Atrasada há\u00a03\u00a0dias');
   });
 
   it('at 23:30 São Paulo, a later time the same day is "Vence hoje"', () => {

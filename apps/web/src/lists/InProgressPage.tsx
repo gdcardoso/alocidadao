@@ -164,33 +164,24 @@ export function InProgressPage() {
     {
       key: 'due',
       header: 'Prazo',
-      // Cabe "Atrasada há 42 dias" numa linha até no tablet (820).
-      width: 220,
-      render: (row) => {
-        if (!row.dueAt) return '—';
-        // Aguardando revisão ou impedida, o prazo é da decisão do painel, não da equipe ao lado.
-        return (
-          <div className={styles.activity}>
+      // O prazo em cima e, embaixo, desde quando está em atendimento, em todas as larguras (como a
+      // Fila faz com "na etapa há"): uma coluna a menos, e Local e Equipe deixam de quebrar.
+      width: 240,
+      render: (row) => (
+        <div className={styles.activity}>
+          {row.dueAt ? (
+            // Aguardando revisão ou impedida, o prazo é da decisão do painel, não da equipe.
             <LateText band={bandOf(row)}>
               {deadlineFor(row.workOrderStatus, deadlineTag(row.dueAt, now))}
             </LateText>
-            {/* No tablet a coluna "Em atendimento" sai: o tempo vem aqui, embaixo do prazo. */}
-            <span className={styles.tabletOnly}>
-              {/* "há 46 dias" junto, sem partir no fim da linha. */}
-              em atendimento {formatElapsed(new Date(row.statusSince), now).replace(/ /g, '\u00a0')}
-            </span>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'since',
-      // Diz de quê: desde quando a ocorrência está em atendimento ("Em atendimento: há 46 dias").
-      header: 'Em atendimento',
-      // Cabe o cabeçalho numa linha a 1440.
-      width: 150,
-      secondary: true,
-      render: (row) => formatElapsed(new Date(row.statusSince), now),
+          ) : (
+            <span>Sem prazo</span>
+          )}
+          <span className={styles.elapsed}>
+            em atendimento {formatElapsed(new Date(row.statusSince), now)}
+          </span>
+        </div>
+      ),
     },
   ];
 

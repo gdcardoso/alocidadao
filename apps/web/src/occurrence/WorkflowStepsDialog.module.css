@@ -1,0 +1,131 @@
+/* Lista das etapas: um marcador por etapa, ligados por um fio fino (o caminho), e a etapa
+   atual num bloco tingido com borda inteira. */
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+
+/* O fio que liga um marcador ao próximo. */
+.step:not(:last-child)::after {
+  position: absolute;
+  top: 38px;
+  bottom: -10px;
+  left: 23px;
+  width: 2px;
+  background: var(--border);
+  content: '';
+}
+
+.current {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.marker {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border: 2px solid var(--border-input);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--surface);
+}
+
+.done {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.here {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nameRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.name {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.hereLabel {
+  color: var(--primary-strong);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.meta {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.exits {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.exitsTitle {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.exitList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+
+.exitHow {
+  color: var(--text-secondary);
+}
+
+.endings {
+  margin-top: 4px;
+  padding: 0 12px 0 48px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

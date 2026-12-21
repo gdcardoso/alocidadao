@@ -17,7 +17,7 @@ import {
   CalendarClock,
   Check,
   CircleX,
-  GitBranch,
+  ListOrdered,
   HardHat,
   Hourglass,
   ArrowRight,
@@ -68,7 +68,7 @@ import {
   type OccurrenceAction,
   type OccurrenceActionResult,
 } from './use-occurrence-actions';
-import { WorkflowDiagramDialog } from './WorkflowDiagramDialog';
+import { WorkflowStepsDialog } from './WorkflowStepsDialog';
 import wfStyles from './WorkflowSection.module.css';
 
 export interface PointPanelProps {
@@ -459,8 +459,8 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                 className={wfStyles.linkBtn}
                 onClick={() => setDialog({ kind: 'diagram' })}
               >
-                <GitBranch size={14} aria-hidden="true" />
-                Ver desenho do fluxo
+                <ListOrdered size={14} aria-hidden="true" />
+                Ver etapas do fluxo
               </button>
               {workflow.closedAt === null ? (
                 <button
@@ -790,7 +790,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
         />
       ) : null}
       {dialog?.kind === 'diagram' && workflow ? (
-        <WorkflowDiagramDialog workflow={workflow} onClose={() => setDialog(null)} />
+        <WorkflowStepsDialog workflow={workflow} onClose={() => setDialog(null)} />
       ) : null}
       {dialog?.kind === 'reclassify' ? (
         <ReclassifyDialog

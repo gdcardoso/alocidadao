@@ -233,6 +233,15 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             </button>
           </p>
         ) : null}
+        {/* Reatribuir: o efeito, nas mesmas palavras do diálogo da gaveta. Sem agente ativo,
+            ninguém recebe ainda, e o rodapé não promete aviso. */}
+        {step?.kind === 'reassign' ? (
+          <p className={styles.footerHint}>
+            {step.idle
+              ? `A atividade sai de ${impediment.teamName}; ninguém da nova equipe recebe ainda.`
+              : `A atividade sai de ${impediment.teamName} e ${step.teamName} recebe um aviso.`}
+          </p>
+        ) : null}
         {/* O botão diz o que vai acontecer; recusar fica em vermelho. */}
         <Button
           variant={step?.kind === 'reject' ? 'danger' : 'primary'}

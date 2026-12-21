@@ -248,7 +248,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         onSelect={() => setKind('reassign')}
         icon={<Users size={18} aria-hidden="true" />}
         title="Reatribuir a outra equipe"
-        subtitle="A nova equipe recebe a atividade com suas instruções"
+        subtitle="Outra equipe assume a atividade, com suas instruções"
       >
         {loadError ? (
           <p className={styles.message} role="alert">

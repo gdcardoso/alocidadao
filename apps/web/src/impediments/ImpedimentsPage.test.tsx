@@ -261,8 +261,10 @@ describe('ImpedimentsPage', () => {
     for (const radio of within(group).getAllByRole('radio')) expect(radio).not.toBeChecked();
     expect(confirm()).toBeDisabled();
     await user.click(sul);
-    // Sem agente ativo: o botão diz que é "mesmo assim".
+    // Sem agente ativo: o botão diz que é "mesmo assim" e o rodapé, que ninguém recebe ainda.
     expect(confirm()).toHaveAccessibleName('Reatribuir mesmo assim');
+    expect(screen.getByText(/; ninguém da nova equipe recebe ainda\./)).toBeInTheDocument();
+    expect(screen.queryByText(/A nova equipe recebe/)).not.toBeInTheDocument();
   });
 
   it('reassign lists the other teams of the department and sends team, date and instructions', async () => {
@@ -288,6 +290,9 @@ describe('ImpedimentsPage', () => {
     await user.clear(instructions);
     await user.type(instructions, 'Levar rolo.');
     expect(confirm()).toHaveAccessibleName('Reatribuir a Sul');
+    expect(
+      screen.getByText('A atividade sai de Centro e Sul recebe um aviso.'),
+    ).toBeInTheDocument();
     await user.click(confirm());
 
     await waitFor(() =>

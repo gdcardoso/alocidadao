@@ -74,26 +74,38 @@
 
 .footer {
   display: flex;
-  flex-wrap: wrap;
+  /*
+   * Os botões quebram juntos: a fila corre da direita (principal, Cancelar, texto) e as linhas
+   * sobem. O texto fica ao lado dos dois botões quando cabe; senão ganha a linha de cima. Antes,
+   * um texto médio cabia ao lado de Cancelar e empurrava só o botão principal para baixo.
+   * A ordem do código (texto, Cancelar, principal) continua a do Tab e a da leitura.
+   */
+  flex-direction: row-reverse;
+  flex-wrap: wrap-reverse;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 10px;
   padding: 16px 24px;
   border-top: 1px solid var(--border);
   background: var(--bg);
 }
 
-/*
- * O texto de efeito fica ao lado dos botões quando cabe; longo (nome de equipe, recusa com
- * rascunho), ganha a linha dele acima, em vez de virar uma coluna de quatro linhas.
- */
-.footer > p:not(.discardQuestion) {
+.footer > * {
+  order: 1;
+}
+
+.footer > :last-child {
+  order: 0;
+}
+
+/* Efeito, erro ou pergunta de descarte: à esquerda dos botões, ou na linha de cima. */
+.footer > p {
   flex: 1 1 max-content;
+  order: 2;
 }
 
 /* Pergunta de descarte no lugar do rodapé: o texto à esquerda, as duas saídas à direita. */
 .discardQuestion {
-  flex: 1;
   font-weight: 600;
 }
 
@@ -106,14 +118,8 @@
     max-height: calc(100vh - 32px);
   }
 
-  /* O texto de efeito ganha a linha toda; os botões vão para baixo, à direita. */
-  .footer {
-    flex-wrap: wrap;
-  }
-
   /* No celular, todo texto do rodapé (efeito, erro, pergunta de descarte) fica na linha dele. */
-  .footer > p:not(.discardQuestion),
-  .footer > .discardQuestion {
+  .footer > p {
     flex: 1 1 100%;
   }
 

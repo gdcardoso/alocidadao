@@ -102,7 +102,9 @@ describe('BackofficeLayout', () => {
     vi.mocked(api.backofficeTenants).mockReturnValue(new Promise(() => undefined));
     renderApp('/backoffice/equipe');
     expect(await screen.findByRole('heading', { name: 'Prefeituras' })).toBeInTheDocument();
-    expect(api.backofficeTenants).toHaveBeenCalled();
+    // O título aparece antes de a consulta da lista disparar: espera a chamada em vez de
+    // conferir no mesmo instante (falhava às vezes na CI, mais lenta).
+    await waitFor(() => expect(api.backofficeTenants).toHaveBeenCalled());
     expect(screen.queryByRole('heading', { name: 'Equipe Alô Cidadão' })).not.toBeInTheDocument();
   });
 

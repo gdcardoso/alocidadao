@@ -13,13 +13,6 @@
   font-size: 14px;
 }
 
-.dueValue {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-}
-
 /* O que levou à situação atual (pedido de ajuste, nota do impedimento) vem em cima das
    instruções; cada um separado por uma linha fina, em vez de caixa dentro da caixa. */
 .block,

@@ -35,7 +35,9 @@ describe('ActivityCard', () => {
     expect(screen.getByText('Tirar novas fotos')).toBeInTheDocument();
     expect(screen.getByText('Faltou a foto de perto.')).toBeInTheDocument();
     expect(screen.getByText('Isolar a faixa.')).toBeInTheDocument();
-    expect(screen.getByText(/^Vence/)).toBeInTheDocument();
+    // Só a data: a etiqueta de atraso, com dono, fica no cabeçalho da gaveta.
+    expect(screen.getByText('Prazo combinado')).toBeInTheDocument();
+    expect(screen.queryByText(/^Vence/)).not.toBeInTheDocument();
   });
 
   it('assigned without instructions or deadline: no empty blocks', () => {
@@ -53,5 +55,15 @@ describe('ActivityCard', () => {
     );
     expect(screen.getByText('Sem prazo')).toBeInTheDocument();
     expect(screen.queryByText('Instruções para o agente')).not.toBeInTheDocument();
+  });
+
+  it('impeded: the date is the one the team had', () => {
+    render(
+      <ActivityCard
+        now={now}
+        workOrder={{ ...base, status: 'impeded', managerInstructions: null, statusNote: null }}
+      />,
+    );
+    expect(screen.getByText('Prazo combinado com a equipe era')).toBeInTheDocument();
   });
 });

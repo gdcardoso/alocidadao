@@ -46,6 +46,7 @@ import { Badge } from '../ui/Badge';
 import { statusTone } from '../ui/status-tone';
 import { Button } from '../ui/Button';
 import { CategorySquare } from '../ui/CategorySquare';
+import { deadlineFor } from '../format/owned-deadline';
 import { lateBand } from '../ui/late-band';
 import { REASON_ICONS } from '../ui/reason-icons';
 import { useToast } from '../ui/Toast';
@@ -302,7 +303,8 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
               tone={dueBand === 'late' ? 'warning' : 'subtle'}
               icon={dueBand === 'none' ? <CalendarClock /> : <AlarmClock />}
             >
-              {deadlineTag(currentDueAt, now)}
+              {/* Mesma regra das listas: aguardando revisão ou impedida, o prazo é da decisão. */}
+              {deadlineFor(detail.activeWorkOrder?.status, deadlineTag(currentDueAt, now))}
             </Badge>
           ) : null}
           <Badge tone="subtle" icon={<Users />}>

@@ -1,5 +1,4 @@
 import {
-  deadlineTag,
   REWORK_REASON_LABELS,
   WORK_ORDER_STATUS_LABELS,
   type OccurrenceDetail,
@@ -7,8 +6,6 @@ import {
 import { formatDayMonth } from '../format/date';
 import { formatElapsed } from '../format/elapsed';
 import { Badge } from '../ui/Badge';
-import { lateBand } from '../ui/late-band';
-import { LateText } from '../ui/LateText';
 import { workOrderTone } from '../ui/status-tone';
 import styles from './ActivityCard.module.css';
 import wfStyles from './WorkflowSection.module.css';
@@ -45,18 +42,13 @@ export function ActivityCard({ workOrder, now }: { workOrder: ActiveWorkOrder; n
           {WORK_ORDER_STATUS_LABELS[workOrder.status]}
         </Badge>
       </div>
+      {/* Só a data: a etiqueta de atraso, com dono, está no cabeçalho da gaveta. Impedida, a
+          data é a que a equipe tinha (o prazo que conta agora é o da decisão). */}
       <p className={styles.due}>
-        <span className={styles.label}>Prazo combinado</span>
-        {workOrder.dueAt ? (
-          <span className={styles.dueValue}>
-            {formatDayMonth(new Date(workOrder.dueAt))}
-            <LateText band={lateBand(new Date(workOrder.dueAt), now)}>
-              {deadlineTag(workOrder.dueAt, now)}
-            </LateText>
-          </span>
-        ) : (
-          <span>Sem prazo</span>
-        )}
+        <span className={styles.label}>
+          {workOrder.status === 'impeded' ? 'Prazo combinado com a equipe era' : 'Prazo combinado'}
+        </span>
+        <span>{workOrder.dueAt ? formatDayMonth(new Date(workOrder.dueAt)) : 'Sem prazo'}</span>
       </p>
       {note ? (
         <div className={styles.note}>

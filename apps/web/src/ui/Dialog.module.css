@@ -111,7 +111,9 @@
     flex-wrap: wrap;
   }
 
-  .footer > p {
+  /* No celular, todo texto do rodapé (efeito, erro, pergunta de descarte) fica na linha dele. */
+  .footer > p:not(.discardQuestion),
+  .footer > .discardQuestion {
     flex: 1 1 100%;
   }
 

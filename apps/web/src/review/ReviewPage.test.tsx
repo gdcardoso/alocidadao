@@ -182,6 +182,18 @@ async function publishAndConfirm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ReviewPage', () => {
+  it('recusar com texto escrito avisa que o texto é descartado', async () => {
+    const { user } = renderPage();
+    await screen.findByText('Fotos do serviço');
+    await user.type(screen.getByLabelText('Texto para o cidadão'), 'Buraco tapado.');
+    await user.click(screen.getByRole('button', { name: 'Recusar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Recusar ocorrência' });
+    await user.type(within(dialog).getByLabelText('Motivo para os cidadãos'), 'Área particular.');
+    expect(
+      within(dialog).getByText(/O texto que você escreveu para o cidadão é descartado\./),
+    ).toBeInTheDocument();
+  });
+
   it('recusar abre o diálogo de recusa e recusa a ocorrência, cancelando a atividade', async () => {
     panelReject.mockResolvedValue(undefined as never);
     const { user } = renderPage();
@@ -193,7 +205,13 @@ describe('ReviewPage', () => {
       within(dialog).getByLabelText('Motivo para os cidadãos'),
       'Área particular, não é da prefeitura.',
     );
-    expect(within(dialog).getByText(/A atividade de Centro é cancelada/)).toBeInTheDocument();
+    // O serviço já foi feito: o efeito diz que ele não é publicado, não que é "cancelado".
+    expect(
+      within(dialog).getByText(
+        'O serviço registrado por Centro não é publicado; a ocorrência sai das filas e os cidadãos veem "Recusada".',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/é cancelada/)).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Recusar ocorrência' }));
     await waitFor(() =>
       expect(panelReject).toHaveBeenCalledWith(tenantId, 'bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbbb', {

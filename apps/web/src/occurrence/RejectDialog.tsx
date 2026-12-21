@@ -17,6 +17,11 @@ export interface RejectDialogProps {
   detail: RejectSubject;
   /** Equipe com atividade aberta: a recusa a cancela, e o efeito diz isso. */
   teamName?: string | null;
+  /**
+   * O efeito, quando a recusa parte de outro momento: na Revisão o serviço já foi feito, e
+   * "a atividade é cancelada" dizia que o trabalho da equipe foi jogado fora sem dizer o quê.
+   */
+  effect?: string;
   pending: boolean;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
@@ -29,6 +34,7 @@ function reportsLabel(count: number): string {
 export function RejectDialog({
   detail,
   teamName = null,
+  effect,
   pending,
   onCancel,
   onConfirm,
@@ -60,6 +66,7 @@ export function RejectDialog({
         <>
           <p className={styles.dialogEffect} role={missing ? 'status' : undefined}>
             {missing ??
+              effect ??
               (teamName
                 ? `A atividade de ${teamName} é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".`
                 : 'A ocorrência sai das filas e os cidadãos veem "Recusada".')}

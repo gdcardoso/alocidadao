@@ -4,6 +4,7 @@ import { api } from '../api';
 import { departmentsKey } from '../managers/managers-keys';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
+import { teamsKey } from '../teams/team-keys';
 import { generalErrorMessage } from '../teams/team-errors';
 import { Badge } from '../ui/Badge';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
@@ -21,6 +22,21 @@ export function DepartmentsPage() {
     queryKey: departmentsKey(tenantId),
     queryFn: () => session.withAuth(() => api.panelDepartments(tenantId)),
   });
+  // Posto com equipes e nenhum agente ativo: ninguém recebe as atividades dele. Avisa aqui, onde
+  // se vê o posto inteiro, e não só na hora de atribuir.
+  const teamsQuery = useQuery({
+    queryKey: teamsKey(tenantId),
+    queryFn: () => session.withAuth(() => api.panelTeamsList(tenantId)),
+  });
+  const activeByDepartment = new Map<string, number>();
+  for (const team of teamsQuery.data?.items ?? []) {
+    activeByDepartment.set(
+      team.departmentId,
+      (activeByDepartment.get(team.departmentId) ?? 0) + team.activeAgentCount,
+    );
+  }
+  const noActiveAgent = (row: DepartmentRow) =>
+    teamsQuery.data !== undefined && row.teamCount > 0 && !activeByDepartment.get(row.id);
   const rows = (query.data?.items ?? []).toSorted((a, b) => {
     if (a.kind !== b.kind) return a.kind === 'central' ? -1 : 1;
     return a.name.localeCompare(b.name, 'pt-BR');
@@ -37,6 +53,9 @@ export function DepartmentsPage() {
             <strong className={row.active ? '' : styles.off}>{row.name}</strong>
             {row.kind === 'central' ? <Badge tone="primary">Central</Badge> : null}
             {!row.active ? <Badge tone="muted">Inativo</Badge> : null}
+            {row.active && noActiveAgent(row) ? (
+              <Badge tone="warning">Sem agente ativo</Badge>
+            ) : null}
           </div>
           {row.description ? (
             <span className={styles.state} style={{ fontSize: 13 }}>
@@ -61,8 +80,7 @@ export function DepartmentsPage() {
       <div className={styles.area}>
         <div className={styles.list}>
           <p className={styles.state}>
-            Os postos são gerenciados pela equipe Alô Cidadão para manter a integridade dos
-            workflows.
+            Os postos são gerenciados pela equipe Alô Cidadão para manter a integridade dos fluxos.
           </p>
           {query.isError ? (
             <p className={styles.state} role="alert">

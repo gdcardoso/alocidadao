@@ -61,6 +61,11 @@
   font-size: 13px;
 }
 
+.cardBadge {
+  display: flex;
+  margin-top: 4px;
+}
+
 .detail {
   display: flex;
   flex: 1;

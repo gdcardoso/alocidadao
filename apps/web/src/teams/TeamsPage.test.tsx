@@ -184,8 +184,12 @@ describe('TeamsPage', () => {
       await screen.findByRole('heading', { name: 'Equipes e agentes', level: 1 }),
     ).toBeVisible();
     expect(await screen.findByText('2 equipes · 3 agentes ativos')).toBeInTheDocument();
-    expect(screen.getByText('Obras · 3 agentes · 4 abertas')).toBeInTheDocument();
-    expect(screen.getByText('Obras · 1 agente · 1 aberta')).toBeInTheDocument();
+    // Quem pode receber conta à parte: 2 dos 3 estão ativos.
+    expect(
+      screen.getByText('Obras · 2 de 3 agentes ativos · 4 atividades abertas'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Obras · 1 agente ativo · 1 atividade aberta')).toBeInTheDocument();
+    expect(screen.queryByText('Sem agente ativo')).not.toBeInTheDocument();
     expect(await screen.findByText('Posto: Obras · base: Rua do Paço, 50')).toBeInTheDocument();
     expect(agentsList).toHaveBeenCalledWith(tenantId, teamA);
     const rows = await screen.findAllByRole('row');

@@ -7,6 +7,7 @@ import { api } from '../api';
 import { errorCode } from '../occurrence/use-occurrence-actions';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
+import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { inviteErrorMessage, inviteSentMessage } from '../ui/invite-errors';
@@ -43,11 +44,23 @@ function deactivateText(agent: AgentRow): string {
     .join(', ')}). Dá para reativar depois.`;
 }
 
+/**
+ * Quem pode receber atividade conta à parte: "2 agentes" com um só convidado parecia uma equipe
+ * pronta. Todos ativos: "2 agentes ativos"; senão, "1 de 2 agentes ativos".
+ */
+function agentsText(team: TeamSummary): string {
+  if (team.agentCount === 0) return '0 agentes';
+  if (team.activeAgentCount === team.agentCount) {
+    return team.agentCount === 1 ? '1 agente ativo' : `${team.agentCount} agentes ativos`;
+  }
+  return `${team.activeAgentCount} de ${team.agentCount} ${team.agentCount === 1 ? 'agente ativo' : 'agentes ativos'}`;
+}
+
 function cardMeta(team: TeamSummary): string {
   return [
     team.departmentName,
-    plural(team.agentCount, 'agente', 'agentes'),
-    plural(team.openWorkOrderCount, 'aberta', 'abertas'),
+    agentsText(team),
+    plural(team.openWorkOrderCount, 'atividade aberta', 'atividades abertas'),
   ].join(' · ');
 }
 
@@ -216,6 +229,12 @@ export function TeamsPage() {
                   >
                     <span className={styles.cardName}>{team.name}</span>
                     <span className={styles.cardMeta}>{cardMeta(team)}</span>
+                    {/* O mesmo selo do diálogo de atribuir: aqui é onde dá para resolver. */}
+                    {team.activeAgentCount === 0 ? (
+                      <span className={styles.cardBadge}>
+                        <Badge tone="warning">Sem agente ativo</Badge>
+                      </span>
+                    ) : null}
                   </button>
                 </li>
               ))}

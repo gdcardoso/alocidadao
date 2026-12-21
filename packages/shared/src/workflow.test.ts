@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_WORKFLOW_DEFINITION,
+  WORKFLOW_KEY_MAX_LENGTH,
+  WORKFLOW_KEY_REGEX,
+  buildWorkflowKey,
   EMPTY_TRANSITION_REQUIREMENTS,
+  findGraphStructureIssues,
+  isPanelTransitionKey,
+  PANEL_TRANSITION_KEYS,
   templateStationRoles,
   validateWorkflowDefinition,
   validateWorkflowTemplateDefinition,
@@ -549,5 +555,140 @@ describe('validateWorkflowTemplateDefinition', () => {
 
     expect(validateWorkflowTemplateDefinition(template)).toEqual({ valid: true, issues: [] });
     expect(templateStationRoles(template)).toEqual(['Posto central', 'Posto de obras']);
+  });
+});
+
+describe('findGraphStructureIssues', () => {
+  it('reports the position of each item so the editor can name the card', () => {
+    const steps = [{ key: 'triagem' }, { key: 'concluida' }, { key: 'triagem' }];
+    const transitions = [
+      { key: 'concluir', fromStepKey: 'triagem', toStepKey: 'concluida' },
+      { key: 'concluir', fromStepKey: 'triagem', toStepKey: 'concluida' },
+      { key: 'vistoriar', fromStepKey: 'vistoria', toStepKey: 'execucao' },
+    ];
+
+    expect(findGraphStructureIssues(steps, transitions)).toEqual([
+      expect.objectContaining({ code: 'duplicate_step_key', stepIndex: 2, firstIndex: 0 }),
+      expect.objectContaining({
+        code: 'duplicate_transition_key',
+        transitionIndex: 1,
+        firstIndex: 0,
+      }),
+      expect.objectContaining({
+        code: 'unknown_step_ref',
+        transitionIndex: 2,
+        missingRef: 'origin',
+      }),
+      expect.objectContaining({
+        code: 'unknown_step_ref',
+        transitionIndex: 2,
+        missingRef: 'destination',
+      }),
+    ]);
+  });
+
+  it('returns nothing for a well-formed graph', () => {
+    const wf = potholeWorkflow();
+    expect(findGraphStructureIssues(wf.steps, wf.transitions)).toEqual([]);
+  });
+
+  it('flags repeated transition keys on the same origin step, but not on different steps', () => {
+    const steps = [{ key: 'triagem' }, { key: 'execucao' }];
+    const issues = findGraphStructureIssues(steps, [
+      { key: 'acao_1', fromStepKey: 'triagem', toStepKey: 'execucao' },
+      { key: 'acao_1', fromStepKey: 'triagem', toStepKey: 'execucao' },
+      { key: 'acao_1', fromStepKey: 'execucao', toStepKey: 'triagem' },
+    ]);
+    expect(issues).toEqual([
+      expect.objectContaining({
+        code: 'duplicate_transition_key',
+        stepKey: 'triagem',
+        transitionKey: 'acao_1',
+      }),
+    ]);
+  });
+
+  it('flags repeated step keys and transitions pointing to missing steps', () => {
+    const issues = findGraphStructureIssues(
+      [{ key: 'triagem' }, { key: 'triagem' }],
+      [{ key: 'encaminhar', fromStepKey: 'triagem', toStepKey: 'sumiu' }],
+    );
+    expect(issues.map((i) => i.code)).toEqual(['duplicate_step_key', 'unknown_step_ref']);
+    expect(issues[1]?.message).toContain('"sumiu"');
+  });
+
+  it('flags transitions leaving from a missing step', () => {
+    const issues = findGraphStructureIssues(
+      [{ key: 'triagem' }],
+      [{ key: 'encaminhar', fromStepKey: 'fantasma', toStepKey: 'triagem' }],
+    );
+    expect(issues).toEqual([
+      expect.objectContaining({ code: 'unknown_step_ref', stepKey: 'fantasma' }),
+    ]);
+    expect(issues[0]?.message).toContain('origem inexistente "fantasma"');
+  });
+});
+
+describe('buildWorkflowKey', () => {
+  const build = (
+    source: string,
+    takenKeys: string[] = [],
+    fallbackPrefix: 'etapa' | 'acao' = 'etapa',
+  ) => buildWorkflowKey({ source, takenKeys, fallbackPrefix });
+
+  it('removes accents, lowercases and joins words with "_"', () => {
+    expect(build('Execução do reparo')).toBe('execucao_do_reparo');
+    expect(build('Aprovação de orçamento')).toBe('aprovacao_de_orcamento');
+  });
+
+  it('turns spaces and symbols into a single "_" and trims them from the edges', () => {
+    expect(build('  Encaminhar -> Obras!! ')).toBe('encaminhar_obras');
+    expect(build('Devolver / triagem (2ª vez)')).toBe('devolver_triagem_2a_vez');
+  });
+
+  it('falls back to a numbered key when the name has no usable letters', () => {
+    expect(build('!!!')).toBe('etapa_1');
+    expect(build('2024', [], 'acao')).toBe('acao_1');
+    expect(build('', ['acao_1', 'acao_2'], 'acao')).toBe('acao_3');
+  });
+
+  it('adds a numeric suffix when the key is already taken', () => {
+    expect(build('Triagem', ['triagem'])).toBe('triagem_2');
+    expect(build('Triagem', ['triagem', 'triagem_2'])).toBe('triagem_3');
+  });
+
+  it('keeps long keys within the limit, including the suffix', () => {
+    const longName = 'Vistoria técnica da equipe de infraestrutura urbana e saneamento básico';
+    const first = build(longName);
+    const second = build(longName, [first]);
+    expect(first).toHaveLength(WORKFLOW_KEY_MAX_LENGTH);
+    expect(second).toHaveLength(WORKFLOW_KEY_MAX_LENGTH);
+    expect(second.endsWith('_2')).toBe(true);
+    expect(second).not.toBe(first);
+  });
+
+  it('never ends a truncated key with "_" nor doubles it before the suffix', () => {
+    const cutAtSpace = build(`${'a'.repeat(49)} bc`);
+    expect(cutAtSpace).toBe('a'.repeat(49));
+    const base = `${'a'.repeat(47)}_b`;
+    const suffixed = build(base, [base]);
+    expect(suffixed).toBe(`${'a'.repeat(47)}_2`);
+  });
+
+  it('always returns a key accepted by the workflow key format', () => {
+    const samples = ['Ã', 'É bom', 'ação', '_x_', 'Ok', 'ß', 'Ñandú 99', '  ', 'a'];
+    for (const sample of samples) {
+      expect(build(sample)).toMatch(WORKFLOW_KEY_REGEX);
+    }
+  });
+});
+
+describe('PANEL_TRANSITION_KEYS', () => {
+  it('todas existem no Fluxo padrão, que é o fluxo ligado aos botões do painel', () => {
+    const defaultKeys = new Set(DEFAULT_WORKFLOW_DEFINITION.transitions.map((t) => t.key));
+
+    expect(PANEL_TRANSITION_KEYS.filter((key) => !defaultKeys.has(key))).toEqual([]);
+    expect(isPanelTransitionKey('atribuir')).toBe(true);
+    expect(isPanelTransitionKey('concluir')).toBe(false);
   });
 });

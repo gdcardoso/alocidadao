@@ -12,6 +12,7 @@ import {
   WORKFLOW_TRANSITION_TRIGGERS,
   WORKFLOW_TRANSITION_TRIGGER_LABELS,
   WORKFLOW_VERSION_STATUS_LABELS,
+  type PanelTransitionKey,
   type RequestStatus,
   type TransitionRequirements,
   type WorkflowDetail,
@@ -28,7 +29,6 @@ import { ArrowLeft, ArrowRightLeft, CheckCircle2, Plus, Save, Send, Trash2 } fro
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../../api';
-import { errorCode } from '../../occurrence/use-occurrence-actions';
 import { useSession } from '../../session/SessionProvider';
 import { generalErrorMessage } from '../../teams/team-errors';
 import { Badge } from '../../ui/Badge';
@@ -39,21 +39,32 @@ import { useToast } from '../../ui/Toast';
 import { WorkflowDiagram } from '../../workflow/WorkflowDiagram';
 import type { DiagramStepNode, DiagramTransitionEdge } from '../../workflow/layout';
 import { useBackofficeContext } from '../use-backoffice-context';
+import {
+  DraftProblemsError,
+  draftSaveProblems,
+  findDraftProblems,
+  newStepItem,
+  newTransitionItem,
+  patchTransition,
+  renameStep,
+  setPanelAction,
+  toDraftSaveBody,
+  type DraftFormState,
+  type FormItem,
+} from './editor-form';
+import { KeyInfo } from './KeyInfo';
 import { MigrateInstancesDialog } from './MigrateInstancesDialog';
+import { PanelActionField } from './PanelActionField';
+import { SaveProblemsAlert } from './SaveProblemsAlert';
 import styles from './WorkflowEditorPage.module.css';
-
-interface DraftFormState {
-  name: string;
-  description: string;
-  steps: WorkflowStepInput[];
-  transitions: WorkflowTransitionInput[];
-}
 
 function toFormState(detail: WorkflowDetail, version: WorkflowVersionDetail): DraftFormState {
   return {
     name: detail.name,
     description: detail.description ?? '',
     steps: version.steps.map((s) => ({
+      uid: s.id,
+      keyLocked: true,
       key: s.key,
       name: s.name,
       stepType: s.stepType,
@@ -67,6 +78,8 @@ function toFormState(detail: WorkflowDetail, version: WorkflowVersionDetail): Dr
       sortOrder: s.sortOrder,
     })),
     transitions: version.transitions.map((t) => ({
+      uid: t.id,
+      keyLocked: true,
       key: t.key,
       label: t.label,
       fromStepKey: t.fromStepKey,
@@ -79,6 +92,50 @@ function toFormState(detail: WorkflowDetail, version: WorkflowVersionDetail): Dr
       sortOrder: t.sortOrder,
     })),
   };
+}
+
+type StepFieldsPatch = Partial<Omit<WorkflowStepInput, 'key' | 'name'>>;
+type TransitionFieldsPatch = Partial<Omit<WorkflowTransitionInput, 'key'>>;
+
+/** Aplica a mudança na etapa com as regras do tipo (cidadão e final não têm posto; final não tem prazo). */
+function withStepTypeRules(
+  step: FormItem<WorkflowStepInput>,
+  patch: StepFieldsPatch,
+): FormItem<WorkflowStepInput> {
+  const next = { ...step, ...patch };
+  if (next.stepType === 'citizen' || next.stepType === 'final') {
+    next.departmentId = null;
+    next.useCategoryDepartment = false;
+  }
+  if (next.stepType === 'final') {
+    next.slaDays = null;
+    if (!['completed', 'rejected', 'cancelled'].includes(next.publicStatus)) {
+      next.publicStatus = 'completed';
+    }
+  }
+  return next;
+}
+
+/** Ao trocar o gatilho, ajusta quem pode executar e os dias da ação automática. */
+function withTriggerRules(
+  transition: FormItem<WorkflowTransitionInput>,
+  trigger: WorkflowTransitionTrigger | undefined,
+): FormItem<WorkflowTransitionInput> {
+  if (!trigger) return transition;
+  if (trigger === 'auto_timeout') {
+    return {
+      ...transition,
+      allowedActors: ['system'],
+      autoAfterDays: transition.autoAfterDays ?? 7,
+    };
+  }
+  const next = { ...transition, autoAfterDays: null };
+  if (trigger === 'field_complete' || trigger === 'field_impediment') {
+    next.allowedActors = ['field_agent'];
+  } else if (trigger === 'citizen_confirm' || trigger === 'citizen_contest') {
+    next.allowedActors = ['citizen'];
+  }
+  return next;
 }
 
 const REQUIREMENT_LABELS: { key: keyof TransitionRequirements; label: string }[] = [
@@ -142,6 +199,10 @@ export function WorkflowEditorPage() {
     valid: boolean;
     issues: WorkflowValidationIssue[];
   } | null>(null);
+  const [saveProblems, setSaveProblems] = useState<{
+    versionId: string;
+    problems: string[];
+  } | null>(null);
 
   const activeVersion = useMemo(() => {
     if (!detail || detail.versions.length === 0) return undefined;
@@ -161,6 +222,8 @@ export function WorkflowEditorPage() {
   const dirty = Boolean(activeVersion && draftEdit?.versionId === activeVersion.id);
   const activeValidation =
     activeVersion && validation?.versionId === activeVersion.id ? validation : null;
+  const activeSaveProblems =
+    activeVersion && saveProblems?.versionId === activeVersion.id ? saveProblems.problems : null;
 
   const publishedVersion = detail?.versions.find((v) => v.status === 'published') ?? null;
   const isEditable = Boolean(isAdmin && activeVersion?.status === 'draft');
@@ -171,6 +234,37 @@ export function WorkflowEditorPage() {
       queryClient.invalidateQueries({ queryKey: ['backoffice', 'workflow', tenantId, workflowId] }),
       queryClient.invalidateQueries({ queryKey: ['backoffice', 'workflows', tenantId] }),
     ]);
+  };
+
+  /** Grava o formulário; recusa antes de chamar a API quando já se sabe o que está errado. */
+  const saveForm = async (state: DraftFormState) => {
+    const problems = findDraftProblems(state);
+    if (problems.length > 0) throw new DraftProblemsError(problems);
+    return session.withAuth(() =>
+      api.backofficeSaveWorkflowDraft(tenantId, workflowId, toDraftSaveBody(state)),
+    );
+  };
+
+  /**
+   * Validar e Publicar gravam antes o que foi editado. A resposta já é o workflow salvo: entra no
+   * cache para a tela não voltar a mostrar a versão anterior enquanto recarrega.
+   */
+  const saveBeforeAction = async () => {
+    if (!isEditable || !dirty || !form) return;
+    const saved = await saveForm(form);
+    queryClient.setQueryData(['backoffice', 'workflow', tenantId, workflowId], saved);
+    void queryClient.invalidateQueries({ queryKey: ['backoffice', 'workflows', tenantId] });
+    setDraftEdit(null);
+    setSaveProblems(null);
+  };
+
+  /** Mostra o motivo quando a falha foi ao salvar o rascunho; devolve se tratou o erro. */
+  const showSaveProblems = (error: unknown): boolean => {
+    const problems = form ? draftSaveProblems(error, form) : null;
+    if (!problems || !activeVersion) return false;
+    setSaveProblems({ versionId: activeVersion.id, problems });
+    toast.show('O rascunho não foi salvo. Corrija os pontos indicados.');
+    return true;
   };
 
   const createDraft = useMutation({
@@ -188,45 +282,23 @@ export function WorkflowEditorPage() {
   });
 
   const saveDraft = useMutation({
-    mutationFn: (payload: DraftFormState) =>
-      session.withAuth(() =>
-        api.backofficeSaveWorkflowDraft(tenantId, workflowId, {
-          name: payload.name.trim(),
-          description: payload.description.trim() || null,
-          steps: payload.steps.map((s, index) => ({ ...s, sortOrder: index })),
-          transitions: payload.transitions.map((t, index) => ({ ...t, sortOrder: index })),
-        }),
-      ),
-    onSuccess: async () => {
+    mutationFn: saveForm,
+    onSuccess: async (saved) => {
+      queryClient.setQueryData(['backoffice', 'workflow', tenantId, workflowId], saved);
       setDraftEdit(null);
+      setSaveProblems(null);
       await invalidate();
       toast.show('Rascunho salvo.');
     },
     onError: (error) => {
-      const code = errorCode(error);
-      if (code === 'workflow_name_taken') {
-        toast.show('Já existe um workflow com este nome nesta prefeitura.');
-      } else if (code === 'invalid_step_reference') {
-        toast.show('Há chaves de etapa duplicadas ou transições apontando para etapa inexistente.');
-      } else {
-        toast.show(generalErrorMessage(error));
-      }
+      if (showSaveProblems(error)) return;
+      toast.show(generalErrorMessage(error));
     },
   });
 
   const validateWorkflow = useMutation({
     mutationFn: async () => {
-      if (isEditable && dirty && form) {
-        await session.withAuth(() =>
-          api.backofficeSaveWorkflowDraft(tenantId, workflowId, {
-            name: form.name.trim(),
-            description: form.description.trim() || null,
-            steps: form.steps.map((s, index) => ({ ...s, sortOrder: index })),
-            transitions: form.transitions.map((t, index) => ({ ...t, sortOrder: index })),
-          }),
-        );
-        setDraftEdit(null);
-      }
+      await saveBeforeAction();
       return session.withAuth(() => api.backofficeValidateWorkflow(tenantId, workflowId));
     },
     onSuccess: (result) => {
@@ -235,22 +307,15 @@ export function WorkflowEditorPage() {
         result.valid ? 'Workflow válido e pronto para publicar.' : 'Há ajustes pendentes.',
       );
     },
-    onError: (error) => toast.show(generalErrorMessage(error)),
+    onError: (error) => {
+      if (showSaveProblems(error)) return;
+      toast.show(generalErrorMessage(error));
+    },
   });
 
   const publishWorkflow = useMutation({
     mutationFn: async () => {
-      if (isEditable && dirty && form) {
-        await session.withAuth(() =>
-          api.backofficeSaveWorkflowDraft(tenantId, workflowId, {
-            name: form.name.trim(),
-            description: form.description.trim() || null,
-            steps: form.steps.map((s, index) => ({ ...s, sortOrder: index })),
-            transitions: form.transitions.map((t, index) => ({ ...t, sortOrder: index })),
-          }),
-        );
-        setDraftEdit(null);
-      }
+      await saveBeforeAction();
       return session.withAuth(() => api.backofficePublishWorkflow(tenantId, workflowId));
     },
     onSuccess: async (updated) => {
@@ -263,6 +328,10 @@ export function WorkflowEditorPage() {
       toast.show('Versão publicada com sucesso.');
     },
     onError: (error) => {
+      if (showSaveProblems(error)) {
+        setConfirming(null);
+        return;
+      }
       if (
         error instanceof ApiError &&
         error.status === 422 &&
@@ -285,6 +354,8 @@ export function WorkflowEditorPage() {
       }
     },
   });
+
+  const busy = saveDraft.isPending || validateWorkflow.isPending || publishWorkflow.isPending;
 
   const discardDraft = useMutation({
     mutationFn: () =>
@@ -309,6 +380,7 @@ export function WorkflowEditorPage() {
     if (!activeVersion || !form) return;
     setDraftEdit({ versionId: activeVersion.id, state: updater(form) });
     setValidation(null);
+    setSaveProblems(null);
   };
 
   const diagramSteps: DiagramStepNode[] = useMemo(() => {
@@ -333,8 +405,8 @@ export function WorkflowEditorPage() {
 
   const diagramTransitions: DiagramTransitionEdge[] = useMemo(() => {
     if (!form) return [];
-    return form.transitions.map((t, index) => ({
-      id: `${t.fromStepKey}-${t.key}-${index}`,
+    return form.transitions.map((t) => ({
+      id: t.uid,
       key: t.key,
       label: t.label || t.key,
       fromStepKey: t.fromStepKey,
@@ -361,30 +433,24 @@ export function WorkflowEditorPage() {
 
   if (!detail || !activeVersion || !form) return null;
 
+  // `updateForm` aplica o novo estado sobre `form` (não é o setState funcional do React): por isso
+  // os itens novos e a chave renomeada são calculados aqui, a partir de `form`, antes de gravar.
   const addStep = () => {
-    const nextIndex = form.steps.length + 1;
-    const key = `etapa_${nextIndex}`;
     const firstActiveStation = stations.find((s) => s.active)?.id ?? null;
-    updateForm((prev) => ({
-      ...prev,
-      steps: [
-        ...prev.steps,
-        {
-          key,
-          name: `Etapa ${nextIndex}`,
-          stepType: 'review',
-          departmentId: detail.isDefault ? null : firstActiveStation,
-          useCategoryDepartment: detail.isDefault,
-          publicStatus: 'in_progress',
-          slaDays: 3,
-          isInitial: prev.steps.length === 0,
-          visibleToCitizen: false,
-          position: null,
-          sortOrder: prev.steps.length,
-        },
-      ],
-    }));
-    setSelectedStepKey(key);
+    const step = newStepItem<WorkflowStepInput>(form.steps, {
+      name: `Etapa ${form.steps.length + 1}`,
+      stepType: 'review',
+      departmentId: detail.isDefault ? null : firstActiveStation,
+      useCategoryDepartment: detail.isDefault,
+      publicStatus: 'in_progress',
+      slaDays: 3,
+      isInitial: form.steps.length === 0,
+      visibleToCitizen: false,
+      position: null,
+      sortOrder: form.steps.length,
+    });
+    updateForm((prev) => ({ ...prev, steps: [...prev.steps, step] }));
+    setSelectedStepKey(step.key);
   };
 
   const removeStep = (index: number) => {
@@ -399,64 +465,43 @@ export function WorkflowEditorPage() {
     }));
   };
 
-  const updateStep = (index: number, patch: Partial<WorkflowStepInput>) => {
-    updateForm((prev) => {
-      const oldKey = prev.steps[index]?.key;
-      const steps = prev.steps.map((step, i) => {
-        if (patch.isInitial && i !== index) return { ...step, isInitial: false };
-        if (i !== index) return step;
-        const next = { ...step, ...patch };
-        if (next.stepType === 'citizen' || next.stepType === 'final') {
-          next.departmentId = null;
-          next.useCategoryDepartment = false;
-        }
-        if (next.stepType === 'final') {
-          next.slaDays = null;
-          if (
-            next.publicStatus !== 'completed' &&
-            next.publicStatus !== 'rejected' &&
-            next.publicStatus !== 'cancelled'
-          ) {
-            next.publicStatus = 'completed';
-          }
-        }
-        return next;
-      });
-      const newKey = steps[index]?.key;
-      const transitions =
-        oldKey && newKey && oldKey !== newKey
-          ? prev.transitions.map((t) => ({
-              ...t,
-              fromStepKey: t.fromStepKey === oldKey ? newKey : t.fromStepKey,
-              toStepKey: t.toStepKey === oldKey ? newKey : t.toStepKey,
-            }))
-          : prev.transitions;
-      return { ...prev, steps, transitions };
-    });
+  const updateStep = (index: number, patch: StepFieldsPatch) => {
+    updateForm((prev) => ({
+      ...prev,
+      steps: prev.steps.map((step, i) => {
+        if (i === index) return withStepTypeRules(step, patch);
+        return patch.isInitial ? { ...step, isInitial: false } : step;
+      }),
+    }));
+  };
+
+  /** Etapa nova acompanha o nome na chave; a seleção do diagrama acompanha a chave. */
+  const updateStepName = (index: number, name: string) => {
+    const oldKey = form.steps[index]?.key;
+    const graph = renameStep(form, index, name);
+    const newKey = graph.steps[index]?.key;
+    updateForm((prev) => ({ ...prev, ...graph }));
+    if (oldKey && newKey && oldKey !== newKey && selectedStepKey === oldKey) {
+      setSelectedStepKey(newKey);
+    }
   };
 
   const addTransition = () => {
-    const fromStepKey = form.steps[0]?.key ?? 'triagem';
-    const toStepKey = form.steps[1]?.key ?? fromStepKey;
-    const index = form.transitions.length + 1;
-    updateForm((prev) => ({
-      ...prev,
-      transitions: [
-        ...prev.transitions,
-        {
-          key: `acao_${index}`,
-          label: `Encaminhar ${index}`,
-          fromStepKey,
-          toStepKey,
-          trigger: 'manual',
-          allowedActors: ['manager', 'tenant_admin'],
-          requirements: { ...EMPTY_TRANSITION_REQUIREMENTS },
-          visibleToCitizen: false,
-          autoAfterDays: null,
-          sortOrder: prev.transitions.length,
-        },
-      ],
-    }));
+    updateForm((prev) => {
+      const fromStepKey = prev.steps[0]?.key ?? 'triagem';
+      const transition = newTransitionItem<WorkflowTransitionInput>(prev.transitions, {
+        label: `Encaminhar ${prev.transitions.length + 1}`,
+        fromStepKey,
+        toStepKey: prev.steps[1]?.key ?? fromStepKey,
+        trigger: 'manual',
+        allowedActors: ['manager', 'tenant_admin'],
+        requirements: { ...EMPTY_TRANSITION_REQUIREMENTS },
+        visibleToCitizen: false,
+        autoAfterDays: null,
+        sortOrder: prev.transitions.length,
+      });
+      return { ...prev, transitions: [...prev.transitions, transition] };
+    });
   };
 
   const removeTransition = (index: number) => {
@@ -466,27 +511,19 @@ export function WorkflowEditorPage() {
     }));
   };
 
-  const updateTransition = (index: number, patch: Partial<WorkflowTransitionInput>) => {
+  const updateTransitionPanelAction = (index: number, action: PanelTransitionKey | null) => {
     updateForm((prev) => ({
       ...prev,
-      transitions: prev.transitions.map((t, i) => {
-        if (i !== index) return t;
-        const next = { ...t, ...patch };
-        if (patch.trigger) {
-          if (patch.trigger === 'auto_timeout') {
-            next.allowedActors = ['system'];
-            next.autoAfterDays = next.autoAfterDays ?? 7;
-          } else {
-            next.autoAfterDays = null;
-            if (patch.trigger === 'field_complete' || patch.trigger === 'field_impediment') {
-              next.allowedActors = ['field_agent'];
-            } else if (patch.trigger === 'citizen_confirm' || patch.trigger === 'citizen_contest') {
-              next.allowedActors = ['citizen'];
-            }
-          }
-        }
-        return next;
-      }),
+      transitions: setPanelAction(prev.transitions, index, action),
+    }));
+  };
+
+  const updateTransition = (index: number, patch: TransitionFieldsPatch) => {
+    updateForm((prev) => ({
+      ...prev,
+      transitions: patchTransition<WorkflowTransitionInput>(prev.transitions, index, patch).map(
+        (t, i) => (i === index ? withTriggerRules(t, patch.trigger) : t),
+      ),
     }));
   };
 
@@ -594,7 +631,7 @@ export function WorkflowEditorPage() {
                   variant="secondary"
                   size="sm"
                   icon={<Save size={15} aria-hidden="true" />}
-                  disabled={saveDraft.isPending}
+                  disabled={busy}
                   onClick={() => saveDraft.mutate(form)}
                 >
                   Salvar rascunho
@@ -603,7 +640,7 @@ export function WorkflowEditorPage() {
                   variant="secondary"
                   size="sm"
                   icon={<CheckCircle2 size={15} aria-hidden="true" />}
-                  disabled={validateWorkflow.isPending}
+                  disabled={busy}
                   onClick={() => validateWorkflow.mutate()}
                 >
                   Validar
@@ -611,7 +648,7 @@ export function WorkflowEditorPage() {
                 <Button
                   size="sm"
                   icon={<Send size={15} aria-hidden="true" />}
-                  disabled={publishWorkflow.isPending}
+                  disabled={busy}
                   onClick={() => setConfirming('publish')}
                 >
                   Publicar versão
@@ -623,6 +660,8 @@ export function WorkflowEditorPage() {
       </header>
 
       <main className={styles.content}>
+        <SaveProblemsAlert problems={activeSaveProblems} />
+
         {activeValidation ? (
           <div
             role={activeValidation.valid ? 'status' : 'alert'}
@@ -725,7 +764,7 @@ export function WorkflowEditorPage() {
               const highlighted = selectedStepKey === step.key;
               return (
                 <div
-                  key={`${step.key}-${index}`}
+                  key={step.uid}
                   className={`${styles.card} ${highlighted ? styles.cardHighlighted : ''}`}
                 >
                   <div className={styles.cardTop}>
@@ -746,18 +785,6 @@ export function WorkflowEditorPage() {
 
                   <div className={styles.rowGrid}>
                     <div>
-                      <label className={styles.fieldLabel} htmlFor={`step-key-${index}`}>
-                        Chave interna
-                      </label>
-                      <input
-                        id={`step-key-${index}`}
-                        className={styles.smallInput}
-                        value={step.key}
-                        disabled={!isEditable}
-                        onChange={(e) => updateStep(index, { key: e.target.value })}
-                      />
-                    </div>
-                    <div>
                       <label className={styles.fieldLabel} htmlFor={`step-name-${index}`}>
                         Nome exibido
                       </label>
@@ -766,9 +793,10 @@ export function WorkflowEditorPage() {
                         className={styles.smallInput}
                         value={step.name}
                         disabled={!isEditable}
-                        onChange={(e) => updateStep(index, { name: e.target.value })}
+                        onChange={(e) => updateStepName(index, e.target.value)}
                       />
                     </div>
+                    <KeyInfo label="Chave interna" item={step} />
                     <div>
                       <label className={styles.fieldLabel} htmlFor={`step-type-${index}`}>
                         Tipo de etapa
@@ -920,7 +948,7 @@ export function WorkflowEditorPage() {
 
           <div className={styles.itemList}>
             {form.transitions.map((t, index) => (
-              <div key={`${t.fromStepKey}-${t.key}-${index}`} className={styles.card}>
+              <div key={t.uid} className={styles.card}>
                 <div className={styles.cardTop}>
                   <span className={styles.cardIndex}>
                     {t.label || t.key} ({t.fromStepKey} → {t.toStepKey})
@@ -939,18 +967,6 @@ export function WorkflowEditorPage() {
 
                 <div className={styles.rowGrid}>
                   <div>
-                    <label className={styles.fieldLabel} htmlFor={`tr-key-${index}`}>
-                      Chave
-                    </label>
-                    <input
-                      id={`tr-key-${index}`}
-                      className={styles.smallInput}
-                      value={t.key}
-                      disabled={!isEditable}
-                      onChange={(e) => updateTransition(index, { key: e.target.value })}
-                    />
-                  </div>
-                  <div>
                     <label className={styles.fieldLabel} htmlFor={`tr-label-${index}`}>
                       Rótulo do botão
                     </label>
@@ -962,6 +978,13 @@ export function WorkflowEditorPage() {
                       onChange={(e) => updateTransition(index, { label: e.target.value })}
                     />
                   </div>
+                  <KeyInfo label="Chave interna" item={t} />
+                  <PanelActionField
+                    id={`tr-panel-${index}`}
+                    item={t}
+                    disabled={!isEditable}
+                    onChange={(action) => updateTransitionPanelAction(index, action)}
+                  />
                   <div>
                     <label className={styles.fieldLabel} htmlFor={`tr-from-${index}`}>
                       Etapa origem
@@ -974,7 +997,7 @@ export function WorkflowEditorPage() {
                       onChange={(e) => updateTransition(index, { fromStepKey: e.target.value })}
                     >
                       {form.steps.map((s) => (
-                        <option key={s.key} value={s.key}>
+                        <option key={s.uid} value={s.key}>
                           {s.name} ({s.key})
                         </option>
                       ))}
@@ -992,7 +1015,7 @@ export function WorkflowEditorPage() {
                       onChange={(e) => updateTransition(index, { toStepKey: e.target.value })}
                     >
                       {form.steps.map((s) => (
-                        <option key={s.key} value={s.key}>
+                        <option key={s.uid} value={s.key}>
                           {s.name} ({s.key})
                         </option>
                       ))}

@@ -24,6 +24,7 @@ import {
   type WorkflowTransitionBody,
   type WorkflowTransitionResponse,
   type WorkflowTransitionTrigger,
+  type PanelTransitionKey,
 } from '@alocidadao/shared';
 import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { panelDbContext, type PanelIdentity } from '../panel/member.js';
@@ -1807,7 +1808,8 @@ export async function syncWorkflowTransition(
   input: {
     tenantId: string;
     occurrenceId: string;
-    transitionKey: string;
+    /** Só as chaves que o Fluxo padrão reserva para os botões do painel. */
+    transitionKey: PanelTransitionKey;
     actorUserId: string;
     comment?: string | null;
   },

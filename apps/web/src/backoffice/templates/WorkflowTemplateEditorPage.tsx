@@ -11,10 +11,10 @@ import {
   WORKFLOW_TRANSITION_ACTOR_LABELS,
   WORKFLOW_TRANSITION_TRIGGERS,
   WORKFLOW_TRANSITION_TRIGGER_LABELS,
+  type PanelTransitionKey,
   type RequestStatus,
   type TransitionRequirements,
   type WorkflowStepType,
-  type WorkflowTemplateDefinition,
   type WorkflowTemplateDetail,
   type WorkflowTemplateStep,
   type WorkflowTemplateVersion,
@@ -28,6 +28,7 @@ import { ArrowLeft, Plus, Save, Send } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api';
+import { errorCode } from '../../occurrence/use-occurrence-actions';
 import { useSession } from '../../session/SessionProvider';
 import { generalErrorMessage } from '../../teams/team-errors';
 import { Badge } from '../../ui/Badge';
@@ -37,14 +38,61 @@ import { useToast } from '../../ui/Toast';
 import { WorkflowDiagram } from '../../workflow/WorkflowDiagram';
 import type { DiagramStepNode, DiagramTransitionEdge } from '../../workflow/layout';
 import { useBackofficeContext } from '../use-backoffice-context';
+import {
+  findTemplateProblems,
+  lockedFormItem,
+  newStepItem,
+  newTransitionItem,
+  patchTransition,
+  renameStep,
+  setPanelAction,
+  toTemplateDefinition,
+  type FormItem,
+  type TemplateGraphState,
+} from '../workflows/editor-form';
+import { KeyInfo } from '../workflows/KeyInfo';
+import { PanelActionField } from '../workflows/PanelActionField';
+import { SaveProblemsAlert } from '../workflows/SaveProblemsAlert';
 import styles from '../workflows/WorkflowEditorPage.module.css';
 
-interface TemplateFormState {
+interface TemplateFormState extends TemplateGraphState {
   name: string;
   description: string;
   suggestedCategory: string;
-  steps: WorkflowTemplateStep[];
-  transitions: WorkflowTransitionInput[];
+}
+
+type TemplateStepPatch = Partial<Omit<WorkflowTemplateStep, 'key' | 'name'>>;
+type TemplateTransitionPatch = Partial<Omit<WorkflowTransitionInput, 'key'>>;
+
+/** Regras do tipo de etapa: cidadão e final não têm papel de posto; final não tem prazo. */
+function withTemplateStepRules(
+  step: FormItem<WorkflowTemplateStep>,
+  patch: TemplateStepPatch,
+): FormItem<WorkflowTemplateStep> {
+  const next = { ...step, ...patch };
+  if (next.stepType === 'citizen' || next.stepType === 'final') next.stationRole = null;
+  if (next.stepType === 'final') {
+    next.slaDays = null;
+    if (!['completed', 'rejected', 'cancelled'].includes(next.publicStatus)) {
+      next.publicStatus = 'completed';
+    }
+  }
+  return next;
+}
+
+/** Ao trocar o gatilho: automático só pelo sistema, com prazo; os outros não têm prazo. */
+function withTemplateTriggerRules(
+  transition: FormItem<WorkflowTransitionInput>,
+  trigger: WorkflowTransitionTrigger | undefined,
+): FormItem<WorkflowTransitionInput> {
+  if (trigger === 'auto_timeout') {
+    return {
+      ...transition,
+      allowedActors: ['system'],
+      autoAfterDays: transition.autoAfterDays ?? 7,
+    };
+  }
+  return trigger ? { ...transition, autoAfterDays: null } : transition;
 }
 
 function toFormState(
@@ -55,12 +103,17 @@ function toFormState(
     name: detail.name,
     description: detail.description ?? '',
     suggestedCategory: detail.suggestedCategory ?? '',
-    steps: version.definition.steps.map((s) => ({ ...s })),
-    transitions: version.definition.transitions.map((t) => ({
-      ...t,
-      allowedActors: [...t.allowedActors],
-      requirements: { ...t.requirements },
-    })),
+    // O template guarda a definição em JSON, sem id por item: o `uid` sai da versão e da posição,
+    // para continuar o mesmo se a tela montar o formulário de novo a partir dos mesmos dados.
+    steps: version.definition.steps.map((s, index) =>
+      lockedFormItem({ ...s }, `${version.id}:step:${index}`),
+    ),
+    transitions: version.definition.transitions.map((t, index) =>
+      lockedFormItem(
+        { ...t, allowedActors: [...t.allowedActors], requirements: { ...t.requirements } },
+        `${version.id}:transition:${index}`,
+      ),
+    ),
   };
 }
 
@@ -91,6 +144,10 @@ export function WorkflowTemplateEditorPage() {
   const [edit, setEdit] = useState<{ versionId: string; state: TemplateFormState } | null>(null);
   const [selectedStepKey, setSelectedStepKey] = useState<string | null>(null);
   const [issues, setIssues] = useState<WorkflowValidationIssue[] | null>(null);
+  const [publishProblems, setPublishProblems] = useState<{
+    versionId: string;
+    problems: string[];
+  } | null>(null);
 
   const activeVersion = useMemo(() => {
     if (!detail || detail.versions.length === 0) return undefined;
@@ -127,23 +184,24 @@ export function WorkflowTemplateEditorPage() {
       await invalidate();
       toast.show('Dados do template salvos.');
     },
-    onError: (error) => toast.show(generalErrorMessage(error)),
+    onError: (error) =>
+      toast.show(
+        errorCode(error) === 'template_name_taken'
+          ? 'Já existe um template com este nome. Escolha outro nome.'
+          : generalErrorMessage(error),
+      ),
   });
 
   const publishVersion = useMutation({
-    mutationFn: (payload: TemplateFormState) => {
-      const definition: WorkflowTemplateDefinition = {
-        steps: payload.steps.map((s, index) => ({ ...s, sortOrder: index })),
-        transitions: payload.transitions.map((t, index) => ({ ...t, sortOrder: index })),
-      };
-      return session.withAuth(() =>
-        api.backofficePublishWorkflowTemplateVersion(templateId, definition),
-      );
-    },
+    mutationFn: (payload: TemplateFormState) =>
+      session.withAuth(() =>
+        api.backofficePublishWorkflowTemplateVersion(templateId, toTemplateDefinition(payload)),
+      ),
     onSuccess: async (updated) => {
       setSelectedVersionId(updated.versions[0]?.id ?? null);
       setEdit(null);
       setIssues(null);
+      setPublishProblems(null);
       await invalidate();
       toast.show(`Versão v${updated.versions[0]?.versionNumber ?? ''} publicada no catálogo.`);
     },
@@ -168,6 +226,18 @@ export function WorkflowTemplateEditorPage() {
     if (!activeVersion || !form) return;
     setEdit({ versionId: activeVersion.id, state: updater(form) });
     setIssues(null);
+    setPublishProblems(null);
+  };
+
+  /** Confere a versão antes de enviar; com problema, mostra o quadro e não chama a API. */
+  const publish = (state: TemplateFormState) => {
+    const problems = findTemplateProblems(state);
+    if (problems.length > 0) {
+      if (activeVersion) setPublishProblems({ versionId: activeVersion.id, problems });
+      toast.show('A versão não foi publicada. Corrija os pontos indicados.');
+      return;
+    }
+    publishVersion.mutate(state);
   };
 
   const diagramSteps: DiagramStepNode[] = useMemo(() => {
@@ -188,8 +258,8 @@ export function WorkflowTemplateEditorPage() {
 
   const diagramTransitions: DiagramTransitionEdge[] = useMemo(() => {
     if (!form) return [];
-    return form.transitions.map((t, i) => ({
-      id: `${t.fromStepKey}-${t.key}-${i}`,
+    return form.transitions.map((t) => ({
+      id: t.uid,
       key: t.key,
       label: t.label || t.key,
       fromStepKey: t.fromStepKey,
@@ -210,63 +280,43 @@ export function WorkflowTemplateEditorPage() {
   }
   if (!detail || !activeVersion || !form) return null;
 
+  // `updateForm` aplica o novo estado sobre `form` (não é o setState funcional do React): os itens
+  // novos e a chave renomeada são calculados aqui, a partir de `form`, antes de gravar.
   const addStep = () => {
-    const nextIndex = form.steps.length + 1;
-    const key = `etapa_${nextIndex}`;
-    updateForm((prev) => ({
-      ...prev,
-      steps: [
-        ...prev.steps,
-        {
-          key,
-          name: `Etapa ${nextIndex}`,
-          stepType: 'review',
-          stationRole: 'Secretaria',
-          publicStatus: 'in_progress',
-          slaDays: 3,
-          isInitial: false,
-          visibleToCitizen: false,
-          position: null,
-          sortOrder: prev.steps.length,
-        },
-      ],
-    }));
-    setSelectedStepKey(key);
+    const step = newStepItem<WorkflowTemplateStep>(form.steps, {
+      name: `Etapa ${form.steps.length + 1}`,
+      stepType: 'review',
+      stationRole: 'Secretaria',
+      publicStatus: 'in_progress',
+      slaDays: 3,
+      isInitial: false,
+      visibleToCitizen: false,
+      position: null,
+      sortOrder: form.steps.length,
+    });
+    updateForm((prev) => ({ ...prev, steps: [...prev.steps, step] }));
+    setSelectedStepKey(step.key);
   };
 
-  const updateStep = (index: number, patch: Partial<WorkflowTemplateStep>) => {
-    updateForm((prev) => {
-      const oldKey = prev.steps[index]?.key;
-      const steps = prev.steps.map((step, i) => {
-        if (patch.isInitial && i !== index) return { ...step, isInitial: false };
-        if (i !== index) return step;
-        const next = { ...step, ...patch };
-        if (next.stepType === 'citizen' || next.stepType === 'final') {
-          next.stationRole = null;
-        }
-        if (next.stepType === 'final') {
-          next.slaDays = null;
-          if (
-            next.publicStatus !== 'completed' &&
-            next.publicStatus !== 'rejected' &&
-            next.publicStatus !== 'cancelled'
-          ) {
-            next.publicStatus = 'completed';
-          }
-        }
-        return next;
-      });
-      const newKey = steps[index]?.key;
-      const transitions =
-        oldKey && newKey && oldKey !== newKey
-          ? prev.transitions.map((t) => ({
-              ...t,
-              fromStepKey: t.fromStepKey === oldKey ? newKey : t.fromStepKey,
-              toStepKey: t.toStepKey === oldKey ? newKey : t.toStepKey,
-            }))
-          : prev.transitions;
-      return { ...prev, steps, transitions };
-    });
+  const updateStep = (index: number, patch: TemplateStepPatch) => {
+    updateForm((prev) => ({
+      ...prev,
+      steps: prev.steps.map((step, i) => {
+        if (i === index) return withTemplateStepRules(step, patch);
+        return patch.isInitial ? { ...step, isInitial: false } : step;
+      }),
+    }));
+  };
+
+  /** Etapa nova acompanha o nome na chave; a seleção do diagrama acompanha a chave. */
+  const updateStepName = (index: number, name: string) => {
+    const oldKey = form.steps[index]?.key;
+    const graph = renameStep(form, index, name);
+    const newKey = graph.steps[index]?.key;
+    updateForm((prev) => ({ ...prev, ...graph }));
+    if (oldKey && newKey && oldKey !== newKey && selectedStepKey === oldKey) {
+      setSelectedStepKey(newKey);
+    }
   };
 
   const removeStep = (index: number) => {
@@ -283,42 +333,33 @@ export function WorkflowTemplateEditorPage() {
 
   const addTransition = () => {
     const fromStepKey = form.steps[0]?.key ?? 'triagem';
-    const toStepKey = form.steps[1]?.key ?? fromStepKey;
-    const index = form.transitions.length + 1;
+    const transition = newTransitionItem<WorkflowTransitionInput>(form.transitions, {
+      label: `Encaminhar ${form.transitions.length + 1}`,
+      fromStepKey,
+      toStepKey: form.steps[1]?.key ?? fromStepKey,
+      trigger: 'manual',
+      allowedActors: ['manager', 'tenant_admin'],
+      requirements: { ...EMPTY_TRANSITION_REQUIREMENTS },
+      visibleToCitizen: false,
+      autoAfterDays: null,
+      sortOrder: form.transitions.length,
+    });
+    updateForm((prev) => ({ ...prev, transitions: [...prev.transitions, transition] }));
+  };
+
+  const updateTransitionPanelAction = (index: number, action: PanelTransitionKey | null) => {
     updateForm((prev) => ({
       ...prev,
-      transitions: [
-        ...prev.transitions,
-        {
-          key: `acao_${index}`,
-          label: `Encaminhar ${index}`,
-          fromStepKey,
-          toStepKey,
-          trigger: 'manual',
-          allowedActors: ['manager', 'tenant_admin'],
-          requirements: { ...EMPTY_TRANSITION_REQUIREMENTS },
-          visibleToCitizen: false,
-          autoAfterDays: null,
-          sortOrder: prev.transitions.length,
-        },
-      ],
+      transitions: setPanelAction(prev.transitions, index, action),
     }));
   };
 
-  const updateTransition = (index: number, patch: Partial<WorkflowTransitionInput>) => {
+  const updateTransition = (index: number, patch: TemplateTransitionPatch) => {
     updateForm((prev) => ({
       ...prev,
-      transitions: prev.transitions.map((t, i) => {
-        if (i !== index) return t;
-        const next = { ...t, ...patch };
-        if (patch.trigger === 'auto_timeout') {
-          next.allowedActors = ['system'];
-          next.autoAfterDays = next.autoAfterDays ?? 7;
-        } else if (patch.trigger) {
-          next.autoAfterDays = null;
-        }
-        return next;
-      }),
+      transitions: patchTransition<WorkflowTransitionInput>(prev.transitions, index, patch).map(
+        (t, i) => (i === index ? withTemplateTriggerRules(t, patch.trigger) : t),
+      ),
     }));
   };
 
@@ -380,7 +421,7 @@ export function WorkflowTemplateEditorPage() {
                 size="sm"
                 icon={<Send size={15} aria-hidden="true" />}
                 disabled={publishVersion.isPending}
-                onClick={() => publishVersion.mutate(form)}
+                onClick={() => publish(form)}
               >
                 Publicar nova versão
               </Button>
@@ -390,6 +431,13 @@ export function WorkflowTemplateEditorPage() {
       </header>
 
       <main className={styles.content}>
+        <SaveProblemsAlert
+          problems={
+            publishProblems?.versionId === activeVersion.id ? publishProblems.problems : null
+          }
+          title="A versão não foi publicada. Corrija:"
+        />
+
         {issues && issues.length > 0 ? (
           <div role="alert" className={`${styles.validationBox} ${styles.validationError}`}>
             <strong>Corrija as pendências antes de publicar:</strong>
@@ -482,7 +530,7 @@ export function WorkflowTemplateEditorPage() {
               const needsRole = step.stepType === 'review' || step.stepType === 'field';
               return (
                 <div
-                  key={`${step.key}-${index}`}
+                  key={step.uid}
                   className={`${styles.card} ${selectedStepKey === step.key ? styles.cardHighlighted : ''}`}
                 >
                   <div className={styles.cardTop}>
@@ -490,24 +538,17 @@ export function WorkflowTemplateEditorPage() {
                       Etapa {index + 1}: {step.name || step.key}
                     </span>
                     {isAdmin && form.steps.length > 1 ? (
-                      <Button variant="danger-outline" size="sm" onClick={() => removeStep(index)}>
+                      <Button
+                        variant="danger-outline"
+                        size="sm"
+                        aria-label={`Remover etapa ${step.name || step.key}`}
+                        onClick={() => removeStep(index)}
+                      >
                         Remover
                       </Button>
                     ) : null}
                   </div>
                   <div className={styles.rowGrid}>
-                    <div>
-                      <label className={styles.fieldLabel} htmlFor={`tstep-key-${index}`}>
-                        Chave
-                      </label>
-                      <input
-                        id={`tstep-key-${index}`}
-                        className={styles.smallInput}
-                        value={step.key}
-                        disabled={!isAdmin}
-                        onChange={(e) => updateStep(index, { key: e.target.value })}
-                      />
-                    </div>
                     <div>
                       <label className={styles.fieldLabel} htmlFor={`tstep-name-${index}`}>
                         Nome
@@ -517,9 +558,10 @@ export function WorkflowTemplateEditorPage() {
                         className={styles.smallInput}
                         value={step.name}
                         disabled={!isAdmin}
-                        onChange={(e) => updateStep(index, { name: e.target.value })}
+                        onChange={(e) => updateStepName(index, e.target.value)}
                       />
                     </div>
+                    <KeyInfo label="Chave interna" item={step} fixedWhen="ao publicar" />
                     <div>
                       <label className={styles.fieldLabel} htmlFor={`tstep-type-${index}`}>
                         Tipo
@@ -644,7 +686,7 @@ export function WorkflowTemplateEditorPage() {
           </div>
           <div className={styles.itemList}>
             {form.transitions.map((t, index) => (
-              <div key={`${t.fromStepKey}-${t.key}-${index}`} className={styles.card}>
+              <div key={t.uid} className={styles.card}>
                 <div className={styles.cardTop}>
                   <span className={styles.cardIndex}>
                     {t.label || t.key} ({t.fromStepKey} → {t.toStepKey})
@@ -653,6 +695,7 @@ export function WorkflowTemplateEditorPage() {
                     <Button
                       variant="danger-outline"
                       size="sm"
+                      aria-label={`Remover transição ${t.label || t.key}`}
                       onClick={() =>
                         updateForm((prev) => ({
                           ...prev,
@@ -666,18 +709,6 @@ export function WorkflowTemplateEditorPage() {
                 </div>
                 <div className={styles.rowGrid}>
                   <div>
-                    <label className={styles.fieldLabel} htmlFor={`ttr-key-${index}`}>
-                      Chave
-                    </label>
-                    <input
-                      id={`ttr-key-${index}`}
-                      className={styles.smallInput}
-                      value={t.key}
-                      disabled={!isAdmin}
-                      onChange={(e) => updateTransition(index, { key: e.target.value })}
-                    />
-                  </div>
-                  <div>
                     <label className={styles.fieldLabel} htmlFor={`ttr-label-${index}`}>
                       Rótulo
                     </label>
@@ -689,6 +720,13 @@ export function WorkflowTemplateEditorPage() {
                       onChange={(e) => updateTransition(index, { label: e.target.value })}
                     />
                   </div>
+                  <KeyInfo label="Chave interna" item={t} fixedWhen="ao publicar" />
+                  <PanelActionField
+                    id={`ttr-panel-${index}`}
+                    item={t}
+                    disabled={!isAdmin}
+                    onChange={(action) => updateTransitionPanelAction(index, action)}
+                  />
                   <div>
                     <label className={styles.fieldLabel} htmlFor={`ttr-from-${index}`}>
                       Origem
@@ -701,7 +739,7 @@ export function WorkflowTemplateEditorPage() {
                       onChange={(e) => updateTransition(index, { fromStepKey: e.target.value })}
                     >
                       {form.steps.map((s) => (
-                        <option key={s.key} value={s.key}>
+                        <option key={s.uid} value={s.key}>
                           {s.name}
                         </option>
                       ))}
@@ -719,7 +757,7 @@ export function WorkflowTemplateEditorPage() {
                       onChange={(e) => updateTransition(index, { toStepKey: e.target.value })}
                     >
                       {form.steps.map((s) => (
-                        <option key={s.key} value={s.key}>
+                        <option key={s.uid} value={s.key}>
                           {s.name}
                         </option>
                       ))}

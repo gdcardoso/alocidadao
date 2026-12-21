@@ -65,6 +65,9 @@ export function Dialog({ title, subtitle, onClose, footer, dirty = false, childr
   const confirmingRef = useRef(false);
   const resumeFocusRef = useRef<HTMLElement | null>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
+  // Último campo em que a pessoa esteve: "Continuar escrevendo" volta a ele mesmo quando a
+  // pergunta veio do Cancelar (que sai da tela junto com o rodapé).
+  const lastFieldRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     onCloseRef.current = onClose;
     dirtyRef.current = dirty;
@@ -90,9 +93,9 @@ export function Dialog({ title, subtitle, onClose, footer, dirty = false, childr
     setConfirming(false);
     const target = resumeFocusRef.current;
     requestAnimationFrame(() => {
-      const field = target?.isConnected
-        ? target
-        : dialogRef.current?.querySelector<HTMLElement>(FIELD);
+      const field =
+        [target, lastFieldRef.current].find((el) => el?.isConnected) ??
+        dialogRef.current?.querySelector<HTMLElement>(FIELD);
       (field ?? dialogRef.current)?.focus();
     });
   }
@@ -175,6 +178,10 @@ export function Dialog({ title, subtitle, onClose, footer, dirty = false, childr
         aria-labelledby={titleId}
         tabIndex={-1}
         className={styles.dialog}
+        onFocus={(event) => {
+          if (event.target instanceof HTMLElement && event.target.matches(FIELD))
+            lastFieldRef.current = event.target;
+        }}
       >
         <header className={styles.header}>
           <div className={styles.titles}>

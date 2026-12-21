@@ -78,6 +78,7 @@ function DirtyHarness({ onClose }: { onClose: () => void }) {
       dirty={text.trim() !== ''}
       footer={<DialogCancelButton />}
     >
+      <input type="checkbox" aria-label="Fotos" />
       <textarea aria-label="Motivo" value={text} onChange={(e) => setText(e.target.value)} />
     </Dialog>
   );
@@ -112,6 +113,10 @@ describe('Dialog with typed text', () => {
     await user.click(screen.getByRole('button', { name: 'Fechar' }));
     await user.click(screen.getByRole('button', { name: 'Continuar escrevendo' }));
     expect(onClose).not.toHaveBeenCalled();
+    // Do Cancelar (que sai com o rodapé), "Continuar escrevendo" volta ao campo de texto.
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Continuar escrevendo' }));
+    await waitFor(() => expect(field).toHaveFocus());
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     await user.click(screen.getByRole('button', { name: 'Descartar' }));
     expect(onClose).toHaveBeenCalledTimes(1);

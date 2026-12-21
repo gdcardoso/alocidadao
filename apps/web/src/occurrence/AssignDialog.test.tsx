@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { OccurrenceDetail, PanelContext, TeamOptionsResponse } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
@@ -113,6 +113,9 @@ describe('assign dialog', () => {
     expect(field).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Usar as instruções atuais' }));
     expect(field).toHaveValue('Isolar a faixa antes de começar.');
+    // O botão sai: o foco vai para o campo (não cai na página) e o leitor de tela ouve o que houve.
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(screen.getByText('Instruções atuais copiadas.')).toBeInTheDocument();
     // Já copiadas, o botão sai.
     expect(
       screen.queryByRole('button', { name: 'Usar as instruções atuais' }),

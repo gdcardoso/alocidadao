@@ -291,6 +291,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
                 current={impediment.managerInstructions}
                 value={instructions}
                 onCopy={setInstructions}
+                fieldId={instructionsId}
               />
               <textarea
                 id={instructionsId}

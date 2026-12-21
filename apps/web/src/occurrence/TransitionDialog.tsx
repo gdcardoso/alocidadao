@@ -166,6 +166,7 @@ export function TransitionDialog({
           current={detail.activeWorkOrder?.managerInstructions}
           value={instructions}
           onCopy={setInstructions}
+          fieldId={`${id}-instructions`}
         />
       ) : null}
       {needsTeam ? (

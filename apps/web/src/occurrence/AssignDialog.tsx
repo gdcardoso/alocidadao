@@ -183,6 +183,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
           current={reassign?.instructions}
           value={instructions}
           onCopy={setInstructions}
+          fieldId={instructionsId}
         />
         <textarea
           id={instructionsId}

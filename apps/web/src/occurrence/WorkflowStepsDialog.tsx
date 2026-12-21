@@ -4,7 +4,7 @@ import type {
   WorkflowTransitionTrigger,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Check, MapPin } from 'lucide-react';
+import { ArrowRight, Check, MapPin } from 'lucide-react';
 import { api } from '../api';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
@@ -50,19 +50,48 @@ function stepMeta(step: Step, categoryStation: string | null): string {
   return [where, due].filter(Boolean).join(' · ');
 }
 
-function transitionNote(transition: Transition): string | null {
-  if (transition.trigger === 'manual') return null;
-  if (transition.trigger === 'auto_timeout' && transition.autoAfterDays)
-    return `sozinha, depois de ${plural(transition.autoAfterDays)}`;
-  return TRIGGER_NOTE[transition.trigger];
-}
+/**
+ * O nome que o gestor vê no botão, por chave da transição: a lista não pode falar "Pedir
+ * ajuste" quando a Revisão diz "Devolver ao agente". Sem correspondência, o nome configurado.
+ */
+const BUTTON_LABELS: Record<string, string> = {
+  atribuir: 'Atribuir a uma equipe',
+  recusar: 'Recusar',
+  pedir_ajuste: 'Devolver ao agente',
+  publicar: 'Publicar para os cidadãos',
+  reagendar: 'Reagendar com a mesma equipe',
+  reatribuir: 'Reatribuir a outra equipe',
+  devolver_triagem: 'Devolver para triagem',
+};
+
+/** Quem move uma transição manual que o gestor não aciona. */
+const ACTOR_NOTE: Partial<Record<Transition['allowedActors'][number], string>> = {
+  citizen: 'pelo cidadão',
+  field_agent: 'pela equipe',
+  system: 'sozinha',
+};
+const KEY_NOTE: Record<string, string> = { cancelar: 'se o cidadão cancelar' };
 
 /**
- * O gestor decide: o nome da ação ("Recusar"). Sozinha: só quem move e quando ("quando a equipe
- * conclui", "sozinha, depois de 7 dias"), sem repetir o nome da regra.
+ * Como a saída acontece: `action` quando é o gestor quem decide (o nome do botão), `note`
+ * quando outra pessoa ou o sistema move ("quando a equipe conclui", "se o cidadão cancelar").
  */
-function exitLabel(transition: Transition, note: string | null): string {
-  return note ?? transition.label;
+function exitHow(transition: Transition): { action: string } | { note: string } {
+  if (transition.trigger === 'auto_timeout')
+    return {
+      note: transition.autoAfterDays
+        ? `sozinha, depois de ${plural(transition.autoAfterDays)}`
+        : 'sozinha',
+    };
+  if (transition.trigger !== 'manual') return { note: TRIGGER_NOTE[transition.trigger] };
+  const managerActs = transition.allowedActors.some(
+    (actor) => actor === 'manager' || actor === 'tenant_admin',
+  );
+  if (managerActs) return { action: BUTTON_LABELS[transition.key] ?? transition.label };
+  const actor = transition.allowedActors.find((item) => ACTOR_NOTE[item]);
+  return {
+    note: KEY_NOTE[transition.key] ?? (actor ? ACTOR_NOTE[actor]! : transition.label),
+  };
 }
 
 /**
@@ -145,11 +174,31 @@ export function WorkflowStepsDialog({ workflow, onClose }: WorkflowStepsDialogPr
                         <p className={styles.exitsTitle}>Daqui pode ir para</p>
                         <ul className={styles.exitList}>
                           {exits.map((exit) => {
-                            const note = transitionNote(exit);
+                            const how = exitHow(exit);
+                            const target = nameOf.get(exit.toStepKey) ?? exit.toStepKey;
+                            // A ação vem antes do destino ("Recusar → Recusada"); sem ação do
+                            // gestor, o destino e quem move ("Revisão, quando a equipe conclui").
                             return (
                               <li key={exit.id}>
-                                <strong>{nameOf.get(exit.toStepKey) ?? exit.toStepKey}</strong>{' '}
-                                <span className={styles.exitHow}>({exitLabel(exit, note)})</span>
+                                {'action' in how ? (
+                                  <>
+                                    <strong>{how.action}</strong>
+                                    <span className={styles.exitHow}>
+                                      {' '}
+                                      <ArrowRight
+                                        size={14}
+                                        className={styles.arrow}
+                                        aria-hidden="true"
+                                      />
+                                      <span className={styles.srOnly}>leva para</span> {target}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <strong>{target}</strong>
+                                    <span className={styles.exitHow}>, {how.note}</span>
+                                  </>
+                                )}
                               </li>
                             );
                           })}

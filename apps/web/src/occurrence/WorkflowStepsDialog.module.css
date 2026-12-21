@@ -114,6 +114,11 @@
   color: var(--text-secondary);
 }
 
+.arrow {
+  margin: 0 2px;
+  vertical-align: -2px;
+}
+
 .endings {
   margin-top: 4px;
   padding: 0 12px 0 48px;

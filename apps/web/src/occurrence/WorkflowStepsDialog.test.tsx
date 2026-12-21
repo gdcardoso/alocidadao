@@ -36,17 +36,25 @@ function step(n: number, key: string, name: string, stepType: string, extra = {}
     ...extra,
   };
 }
-function transition(n: number, label: string, from: number, to: string, trigger = 'manual') {
+function transition(
+  n: number,
+  label: string,
+  from: number,
+  to: string,
+  trigger = 'manual',
+  key = `t${n}`,
+  allowedActors = ['manager'],
+) {
   return {
     id: id(n),
-    key: `t${n}`,
+    key,
     label,
     fromStepId: id(from),
     fromStepKey: 'x',
     toStepId: id(9),
     toStepKey: to,
     trigger,
-    allowedActors: [],
+    allowedActors,
     requirements: {},
     visibleToCitizen: false,
     autoAfterDays: null,
@@ -68,8 +76,10 @@ const data = {
     step(6, 'recusada', 'Recusada', 'final'),
   ],
   transitions: [
-    transition(1, 'Concluir atividade', 2, 'revisao', 'field_complete'),
-    transition(2, 'Recusar', 2, 'recusada'),
+    transition(1, 'Concluir atividade', 2, 'revisao', 'field_complete', 'concluir', ['system']),
+    transition(2, 'Recusar', 2, 'recusada', 'manual', 'recusar'),
+    transition(4, 'Pedir ajuste', 2, 'execucao', 'manual', 'pedir_ajuste'),
+    transition(5, 'Cancelar solicitação', 2, 'cancelada', 'manual', 'cancelar', ['citizen']),
     transition(3, 'Atribuir a uma equipe', 1, 'execucao'),
   ],
 } as unknown as PanelWorkflowReadOnly;
@@ -121,9 +131,17 @@ describe('WorkflowStepsDialog', () => {
     expect(current).toHaveAttribute('aria-current', 'step');
     expect(within(current).getByText('Você está aqui')).toBeInTheDocument();
     expect(within(current).getByText('Posto Obras · prazo de 7 dias')).toBeInTheDocument();
-    // As saídas: a do gestor pelo nome da ação, a automática por quem move.
-    expect(within(current).getByText('(quando a equipe conclui)')).toBeInTheDocument();
-    expect(within(current).getByText('(Recusar)')).toBeInTheDocument();
+    // As saídas: a do gestor pelo nome do botão, antes do destino; as outras por quem move.
+    const exits = within(current)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(exits).toEqual([
+      'Revisão, quando a equipe conclui',
+      'Recusar leva para Recusada',
+      'Devolver ao agente leva para Execução',
+      'cancelada, se o cidadão cancelar',
+    ]);
+    expect(within(current).queryByText(/Pedir ajuste|solicitação/)).not.toBeInTheDocument();
     // Por onde já passou, para o leitor de tela também.
     expect(within(items[0]!).getByText('(já passou)')).toBeInTheDocument();
     expect(within(items[3]!).getByText('Com o cidadão · prazo de 7 dias')).toBeInTheDocument();

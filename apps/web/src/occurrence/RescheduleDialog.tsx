@@ -43,7 +43,9 @@ export function RescheduleDialog({
   const valid = dueDate !== '' && dueDate >= today && dueDate !== current;
   const subtitle = [
     workOrder.teamName,
-    current ? `prazo atual ${formatDayMonth(new Date(workOrder.dueAt!))}` : 'sem prazo',
+    current
+      ? `prazo combinado ${formatDayMonth(new Date(workOrder.dueAt!))}`
+      : 'sem prazo combinado',
     occurrence.category.name,
   ].join(' · ');
 
@@ -56,7 +58,7 @@ export function RescheduleDialog({
         <>
           <p className={styles.effect}>
             {dueDate === current
-              ? 'Escolha uma data diferente do prazo atual.'
+              ? 'Escolha uma data diferente do prazo combinado.'
               : dueDate === '' || dueDate < today
                 ? 'Escolha um prazo a partir de hoje.'
                 : `${workOrder.teamName} continua com a atividade e vê o prazo novo.`}

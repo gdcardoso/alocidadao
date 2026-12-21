@@ -318,7 +318,7 @@ describe('ImpedimentsPage', () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
     await user.click(await screen.findByRole('radio', { name: /Reagendar com a mesma equipe/ }));
-    const date = await screen.findByLabelText('Nova data');
+    const date = await screen.findByLabelText('Novo prazo combinado');
     await waitFor(() => expect(date).toHaveValue('2099-01-10'));
     await user.click(confirm());
 
@@ -361,7 +361,9 @@ describe('ImpedimentsPage', () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
     await user.click(await screen.findByRole('radio', { name: /Reagendar com a mesma equipe/ }));
-    await waitFor(() => expect(screen.getByLabelText('Nova data')).toHaveValue('2099-01-10'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Novo prazo combinado')).toHaveValue('2099-01-10'),
+    );
     panelImpediments.mockResolvedValue({ total: 1, items: [lamp] });
     await user.click(confirm());
     expect(await screen.findByText('Esta atividade mudou. Atualizamos o painel.')).toBeVisible();

@@ -165,6 +165,11 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
     others.find((team) => team.id === teamChoice) ??
     others.find((team) => team.id === defaultTeamId(others, suggested));
   const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
+  // Mesma ajuda de Mudar prazo: enquanto a data é a sugerida, diz de onde ela veio.
+  const suggestedHelp =
+    dueChoice === null && data?.defaultDueDate
+      ? 'Sugerido pelo prazo da etapa de campo, contado a partir de hoje.'
+      : undefined;
   const trimmedReason = reason.trim();
 
   let step: NextStep | null = null;
@@ -268,7 +273,13 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
               onChange={setTeamChoice}
               singleOccurrence
             />
-            <DueDateField label="Prazo combinado" value={dueDate} onChange={setDueChoice} />
+            <DueDateField
+              label="Prazo combinado"
+              hint="visível só para a prefeitura e a equipe"
+              help={suggestedHelp}
+              value={dueDate}
+              onChange={setDueChoice}
+            />
             <div className={styles.field}>
               <div className={styles.labelRow}>
                 <label htmlFor={instructionsId} className={styles.label}>
@@ -302,11 +313,13 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         onSelect={() => setKind('reschedule')}
         icon={<CalendarClock size={18} aria-hidden="true" />}
         title="Reagendar com a mesma equipe"
-        subtitle="Define uma nova data; a equipe atual continua responsável"
+        subtitle="Define um novo prazo combinado; a equipe atual continua responsável"
       >
         <DueDateField
           key={rescheduleId}
-          label="Nova data"
+          label="Novo prazo combinado"
+          hint="visível só para a prefeitura e a equipe"
+          help={suggestedHelp}
           value={dueDate}
           onChange={setDueChoice}
         />

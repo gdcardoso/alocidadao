@@ -332,7 +332,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         selected={kind === 'reject'}
         onSelect={() => setKind('reject')}
         icon={<CircleX size={18} aria-hidden="true" />}
-        title="Recusar ocorrência"
+        title="Recusar"
         subtitle="Você escreve o motivo que os cidadãos vão ler"
       >
         <div className={styles.field}>

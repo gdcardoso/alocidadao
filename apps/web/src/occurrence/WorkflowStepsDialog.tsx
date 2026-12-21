@@ -12,6 +12,8 @@ import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { formatDayMonth } from '../format/date';
 import { Dialog } from '../ui/Dialog';
+import type { LateBand } from '../ui/late-band';
+import { LateText } from '../ui/LateText';
 import styles from './WorkflowStepsDialog.module.css';
 import { STEP_WHERE_LABELS } from '../format/step-where';
 
@@ -21,6 +23,8 @@ export interface WorkflowStepsDialogProps {
   occurrenceLabel: string;
   /** Situação do prazo da etapa atual, no texto da gaveta ("Atrasada há 46 dias"). */
   currentDeadline: string | null;
+  /** Faixa do prazo da etapa atual: atrasada leva o relógio âmbar, como na fila e na gaveta. */
+  currentLate: LateBand;
   onClose: () => void;
 }
 
@@ -42,14 +46,10 @@ function plural(days: number): string {
 
 /**
  * Onde a etapa acontece e quanto tempo tem: "Posto Obras · prazo de 7 dias". Na etapa atual,
- * a situação real no lugar do prazo configurado: "Posto Obras · desde 2 nov · Atrasada há 46
- * dias" (lado a lado com a gaveta, "prazo de 7 dias" parecia contradizer o atraso).
+ * desde quando ("Posto Obras · desde 2 nov"); a situação do prazo vem ao lado, com o relógio
+ * (lado a lado com a gaveta, "prazo de 7 dias" parecia contradizer o atraso).
  */
-function stepMeta(
-  step: Step,
-  categoryStation: string | null,
-  now: { since: string; deadline: string | null } | null = null,
-): string {
+function stepMeta(step: Step, categoryStation: string | null, since: string | null = null): string {
   const where =
     step.stepType === 'citizen'
       ? STEP_WHERE_LABELS.citizen
@@ -60,7 +60,7 @@ function stepMeta(
         : step.departmentName
           ? `Posto ${step.departmentName}`
           : null;
-  if (now) return [where, `desde ${now.since}`, now.deadline].filter(Boolean).join(' · ');
+  if (since) return [where, `desde ${since}`].filter(Boolean).join(' · ');
   const due = step.slaDays ? `prazo de ${plural(step.slaDays)}` : null;
   return [where, due].filter(Boolean).join(' · ');
 }
@@ -123,6 +123,17 @@ function detourCondition(entries: Transition[]): string {
 }
 
 /**
+ * O desvio em que a ocorrência está já aconteceu: o fato, não a hipótese ("A equipe registrou
+ * um impedimento", não "Só se a equipe registrar…").
+ */
+function detourFact(entries: Transition[]): string {
+  const entry = entries[0];
+  if (entry?.trigger === 'field_impediment') return 'A equipe registrou um impedimento';
+  if (entry?.trigger === 'citizen_contest') return 'O cidadão contestou o serviço';
+  return 'A ocorrência saiu do caminho';
+}
+
+/**
  * O caminho principal: do início, seguindo as transições para a frente (ordem maior), sem as
  * de exceção (impedimento, contestação) e sem os encerramentos. O resto das etapas não finais
  * são desvios, cada um com a condição que leva a ele; desenhá-los no caminho fazia parecer que
@@ -147,10 +158,10 @@ function splitPath(steps: Step[], transitions: Transition[]) {
   const main = steps.filter((step) => onPath.has(step.id));
   const detours = steps
     .filter((step) => step.stepType !== 'final' && !onPath.has(step.id))
-    .map((step) => ({
-      step,
-      condition: detourCondition(transitions.filter((t) => t.toStepId === step.id)),
-    }));
+    .map((step) => {
+      const entries = transitions.filter((t) => t.toStepId === step.id);
+      return { step, condition: detourCondition(entries), fact: detourFact(entries) };
+    });
   return { main, detours };
 }
 
@@ -165,6 +176,7 @@ export function WorkflowStepsDialog({
   workflow,
   occurrenceLabel,
   currentDeadline,
+  currentLate,
   onClose,
 }: WorkflowStepsDialogProps) {
   const { tenantId } = usePanel();
@@ -200,17 +212,19 @@ export function WorkflowStepsDialog({
   const endings = steps.filter((step) => step.stepType === 'final' && step.id !== currentId);
   const nameOf = new Map(steps.map((step) => [step.key, step.name]));
   const exits = transitions.filter((t) => t.fromStepId === currentId);
+  // Num desvio, "Desvios possíveis" com "Você está aqui" dentro soava como hipótese.
+  const inDetour = detours.some(({ step }) => step.id === currentId);
 
-  function renderStep(step: Step, condition: string | null) {
+  /** `condition`: o que leva ao desvio; na etapa atual, `fact` (o que levou). */
+  function renderStep(step: Step, condition: string | null, fact: string | null = null) {
     const isCurrent = step.id === currentId;
     const done = !isCurrent && (visited.has(step.id) || visited.has(step.name));
     const meta = stepMeta(
       step,
       categoryStation,
-      isCurrent
-        ? { since: formatDayMonth(new Date(workflow.enteredAt)), deadline: currentDeadline }
-        : null,
+      isCurrent ? formatDayMonth(new Date(workflow.enteredAt)) : null,
     );
+    const deadline = isCurrent ? currentDeadline : null;
     return (
       <li
         key={step.id}
@@ -230,8 +244,16 @@ export function WorkflowStepsDialog({
             {isCurrent ? <span className={styles.hereLabel}>Você está aqui</span> : null}
             {done ? <span className={styles.srOnly}>(já passou)</span> : null}
           </div>
-          {condition ? <p className={styles.condition}>{condition}</p> : null}
-          {meta ? <p className={styles.meta}>{meta}</p> : null}
+          {condition ? (
+            <p className={styles.condition}>{isCurrent && fact ? fact : condition}</p>
+          ) : null}
+          {meta || deadline ? (
+            <p className={styles.meta}>
+              {meta}
+              {meta && deadline ? ' · ' : null}
+              {deadline ? <LateText band={currentLate}>{deadline}</LateText> : null}
+            </p>
+          ) : null}
           {isCurrent && exits.length > 0 ? (
             <div className={styles.exits}>
               <p className={styles.exitsTitle}>Daqui pode ir para</p>
@@ -292,10 +314,10 @@ export function WorkflowStepsDialog({
           {detours.length > 0 ? (
             <section className={styles.detours} aria-labelledby="detours-title">
               <h3 id="detours-title" className={styles.detoursTitle}>
-                Desvios possíveis
+                {inDetour ? 'Fora do caminho' : 'Desvios possíveis'}
               </h3>
               <ul className={`${styles.steps} ${styles.detourList}`}>
-                {detours.map(({ step, condition }) => renderStep(step, condition))}
+                {detours.map(({ step, condition, fact }) => renderStep(step, condition, fact))}
               </ul>
             </section>
           ) : null}

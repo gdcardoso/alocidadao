@@ -107,7 +107,7 @@ const workflow = {
   ],
 } as unknown as OccurrenceWorkflow;
 
-function renderDialog() {
+function renderDialog(current: OccurrenceWorkflow = workflow) {
   vi.mocked(api.panelWorkflow).mockResolvedValue(data);
   const session = createPanelSession({
     client: {
@@ -121,9 +121,10 @@ function renderDialog() {
       <SessionProvider session={session}>
         <PanelValueContext.Provider value={{ tenantId, context, counts: undefined, support: null }}>
           <WorkflowStepsDialog
-            workflow={workflow}
+            workflow={current}
             occurrenceLabel="Buraco na via · Av. Anhanguera, 88"
             currentDeadline="Atrasada há 46 dias"
+            currentLate="late"
             onClose={vi.fn()}
           />
         </PanelValueContext.Provider>
@@ -149,10 +150,10 @@ describe('WorkflowStepsDialog', () => {
     const current = items[1]!;
     expect(current).toHaveAttribute('aria-current', 'step');
     expect(within(current).getByText('Você está aqui')).toBeInTheDocument();
-    // Na etapa atual, a situação real no lugar do prazo configurado.
-    expect(
-      within(current).getByText('Posto Obras · desde 2 nov · Atrasada há 46 dias'),
-    ).toBeInTheDocument();
+    // Na etapa atual, a situação real no lugar do prazo configurado, com o relógio da fila.
+    const meta = within(current).getByText(/^Posto Obras · desde 2 nov/);
+    expect(meta).toHaveTextContent('Posto Obras · desde 2 nov · Atrasada há 46 dias (atrasada)');
+    expect(meta.querySelector('[data-late="true"]')).not.toBeNull();
     // O título diz o que é e o subtítulo, de qual fluxo e ocorrência.
     expect(screen.getByRole('dialog', { name: 'Etapas do fluxo' })).toBeInTheDocument();
     expect(
@@ -182,5 +183,19 @@ describe('WorkflowStepsDialog', () => {
     ).toBeInTheDocument();
     // Os encerramentos numa linha só.
     expect(screen.getByText('Termina em: Concluída · Recusada')).toBeInTheDocument();
+  });
+
+  it('in a detour, says what happened instead of the condition', async () => {
+    renderDialog({
+      ...workflow,
+      currentStep: { ...workflow.currentStep, id: id(7), name: 'Impedimento' },
+    } as OccurrenceWorkflow);
+    const detours = await screen.findByRole('region', { name: 'Fora do caminho' });
+    const current = within(detours)
+      .getAllByRole('listitem')
+      .find((li) => li.getAttribute('aria-current') === 'step')!;
+    expect(within(current).getByText('A equipe registrou um impedimento')).toBeInTheDocument();
+    expect(screen.queryByText(/Só se a equipe registrar/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Desvios possíveis' })).not.toBeInTheDocument();
   });
 });

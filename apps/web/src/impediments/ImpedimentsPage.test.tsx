@@ -221,7 +221,7 @@ describe('ImpedimentsPage', () => {
     // Sem opção marcada, leva à primeira; com Recusar marcado, ao campo do motivo.
     await user.click(await screen.findByRole('button', { name: 'Escolha o próximo passo.' }));
     expect(screen.getAllByRole('radio')[0]).toHaveFocus();
-    await user.click(screen.getByRole('radio', { name: /Recusar ocorrência/ }));
+    await user.click(screen.getByRole('radio', { name: /^Recusar/ }));
     await user.click(
       await screen.findByRole('button', { name: 'Escreva o motivo para os cidadãos.' }),
     );
@@ -235,7 +235,7 @@ describe('ImpedimentsPage', () => {
     expect(confirm()).toBeDisabled();
     expect(await screen.findByText('Escolha o próximo passo.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('radio', { name: /Recusar ocorrência/ }));
+    await user.click(screen.getByRole('radio', { name: /^Recusar/ }));
     expect(confirm()).toBeDisabled();
     expect(await screen.findByText('Escreva o motivo para os cidadãos.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Motivo para os cidadãos'), 'curto');
@@ -337,7 +337,7 @@ describe('ImpedimentsPage', () => {
     // Quem recusa vê o que os cidadãos relataram.
     expect(screen.getByRole('heading', { name: 'O que o cidadão relatou' })).toBeInTheDocument();
     expect(screen.getByText('Buraco enorme na frente da escola.')).toBeInTheDocument();
-    await user.click(await screen.findByRole('radio', { name: /Recusar ocorrência/ }));
+    await user.click(await screen.findByRole('radio', { name: /^Recusar/ }));
     expect(screen.getByText('Os 6 cidadãos que relataram recebem este texto.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Motivo para os cidadãos'), '  Não é da prefeitura.  ');
     expect(confirm()).toHaveAccessibleName('Recusar ocorrência');
@@ -388,7 +388,7 @@ describe('ImpedimentsPage', () => {
     expect(radios.map((radio) => radio.closest('label')?.textContent)).toEqual([
       expect.stringMatching(/^Reagendar com a mesma equipe/),
       expect.stringMatching(/^Devolver para triagemLeva para Triagem/),
-      expect.stringMatching(/^Recusar ocorrência/),
+      expect.stringMatching(/^RecusarVocê escreve/),
     ]);
     await user.click(screen.getByRole('radio', { name: /Devolver para triagem/ }));
     expect(confirm()).toBeDisabled();

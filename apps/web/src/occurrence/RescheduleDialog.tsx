@@ -51,7 +51,7 @@ export function RescheduleDialog({
 
   return (
     <Dialog
-      title="Mudar o prazo"
+      title="Mudar prazo"
       subtitle={subtitle}
       onClose={onCancel}
       footer={

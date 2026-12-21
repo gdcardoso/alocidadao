@@ -799,6 +799,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
               ? deadlineFor(detail.activeWorkOrder?.status, deadlineTag(currentDueAt, now))
               : null
           }
+          currentLate={dueBand}
           onClose={() => setDialog(null)}
         />
       ) : null}

@@ -571,7 +571,7 @@ describe('point panel', () => {
     panelReschedule.mockResolvedValue({ workOrderId, status: 'rework_requested' });
     const { user } = renderPanel();
     await user.click(await screen.findByRole('button', { name: 'Mudar prazo' }));
-    const dialog = screen.getByRole('dialog', { name: 'Mudar o prazo' });
+    const dialog = screen.getByRole('dialog', { name: 'Mudar prazo' });
     const confirm = within(dialog).getByRole('button', { name: 'Mudar prazo' });
     // Começa no prazo atual: igual não é mudança.
     expect(confirm).toBeDisabled();
@@ -605,7 +605,7 @@ describe('point panel', () => {
     );
     const { user } = renderPanel();
     await user.click(await screen.findByRole('button', { name: 'Mudar prazo' }));
-    const dialog = screen.getByRole('dialog', { name: 'Mudar o prazo' });
+    const dialog = screen.getByRole('dialog', { name: 'Mudar prazo' });
     // Sem fluxo carregado, vale o prazo da categoria (5 dias), contado de hoje.
     expect(within(dialog).getByText('(5 dias)')).toBeInTheDocument();
     expect(

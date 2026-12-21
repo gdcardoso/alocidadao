@@ -119,6 +119,30 @@
   vertical-align: -2px;
 }
 
+.detours {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.detoursTitle {
+  padding: 0 12px;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Desvios não são passos: sem o fio que liga o caminho. */
+.detourList .step::after {
+  content: none;
+}
+
+.condition {
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
 .endings {
   margin-top: 4px;
   padding: 0 12px 0 48px;

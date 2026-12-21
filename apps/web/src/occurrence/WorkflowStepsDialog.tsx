@@ -94,6 +94,51 @@ function exitHow(transition: Transition): { action: string } | { note: string } 
   };
 }
 
+/** Transições que tiram a ocorrência do caminho: exceção, não passo. */
+const DETOUR_TRIGGERS = new Set<WorkflowTransitionTrigger>(['field_impediment', 'citizen_contest']);
+
+/** Condição do desvio, dita pelo que leva até ele. */
+function detourCondition(entries: Transition[]): string {
+  const entry = entries[0];
+  if (!entry) return 'Só em casos especiais';
+  if (entry.trigger === 'field_impediment') return 'Só se a equipe registrar um impedimento';
+  if (entry.trigger === 'citizen_contest') return 'Só se o cidadão contestar';
+  const how = exitHow(entry);
+  return 'action' in how ? `Só se você escolher "${how.action}"` : `Só ${how.note}`;
+}
+
+/**
+ * O caminho principal: do início, seguindo as transições para a frente (ordem maior), sem as
+ * de exceção (impedimento, contestação) e sem os encerramentos. O resto das etapas não finais
+ * são desvios, cada um com a condição que leva a ele; desenhá-los no caminho fazia parecer que
+ * toda ocorrência passa por Impedimento.
+ */
+function splitPath(steps: Step[], transitions: Transition[]) {
+  const byId = new Map(steps.map((step) => [step.id, step]));
+  const initial = steps.find((step) => step.isInitial) ?? steps[0];
+  const onPath = new Set<string>(initial ? [initial.id] : []);
+  const queue = initial ? [initial] : [];
+  while (queue.length > 0) {
+    const from = queue.shift()!;
+    for (const t of transitions) {
+      if (t.fromStepId !== from.id || DETOUR_TRIGGERS.has(t.trigger)) continue;
+      const to = byId.get(t.toStepId);
+      if (!to || to.stepType === 'final' || onPath.has(to.id) || to.sortOrder <= from.sortOrder)
+        continue;
+      onPath.add(to.id);
+      queue.push(to);
+    }
+  }
+  const main = steps.filter((step) => onPath.has(step.id));
+  const detours = steps
+    .filter((step) => step.stepType !== 'final' && !onPath.has(step.id))
+    .map((step) => ({
+      step,
+      condition: detourCondition(transitions.filter((t) => t.toStepId === step.id)),
+    }));
+  return { main, detours };
+}
+
 /**
  * As etapas do fluxo em lista, na ordem configurada: por onde a ocorrência passou (✓), onde
  * está ("Você está aqui", com posto e prazo) e para onde pode ir daqui. Substitui o grafo do
@@ -123,10 +168,72 @@ export function WorkflowStepsDialog({ workflow, onClose }: WorkflowStepsDialogPr
   const categoryStation = current?.useCategoryDepartment
     ? workflow.currentStep.departmentName
     : null;
-  const path = steps.filter((step) => step.stepType !== 'final' || step.id === currentId);
+  const transitions = query.data?.transitions ?? [];
+  const { main, detours } = splitPath(steps, transitions);
   const endings = steps.filter((step) => step.stepType === 'final' && step.id !== currentId);
   const nameOf = new Map(steps.map((step) => [step.key, step.name]));
-  const exits = (query.data?.transitions ?? []).filter((t) => t.fromStepId === currentId);
+  const exits = transitions.filter((t) => t.fromStepId === currentId);
+
+  function renderStep(step: Step, condition: string | null) {
+    const isCurrent = step.id === currentId;
+    const done = !isCurrent && (visited.has(step.id) || visited.has(step.name));
+    const meta = stepMeta(step, categoryStation);
+    return (
+      <li
+        key={step.id}
+        className={`${styles.step} ${isCurrent ? styles.current : ''}`}
+        aria-current={isCurrent ? 'step' : undefined}
+      >
+        <span
+          className={`${styles.marker} ${done ? styles.done : ''} ${isCurrent ? styles.here : ''}`}
+          aria-hidden="true"
+        >
+          {done ? <Check size={14} /> : isCurrent ? <MapPin size={14} /> : null}
+        </span>
+        <div className={styles.body}>
+          <div className={styles.nameRow}>
+            <span className={styles.name}>{step.name}</span>
+            {isCurrent ? <span className={styles.hereLabel}>Você está aqui</span> : null}
+            {done ? <span className={styles.srOnly}>(já passou)</span> : null}
+          </div>
+          {condition ? <p className={styles.condition}>{condition}</p> : null}
+          {meta ? <p className={styles.meta}>{meta}</p> : null}
+          {isCurrent && exits.length > 0 ? (
+            <div className={styles.exits}>
+              <p className={styles.exitsTitle}>Daqui pode ir para</p>
+              <ul className={styles.exitList}>
+                {exits.map((exit) => {
+                  const how = exitHow(exit);
+                  const target = nameOf.get(exit.toStepKey) ?? exit.toStepKey;
+                  // A ação vem antes do destino ("Recusar → Recusada"); sem ação do gestor, o
+                  // destino e quem move ("Revisão, quando a equipe conclui").
+                  return (
+                    <li key={exit.id}>
+                      {'action' in how ? (
+                        <>
+                          <strong>{how.action}</strong>
+                          <span className={styles.exitHow}>
+                            {' '}
+                            <ArrowRight size={14} className={styles.arrow} aria-hidden="true" />
+                            <span className={styles.srOnly}>leva para</span> {target}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <strong>{target}</strong>
+                          <span className={styles.exitHow}>, {how.note}</span>
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      </li>
+    );
+  }
 
   return (
     <Dialog
@@ -145,71 +252,19 @@ export function WorkflowStepsDialog({ workflow, onClose }: WorkflowStepsDialogPr
         <p>Carregando etapas…</p>
       ) : (
         <>
-          <ol className={styles.steps} aria-label="Etapas do fluxo">
-            {path.map((step) => {
-              const isCurrent = step.id === currentId;
-              const done = !isCurrent && (visited.has(step.id) || visited.has(step.name));
-              const meta = stepMeta(step, categoryStation);
-              return (
-                <li
-                  key={step.id}
-                  className={`${styles.step} ${isCurrent ? styles.current : ''}`}
-                  aria-current={isCurrent ? 'step' : undefined}
-                >
-                  <span
-                    className={`${styles.marker} ${done ? styles.done : ''} ${isCurrent ? styles.here : ''}`}
-                    aria-hidden="true"
-                  >
-                    {done ? <Check size={14} /> : isCurrent ? <MapPin size={14} /> : null}
-                  </span>
-                  <div className={styles.body}>
-                    <div className={styles.nameRow}>
-                      <span className={styles.name}>{step.name}</span>
-                      {isCurrent ? <span className={styles.hereLabel}>Você está aqui</span> : null}
-                      {done ? <span className={styles.srOnly}>(já passou)</span> : null}
-                    </div>
-                    {meta ? <p className={styles.meta}>{meta}</p> : null}
-                    {isCurrent && exits.length > 0 ? (
-                      <div className={styles.exits}>
-                        <p className={styles.exitsTitle}>Daqui pode ir para</p>
-                        <ul className={styles.exitList}>
-                          {exits.map((exit) => {
-                            const how = exitHow(exit);
-                            const target = nameOf.get(exit.toStepKey) ?? exit.toStepKey;
-                            // A ação vem antes do destino ("Recusar → Recusada"); sem ação do
-                            // gestor, o destino e quem move ("Revisão, quando a equipe conclui").
-                            return (
-                              <li key={exit.id}>
-                                {'action' in how ? (
-                                  <>
-                                    <strong>{how.action}</strong>
-                                    <span className={styles.exitHow}>
-                                      {' '}
-                                      <ArrowRight
-                                        size={14}
-                                        className={styles.arrow}
-                                        aria-hidden="true"
-                                      />
-                                      <span className={styles.srOnly}>leva para</span> {target}
-                                    </span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <strong>{target}</strong>
-                                    <span className={styles.exitHow}>, {how.note}</span>
-                                  </>
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
+          <ol className={styles.steps} aria-label="Caminho da ocorrência">
+            {main.map((step) => renderStep(step, null))}
           </ol>
+          {detours.length > 0 ? (
+            <section className={styles.detours} aria-labelledby="detours-title">
+              <h3 id="detours-title" className={styles.detoursTitle}>
+                Desvios possíveis
+              </h3>
+              <ul className={`${styles.steps} ${styles.detourList}`}>
+                {detours.map(({ step, condition }) => renderStep(step, condition))}
+              </ul>
+            </section>
+          ) : null}
           {endings.length > 0 ? (
             <p className={styles.endings}>
               Termina em: {endings.map((step) => step.name).join(' · ')}

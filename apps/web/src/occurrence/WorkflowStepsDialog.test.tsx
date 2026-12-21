@@ -36,6 +36,16 @@ function step(n: number, key: string, name: string, stepType: string, extra = {}
     ...extra,
   };
 }
+const STEP_NUMBER: Record<string, number> = {
+  triagem: 1,
+  execucao: 2,
+  revisao: 3,
+  confirmacao: 4,
+  concluida: 5,
+  recusada: 6,
+  impedimento: 7,
+};
+
 function transition(
   n: number,
   label: string,
@@ -51,7 +61,7 @@ function transition(
     label,
     fromStepId: id(from),
     fromStepKey: 'x',
-    toStepId: id(9),
+    toStepId: id(STEP_NUMBER[to] ?? 9),
     toStepKey: to,
     trigger,
     allowedActors,
@@ -74,6 +84,7 @@ const data = {
     step(4, 'confirmacao', 'Confirmação', 'citizen', { slaDays: 7 }),
     step(5, 'concluida', 'Concluída', 'final'),
     step(6, 'recusada', 'Recusada', 'final'),
+    step(7, 'impedimento', 'Impedimento', 'review', { slaDays: 2 }),
   ],
   transitions: [
     transition(1, 'Concluir atividade', 2, 'revisao', 'field_complete', 'concluir', ['system']),
@@ -81,6 +92,8 @@ const data = {
     transition(4, 'Pedir ajuste', 2, 'execucao', 'manual', 'pedir_ajuste'),
     transition(5, 'Cancelar solicitação', 2, 'cancelada', 'manual', 'cancelar', ['citizen']),
     transition(3, 'Atribuir a uma equipe', 1, 'execucao'),
+    transition(6, 'Publicar para o cidadão', 3, 'confirmacao', 'manual', 'publicar'),
+    transition(7, 'Registrar impedimento', 2, 'impedimento', 'field_impediment', 'imp', ['system']),
   ],
 } as unknown as PanelWorkflowReadOnly;
 
@@ -116,7 +129,7 @@ function renderDialog() {
 describe('WorkflowStepsDialog', () => {
   it('lists the steps in order, marks where the occurrence is and where it can go', async () => {
     renderDialog();
-    const list = await screen.findByRole('list', { name: 'Etapas do fluxo' });
+    const list = await screen.findByRole('list', { name: 'Caminho da ocorrência' });
     const items = within(list)
       .getAllByRole('listitem')
       .filter((li) => li.parentElement === list);
@@ -140,11 +153,19 @@ describe('WorkflowStepsDialog', () => {
       'Recusar leva para Recusada',
       'Devolver ao agente leva para Execução',
       'cancelada, se o cidadão cancelar',
+      'Impedimento, quando a equipe registra um impedimento',
     ]);
     expect(within(current).queryByText(/Pedir ajuste|solicitação/)).not.toBeInTheDocument();
     // Por onde já passou, para o leitor de tela também.
     expect(within(items[0]!).getByText('(já passou)')).toBeInTheDocument();
     expect(within(items[3]!).getByText('Com o cidadão · prazo de 7 dias')).toBeInTheDocument();
+    // Impedimento é desvio, não passo: fora do caminho, com a condição.
+    const detours = screen.getByRole('region', { name: 'Desvios possíveis' });
+    // (o caminho tem só as 4 etapas conferidas acima; Impedimento aparece só como saída)
+    expect(within(detours).getByText('Impedimento')).toBeInTheDocument();
+    expect(
+      within(detours).getByText('Só se a equipe registrar um impedimento'),
+    ).toBeInTheDocument();
     // Os encerramentos numa linha só.
     expect(screen.getByText('Termina em: Concluída · Recusada')).toBeInTheDocument();
   });

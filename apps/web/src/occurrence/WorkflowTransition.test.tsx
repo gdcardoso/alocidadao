@@ -207,6 +207,10 @@ describe('PointPanel workflow integration', () => {
     const user = renderPanel();
     expect(await screen.findByText('Triagem na Central')).toBeVisible();
     expect(screen.getByText('Posto: Central 156')).toBeVisible();
+    // Onde está, na língua do gestor: nada de "Análise/Campo" na gaveta.
+    const card = screen.getByRole('region', { name: 'Andamento no fluxo' });
+    expect(within(card).getByText('Na prefeitura')).toBeVisible();
+    expect(within(card).queryByText('Análise')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Encaminhar para Obras' }));
     const dialog = await screen.findByRole('dialog', { name: 'Encaminhar para Obras' });

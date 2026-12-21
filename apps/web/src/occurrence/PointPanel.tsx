@@ -4,7 +4,6 @@ import {
   IMPEDIMENT_REASON_LABELS,
   MAX_SUGGESTIONS,
   PANEL_OCCURRENCE_STATUS_LABELS,
-  WORKFLOW_STEP_TYPE_LABELS,
   type AvailableWorkflowTransition,
   type OccurrenceDetail,
 } from '@alocidadao/shared';
@@ -70,6 +69,7 @@ import {
 } from './use-occurrence-actions';
 import { WorkflowStepsDialog } from './WorkflowStepsDialog';
 import wfStyles from './WorkflowSection.module.css';
+import { STEP_WHERE_LABELS } from '../format/step-where';
 
 export interface PointPanelProps {
   occurrenceId: string;
@@ -445,8 +445,9 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                 <div className={wfStyles.wfName}>{workflow.workflowName}</div>
                 <div className={wfStyles.stepTitle}>{workflow.currentStep.name}</div>
               </div>
-              {/* Tipo de etapa é rótulo, não alerta: o âmbar fica para atraso e impedimento. */}
-              <Badge tone="muted">{WORKFLOW_STEP_TYPE_LABELS[workflow.currentStep.stepType]}</Badge>
+              {/* Onde está, na língua do gestor (não "Análise/Campo"). Rótulo, não alerta: o âmbar
+                  fica para atraso e impedimento. */}
+              <Badge tone="muted">{STEP_WHERE_LABELS[workflow.currentStep.stepType]}</Badge>
             </div>
             <div className={wfStyles.meta}>
               {workflow.currentStep.departmentName ? (

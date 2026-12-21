@@ -11,6 +11,7 @@ import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import styles from './WorkflowStepsDialog.module.css';
+import { STEP_WHERE_LABELS } from '../format/step-where';
 
 export interface WorkflowStepsDialogProps {
   workflow: OccurrenceWorkflow;
@@ -37,7 +38,7 @@ function plural(days: number): string {
 function stepMeta(step: Step, categoryStation: string | null): string {
   const where =
     step.stepType === 'citizen'
-      ? 'Com o cidadão'
+      ? STEP_WHERE_LABELS.citizen
       : step.useCategoryDepartment
         ? categoryStation
           ? `Posto ${categoryStation}`

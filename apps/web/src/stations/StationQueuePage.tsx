@@ -22,6 +22,7 @@ import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import own from './StationQueuePage.module.css';
+import { STEP_WHERE_LABELS } from '../format/step-where';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALL = 'todas';
@@ -42,8 +43,6 @@ function byDue(a: StationQueueItem, b: StationQueueItem): number {
 function uuidOrNull(value: string | null): string | null {
   return value && UUID.test(value) ? value : null;
 }
-
-const WHERE_LABELS = { review: 'Na prefeitura', field: 'Em campo' } as const;
 
 function stepTypeOrNull(value: string | null): 'review' | 'field' | null {
   return value === 'review' || value === 'field' ? value : null;
@@ -266,12 +265,12 @@ export function StationQueuePage() {
               <FilterSelect
                 // Na língua do gestor: com a prefeitura (etapa de análise) ou com a equipe na rua.
                 name="Onde está"
-                valueLabel={stepType ? WHERE_LABELS[stepType] : ALL}
+                valueLabel={stepType ? STEP_WHERE_LABELS[stepType] : ALL}
                 value={stepType ?? ALL}
                 options={[
                   { value: ALL, label: ALL },
-                  { value: 'review', label: WHERE_LABELS.review },
-                  { value: 'field', label: WHERE_LABELS.field },
+                  { value: 'review', label: STEP_WHERE_LABELS.review },
+                  { value: 'field', label: STEP_WHERE_LABELS.field },
                 ]}
                 onChange={(value) =>
                   update({ stepType: value === ALL ? null : (value as 'review' | 'field') })

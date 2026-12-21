@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { OccurrenceDetail, PanelContext } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
@@ -611,6 +611,13 @@ describe('point panel', () => {
     expect(
       within(dialog).getByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),
     ).toBeInTheDocument();
+    // Trocada a data, deixa de ser a sugerida e a ajuda sai, como nos outros diálogos de prazo.
+    fireEvent.change(within(dialog).getByLabelText('Novo prazo combinado'), {
+      target: { value: '2099-02-01' },
+    });
+    expect(
+      within(dialog).queryByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),
+    ).not.toBeInTheDocument();
   });
 
   it('in-progress occurrence shows the team line and only reject', async () => {

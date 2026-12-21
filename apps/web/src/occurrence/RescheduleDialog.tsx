@@ -36,10 +36,10 @@ export function RescheduleDialog({
   const current = workOrder.dueAt ? todayInSaoPaulo(new Date(workOrder.dueAt)) : null;
   // Começa no prazo atual; vencido (ou sem prazo), no prazo da etapa contado de hoje. "Hoje"
   // deixaria a atividade vencendo no mesmo dia com um clique.
-  const [dueDate, setDueDate] = useState(() =>
-    current && current >= today ? current : addDays(today, Math.max(1, stepDays)),
-  );
-  const suggested = !(current && current >= today);
+  // Sem prazo em dia, a data inicial é a sugerida pela etapa; a ajuda some quando a pessoa a troca.
+  const suggestedDate = current && current >= today ? null : addDays(today, Math.max(1, stepDays));
+  const [dueDate, setDueDate] = useState(() => suggestedDate ?? current ?? '');
+  const suggested = suggestedDate !== null && dueDate === suggestedDate;
   const valid = dueDate !== '' && dueDate >= today && dueDate !== current;
   const subtitle = [
     workOrder.teamName,

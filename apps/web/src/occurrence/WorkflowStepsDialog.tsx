@@ -9,12 +9,17 @@ import { api } from '../api';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
+import { formatDayMonth } from '../format/date';
 import { Dialog } from '../ui/Dialog';
 import styles from './WorkflowStepsDialog.module.css';
 import { STEP_WHERE_LABELS } from '../format/step-where';
 
 export interface WorkflowStepsDialogProps {
   workflow: OccurrenceWorkflow;
+  /** Qual ocorrência: "Buraco na via · Av. Anhanguera, 88". */
+  occurrenceLabel: string;
+  /** Situação do prazo da etapa atual, no texto da gaveta ("Atrasada há 46 dias"). */
+  currentDeadline: string | null;
   onClose: () => void;
 }
 
@@ -34,8 +39,16 @@ function plural(days: number): string {
   return days === 1 ? '1 dia' : `${days} dias`;
 }
 
-/** Onde a etapa acontece e quanto tempo tem: "Posto Obras · prazo de 7 dias". */
-function stepMeta(step: Step, categoryStation: string | null): string {
+/**
+ * Onde a etapa acontece e quanto tempo tem: "Posto Obras · prazo de 7 dias". Na etapa atual,
+ * a situação real no lugar do prazo configurado: "Posto Obras · desde 2 nov · Atrasada há 46
+ * dias" (lado a lado com a gaveta, "prazo de 7 dias" parecia contradizer o atraso).
+ */
+function stepMeta(
+  step: Step,
+  categoryStation: string | null,
+  now: { since: string; deadline: string | null } | null = null,
+): string {
   const where =
     step.stepType === 'citizen'
       ? STEP_WHERE_LABELS.citizen
@@ -46,6 +59,7 @@ function stepMeta(step: Step, categoryStation: string | null): string {
         : step.departmentName
           ? `Posto ${step.departmentName}`
           : null;
+  if (now) return [where, `desde ${now.since}`, now.deadline].filter(Boolean).join(' · ');
   const due = step.slaDays ? `prazo de ${plural(step.slaDays)}` : null;
   return [where, due].filter(Boolean).join(' · ');
 }
@@ -146,7 +160,12 @@ function splitPath(steps: Step[], transitions: Transition[]) {
  * backoffice, onde o fluxo é desenhado. Os encerramentos (Concluída, Recusada…) vão numa linha
  * só no fim.
  */
-export function WorkflowStepsDialog({ workflow, onClose }: WorkflowStepsDialogProps) {
+export function WorkflowStepsDialog({
+  workflow,
+  occurrenceLabel,
+  currentDeadline,
+  onClose,
+}: WorkflowStepsDialogProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const query = useQuery({
@@ -177,7 +196,13 @@ export function WorkflowStepsDialog({ workflow, onClose }: WorkflowStepsDialogPr
   function renderStep(step: Step, condition: string | null) {
     const isCurrent = step.id === currentId;
     const done = !isCurrent && (visited.has(step.id) || visited.has(step.name));
-    const meta = stepMeta(step, categoryStation);
+    const meta = stepMeta(
+      step,
+      categoryStation,
+      isCurrent
+        ? { since: formatDayMonth(new Date(workflow.enteredAt)), deadline: currentDeadline }
+        : null,
+    );
     return (
       <li
         key={step.id}
@@ -237,8 +262,8 @@ export function WorkflowStepsDialog({ workflow, onClose }: WorkflowStepsDialogPr
 
   return (
     <Dialog
-      title={workflow.workflowName}
-      subtitle="Etapas desta ocorrência e para onde ela pode ir"
+      title="Etapas do fluxo"
+      subtitle={`${workflow.workflowName} · ${occurrenceLabel}`}
       onClose={onClose}
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>

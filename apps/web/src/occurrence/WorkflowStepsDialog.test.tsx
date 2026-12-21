@@ -101,6 +101,7 @@ const workflow = {
   workflowId: id(8),
   workflowName: 'Fluxo padrão',
   currentStep: { id: id(2), name: 'Execução', departmentName: 'Obras' },
+  enteredAt: '2026-11-02T12:00:00.000Z',
   history: [
     { fromStepId: id(1), fromStepName: 'Triagem', toStepId: id(2), toStepName: 'Execução' },
   ],
@@ -119,7 +120,12 @@ function renderDialog() {
     <QueryClientProvider client={new QueryClient()}>
       <SessionProvider session={session}>
         <PanelValueContext.Provider value={{ tenantId, context, counts: undefined, support: null }}>
-          <WorkflowStepsDialog workflow={workflow} onClose={vi.fn()} />
+          <WorkflowStepsDialog
+            workflow={workflow}
+            occurrenceLabel="Buraco na via · Av. Anhanguera, 88"
+            currentDeadline="Atrasada há 46 dias"
+            onClose={vi.fn()}
+          />
         </PanelValueContext.Provider>
       </SessionProvider>
     </QueryClientProvider>,
@@ -143,7 +149,15 @@ describe('WorkflowStepsDialog', () => {
     const current = items[1]!;
     expect(current).toHaveAttribute('aria-current', 'step');
     expect(within(current).getByText('Você está aqui')).toBeInTheDocument();
-    expect(within(current).getByText('Posto Obras · prazo de 7 dias')).toBeInTheDocument();
+    // Na etapa atual, a situação real no lugar do prazo configurado.
+    expect(
+      within(current).getByText('Posto Obras · desde 2 nov · Atrasada há 46 dias'),
+    ).toBeInTheDocument();
+    // O título diz o que é e o subtítulo, de qual fluxo e ocorrência.
+    expect(screen.getByRole('dialog', { name: 'Etapas do fluxo' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Fluxo padrão · Buraco na via · Av. Anhanguera, 88'),
+    ).toBeInTheDocument();
     // As saídas: a do gestor pelo nome do botão, antes do destino; as outras por quem move.
     const exits = within(current)
       .getAllByRole('listitem')

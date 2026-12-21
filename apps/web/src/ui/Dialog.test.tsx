@@ -109,6 +109,12 @@ describe('Dialog with typed text', () => {
     await waitFor(() => expect(field).toHaveFocus());
     expect(field).toHaveValue('Fora da área do município');
 
+    // Durante a pergunta, o x faz o mesmo que o Esc: volta a escrever.
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(screen.queryByText('Descartar o que você escreveu?')).not.toBeInTheDocument();
+
     // O x também pergunta, e "Continuar escrevendo" volta ao texto, não ao x.
     await user.click(screen.getByRole('button', { name: 'Fechar' }));
     // Durante a pergunta, o corpo fica inerte: Tab não chega ao campo nem muda o alvo da volta.

@@ -192,7 +192,13 @@ export function Dialog({ title, subtitle, onClose, footer, dirty = false, childr
             </h2>
             {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
           </div>
-          <button type="button" className={styles.close} aria-label="Fechar" onClick={requestClose}>
+          <button
+            type="button"
+            className={styles.close}
+            aria-label="Fechar"
+            // Durante a pergunta de descarte, o x faz o mesmo que o Esc: volta a escrever.
+            onClick={confirming ? keepWriting : requestClose}
+          >
             <X size={18} />
           </button>
         </header>

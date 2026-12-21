@@ -791,7 +791,16 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
         />
       ) : null}
       {dialog?.kind === 'diagram' && workflow ? (
-        <WorkflowStepsDialog workflow={workflow} onClose={() => setDialog(null)} />
+        <WorkflowStepsDialog
+          workflow={workflow}
+          occurrenceLabel={[detail.category.name, detail.address].filter(Boolean).join(' · ')}
+          currentDeadline={
+            currentDueAt
+              ? deadlineFor(detail.activeWorkOrder?.status, deadlineTag(currentDueAt, now))
+              : null
+          }
+          onClose={() => setDialog(null)}
+        />
       ) : null}
       {dialog?.kind === 'reclassify' ? (
         <ReclassifyDialog

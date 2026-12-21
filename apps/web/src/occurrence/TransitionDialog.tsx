@@ -19,6 +19,7 @@ import { useNow } from '../format/use-now';
 import { DueDateField } from './DueDateField';
 import styles from './PointPanel.module.css';
 import { defaultTeamId } from './team-meta';
+import { CopyInstructionsButton } from './CopyInstructionsButton';
 import { TeamOptions } from './TeamOptions';
 
 export interface TransitionDialogProps {
@@ -160,6 +161,13 @@ export function TransitionDialog({
         />
       ) : null}
 
+      {needsTeam ? (
+        <CopyInstructionsButton
+          current={detail.activeWorkOrder?.managerInstructions}
+          value={instructions}
+          onCopy={setInstructions}
+        />
+      ) : null}
       {needsTeam ? (
         <TextField
           id={`${id}-instructions`}

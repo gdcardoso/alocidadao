@@ -15,6 +15,7 @@ import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-e
 import { todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { DueDateField } from '../occurrence/DueDateField';
+import { CopyInstructionsButton } from '../occurrence/CopyInstructionsButton';
 import { defaultTeamId, hasActiveAgent } from '../occurrence/team-meta';
 import { TeamOptions } from '../occurrence/TeamOptions';
 import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
@@ -123,7 +124,8 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
   const [kind, setKind] = useState<Kind | null>(null);
   const [teamChoice, setTeamChoice] = useState<string | null>(null);
   const [dueChoice, setDueChoice] = useState<string | null>(null);
-  const [instructions, setInstructions] = useState(impediment.managerInstructions ?? '');
+  // Começa vazio, como no Reatribuir da gaveta: "Usar as instruções atuais" copia de propósito.
+  const [instructions, setInstructions] = useState('');
   const [reason, setReason] = useState('');
   const [genericText, setGenericText] = useState({ comment: '', reason: '' });
   const genericCommentId = useId();
@@ -274,6 +276,11 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
                 </label>
                 <span className={styles.hint}>opcional</span>
               </div>
+              <CopyInstructionsButton
+                current={impediment.managerInstructions}
+                value={instructions}
+                onCopy={setInstructions}
+              />
               <textarea
                 id={instructionsId}
                 className={fields.textarea}

@@ -1,0 +1,4 @@
+/* Botão pequeno à esquerda, acima do campo de instruções. */
+.button {
+  align-self: flex-start;
+}

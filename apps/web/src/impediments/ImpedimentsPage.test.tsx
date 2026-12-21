@@ -279,6 +279,9 @@ describe('ImpedimentsPage', () => {
     expect(names[0]).toMatch(/^Pavimentação.*3 agentes.*base a 1,1 km/);
     expect(names[1]).toMatch(/^Sul.*2 agentes/);
     const instructions = screen.getByLabelText('Instruções para o agente');
+    // Começa vazio, como na gaveta: as instruções atuais vêm só pelo botão.
+    expect(instructions).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Usar as instruções atuais' }));
     expect(instructions).toHaveValue('Levar a massa fria.');
     expect(screen.getByLabelText('Prazo combinado')).toHaveValue('2099-01-10');
     await user.click(within(group).getByRole('radio', { name: /^Sul/ }));

@@ -388,6 +388,13 @@ describe('triage page', () => {
           openWorkOrderCount: 1,
           baseDistanceM: null,
         },
+        {
+          id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+          name: 'Equipe Norte',
+          activeAgentCount: 0,
+          openWorkOrderCount: 0,
+          baseDistanceM: null,
+        },
       ],
     });
     panelAssign.mockImplementation(async (_tenant, occurrenceId) => ({
@@ -418,8 +425,16 @@ describe('triage page', () => {
     expect(
       within(dialog).getByRole('button', { name: 'Tirar esta da seleção' }),
     ).toBeInTheDocument();
+    // Equipe sem agente: o rodapé não promete que alguém recebe.
+    await user.click(await within(dialog).findByRole('radio', { name: /Equipe Norte/ }));
+    expect(
+      within(dialog).getByText(
+        'Ninguém da equipe recebe ainda; os cidadãos já veem "Em atendimento".',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Atribuir 2 mesmo assim' })).toBeEnabled();
     // Em lote nada vem marcado: a equipe sugerida é a da primeira ocorrência só.
-    await user.click(await within(dialog).findByRole('radio', { name: /Equipe Centro/ }));
+    await user.click(within(dialog).getByRole('radio', { name: /Equipe Centro/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Atribuir 2' }));
 
     expect(screen.getByText('Atribuindo 2 ocorrências a Equipe Centro.')).toBeInTheDocument();

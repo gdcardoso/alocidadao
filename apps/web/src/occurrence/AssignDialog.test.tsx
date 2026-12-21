@@ -217,6 +217,31 @@ describe('assign dialog', () => {
       screen.getByText(/Esta equipe não tem agente ativo: ninguém recebe a atividade/),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atribuir mesmo assim' })).toBeEnabled();
+    // O rodapé diz o que acontece de fato, sem prometer aviso à equipe.
+    expect(
+      screen.getByText('Ninguém da equipe recebe ainda; o cidadão já vê "Em atendimento".'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/recebe um aviso/)).not.toBeInTheDocument();
+  });
+
+  it('reassigning to a team without an active agent says the activity waits for an agent', async () => {
+    panelTeams.mockResolvedValue({
+      ...teamsResponse,
+      suggestedTeamId: null,
+      items: [{ ...teamsResponse.items[1]!, activeAgentCount: 0 }],
+    });
+    const { user } = renderDialog({
+      workOrderId: '99999999-9999-4999-8999-999999999999',
+      status: 'assigned',
+      teamId: teamC,
+      teamName: 'Sem base',
+      instructions: null,
+    });
+    await user.click(await screen.findByRole('radio', { name: /Obras · Zona Norte/ }));
+    expect(
+      screen.getByText('A atividade sai de Sem base; ninguém da nova equipe recebe ainda.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reatribuir mesmo assim' })).toBeEnabled();
   });
 
   it('with no team the footer says what is missing', async () => {

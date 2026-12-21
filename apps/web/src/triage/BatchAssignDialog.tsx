@@ -71,7 +71,9 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
               ? 'Escolha uma equipe para atribuir.'
               : dueDate === '' || dueDate < today
                 ? 'Escolha um prazo a partir de hoje.'
-                : 'A equipe recebe as atividades e os cidadãos veem "Em atendimento".'}
+                : selectedTeam && !hasActiveAgent(selectedTeam)
+                  ? 'Ninguém da equipe recebe ainda; os cidadãos já veem "Em atendimento".'
+                  : 'A equipe recebe as atividades e os cidadãos veem "Em atendimento".'}
           </p>
           <DialogCancelButton />
           <Button

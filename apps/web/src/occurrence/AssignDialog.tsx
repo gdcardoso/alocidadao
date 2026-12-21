@@ -130,9 +130,14 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
               ? `Escolha uma equipe para ${reassign ? 'reatribuir' : 'atribuir'}.`
               : dueDate === '' || dueDate < today
                 ? 'Escolha um prazo a partir de hoje.'
-                : reassign
-                  ? `A atividade sai de ${reassign.teamName} e a nova equipe recebe um aviso.`
-                  : 'A equipe recebe um aviso e o cidadão vê "Em atendimento".'}
+                : // Equipe sem agente ativo: o efeito é o que acontece de fato, não o aviso de sempre.
+                  selectedTeam && !hasActiveAgent(selectedTeam)
+                  ? reassign
+                    ? `A atividade sai de ${reassign.teamName}; ninguém da nova equipe recebe ainda.`
+                    : 'Ninguém da equipe recebe ainda; o cidadão já vê "Em atendimento".'
+                  : reassign
+                    ? `A atividade sai de ${reassign.teamName} e a nova equipe recebe um aviso.`
+                    : 'A equipe recebe um aviso e o cidadão vê "Em atendimento".'}
           </p>
           <DialogCancelButton />
           <Button

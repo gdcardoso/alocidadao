@@ -37,7 +37,9 @@ export function CopyInstructionsButton({
           icon={<ClipboardCopy size={16} aria-hidden="true" />}
           onClick={() => {
             onCopy(current ?? '');
-            setNotice('Instruções atuais copiadas.');
+            // Limpa e regrava no próximo quadro: a segunda cópia também é anunciada.
+            setNotice('');
+            requestAnimationFrame(() => setNotice('Instruções atuais copiadas.'));
             // Depois de o campo receber o texto (e o botão sair), leva o foco para ele.
             requestAnimationFrame(() => {
               const field = document.getElementById(fieldId);

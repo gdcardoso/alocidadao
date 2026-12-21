@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { Dialog } from './Dialog';
+import { Dialog, DialogCancelButton } from './Dialog';
 
 function Harness({ onClose }: { onClose?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -66,5 +66,54 @@ describe('Dialog', () => {
     await user.keyboard('{Escape}');
     expect(inner).toHaveBeenCalledTimes(1);
     expect(outer).not.toHaveBeenCalled();
+  });
+});
+
+function DirtyHarness({ onClose }: { onClose: () => void }) {
+  const [text, setText] = useState('');
+  return (
+    <Dialog
+      title="Recusar"
+      onClose={onClose}
+      dirty={text.trim() !== ''}
+      footer={<DialogCancelButton />}
+    >
+      <textarea aria-label="Motivo" value={text} onChange={(e) => setText(e.target.value)} />
+    </Dialog>
+  );
+}
+
+describe('Dialog with typed text', () => {
+  it('closes right away while nothing was typed', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<DirtyHarness onClose={onClose} />);
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before discarding on Esc, x and Cancelar; "Continuar escrevendo" keeps the text', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<DirtyHarness onClose={onClose} />);
+    const field = screen.getByLabelText('Motivo');
+    await user.type(field, 'Fora da área do município');
+
+    // Esc pergunta, com o foco em "Continuar escrevendo"; Esc de novo volta ao campo.
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Descartar o que você escreveu?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar escrevendo' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field).toHaveValue('Fora da área do município');
+
+    // O x e o Cancelar também perguntam.
+    await user.click(screen.getByRole('button', { name: 'Fechar' }));
+    await user.click(screen.getByRole('button', { name: 'Continuar escrevendo' }));
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

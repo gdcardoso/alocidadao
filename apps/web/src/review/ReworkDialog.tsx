@@ -11,7 +11,7 @@ import { Camera, MapPin, PencilLine, Undo2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import { PhotoToggle } from './PhotoToggle';
 import fields from '../ui/Field.module.css';
 import styles from './ReworkDialog.module.css';
@@ -82,15 +82,14 @@ export function ReworkDialog({
       title="Devolver ao agente"
       subtitle={subtitle}
       onClose={onCancel}
+      dirty={message.trim() !== ''}
       footer={
         <>
           <p className={styles.effect} role={missing ? 'status' : undefined}>
             {missing ??
               'A atividade volta para a lista do agente. O cidadão continua vendo "Em atendimento".'}
           </p>
-          <Button variant="secondary" size="sm" onClick={onCancel}>
-            Cancelar
-          </Button>
+          <DialogCancelButton />
           <Button
             size="sm"
             icon={<Undo2 size={16} aria-hidden="true" />}

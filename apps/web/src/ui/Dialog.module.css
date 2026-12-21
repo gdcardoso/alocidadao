@@ -82,6 +82,12 @@
   background: var(--bg);
 }
 
+/* Pergunta de descarte no lugar do rodapé: o texto à esquerda, as duas saídas à direita. */
+.discardQuestion {
+  flex: 1;
+  font-weight: 600;
+}
+
 @media (max-width: 767px) {
   .overlay {
     padding-top: 16px;

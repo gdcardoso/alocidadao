@@ -261,6 +261,6 @@ Os avisos do sino do painel seguem a mesma regra: "Ocorrência 2026-000024: cheg
 - **Uma ação principal por tela**, no rodapé fixo, ao alcance do polegar.
 - Rótulo visível acima de todo campo; placeholder só como exemplo. Campos obrigatórios marcados com "obrigatório", opcionais com "opcional".
 - Botão de envio mostra carregando e fica desativado durante o envio; sem rede, a solicitação vai para a fila e a tela diz isso.
-- Fechar uma tela com dados preenchidos pede confirmação.
+- Fechar uma tela com dados preenchidos pede confirmação. Nos diálogos: `dirty` no `Dialog` e `DialogCancelButton` no rodapé; com texto digitado, Esc, o `x` e Cancelar trocam o rodapé por "Descartar o que você escreveu?" (foco em "Continuar escrevendo"; Esc volta ao campo).
 - Animações de 150–300 ms, só para dar continuidade; respeitar "reduzir movimento".
 - Leitores de tela: todo ícone tocável tem `accessibilityLabel` (ex.: "Remover foto").

@@ -12,7 +12,7 @@ import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import fields from '../ui/Field.module.css';
 import styles from './AssignDialog.module.css';
 import { CopyInstructionsButton } from './CopyInstructionsButton';
@@ -121,6 +121,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
       title={reassign ? 'Reatribuir a outra equipe' : 'Atribuir a uma equipe'}
       subtitle={reassign ? `Hoje com ${reassign.teamName} · ${subtitle}` : subtitle}
       onClose={onClose}
+      dirty={instructions.trim() !== ''}
       footer={
         <>
           {/* Com o botão desativado, o rodapé diz o que falta em vez do efeito. */}
@@ -133,9 +134,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
                   ? `A atividade sai de ${reassign.teamName} e a nova equipe recebe um aviso.`
                   : 'A equipe recebe um aviso e o cidadão vê "Em atendimento".'}
           </p>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
+          <DialogCancelButton />
           <Button
             size="sm"
             icon={

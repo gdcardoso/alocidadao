@@ -14,7 +14,7 @@ import { TeamOptions } from '../occurrence/TeamOptions';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import { occurrencesLabel } from './batch-text';
 
 export interface BatchAssignChoice {
@@ -63,6 +63,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
       title={`Atribuir ${occurrencesLabel(rows.length)}`}
       subtitle={`Posto ${first.departmentName} · a mesma equipe, prazo e instruções para todas`}
       onClose={onClose}
+      dirty={instructions.trim() !== ''}
       footer={
         <>
           <p className={styles.effect}>
@@ -72,9 +73,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
                 ? 'Escolha um prazo a partir de hoje.'
                 : 'A equipe recebe as atividades e os cidadãos veem "Em atendimento".'}
           </p>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
+          <DialogCancelButton />
           <Button
             size="sm"
             icon={<UserCheck size={16} aria-hidden="true" />}

@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
-import { createContext, useContext, useEffect, useId, useRef } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
+import { Button } from './Button';
 import styles from './Dialog.module.css';
 
 export interface DialogProps {
@@ -10,6 +11,11 @@ export interface DialogProps {
   onClose: () => void;
   /** Rodapé (fundo `bg`), alinhado à direita: texto de efeito e botões. */
   footer?: ReactNode;
+  /**
+   * Há texto digitado: Esc, o `x` e `DialogCancelButton` perguntam "Descartar o que você
+   * escreveu?" antes de fechar, em vez de perder o texto sem aviso.
+   */
+  dirty?: boolean;
   children: ReactNode;
 }
 
@@ -23,6 +29,18 @@ const FOCUSABLE = `${FIELD}, button:not([disabled]), a[href], [tabindex]:not([ta
  */
 const openDialogs: { el: HTMLElement; depth: number }[] = [];
 const DialogDepth = createContext(0);
+/** Pedido de fechar do diálogo em volta: passa pela pergunta de descarte quando há texto. */
+const DialogRequestClose = createContext<(() => void) | null>(null);
+
+/** "Cancelar" do rodapé: fecha como o Esc e o `x`, perguntando antes se há texto digitado. */
+export function DialogCancelButton({ disabled }: { disabled?: boolean }) {
+  const requestClose = useContext(DialogRequestClose);
+  return (
+    <Button variant="secondary" size="sm" disabled={disabled} onClick={() => requestClose?.()}>
+      Cancelar
+    </Button>
+  );
+}
 
 function topDialog(): HTMLElement | undefined {
   let top: (typeof openDialogs)[number] | undefined;
@@ -36,14 +54,57 @@ function topDialog(): HTMLElement | undefined {
  * quem abriu ao fechar. O Tab fica preso dentro. O teclado é ouvido na página inteira: depois de
  * um clique no fundo, Esc e Tab continuam valendo.
  */
-export function Dialog({ title, subtitle, onClose, footer, children }: DialogProps) {
+export function Dialog({ title, subtitle, onClose, footer, dirty = false, children }: DialogProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const depth = useContext(DialogDepth) + 1;
   const onCloseRef = useRef(onClose);
+  const dirtyRef = useRef(dirty);
+  // Perguntando se descarta: guarda onde o foco estava para voltar a ele em "Continuar escrevendo".
+  const [confirming, setConfirming] = useState(false);
+  const confirmingRef = useRef(false);
+  const resumeFocusRef = useRef<HTMLElement | null>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     onCloseRef.current = onClose;
+    dirtyRef.current = dirty;
+    confirmingRef.current = confirming;
   });
+
+  function requestClose() {
+    if (!dirtyRef.current) {
+      onCloseRef.current();
+      return;
+    }
+    const active = document.activeElement;
+    resumeFocusRef.current =
+      active instanceof HTMLElement && dialogRef.current?.contains(active) ? active : null;
+    setConfirming(true);
+  }
+  const requestCloseRef = useRef(requestClose);
+  useEffect(() => {
+    requestCloseRef.current = requestClose;
+  });
+
+  function keepWriting() {
+    setConfirming(false);
+    const target = resumeFocusRef.current;
+    requestAnimationFrame(() => {
+      const field = target?.isConnected
+        ? target
+        : dialogRef.current?.querySelector<HTMLElement>(FIELD);
+      (field ?? dialogRef.current)?.focus();
+    });
+  }
+  const keepWritingRef = useRef(keepWriting);
+  useEffect(() => {
+    keepWritingRef.current = keepWriting;
+  });
+
+  // A pergunta abre com o foco em "Continuar escrevendo": Enter reflexo não apaga nada.
+  useEffect(() => {
+    if (confirming) keepRef.current?.focus();
+  }, [confirming]);
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -60,7 +121,9 @@ export function Dialog({ title, subtitle, onClose, footer, children }: DialogPro
         // Captura na janela: a gaveta e os atalhos da página não veem este Esc.
         event.stopPropagation();
         event.preventDefault();
-        onCloseRef.current();
+        // Esc na pergunta volta a escrever; fora dela, pede para fechar.
+        if (confirmingRef.current) keepWritingRef.current();
+        else requestCloseRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -120,13 +183,33 @@ export function Dialog({ title, subtitle, onClose, footer, children }: DialogPro
             </h2>
             {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
           </div>
-          <button type="button" className={styles.close} aria-label="Fechar" onClick={onClose}>
+          <button type="button" className={styles.close} aria-label="Fechar" onClick={requestClose}>
             <X size={18} />
           </button>
         </header>
         <DialogDepth.Provider value={depth}>
-          <div className={styles.body}>{children}</div>
-          {footer ? <footer className={styles.footer}>{footer}</footer> : null}
+          <DialogRequestClose.Provider value={requestClose}>
+            <div className={styles.body}>{children}</div>
+            {confirming ? (
+              <footer
+                className={styles.footer}
+                role="alertdialog"
+                aria-labelledby={`${titleId}-discard`}
+              >
+                <p id={`${titleId}-discard`} className={styles.discardQuestion}>
+                  Descartar o que você escreveu?
+                </p>
+                <Button ref={keepRef} variant="secondary" size="sm" onClick={keepWriting}>
+                  Continuar escrevendo
+                </Button>
+                <Button variant="danger" size="sm" onClick={() => onCloseRef.current()}>
+                  Descartar
+                </Button>
+              </footer>
+            ) : footer ? (
+              <footer className={styles.footer}>{footer}</footer>
+            ) : null}
+          </DialogRequestClose.Provider>
         </DialogDepth.Provider>
       </div>
     </div>,

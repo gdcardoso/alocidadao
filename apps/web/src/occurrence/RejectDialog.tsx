@@ -1,7 +1,7 @@
 import { REJECT_REASON_MAX, REJECT_REASON_MIN, type OccurrenceDetail } from '@alocidadao/shared';
 import { useId, useState } from 'react';
 import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import fields from '../ui/Field.module.css';
 import styles from './PointPanel.module.css';
 import { rejectHelp } from './reject-help';
@@ -48,6 +48,7 @@ export function RejectDialog({
       title="Recusar ocorrência"
       subtitle={subtitle}
       onClose={onCancel}
+      dirty={reason.trim() !== ''}
       footer={
         <>
           <p className={styles.dialogEffect} role={missing ? 'status' : undefined}>
@@ -56,9 +57,7 @@ export function RejectDialog({
                 ? `A atividade de ${teamName} é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".`
                 : 'A ocorrência sai das filas e os cidadãos veem "Recusada".')}
           </p>
-          <Button variant="secondary" size="sm" onClick={onCancel}>
-            Cancelar
-          </Button>
+          <DialogCancelButton />
           <Button
             variant="danger"
             size="sm"

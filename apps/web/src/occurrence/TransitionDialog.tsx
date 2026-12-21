@@ -13,7 +13,7 @@ import { addDays, suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import fields from '../ui/Field.module.css';
 import { useNow } from '../format/use-now';
 import { DueDateField } from './DueDateField';
@@ -125,6 +125,7 @@ export function TransitionDialog({
       title={transition.label}
       subtitle={subtitle}
       onClose={onCancel}
+      dirty={[comment, reason, instructions, citizenText].some((text) => text.trim() !== '')}
       footer={
         <>
           {/* Desativado, diz o que falta; pronto, diz o efeito. */}
@@ -134,9 +135,7 @@ export function TransitionDialog({
                 citizensRead ? ' e os cidadãos leem o texto.' : '.'
               }`}
           </p>
-          <Button variant="secondary" size="sm" disabled={pending} onClick={onCancel}>
-            Cancelar
-          </Button>
+          <DialogCancelButton disabled={pending} />
           <Button size="sm" disabled={!canSubmit} onClick={submit}>
             {transition.label}
           </Button>

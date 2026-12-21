@@ -29,11 +29,8 @@
   font-size: 13px;
 }
 
-/* Tipo e equipe numa linha só (texto completo no title): a linha da fila não cresce. */
-.oneLine {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Cada parte (situação, equipe) não quebra por dentro; entre elas, sim. */
+.part {
   white-space: nowrap;
 }
 

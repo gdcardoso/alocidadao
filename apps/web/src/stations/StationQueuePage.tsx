@@ -1,13 +1,8 @@
 import { ApiError } from '@alocidadao/api-client';
-import {
-  WORKFLOW_STEP_TYPE_LABELS,
-  WORK_ORDER_STATUS_LABELS,
-  deadlineTag,
-  type StationQueueItem,
-} from '@alocidadao/shared';
+import { WORK_ORDER_STATUS_LABELS, deadlineTag, type StationQueueItem } from '@alocidadao/shared';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { Map as MapIcon, Users } from 'lucide-react';
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -48,24 +43,31 @@ function uuidOrNull(value: string | null): string | null {
   return value && UUID.test(value) ? value : null;
 }
 
+const WHERE_LABELS = { review: 'Na prefeitura', field: 'Em campo' } as const;
+
 function stepTypeOrNull(value: string | null): 'review' | 'field' | null {
   return value === 'review' || value === 'field' ? value : null;
 }
 
 /**
- * Segunda linha da etapa: o tipo e, se houver, a situação da atividade e a equipe. A situação
- * vem antes da equipe para sobreviver às reticências em coluna estreita.
+ * Segunda linha da etapa: com atividade, a situação e a equipe (a situação antes, para
+ * sobreviver às reticências em coluna estreita). Sem atividade, nada: o tipo da etapa
+ * ("Análise", "Campo") é vocabulário do motor de fluxo e só empurrava a equipe para fora.
  */
-function stageDetail(row: QueueRow): string {
-  return [
-    WORKFLOW_STEP_TYPE_LABELS[row.stepType],
-    row.activeWorkOrder
-      ? `${WORK_ORDER_STATUS_LABELS[row.activeWorkOrder.status]} · ${row.activeWorkOrder.teamName}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+function stageDetail(row: QueueRow): string[] | null {
+  const order = row.activeWorkOrder;
+  if (!order) return null;
+  // "Revisão" com "Aguardando revisão", "Impedimento" com "Impedida": a etapa já diz a
+  // situação, e repeti-la cortava a equipe nas reticências. Fica só a equipe.
+  const echo = STATUS_ECHO[order.status];
+  if (echo?.test(row.stepName)) return [order.teamName];
+  return [WORK_ORDER_STATUS_LABELS[order.status], order.teamName];
 }
+
+const STATUS_ECHO: Partial<Record<keyof typeof WORK_ORDER_STATUS_LABELS, RegExp>> = {
+  awaiting_review: /revis/i,
+  impeded: /imped/i,
+};
 
 /**
  * `Obras · 13 de 15 ocorrências dos seus postos · prazo mais próximo primeiro`. Com um posto só
@@ -262,13 +264,14 @@ export function StationQueuePage() {
                 onChange={(value) => update({ stationId: value, categoryId: null })}
               />
               <FilterSelect
-                name="Tipo"
-                valueLabel={stepType ? WORKFLOW_STEP_TYPE_LABELS[stepType] : ALL}
+                // Na língua do gestor: com a prefeitura (etapa de análise) ou com a equipe na rua.
+                name="Onde está"
+                valueLabel={stepType ? WHERE_LABELS[stepType] : ALL}
                 value={stepType ?? ALL}
                 options={[
                   { value: ALL, label: ALL },
-                  { value: 'review', label: 'Análise' },
-                  { value: 'field', label: 'Campo' },
+                  { value: 'review', label: WHERE_LABELS.review },
+                  { value: 'field', label: WHERE_LABELS.field },
                 ]}
                 onChange={(value) =>
                   update({ stepType: value === ALL ? null : (value as 'review' | 'field') })
@@ -370,15 +373,21 @@ export function StationQueuePage() {
                           </div>
                         </td>
                         <td>
-                          {/* Duas linhas no máximo: a etapa e, embaixo, o tipo e a equipe. */}
+                          {/* Duas linhas no máximo: a etapa e, embaixo, a situação e a equipe. */}
                           <div className={own.stage}>
                             <strong>{row.stepName}</strong>
-                            <span
-                              className={`${styles.muted} ${own.sub} ${own.oneLine}`}
-                              title={stageDetail(row)}
-                            >
-                              {stageDetail(row)}
-                            </span>
+                            {stageDetail(row) ? (
+                              // Situação e equipe inteiras: em coluna estreita, a equipe desce
+                              // para a linha de baixo em vez de sumir nas reticências.
+                              <span className={`${styles.muted} ${own.sub}`}>
+                                {stageDetail(row)!.map((part, index) => (
+                                  <Fragment key={part}>
+                                    {index > 0 ? ' · ' : null}
+                                    <span className={own.part}>{part}</span>
+                                  </Fragment>
+                                ))}
+                              </span>
+                            ) : null}
                           </div>
                         </td>
                         <td className={own.placeCol}>

@@ -95,6 +95,27 @@ beforeEach(() => {
 });
 
 describe('StationQueuePage', () => {
+  it('the stage line shows the team, without the step type or a repeated situation', async () => {
+    stationQueue.mockResolvedValue({
+      ...sampleQueue,
+      items: [
+        {
+          ...sampleQueue.items[0]!,
+          stepName: 'Revisão',
+          activeWorkOrder: {
+            id: '88888888-8888-4888-8888-888888888888',
+            status: 'awaiting_review',
+            teamName: 'Equipe Obras – Centro',
+          },
+        },
+      ],
+    });
+    renderQueue();
+    // A etapa "Revisão" já diz a situação: embaixo, só a equipe.
+    expect(await screen.findByText('Equipe Obras – Centro')).toBeVisible();
+    expect(screen.queryByText(/Análise|Aguardando revisão/)).not.toBeInTheDocument();
+  });
+
   it('loads the default station queue and allows switching station', async () => {
     const user = renderQueue();
     expect(await screen.findByText('Triagem na Central')).toBeVisible();

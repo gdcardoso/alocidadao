@@ -1,10 +1,11 @@
 import {
   WORKFLOW_DESCRIPTION_MAX,
   WORKFLOW_NAME_MAX,
+  type WorkflowDetail,
   type WorkflowSummary,
 } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, GitBranch, LayoutTemplate, Plus } from 'lucide-react';
+import { ArrowRightLeft, Copy, GitBranch, LayoutTemplate, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../../api';
@@ -18,38 +19,63 @@ import fields from '../../../ui/Field.module.css';
 import { useToast } from '../../../ui/Toast';
 import { ApplyTemplateDialog } from '../../workflows/ApplyTemplateDialog';
 import { MigrateInstancesDialog } from '../../workflows/MigrateInstancesDialog';
+import { cloneSourceText, cloneWorkflowName } from './clone-workflow';
 import type { TenantTabProps } from '../tenant-tabs';
 import sharedStyles from './ReadOnlyTab.module.css';
 import styles from './WorkflowsTab.module.css';
 
-function CreateWorkflowDialog({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
+interface WorkflowNameDialogProps {
+  tenantId: string;
+  title: string;
+  subtitle: string;
+  initialName?: string;
+  initialDescription?: string;
+  successMessage: string;
+  submitLabel?: string;
+  submit: (body: { name: string; description: string | null }) => Promise<WorkflowDetail>;
+  onClose: () => void;
+}
+
+/** Nome e descrição de um workflow novo; ao criar, abre o editor dele. */
+function WorkflowNameDialog({
+  tenantId,
+  title,
+  subtitle,
+  initialName = '',
+  initialDescription = '',
+  successMessage,
+  submitLabel = 'Criar e editar',
+  submit,
+  onClose,
+}: WorkflowNameDialogProps) {
   const { session } = useSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
   const id = useId();
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+  const [name, setName] = useState(initialName);
+  const [description, setDescription] = useState(initialDescription);
   const [nameError, setNameError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
 
   const create = useMutation({
     mutationFn: () =>
       session.withAuth(() =>
-        api.backofficeCreateWorkflow(tenantId, {
-          name: name.trim(),
-          description: description.trim() || null,
-        }),
+        submit({ name: name.trim(), description: description.trim() || null }),
       ),
     onSuccess: async (detail) => {
       await queryClient.invalidateQueries({ queryKey: ['backoffice', 'workflows', tenantId] });
-      toast.show('Workflow criado em rascunho.');
+      toast.show(successMessage);
       onClose();
       void navigate(`/backoffice/prefeituras/${tenantId}/workflows/${detail.id}`);
     },
     onError: (error) => {
-      if (errorCode(error) === 'workflow_name_taken') {
+      const code = errorCode(error);
+      if (code === 'workflow_name_taken') {
         setNameError('Já existe um workflow com este nome nesta prefeitura.');
+      } else if (code === 'workflow_not_found' || code === 'version_not_found') {
+        // Tentar de novo não resolve: o original foi apagado ou ficou sem versão para copiar.
+        setGeneralError('O workflow original não existe mais. Feche e atualize a lista.');
       } else {
         setGeneralError(generalErrorMessage(error));
       }
@@ -58,8 +84,8 @@ function CreateWorkflowDialog({ tenantId, onClose }: { tenantId: string; onClose
 
   return (
     <Dialog
-      title="Novo workflow"
-      subtitle="O workflow é criado em rascunho (v1). Publique-o depois de configurar postos e transições."
+      title={title}
+      subtitle={subtitle}
       onClose={onClose}
       footer={
         <>
@@ -76,7 +102,7 @@ function CreateWorkflowDialog({ tenantId, onClose }: { tenantId: string; onClose
             disabled={name.trim().length < 2 || create.isPending}
             onClick={() => create.mutate()}
           >
-            Criar e editar
+            {submitLabel}
           </Button>
         </>
       }
@@ -95,12 +121,17 @@ function CreateWorkflowDialog({ tenantId, onClose }: { tenantId: string; onClose
           maxLength={WORKFLOW_NAME_MAX}
           placeholder="Ex.: Buraco na via (3 postos)"
           aria-invalid={nameError !== null}
+          aria-describedby={nameError ? `${id}-name-error` : undefined}
           onChange={(event) => {
             setName(event.target.value);
             setNameError(null);
           }}
         />
-        {nameError ? <p className={fields.error}>{nameError}</p> : null}
+        {nameError ? (
+          <p id={`${id}-name-error`} className={fields.error}>
+            {nameError}
+          </p>
+        ) : null}
       </div>
 
       <div className={fields.field}>
@@ -129,6 +160,7 @@ export function WorkflowsTab({ tenant, isAdmin }: TenantTabProps) {
   const { session } = useSession();
   const [creating, setCreating] = useState(false);
   const [applyingTemplate, setApplyingTemplate] = useState(false);
+  const [cloning, setCloning] = useState<WorkflowSummary | null>(null);
   const [migrating, setMigrating] = useState<{
     workflowId: string;
     fromVersionId: string;
@@ -245,6 +277,17 @@ export function WorkflowsTab({ tenant, isAdmin }: TenantTabProps) {
                   ) : null}
 
                   <div className={styles.cardFooter}>
+                    {isAdmin ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<Copy size={15} aria-hidden="true" />}
+                        aria-label={`Clonar workflow ${wf.name}`}
+                        onClick={() => setCloning(wf)}
+                      >
+                        Clonar workflow
+                      </Button>
+                    ) : null}
                     <Link to={`/backoffice/prefeituras/${tenant.id}/workflows/${wf.id}`}>
                       <Button
                         variant="secondary"
@@ -263,7 +306,34 @@ export function WorkflowsTab({ tenant, isAdmin }: TenantTabProps) {
       ) : null}
 
       {creating ? (
-        <CreateWorkflowDialog tenantId={tenant.id} onClose={() => setCreating(false)} />
+        <WorkflowNameDialog
+          tenantId={tenant.id}
+          title="Novo workflow"
+          subtitle="O workflow é criado em rascunho (v1). Publique-o depois de configurar postos e transições."
+          successMessage="Workflow criado em rascunho."
+          submit={(body) => api.backofficeCreateWorkflow(tenant.id, body)}
+          onClose={() => setCreating(false)}
+        />
+      ) : null}
+      {cloning ? (
+        <WorkflowNameDialog
+          tenantId={tenant.id}
+          title="Clonar workflow"
+          subtitle={[
+            `${cloneSourceText(cloning)} A cópia de "${cloning.name}" nasce em rascunho (v1), sem categoria, e o original não muda.`,
+            cloning.isDefault
+              ? 'As etapas do posto da categoria vêm sem posto: escolha um antes de publicar.'
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          initialName={cloneWorkflowName(cloning.name)}
+          initialDescription={cloning.description ?? ''}
+          successMessage="Workflow clonado em rascunho."
+          submitLabel="Clonar e editar"
+          submit={(body) => api.backofficeCloneWorkflow(tenant.id, cloning.id, body)}
+          onClose={() => setCloning(null)}
+        />
       ) : null}
       {applyingTemplate ? (
         <ApplyTemplateDialog tenantId={tenant.id} onClose={() => setApplyingTemplate(false)} />

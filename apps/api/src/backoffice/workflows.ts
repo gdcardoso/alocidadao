@@ -10,8 +10,10 @@ import {
   findGraphStructureIssues,
   migrateInstancesBodySchema,
   migrateInstancesResponseSchema,
+  toCloneDefinition,
   validateWorkflowDefinition,
   versionActiveStepsResponseSchema,
+  workflowCloneBodySchema,
   workflowCreateBodySchema,
   workflowDetailSchema,
   workflowDraftSaveBodySchema,
@@ -360,6 +362,23 @@ function versionToDefinition(version: WorkflowVersionDetail): WorkflowDefinition
   };
 }
 
+/** Cria um workflow comum (não padrão) com a v1 em rascunho, ainda sem etapas. */
+async function insertDraftWorkflow(
+  tx: Transaction,
+  tenantId: string,
+  body: { name: string; description: string | null },
+): Promise<{ workflowId: string; versionId: string }> {
+  const [workflow] = await tx
+    .insert(workflows)
+    .values({ tenantId, name: body.name, description: body.description, isDefault: false })
+    .returning({ id: workflows.id });
+  const [version] = await tx
+    .insert(workflowVersions)
+    .values({ tenantId, workflowId: workflow!.id, versionNumber: 1, status: 'draft' })
+    .returning({ id: workflowVersions.id });
+  return { workflowId: workflow!.id, versionId: version!.id };
+}
+
 async function listWorkflows(tx: Transaction, tenantId: string): Promise<WorkflowSummary[]> {
   const wfRows = await tx
     .select()
@@ -492,27 +511,13 @@ export function registerBackofficeWorkflowRoutes(
             .orderBy(sql`(${departments.kind} = 'central') desc`, asc(departments.name))
             .limit(1);
 
-          const [createdWf] = await tx
-            .insert(workflows)
-            .values({
-              tenantId,
-              name: body.name,
-              description: body.description,
-              isDefault: false,
-            })
-            .returning();
+          const { workflowId: createdId, versionId: draftVersionId } = await insertDraftWorkflow(
+            tx,
+            tenantId,
+            body,
+          );
 
-          const [draftVersion] = await tx
-            .insert(workflowVersions)
-            .values({
-              tenantId,
-              workflowId: createdWf!.id,
-              versionNumber: 1,
-              status: 'draft',
-            })
-            .returning();
-
-          await replaceVersionGraph(tx, tenantId, draftVersion!.id, {
+          await replaceVersionGraph(tx, tenantId, draftVersionId, {
             steps: [
               {
                 key: 'triagem',
@@ -563,11 +568,11 @@ export function registerBackofficeWorkflowRoutes(
             {
               action: 'workflow.create',
               targetType: 'workflow',
-              targetId: createdWf!.id,
+              targetId: createdId,
             },
           );
 
-          return (await loadWorkflowDetail(tx, tenantId, createdWf!.id))!;
+          return (await loadWorkflowDetail(tx, tenantId, createdId))!;
         });
         return reply.code(201).send(detail);
       } catch (error) {
@@ -575,6 +580,98 @@ export function registerBackofficeWorkflowRoutes(
           const ref = error.refusal as WorkflowRefusal;
           if (ref.status === 404) return reply.code(404).send({ code: ref.code });
           if (ref.status === 409) return reply.code(409).send({ code: ref.code });
+        }
+        if (isUniqueViolation(error) && violatedConstraint(error) === WORKFLOW_NAME_CONSTRAINT) {
+          return reply.code(409).send({ code: 'workflow_name_taken' });
+        }
+        throw error;
+      }
+    },
+  );
+
+  /**
+   * Clona um workflow da prefeitura: cria outro com a v1 em rascunho e a cópia do grafo do
+   * original (o rascunho, se houver; senão, a versão publicada). Não publica, não vincula
+   * categoria e não altera o original.
+   */
+  app.post(
+    '/backoffice/tenants/:id/workflows/:workflowId/clone',
+    {
+      preHandler,
+      schema: {
+        params: workflowParamsSchema,
+        body: workflowCloneBodySchema,
+        response: {
+          201: workflowDetailSchema,
+          ...staffErrors,
+          409: apiErrorSchema,
+          422: publishErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const staff = await requirePlatformStaff(db, request, reply, ['admin']);
+      if (!staff) return reply;
+      const { id: tenantId, workflowId } = request.params;
+      const body = request.body;
+
+      try {
+        const detail = await withContext(db, { ...staff, tenantId }, async (tx) => {
+          await ensureTenant(tx, tenantId);
+
+          // Trava compartilhada: salvar, publicar e descartar o rascunho travam esta linha para
+          // escrever, então a leitura do grafo (várias consultas) não pega uma gravação no meio.
+          const [locked] = await tx
+            .select({ id: workflows.id })
+            .from(workflows)
+            .where(and(eq(workflows.tenantId, tenantId), eq(workflows.id, workflowId)))
+            .for('share')
+            .limit(1);
+          const original = locked ? await loadWorkflowDetail(tx, tenantId, workflowId) : undefined;
+          if (!original) {
+            throw new Refusal<WorkflowRefusal>({ status: 404, code: 'workflow_not_found' });
+          }
+          const source =
+            original.versions.find((v) => v.status === 'draft') ??
+            original.versions.find((v) => v.status === 'published');
+          if (!source) {
+            throw new Refusal<WorkflowRefusal>({ status: 404, code: 'version_not_found' });
+          }
+
+          const { workflowId: createdId, versionId: draftVersionId } = await insertDraftWorkflow(
+            tx,
+            tenantId,
+            body,
+          );
+
+          await replaceVersionGraph(
+            tx,
+            tenantId,
+            draftVersionId,
+            toCloneDefinition(versionToDefinition(source)),
+          );
+
+          await insertStaffAudit(
+            tx,
+            { ...staff, tenantId },
+            {
+              action: 'workflow.clone',
+              targetType: 'workflow',
+              targetId: createdId,
+              details: { sourceWorkflowId: original.id, sourceVersionId: source.id },
+            },
+          );
+
+          return (await loadWorkflowDetail(tx, tenantId, createdId))!;
+        });
+        return reply.code(201).send(detail);
+      } catch (error) {
+        if (error instanceof Refusal) {
+          const ref = error.refusal as WorkflowRefusal;
+          if (ref.status === 404) return reply.code(404).send({ code: ref.code });
+          if (ref.status === 422) {
+            return reply.code(422).send({ code: ref.code, issues: ref.issues });
+          }
         }
         if (isUniqueViolation(error) && violatedConstraint(error) === WORKFLOW_NAME_CONSTRAINT) {
           return reply.code(409).send({ code: 'workflow_name_taken' });

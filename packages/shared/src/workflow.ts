@@ -1178,6 +1178,30 @@ export const workflowCreateBodySchema = z.object({
 });
 export type WorkflowCreateBody = z.input<typeof workflowCreateBodySchema>;
 
+/** Clonar recebe o mesmo corpo de criar: o nome e a descrição da cópia. */
+export const workflowCloneBodySchema = workflowCreateBodySchema;
+export type WorkflowCloneBody = WorkflowCreateBody;
+
+/**
+ * Definição da cópia de um workflow: igual à original, inclusive as chaves (o painel procura
+ * `atribuir`, `recusar`…). Só muda o "posto da categoria", que vale apenas no Fluxo padrão: essas
+ * etapas vêm sem posto, e a validação pede um antes de publicar.
+ */
+export function toCloneDefinition(definition: WorkflowDefinitionInput): WorkflowDefinitionInput {
+  return {
+    steps: definition.steps.map((step) => ({
+      ...step,
+      position: step.position ? { ...step.position } : null,
+      ...(step.useCategoryDepartment && { useCategoryDepartment: false, departmentId: null }),
+    })),
+    transitions: definition.transitions.map((transition) => ({
+      ...transition,
+      allowedActors: [...transition.allowedActors],
+      requirements: { ...transition.requirements },
+    })),
+  };
+}
+
 export const workflowDraftSaveBodySchema = z.object({
   name: trimmedText(2, WORKFLOW_NAME_MAX).optional(),
   description: optionalPatchText(WORKFLOW_DESCRIPTION_MAX),

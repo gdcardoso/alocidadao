@@ -339,6 +339,26 @@ const SCENARIOS: Record<string, (staffId: string) => Promise<Scenario>> = {
       personal: [],
     };
   },
+  'POST /backoffice/tenants/:id/workflows/:workflowId/clone': async (staffId) => {
+    const seed = await fx.seedPanelTenant();
+    const headers = await staffAuthHeader(appDb.db, staffId);
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+        headers,
+        payload: { name: 'Fluxo Original' },
+      })
+    ).json<{ id: string }>();
+    return {
+      call: {
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/clone`,
+        payload: { name: 'Fluxo Clonado', description: null },
+      },
+      personal: [],
+    };
+  },
   'POST /backoffice/tenants/:id/workflows/:workflowId/draft': async (staffId) => {
     const seed = await fx.seedPanelTenant();
     const headers = await staffAuthHeader(appDb.db, staffId);
@@ -675,7 +695,9 @@ function minimalTemplateGraph() {
   };
 }
 
-const ALLOWED_DETAIL_KEYS = ['route', 'ibgeCode', 'reason'];
+// Só chaves sem dado pessoal: rota, código IBGE, motivo e ids (o workflow e a versão de origem
+// de um clone).
+const ALLOWED_DETAIL_KEYS = ['route', 'ibgeCode', 'reason', 'sourceWorkflowId', 'sourceVersionId'];
 
 describe('auditoria das rotas do backoffice', () => {
   it('every backoffice write route records an audit event without personal data', async () => {

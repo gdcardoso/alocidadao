@@ -9,6 +9,7 @@ import {
   isPanelTransitionKey,
   PANEL_TRANSITION_KEYS,
   templateStationRoles,
+  toCloneDefinition,
   validateWorkflowDefinition,
   validateWorkflowTemplateDefinition,
   type StationValidationInfo,
@@ -690,5 +691,52 @@ describe('PANEL_TRANSITION_KEYS', () => {
     expect(PANEL_TRANSITION_KEYS.filter((key) => !defaultKeys.has(key))).toEqual([]);
     expect(isPanelTransitionKey('atribuir')).toBe(true);
     expect(isPanelTransitionKey('concluir')).toBe(false);
+  });
+});
+
+describe('toCloneDefinition', () => {
+  it('tira o posto da categoria e mantém o resto da definição', () => {
+    const clone = toCloneDefinition(DEFAULT_WORKFLOW_DEFINITION);
+
+    expect(clone.steps.some((s) => s.useCategoryDepartment)).toBe(false);
+    DEFAULT_WORKFLOW_DEFINITION.steps.forEach((original, index) => {
+      const copy = clone.steps[index]!;
+      if (original.useCategoryDepartment) {
+        expect(copy).toEqual({ ...original, useCategoryDepartment: false, departmentId: null });
+      } else {
+        expect(copy).toEqual(original);
+      }
+    });
+    expect(clone.transitions).toEqual(DEFAULT_WORKFLOW_DEFINITION.transitions);
+  });
+
+  it('mantém o posto escolhido e não altera a definição original', () => {
+    const departmentId = STATIONS[0]!.id;
+    const original: WorkflowDefinitionInput = {
+      ...DEFAULT_WORKFLOW_DEFINITION,
+      steps: DEFAULT_WORKFLOW_DEFINITION.steps.map((s) =>
+        s.useCategoryDepartment ? { ...s, useCategoryDepartment: false, departmentId } : s,
+      ),
+    };
+    const before = JSON.parse(JSON.stringify(original)) as WorkflowDefinitionInput;
+
+    const clone = toCloneDefinition(original);
+    expect(clone.steps).toEqual(original.steps);
+
+    // Alterar a cópia não pode mexer no original (posição, perfis e exigências são objetos).
+    clone.steps.find((s) => s.position)!.position!.x += 500;
+    clone.transitions[0]!.allowedActors.push('citizen');
+    clone.transitions[0]!.requirements.comment = true;
+    expect(original).toEqual(before);
+  });
+
+  it('a cópia do Fluxo padrão só pede os postos ao validar', () => {
+    const result = validateWorkflowDefinition(toCloneDefinition(DEFAULT_WORKFLOW_DEFINITION), {
+      departments: STATIONS,
+      isDefaultWorkflow: false,
+    });
+
+    expect(result.valid).toBe(false);
+    expect(new Set(result.issues.map((i) => i.code))).toEqual(new Set(['department_required']));
   });
 });

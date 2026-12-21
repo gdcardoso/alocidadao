@@ -74,12 +74,21 @@
 
 .footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
   padding: 16px 24px;
   border-top: 1px solid var(--border);
   background: var(--bg);
+}
+
+/*
+ * O texto de efeito fica ao lado dos botões quando cabe; longo (nome de equipe, recusa com
+ * rascunho), ganha a linha dele acima, em vez de virar uma coluna de quatro linhas.
+ */
+.footer > p:not(.discardQuestion) {
+  flex: 1 1 max-content;
 }
 
 /* Pergunta de descarte no lugar do rodapé: o texto à esquerda, as duas saídas à direita. */
@@ -104,6 +113,11 @@
 
   .footer > p {
     flex: 1 1 100%;
+  }
+
+  /* Os botões dividem a linha; se não couberem juntos, cada um ocupa a sua (sem degrau). */
+  .footer > :not(p) {
+    flex: 1 1 auto;
   }
 }
 

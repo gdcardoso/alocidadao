@@ -208,11 +208,11 @@ describe('ReviewPage', () => {
     // O serviço já foi feito: o efeito diz que ele não é publicado, não que é "cancelado".
     expect(
       within(dialog).getByText(
-        'O serviço registrado por Centro não é publicado; a ocorrência sai das filas e os cidadãos veem "Recusada".',
+        'O serviço registrado por Centro não é publicado; a ocorrência sai das filas e os cidadãos veem "Recusada". Não dá para desfazer.',
       ),
     ).toBeInTheDocument();
     expect(within(dialog).queryByText(/é cancelada/)).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Recusar ocorrência' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Recusar e avisar' }));
     await waitFor(() =>
       expect(panelReject).toHaveBeenCalledWith(tenantId, 'bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbbb', {
         reason: 'Área particular, não é da prefeitura.',

@@ -397,7 +397,7 @@ describe('point panel', () => {
     expect(within(dialog).getByText('Escreva o motivo para os cidadãos.')).toBeInTheDocument();
     const field = within(dialog).getByLabelText(/Motivo para os cidadãos/);
     expect(field).toHaveFocus();
-    const confirm = within(dialog).getByRole('button', { name: 'Recusar ocorrência' });
+    const confirm = within(dialog).getByRole('button', { name: 'Recusar e avisar' });
     await user.type(field, '  curto   ');
     expect(confirm).toBeDisabled();
     expect(
@@ -407,7 +407,9 @@ describe('point panel', () => {
     await user.type(field, 'Não é da prefeitura');
     expect(confirm).toBeEnabled();
     expect(
-      within(dialog).getByText('A ocorrência sai das filas e os cidadãos veem "Recusada".'),
+      within(dialog).getByText(
+        'A ocorrência sai das filas e os cidadãos veem "Recusada". Não dá para desfazer.',
+      ),
     ).toBeInTheDocument();
     await user.click(confirm);
     expect(panelReject).toHaveBeenCalledWith(tenantId, occurrenceId, {
@@ -684,7 +686,7 @@ describe('point panel', () => {
     await user.click(await screen.findByRole('button', { name: 'Recusar' }));
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText(/Motivo/), 'Fora da área do município');
-    await user.click(within(dialog).getByRole('button', { name: 'Recusar ocorrência' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Recusar e avisar' }));
     expect(await screen.findByRole('status')).toHaveTextContent(
       'A ocorrência não foi recusada. Tente de novo.',
     );

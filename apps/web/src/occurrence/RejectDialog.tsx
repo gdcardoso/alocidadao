@@ -65,11 +65,14 @@ export function RejectDialog({
       footer={
         <>
           <p className={styles.dialogEffect} role={missing ? 'status' : undefined}>
+            {/* Igual nos Impedimentos: recusar avisa os cidadãos e não tem volta. */}
             {missing ??
-              effect ??
-              (teamName
-                ? `A atividade de ${teamName} é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".`
-                : 'A ocorrência sai das filas e os cidadãos veem "Recusada".')}
+              `${
+                effect ??
+                (teamName
+                  ? `A atividade de ${teamName} é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".`
+                  : 'A ocorrência sai das filas e os cidadãos veem "Recusada".')
+              } Não dá para desfazer.`}
           </p>
           <DialogCancelButton />
           <Button
@@ -78,7 +81,7 @@ export function RejectDialog({
             disabled={!valid || pending}
             onClick={() => onConfirm(reason.trim())}
           >
-            Recusar ocorrência
+            Recusar e avisar
           </Button>
         </>
       }

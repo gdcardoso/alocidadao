@@ -289,10 +289,10 @@ describe('PointPanel workflow integration', () => {
     );
     expect(
       within(dialog).getByText(
-        'A atividade de Equipe Obras – Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".',
+        'A atividade de Equipe Obras – Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada". Não dá para desfazer.',
       ),
     ).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: 'Recusar ocorrência' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Recusar e avisar' }));
     expect(panelExecuteTransition).toHaveBeenCalledWith(tenantId, occurrenceId, {
       transition: 'indeferir',
       reason: 'Trecho é rodovia estadual.',

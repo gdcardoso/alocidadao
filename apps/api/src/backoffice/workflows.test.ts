@@ -246,4 +246,149 @@ describe('workflows no backoffice', () => {
       true,
     );
   });
+
+  it('refuses a draft with a repeated transition key with 422 and readable issues instead of 500', async () => {
+    const { seed, headers, workflowId } = await createDraftWorkflow('Fluxo com chave repetida');
+    const transition = (label: string) =>
+      manualTransition({ key: 'acao_1', label, fromStepKey: 'triagem', toStepKey: 'concluida' });
+
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${workflowId}/draft`,
+      headers,
+      payload: {
+        steps: triageAndFinalSteps(seed.worksId),
+        transitions: [transition('Concluir'), transition('Encerrar')],
+      },
+    });
+
+    expect(res.statusCode).toBe(422);
+    const body = res.json();
+    expect(body.code).toBe('invalid_step_reference');
+    expect(body.issues).toEqual([
+      expect.objectContaining({
+        code: 'duplicate_transition_key',
+        stepKey: 'triagem',
+        transitionKey: 'acao_1',
+      }),
+    ]);
+  });
+
+  it('refuses a draft whose transition points to a missing step with 422 and readable issues', async () => {
+    const { seed, headers, workflowId } = await createDraftWorkflow(
+      'Fluxo com destino inexistente',
+    );
+
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${workflowId}/draft`,
+      headers,
+      payload: {
+        steps: triageAndFinalSteps(seed.worksId),
+        transitions: [
+          manualTransition({
+            key: 'acao_1',
+            label: 'Mandar para execução',
+            fromStepKey: 'triagem',
+            toStepKey: 'execucao',
+          }),
+        ],
+      },
+    });
+
+    expect(res.statusCode).toBe(422);
+    const body = res.json();
+    expect(body.code).toBe('invalid_step_reference');
+    expect(body.issues).toEqual([
+      expect.objectContaining({
+        code: 'unknown_step_ref',
+        stepKey: 'triagem',
+        transitionKey: 'acao_1',
+        message: expect.stringContaining('"execucao"'),
+      }),
+    ]);
+  });
+
+  it('refuses a draft with a repeated step key with 422 and readable issues', async () => {
+    const { seed, headers, workflowId } = await createDraftWorkflow('Fluxo com etapa repetida');
+    const [triage, final] = triageAndFinalSteps(seed.worksId);
+
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${workflowId}/draft`,
+      headers,
+      payload: {
+        steps: [triage, final, { ...final, name: 'Concluída de novo', sortOrder: 2 }],
+        transitions: [
+          manualTransition({
+            key: 'acao_1',
+            label: 'Concluir',
+            fromStepKey: 'triagem',
+            toStepKey: 'concluida',
+          }),
+        ],
+      },
+    });
+
+    expect(res.statusCode).toBe(422);
+    const body = res.json();
+    expect(body.code).toBe('invalid_step_reference');
+    expect(body.issues).toEqual([
+      expect.objectContaining({ code: 'duplicate_step_key', stepKey: 'concluida' }),
+    ]);
+  });
 });
+
+async function createDraftWorkflow(name: string) {
+  const seed = await fx.seedPanelTenant();
+  const adminId = await fx.newStaff('admin');
+  const headers = await staffAuthHeader(appDb.db, adminId);
+  const created = workflowDetailSchema.parse(
+    (
+      await app.inject({
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+        headers,
+        payload: { name },
+      })
+    ).json(),
+  );
+  return { seed, headers, workflowId: created.id };
+}
+
+function triageAndFinalSteps(departmentId: string) {
+  return [
+    {
+      key: 'triagem',
+      name: 'Triagem',
+      stepType: 'review',
+      departmentId,
+      publicStatus: 'open',
+      isInitial: true,
+      sortOrder: 0,
+    },
+    {
+      key: 'concluida',
+      name: 'Concluída',
+      stepType: 'final',
+      departmentId: null,
+      publicStatus: 'completed',
+      isInitial: false,
+      sortOrder: 1,
+    },
+  ];
+}
+
+function manualTransition(input: {
+  key: string;
+  label: string;
+  fromStepKey: string;
+  toStepKey: string;
+}) {
+  return {
+    ...input,
+    trigger: 'manual',
+    allowedActors: ['manager'],
+    requirements: EMPTY_TRANSITION_REQUIREMENTS,
+  };
+}

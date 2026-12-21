@@ -92,7 +92,46 @@ export const PUBLIC_STATUS_TO_OCCURRENCE_STATUS: Record<RequestStatus, Occurrenc
   cancelled: 'cancelled',
 };
 
-export const WORKFLOW_KEY_REGEX = /^[a-z][a-z0-9_]{1,49}$/;
+export const WORKFLOW_KEY_MIN_LENGTH = 2;
+export const WORKFLOW_KEY_MAX_LENGTH = 50;
+export const WORKFLOW_KEY_REGEX = new RegExp(
+  `^[a-z][a-z0-9_]{${WORKFLOW_KEY_MIN_LENGTH - 1},${WORKFLOW_KEY_MAX_LENGTH - 1}}$`,
+);
+
+/** Limites dos textos e prazos de etapa e transição (o editor monta as mensagens com eles). */
+export const WORKFLOW_TEXT_MIN = 2;
+export const WORKFLOW_ITEM_TEXT_MAX = 80;
+export const WORKFLOW_STATION_ROLE_MAX = 60;
+export const WORKFLOW_DAYS_MIN = 1;
+export const WORKFLOW_DAYS_MAX = 365;
+
+/**
+ * Chaves de transição que os botões próprios do painel procuram para mover o workflow junto
+ * (`syncWorkflowTransition`). Uma transição só fica ligada a esse botão se tiver a chave exata.
+ */
+export const PANEL_TRANSITION_KEYS = [
+  'atribuir',
+  'recusar',
+  'publicar',
+  'pedir_ajuste',
+  'reagendar',
+  'reatribuir',
+] as const;
+export type PanelTransitionKey = (typeof PANEL_TRANSITION_KEYS)[number];
+
+export const PANEL_TRANSITION_LABELS: Record<PanelTransitionKey, string> = {
+  atribuir: 'Atribuir equipe',
+  recusar: 'Recusar ocorrência',
+  publicar: 'Publicar para o cidadão',
+  pedir_ajuste: 'Pedir ajuste à equipe',
+  reagendar: 'Mudar prazo',
+  reatribuir: 'Reatribuir equipe',
+};
+
+export function isPanelTransitionKey(key: string): key is PanelTransitionKey {
+  return (PANEL_TRANSITION_KEYS as readonly string[]).includes(key);
+}
+
 export const WORKFLOW_NAME_MAX = 80;
 export const WORKFLOW_DESCRIPTION_MAX = 500;
 export const STATION_DESCRIPTION_MAX = 300;
@@ -101,12 +140,75 @@ export const TRANSITION_COMMENT_MAX = 1000;
 export const TRANSITION_REASON_MIN = 3;
 export const TRANSITION_REASON_MAX = 500;
 
+const COMBINING_MARKS = /[\u0300-\u036f]/g;
+const NON_KEY_CHARACTERS = /[^a-z0-9]+/g;
+const EDGE_UNDERSCORES = /^_+|_+$/g;
+
+export interface BuildWorkflowKeyInput {
+  /** Nome da etapa ou rótulo da transição. */
+  source: string;
+  /** Chaves já usadas no escopo (etapas da versão ou transições da mesma etapa de origem). */
+  takenKeys: Iterable<string>;
+  /** Base da chave quando o nome não gera uma válida (ex.: só símbolos ou começa por número). */
+  fallbackPrefix: 'etapa' | 'acao';
+}
+
+function slugifyWorkflowKey(source: string): string | null {
+  const slug = source
+    .normalize('NFKD')
+    .replace(COMBINING_MARKS, '')
+    .toLowerCase()
+    .replace(NON_KEY_CHARACTERS, '_')
+    .slice(0, WORKFLOW_KEY_MAX_LENGTH)
+    .replace(EDGE_UNDERSCORES, '');
+  return WORKFLOW_KEY_REGEX.test(slug) ? slug : null;
+}
+
+function firstFreeNumberedKey(prefix: string, taken: ReadonlySet<string>): string {
+  let number = 1;
+  while (taken.has(`${prefix}_${number}`)) number += 1;
+  return `${prefix}_${number}`;
+}
+
+function firstFreeSuffixedKey(base: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(base)) return base;
+  let number = 2;
+  for (;;) {
+    const suffix = `_${number}`;
+    const stem = base
+      .slice(0, WORKFLOW_KEY_MAX_LENGTH - suffix.length)
+      .replace(EDGE_UNDERSCORES, '');
+    const candidate = `${stem}${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+    number += 1;
+  }
+}
+
+/**
+ * Chave interna gerada a partir do nome: minúsculas, sem acento, "_" no lugar de espaços e símbolos,
+ * dentro de `WORKFLOW_KEY_REGEX` e fora de `takenKeys` (sufixo `_2`, `_3`… quando já existe).
+ */
+export function buildWorkflowKey(input: BuildWorkflowKeyInput): string {
+  const taken = new Set(input.takenKeys);
+  const base = slugifyWorkflowKey(input.source);
+  if (base === null) return firstFreeNumberedKey(input.fallbackPrefix, taken);
+  return firstFreeSuffixedKey(base, taken);
+}
+
 const workflowKeySchema = z
   .string()
   .trim()
   .regex(WORKFLOW_KEY_REGEX, 'Use letras minúsculas, números e "_" (2 a 50 caracteres).');
 
 const trimmedText = (min: number, max: number) => z.string().trim().min(min).max(max);
+
+const workflowDaysSchema = z
+  .number()
+  .int()
+  .min(WORKFLOW_DAYS_MIN)
+  .max(WORKFLOW_DAYS_MAX)
+  .nullable()
+  .default(null);
 
 const optionalNullableText = (max: number) =>
   z
@@ -158,12 +260,12 @@ export type StepPosition = z.infer<typeof stepPositionSchema>;
 
 export const workflowStepInputSchema = z.object({
   key: workflowKeySchema,
-  name: trimmedText(2, 80),
+  name: trimmedText(WORKFLOW_TEXT_MIN, WORKFLOW_ITEM_TEXT_MAX),
   stepType: workflowStepTypeSchema,
   departmentId: z.uuid().nullable().default(null),
   useCategoryDepartment: z.boolean().default(false),
   publicStatus: requestStatusSchema,
-  slaDays: z.number().int().min(1).max(365).nullable().default(null),
+  slaDays: workflowDaysSchema,
   isInitial: z.boolean().default(false),
   visibleToCitizen: z.boolean().default(false),
   position: stepPositionSchema,
@@ -173,14 +275,14 @@ export type WorkflowStepInput = z.infer<typeof workflowStepInputSchema>;
 
 export const workflowTransitionInputSchema = z.object({
   key: workflowKeySchema,
-  label: trimmedText(2, 80),
+  label: trimmedText(WORKFLOW_TEXT_MIN, WORKFLOW_ITEM_TEXT_MAX),
   fromStepKey: workflowKeySchema,
   toStepKey: workflowKeySchema,
   trigger: workflowTransitionTriggerSchema.default('manual'),
   allowedActors: z.array(workflowTransitionActorSchema).min(1),
   requirements: transitionRequirementsSchema.default(EMPTY_TRANSITION_REQUIREMENTS),
   visibleToCitizen: z.boolean().default(false),
-  autoAfterDays: z.number().int().min(1).max(365).nullable().default(null),
+  autoAfterDays: workflowDaysSchema,
   sortOrder: z.number().int().min(0).default(0),
 });
 export type WorkflowTransitionInput = z.infer<typeof workflowTransitionInputSchema>;
@@ -195,11 +297,17 @@ export type WorkflowDefinitionInput = z.infer<typeof workflowDefinitionInputSche
 
 export const workflowTemplateStepSchema = z.object({
   key: workflowKeySchema,
-  name: trimmedText(2, 80),
+  name: trimmedText(WORKFLOW_TEXT_MIN, WORKFLOW_ITEM_TEXT_MAX),
   stepType: workflowStepTypeSchema,
-  stationRole: z.string().trim().min(2).max(60).nullable().default(null),
+  stationRole: z
+    .string()
+    .trim()
+    .min(WORKFLOW_TEXT_MIN)
+    .max(WORKFLOW_STATION_ROLE_MAX)
+    .nullable()
+    .default(null),
   publicStatus: requestStatusSchema,
-  slaDays: z.number().int().min(1).max(365).nullable().default(null),
+  slaDays: workflowDaysSchema,
   isInitial: z.boolean().default(false),
   visibleToCitizen: z.boolean().default(false),
   position: stepPositionSchema,
@@ -248,6 +356,13 @@ export const workflowValidationIssueSchema = z.object({
   message: z.string(),
   stepKey: z.string().optional(),
   transitionKey: z.string().optional(),
+  /** Posição (a partir de 0) da etapa ou transição com problema, na ordem enviada. */
+  stepIndex: z.number().int().optional(),
+  transitionIndex: z.number().int().optional(),
+  /** Chave repetida: posição do primeiro item que já usava a chave. */
+  firstIndex: z.number().int().optional(),
+  /** Referência inexistente: se é a etapa de origem ou a de destino. */
+  missingRef: z.enum(['origin', 'destination']).optional(),
 });
 export type WorkflowValidationIssue = z.infer<typeof workflowValidationIssueSchema>;
 
@@ -275,23 +390,84 @@ interface BaseStepForValidation {
   isInitial: boolean;
 }
 
+interface StructureStep {
+  key: string;
+}
+
+interface StructureTransition {
+  key: string;
+  fromStepKey: string;
+  toStepKey: string;
+}
+
+/**
+ * Problemas que impedem até gravar o rascunho: chaves repetidas e transições apontando para etapa
+ * inexistente. As demais regras só bloqueiam a publicação.
+ */
+export function findGraphStructureIssues(
+  steps: readonly StructureStep[],
+  transitions: readonly StructureTransition[],
+): WorkflowValidationIssue[] {
+  const issues: WorkflowValidationIssue[] = [];
+  const firstStepByKey = new Map<string, number>();
+  steps.forEach((step, stepIndex) => {
+    const firstIndex = firstStepByKey.get(step.key);
+    if (firstIndex === undefined) {
+      firstStepByKey.set(step.key, stepIndex);
+      return;
+    }
+    issues.push({
+      code: 'duplicate_step_key',
+      stepKey: step.key,
+      stepIndex,
+      firstIndex,
+      message: `Chave de etapa repetida: "${step.key}".`,
+    });
+  });
+  const firstTransitionByPair = new Map<string, number>();
+  transitions.forEach((transition, transitionIndex) => {
+    const ref = { stepKey: transition.fromStepKey, transitionKey: transition.key, transitionIndex };
+    const pairKey = `${transition.fromStepKey}:${transition.key}`;
+    const firstIndex = firstTransitionByPair.get(pairKey);
+    if (firstIndex === undefined) {
+      firstTransitionByPair.set(pairKey, transitionIndex);
+    } else {
+      issues.push({
+        code: 'duplicate_transition_key',
+        ...ref,
+        firstIndex,
+        message: `Chave de transição repetida "${transition.key}" na etapa "${transition.fromStepKey}".`,
+      });
+    }
+    if (!firstStepByKey.has(transition.fromStepKey)) {
+      issues.push({
+        code: 'unknown_step_ref',
+        ...ref,
+        missingRef: 'origin',
+        message: `Transição "${transition.key}" aponta para etapa de origem inexistente "${transition.fromStepKey}".`,
+      });
+    }
+    if (!firstStepByKey.has(transition.toStepKey)) {
+      issues.push({
+        code: 'unknown_step_ref',
+        ...ref,
+        missingRef: 'destination',
+        message: `Transição "${transition.key}" aponta para etapa de destino inexistente "${transition.toStepKey}".`,
+      });
+    }
+  });
+  return issues;
+}
+
 function validateGraphCore(
   steps: readonly BaseStepForValidation[],
   transitions: readonly WorkflowTransitionInput[],
 ): WorkflowValidationIssue[] {
-  const issues: WorkflowValidationIssue[] = [];
+  const issues: WorkflowValidationIssue[] = findGraphStructureIssues(steps, transitions);
   const stepByKey = new Map<string, BaseStepForValidation>();
 
   for (const step of steps) {
-    if (stepByKey.has(step.key)) {
-      issues.push({
-        code: 'duplicate_step_key',
-        stepKey: step.key,
-        message: `Chave de etapa repetida: "${step.key}".`,
-      });
-    } else {
-      stepByKey.set(step.key, step);
-    }
+    if (!stepByKey.has(step.key)) stepByKey.set(step.key, step);
 
     if (!REQUEST_STATUSES.includes(step.publicStatus)) {
       issues.push({
@@ -335,38 +511,8 @@ function validateGraphCore(
   }
 
   const outgoingByStep = new Map<string, WorkflowTransitionInput[]>();
-  const seenTransitions = new Set<string>();
 
   for (const transition of transitions) {
-    const pairKey = `${transition.fromStepKey}:${transition.key}`;
-    if (seenTransitions.has(pairKey)) {
-      issues.push({
-        code: 'duplicate_transition_key',
-        stepKey: transition.fromStepKey,
-        transitionKey: transition.key,
-        message: `Chave de transição repetida "${transition.key}" na etapa "${transition.fromStepKey}".`,
-      });
-    } else {
-      seenTransitions.add(pairKey);
-    }
-
-    if (!stepByKey.has(transition.fromStepKey)) {
-      issues.push({
-        code: 'unknown_step_ref',
-        stepKey: transition.fromStepKey,
-        transitionKey: transition.key,
-        message: `Transição "${transition.key}" aponta para etapa de origem inexistente "${transition.fromStepKey}".`,
-      });
-    }
-    if (!stepByKey.has(transition.toStepKey)) {
-      issues.push({
-        code: 'unknown_step_ref',
-        stepKey: transition.fromStepKey,
-        transitionKey: transition.key,
-        message: `Transição "${transition.key}" aponta para etapa de destino inexistente "${transition.toStepKey}".`,
-      });
-    }
-
     if (transition.trigger === 'auto_timeout') {
       if (transition.autoAfterDays === null || transition.autoAfterDays < 1) {
         issues.push({

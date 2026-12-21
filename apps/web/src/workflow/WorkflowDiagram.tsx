@@ -119,14 +119,14 @@ export function WorkflowDiagram({
       },
     }));
 
-    const flowEdges: Edge[] = transitions.map((t, index) => {
+    const flowEdges: Edge[] = transitions.map((t) => {
       const isAuto = t.trigger !== 'manual';
       const label =
         t.trigger === 'auto_timeout' && t.autoAfterDays
           ? `${t.label} (${t.autoAfterDays}d)`
           : t.label;
       return {
-        id: `${t.fromStepKey}-${t.key}-${t.toStepKey}-${index}`,
+        id: t.id,
         source: t.fromStepKey,
         target: t.toStepKey,
         label,

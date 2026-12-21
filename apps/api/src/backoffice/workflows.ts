@@ -7,6 +7,7 @@ import {
   apiErrorSchema,
   categoryRowSchema,
   categoryWorkflowUpdateBodySchema,
+  findGraphStructureIssues,
   migrateInstancesBodySchema,
   migrateInstancesResponseSchema,
   validateWorkflowDefinition,
@@ -125,6 +126,16 @@ export async function replaceVersionGraph(
   versionId: string,
   definition: WorkflowDefinitionInput,
 ): Promise<void> {
+  // Confere antes de gravar: senão a unique de transição estoura como 500 sem dizer o motivo.
+  const structureIssues = findGraphStructureIssues(definition.steps, definition.transitions);
+  if (structureIssues.length > 0) {
+    throw new Refusal<WorkflowRefusal>({
+      status: 422,
+      code: 'invalid_step_reference',
+      issues: structureIssues,
+    });
+  }
+
   await tx
     .delete(workflowTransitions)
     .where(
@@ -133,14 +144,6 @@ export async function replaceVersionGraph(
   await tx
     .delete(workflowSteps)
     .where(and(eq(workflowSteps.tenantId, tenantId), eq(workflowSteps.versionId, versionId)));
-
-  const seenKeys = new Set<string>();
-  for (const step of definition.steps) {
-    if (seenKeys.has(step.key)) {
-      throw new Refusal<WorkflowRefusal>({ status: 422, code: 'invalid_step_reference' });
-    }
-    seenKeys.add(step.key);
-  }
 
   const insertedSteps = await tx
     .insert(workflowSteps)
@@ -170,7 +173,8 @@ export async function replaceVersionGraph(
       const fromStepId = stepIdByKey.get(t.fromStepKey);
       const toStepId = stepIdByKey.get(t.toStepKey);
       if (!fromStepId || !toStepId) {
-        throw new Refusal<WorkflowRefusal>({ status: 422, code: 'invalid_step_reference' });
+        // findGraphStructureIssues já recusou referências inexistentes; chegar aqui é bug.
+        throw new Error(`Transição "${t.key}" sem etapa gravada para origem ou destino.`);
       }
       return {
         tenantId,
@@ -689,7 +693,7 @@ export function registerBackofficeWorkflowRoutes(
           200: workflowDetailSchema,
           ...staffErrors,
           409: apiErrorSchema,
-          422: apiErrorSchema,
+          422: publishErrorSchema,
         },
       },
     },
@@ -758,7 +762,7 @@ export function registerBackofficeWorkflowRoutes(
           const ref = error.refusal as WorkflowRefusal;
           if (ref.status === 404) return reply.code(404).send({ code: ref.code });
           if (ref.status === 409) return reply.code(409).send({ code: ref.code });
-          return reply.code(422).send({ code: ref.code });
+          return reply.code(422).send({ code: ref.code, issues: ref.issues });
         }
         if (isUniqueViolation(error) && violatedConstraint(error) === WORKFLOW_NAME_CONSTRAINT) {
           return reply.code(409).send({ code: 'workflow_name_taken' });

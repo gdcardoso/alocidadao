@@ -25,3 +25,11 @@ export function dueDateHint(dueDate: string, today: string): string {
 export function addDays(date: string, days: number): string {
   return new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
 }
+
+/**
+ * Ajuda do campo de prazo enquanto a data é a sugerida (some quando a pessoa a troca): um texto
+ * só em Atribuir, lote, transição, Mudar prazo e Impedimentos.
+ */
+export function suggestedDueHelp(isSuggested: boolean): string | undefined {
+  return isSuggested ? 'Sugerido pelo prazo da etapa, contado a partir de hoje.' : undefined;
+}

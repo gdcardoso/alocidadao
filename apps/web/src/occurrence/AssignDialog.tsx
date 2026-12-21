@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { EyeOff, UserCheck, Users } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../api';
-import { todayInSaoPaulo } from '../format/due-date';
+import { suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
@@ -165,9 +165,10 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
       />
 
       <DueDateField
-        label="Prazo combinado"
+        // Reatribuir substitui um prazo que já existe; atribuir define o primeiro.
+        label={reassign ? 'Novo prazo combinado' : 'Prazo combinado'}
         hint="visível só para a prefeitura e a equipe"
-        help="Sugerido pelo prazo da etapa de campo, configurado no fluxo."
+        help={suggestedDueHelp(dueChoice === null && Boolean(data?.defaultDueDate))}
         value={dueDate}
         onChange={setDueChoice}
       />

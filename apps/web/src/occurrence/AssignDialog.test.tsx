@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { OccurrenceDetail, PanelContext, TeamOptionsResponse } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
@@ -100,6 +100,19 @@ beforeEach(() => {
 });
 
 describe('assign dialog', () => {
+  it('the "suggested" help shows only while the date is the suggested one', async () => {
+    renderDialog();
+    // Aparece quando a data sugerida chega com as equipes.
+    expect(
+      await screen.findByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),
+    ).toBeInTheDocument();
+    const date = screen.getByLabelText('Prazo combinado');
+    fireEvent.change(date, { target: { value: '2099-02-01' } });
+    expect(
+      screen.queryByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('reassign offers the current instructions without filling them in by itself', async () => {
     const { user } = renderDialog({
       workOrderId: '99999999-9999-4999-8999-999999999999',
@@ -132,7 +145,7 @@ describe('assign dialog', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Buraco na via · Rua das Flores, 120 · 6 relatos')).toBeInTheDocument();
     expect(
-      screen.getByText('Sugerido pelo prazo da etapa de campo, configurado no fluxo.'),
+      screen.getByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Prazo combinado')).toHaveValue('2099-01-10');
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();

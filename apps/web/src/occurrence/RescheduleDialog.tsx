@@ -2,7 +2,7 @@ import type { OccurrenceDetail, RedirectableWorkOrderStatus } from '@alocidadao/
 import { CalendarClock } from 'lucide-react';
 import { useState } from 'react';
 import { formatDayMonth } from '../format/date';
-import { addDays, todayInSaoPaulo } from '../format/due-date';
+import { addDays, suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -61,7 +61,7 @@ export function RescheduleDialog({
               ? 'Escolha uma data diferente do prazo combinado.'
               : dueDate === '' || dueDate < today
                 ? 'Escolha um prazo a partir de hoje.'
-                : `${workOrder.teamName} continua com a atividade e vê o prazo novo.`}
+                : `${workOrder.teamName} continua com a atividade e vê o novo prazo combinado.`}
           </p>
           <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancelar
@@ -80,9 +80,7 @@ export function RescheduleDialog({
       <DueDateField
         label="Novo prazo combinado"
         hint="visível só para a prefeitura e a equipe"
-        help={
-          suggested ? 'Sugerido pelo prazo da etapa de campo, contado a partir de hoje.' : undefined
-        }
+        help={suggestedDueHelp(suggested)}
         value={dueDate}
         onChange={setDueDate}
       />

@@ -9,7 +9,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { api } from '../api';
-import { addDays, todayInSaoPaulo } from '../format/due-date';
+import { addDays, suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
@@ -61,9 +61,11 @@ export function TransitionDialog({
   const [reason, setReason] = useState('');
   const [teamChoice, setTeamChoice] = useState<string | null>(null);
   // O padrão é o prazo configurado na etapa de destino; sem ele, o da categoria.
-  const [dueDate, setDueDate] = useState(() =>
-    addDays(today, Math.max(1, transition.toStepSlaDays ?? detail.category.defaultDeadlineDays)),
+  const suggestedDue = addDays(
+    today,
+    Math.max(1, transition.toStepSlaDays ?? detail.category.defaultDeadlineDays),
   );
+  const [dueDate, setDueDate] = useState(suggestedDue);
   const [instructions, setInstructions] = useState('');
   const [citizenText, setCitizenText] = useState('');
 
@@ -153,9 +155,10 @@ export function TransitionDialog({
 
       {needsDueDate ? (
         <DueDateField
-          label="Prazo combinado"
+          // Com atividade, a transição substitui o prazo que já existe.
+          label={detail.activeWorkOrder ? 'Novo prazo combinado' : 'Prazo combinado'}
           hint={req.dueDate ? 'obrigatório' : 'visível só para a prefeitura e a equipe'}
-          help="Sugerido pelo prazo da etapa, configurado no fluxo."
+          help={suggestedDueHelp(dueDate === suggestedDue)}
           value={dueDate}
           onChange={setDueDate}
         />

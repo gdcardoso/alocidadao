@@ -609,7 +609,7 @@ describe('point panel', () => {
     // Sem fluxo carregado, vale o prazo da categoria (5 dias), contado de hoje.
     expect(within(dialog).getByText('(5 dias)')).toBeInTheDocument();
     expect(
-      within(dialog).getByText('Sugerido pelo prazo da etapa de campo, contado a partir de hoje.'),
+      within(dialog).getByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),
     ).toBeInTheDocument();
   });
 

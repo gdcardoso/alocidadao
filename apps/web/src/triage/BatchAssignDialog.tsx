@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { EyeOff, UserCheck } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../api';
-import { todayInSaoPaulo } from '../format/due-date';
+import { suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import fields from '../ui/Field.module.css';
 import styles from '../occurrence/AssignDialog.module.css';
@@ -133,7 +133,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
       <DueDateField
         label="Prazo combinado"
         hint="o mesmo para todas"
-        help="Sugerido pelo prazo da etapa de campo, configurado no fluxo."
+        help={suggestedDueHelp(dueChoice === null && Boolean(data?.defaultDueDate))}
         value={dueDate}
         onChange={setDueChoice}
       />

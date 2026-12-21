@@ -12,7 +12,7 @@ import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
-import { todayInSaoPaulo } from '../format/due-date';
+import { suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { DueDateField } from '../occurrence/DueDateField';
 import { CopyInstructionsButton } from '../occurrence/CopyInstructionsButton';
@@ -166,10 +166,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
     others.find((team) => team.id === defaultTeamId(others, suggested));
   const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
   // Mesma ajuda de Mudar prazo: enquanto a data é a sugerida, diz de onde ela veio.
-  const suggestedHelp =
-    dueChoice === null && data?.defaultDueDate
-      ? 'Sugerido pelo prazo da etapa de campo, contado a partir de hoje.'
-      : undefined;
+  const suggestedHelp = suggestedDueHelp(dueChoice === null && Boolean(data?.defaultDueDate));
   const trimmedReason = reason.trim();
 
   let step: NextStep | null = null;
@@ -274,7 +271,8 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
               singleOccurrence
             />
             <DueDateField
-              label="Prazo combinado"
+              // Reatribuir substitui o prazo que já existe.
+              label="Novo prazo combinado"
               hint="visível só para a prefeitura e a equipe"
               help={suggestedHelp}
               value={dueDate}

@@ -283,7 +283,7 @@ describe('ImpedimentsPage', () => {
     expect(instructions).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Usar as instruções atuais' }));
     expect(instructions).toHaveValue('Levar a massa fria.');
-    expect(screen.getByLabelText('Prazo combinado')).toHaveValue('2099-01-10');
+    expect(screen.getByLabelText('Novo prazo combinado')).toHaveValue('2099-01-10');
     await user.click(within(group).getByRole('radio', { name: /^Sul/ }));
     await user.clear(instructions);
     await user.type(instructions, 'Levar rolo.');

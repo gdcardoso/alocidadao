@@ -70,6 +70,9 @@
   .layout {
     flex-direction: column;
     overflow-y: auto;
+    /* O rodapé de decisão é fixo (até ~170 com o aviso e dois botões): ao focar um campo (Tab,
+       toque, o aviso que leva ao campo), o navegador rola até ele ficar acima do rodapé. */
+    scroll-padding-bottom: 184px;
   }
 
   .queue {

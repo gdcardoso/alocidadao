@@ -575,7 +575,7 @@ describe('point panel', () => {
     const confirm = within(dialog).getByRole('button', { name: 'Mudar prazo' });
     // Começa no prazo atual: igual não é mudança.
     expect(confirm).toBeDisabled();
-    const field = within(dialog).getByLabelText('Novo prazo');
+    const field = within(dialog).getByLabelText('Novo prazo combinado');
     await user.clear(field);
     await user.type(field, '2099-10-30');
     await user.click(confirm);

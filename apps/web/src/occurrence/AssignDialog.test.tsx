@@ -64,7 +64,7 @@ const teamsResponse: TeamOptionsResponse = {
   ],
 };
 
-function renderDialog() {
+function renderDialog(reassign?: Parameters<typeof AssignDialog>[0]['reassign']) {
   const session = createPanelSession({
     client: {
       panelRefresh: vi.fn(async () => ({ accessToken: 't', accessExpiresInSeconds: 900 })),
@@ -80,7 +80,12 @@ function renderDialog() {
       <SessionProvider session={session}>
         <PanelValueContext.Provider value={{ tenantId, context, counts: undefined, support: null }}>
           <ToastProvider>
-            <AssignDialog occurrence={occurrence} onClose={onClose} onAssigned={onAssigned} />
+            <AssignDialog
+              occurrence={occurrence}
+              reassign={reassign}
+              onClose={onClose}
+              onAssigned={onAssigned}
+            />
           </ToastProvider>
         </PanelValueContext.Provider>
       </SessionProvider>
@@ -95,6 +100,25 @@ beforeEach(() => {
 });
 
 describe('assign dialog', () => {
+  it('reassign offers the current instructions without filling them in by itself', async () => {
+    const { user } = renderDialog({
+      workOrderId: '99999999-9999-4999-8999-999999999999',
+      status: 'assigned',
+      teamId: teamC,
+      teamName: 'Sem base',
+      instructions: 'Isolar a faixa antes de começar.',
+    });
+    const field = await screen.findByLabelText('Instruções para o agente');
+    // Começa vazio: copiar é de propósito.
+    expect(field).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Usar as instruções atuais' }));
+    expect(field).toHaveValue('Isolar a faixa antes de começar.');
+    // Já copiadas, o botão sai.
+    expect(
+      screen.queryByRole('button', { name: 'Usar as instruções atuais' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('nearest team with base comes selected with the suggested badge', async () => {
     renderDialog();
     expect(await screen.findByRole('radio', { name: /Obras · Centro/ })).toBeChecked();
@@ -107,7 +131,7 @@ describe('assign dialog', () => {
     expect(
       screen.getByText('Sugerido pelo prazo da etapa de campo, configurado no fluxo.'),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Prazo interno')).toHaveValue('2099-01-10');
+    expect(screen.getByLabelText('Prazo combinado')).toHaveValue('2099-01-10');
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();
   });
 

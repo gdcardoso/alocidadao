@@ -76,7 +76,7 @@ export function RescheduleDialog({
       }
     >
       <DueDateField
-        label="Novo prazo"
+        label="Novo prazo combinado"
         hint="visível só para a prefeitura e a equipe"
         help={
           suggested ? 'Sugerido pelo prazo da etapa de campo, contado a partir de hoje.' : undefined

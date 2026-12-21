@@ -4,7 +4,7 @@ import {
   type RedirectableWorkOrderStatus,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { EyeOff, UserCheck, Users } from 'lucide-react';
+import { ClipboardCopy, EyeOff, UserCheck, Users } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../api';
 import { todayInSaoPaulo } from '../format/due-date';
@@ -34,6 +34,8 @@ export interface AssignDialogProps {
     status: RedirectableWorkOrderStatus;
     teamId: string;
     teamName: string;
+    /** Instruções da atividade atual, para a nova equipe não começar sem elas. */
+    instructions: string | null;
   };
 }
 
@@ -45,7 +47,7 @@ function reportsLabel(count: number): string {
 }
 
 /**
- * W2 · Atribuir a uma equipe: equipe do posto, prazo interno e instruções. Com `reassign`, o
+ * W2 · Atribuir a uma equipe: equipe do posto, prazo combinado e instruções. Com `reassign`, o
  * mesmo formulário passa a atividade de uma equipe para outra.
  */
 export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: AssignDialogProps) {
@@ -123,7 +125,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
           {/* Com o botão desativado, o rodapé diz o que falta em vez do efeito. */}
           <p className={styles.effect}>
             {!selectedTeam && data
-              ? 'Escolha uma equipe para atribuir.'
+              ? `Escolha uma equipe para ${reassign ? 'reatribuir' : 'atribuir'}.`
               : dueDate === '' || dueDate < today
                 ? 'Escolha um prazo a partir de hoje.'
                 : reassign
@@ -162,7 +164,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
       />
 
       <DueDateField
-        label="Prazo interno"
+        label="Prazo combinado"
         hint="visível só para a prefeitura e a equipe"
         help="Sugerido pelo prazo da etapa de campo, configurado no fluxo."
         value={dueDate}
@@ -176,6 +178,19 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
           </label>
           <span className={styles.hint}>opcional</span>
         </div>
+        {/* Reatribuir: a atividade atual tem instruções. Copiar é de propósito, como "Usar o
+            relato do agente" na Revisão: o campo começa vazio e a pessoa decide. */}
+        {reassign?.instructions && instructions.trim() !== reassign.instructions.trim() ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            className={styles.copyCurrent}
+            icon={<ClipboardCopy size={16} aria-hidden="true" />}
+            onClick={() => setInstructions(reassign.instructions ?? '')}
+          >
+            Usar as instruções atuais
+          </Button>
+        ) : null}
         <textarea
           id={instructionsId}
           className={fields.textarea}

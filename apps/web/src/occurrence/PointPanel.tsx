@@ -762,6 +762,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
             status: redirectable.status,
             teamId: redirectable.teamId,
             teamName: redirectable.teamName,
+            instructions: redirectable.managerInstructions,
           }}
           onClose={() => setDialog(null)}
           onAssigned={() => setDialog(null)}

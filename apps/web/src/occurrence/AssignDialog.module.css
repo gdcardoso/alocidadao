@@ -155,3 +155,8 @@
   flex: none;
   margin-top: 1px;
 }
+
+/* "Usar as instruções atuais": botão pequeno à esquerda, acima do campo. */
+.copyCurrent {
+  align-self: flex-start;
+}

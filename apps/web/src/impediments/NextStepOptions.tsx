@@ -266,7 +266,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
               onChange={setTeamChoice}
               singleOccurrence
             />
-            <DueDateField label="Prazo interno" value={dueDate} onChange={setDueChoice} />
+            <DueDateField label="Prazo combinado" value={dueDate} onChange={setDueChoice} />
             <div className={styles.field}>
               <div className={styles.labelRow}>
                 <label htmlFor={instructionsId} className={styles.label}>

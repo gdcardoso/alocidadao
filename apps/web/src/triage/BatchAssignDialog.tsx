@@ -131,7 +131,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
         singleOccurrence={false}
       />
       <DueDateField
-        label="Prazo interno"
+        label="Prazo combinado"
         hint="o mesmo para todas"
         help="Sugerido pelo prazo da etapa de campo, configurado no fluxo."
         value={dueDate}

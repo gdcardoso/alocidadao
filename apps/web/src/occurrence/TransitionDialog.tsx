@@ -35,7 +35,7 @@ function reportsLabel(count: number): string {
 
 /**
  * Diálogo das transições do fluxo: pede só os campos que a transição exige, com as mesmas
- * peças do Atribuir (equipes em cartões, prazo interno) e o rodapé dizendo o que falta.
+ * peças do Atribuir (equipes em cartões, prazo combinado) e o rodapé dizendo o que falta.
  */
 export function TransitionDialog({
   detail,
@@ -152,7 +152,7 @@ export function TransitionDialog({
 
       {needsDueDate ? (
         <DueDateField
-          label="Prazo interno"
+          label="Prazo combinado"
           hint={req.dueDate ? 'obrigatório' : 'visível só para a prefeitura e a equipe'}
           help="Sugerido pelo prazo da etapa, configurado no fluxo."
           value={dueDate}

@@ -375,7 +375,7 @@ describe('PointPanel workflow integration', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Enviar para campo' });
     expect(await within(dialog).findByRole('radio', { name: /Obras · Centro/ })).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: /Sem agente ativo/ })).not.toBeChecked();
-    expect(within(dialog).getByLabelText('Prazo interno')).toHaveAttribute('min');
+    expect(within(dialog).getByLabelText('Prazo combinado')).toHaveAttribute('min');
     expect(within(dialog).getByText('(4 dias)')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Enviar para campo' }));
     expect(panelExecuteTransition).toHaveBeenCalledWith(

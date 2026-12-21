@@ -280,7 +280,7 @@ describe('ImpedimentsPage', () => {
     expect(names[1]).toMatch(/^Sul.*2 agentes/);
     const instructions = screen.getByLabelText('Instruções para o agente');
     expect(instructions).toHaveValue('Levar a massa fria.');
-    expect(screen.getByLabelText('Prazo interno')).toHaveValue('2099-01-10');
+    expect(screen.getByLabelText('Prazo combinado')).toHaveValue('2099-01-10');
     await user.click(within(group).getByRole('radio', { name: /^Sul/ }));
     await user.clear(instructions);
     await user.type(instructions, 'Levar rolo.');

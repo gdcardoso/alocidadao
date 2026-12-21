@@ -20,6 +20,9 @@ export interface DialogProps {
 }
 
 const FIELD = 'input:not([disabled]), textarea:not([disabled]), select:not([disabled])';
+/** Campos em que se escreve: "Continuar escrevendo" volta a um deles, nunca a caixa ou botão. */
+const TEXT_FIELD =
+  'textarea:not([disabled]), input:not([disabled]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"])';
 const FOCUSABLE = `${FIELD}, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])`;
 
 /**
@@ -60,14 +63,14 @@ export function Dialog({ title, subtitle, onClose, footer, dirty = false, childr
   const depth = useContext(DialogDepth) + 1;
   const onCloseRef = useRef(onClose);
   const dirtyRef = useRef(dirty);
-  // Perguntando se descarta: guarda onde o foco estava para voltar a ele em "Continuar escrevendo".
+  // Perguntando se descarta ("Descartar o que você escreveu?").
   const [confirming, setConfirming] = useState(false);
   const confirmingRef = useRef(false);
-  const resumeFocusRef = useRef<HTMLElement | null>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
-  // Último campo em que a pessoa esteve: "Continuar escrevendo" volta a ele mesmo quando a
-  // pergunta veio do Cancelar (que sai da tela junto com o rodapé).
-  const lastFieldRef = useRef<HTMLElement | null>(null);
+  // Último campo de texto em que a pessoa esteve: "Continuar escrevendo" volta a ele, venha a
+  // pergunta do Esc, do `x` ou do Cancelar. Durante a pergunta o corpo fica inerte, então andar
+  // com Tab não muda esse alvo.
+  const lastTextRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     onCloseRef.current = onClose;
     dirtyRef.current = dirty;
@@ -79,9 +82,6 @@ export function Dialog({ title, subtitle, onClose, footer, dirty = false, childr
       onCloseRef.current();
       return;
     }
-    const active = document.activeElement;
-    resumeFocusRef.current =
-      active instanceof HTMLElement && dialogRef.current?.contains(active) ? active : null;
     setConfirming(true);
   }
   const requestCloseRef = useRef(requestClose);
@@ -91,12 +91,14 @@ export function Dialog({ title, subtitle, onClose, footer, dirty = false, childr
 
   function keepWriting() {
     setConfirming(false);
-    const target = resumeFocusRef.current;
     requestAnimationFrame(() => {
+      const dialog = dialogRef.current;
+      const last = lastTextRef.current;
       const field =
-        [target, lastFieldRef.current].find((el) => el?.isConnected) ??
-        dialogRef.current?.querySelector<HTMLElement>(FIELD);
-      (field ?? dialogRef.current)?.focus();
+        (last?.isConnected ? last : null) ??
+        dialog?.querySelector<HTMLElement>(TEXT_FIELD) ??
+        dialog?.querySelector<HTMLElement>(FIELD);
+      (field ?? dialog)?.focus();
     });
   }
   const keepWritingRef = useRef(keepWriting);
@@ -179,8 +181,8 @@ export function Dialog({ title, subtitle, onClose, footer, dirty = false, childr
         tabIndex={-1}
         className={styles.dialog}
         onFocus={(event) => {
-          if (event.target instanceof HTMLElement && event.target.matches(FIELD))
-            lastFieldRef.current = event.target;
+          if (event.target instanceof HTMLElement && event.target.matches(TEXT_FIELD))
+            lastTextRef.current = event.target;
         }}
       >
         <header className={styles.header}>
@@ -196,7 +198,10 @@ export function Dialog({ title, subtitle, onClose, footer, dirty = false, childr
         </header>
         <DialogDepth.Provider value={depth}>
           <DialogRequestClose.Provider value={requestClose}>
-            <div className={styles.body}>{children}</div>
+            {/* Com a pergunta aberta, o corpo não recebe foco nem texto: só a pergunta responde. */}
+            <div className={styles.body} inert={confirming}>
+              {children}
+            </div>
             {confirming ? (
               <footer
                 className={styles.footer}

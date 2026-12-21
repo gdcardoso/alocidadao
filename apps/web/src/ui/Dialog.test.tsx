@@ -109,10 +109,18 @@ describe('Dialog with typed text', () => {
     await waitFor(() => expect(field).toHaveFocus());
     expect(field).toHaveValue('Fora da área do município');
 
-    // O x e o Cancelar também perguntam.
+    // O x também pergunta, e "Continuar escrevendo" volta ao texto, não ao x.
     await user.click(screen.getByRole('button', { name: 'Fechar' }));
+    // Durante a pergunta, o corpo fica inerte: Tab não chega ao campo nem muda o alvo da volta.
+    expect(field.closest('[inert]')).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'Continuar escrevendo' }));
+    await waitFor(() => expect(field).toHaveFocus());
     expect(onClose).not.toHaveBeenCalled();
+    // Com o foco numa caixa de marcar antes do Esc, a volta ainda é ao texto.
+    await user.click(screen.getByLabelText('Fotos'));
+    await user.keyboard('{Escape}');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(field).toHaveFocus());
     // Do Cancelar (que sai com o rodapé), "Continuar escrevendo" volta ao campo de texto.
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     await user.click(screen.getByRole('button', { name: 'Continuar escrevendo' }));

@@ -265,3 +265,26 @@
     flex: none;
   }
 }
+
+/*
+ * Celular: Recusar (só texto) e Devolver dividem uma linha; só Publicar, a ação principal, ocupa a
+ * largura toda. Cada ação na linha dela deixava o rodapé grudado com 227 px, um terço da tela.
+ * Depois da regra do detalhe estreito, para vencê-la.
+ */
+@media (max-width: 767px) {
+  .footer {
+    gap: 8px 12px;
+  }
+
+  .footer > .refuse {
+    flex: none;
+  }
+
+  .footer > .rework {
+    flex: 1 1 0;
+  }
+
+  .footer > .publish {
+    flex-basis: 100%;
+  }
+}

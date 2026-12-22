@@ -287,6 +287,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         <Button
           variant="secondary"
           icon={<Undo2 size={18} aria-hidden="true" />}
+          className={styles.rework}
           disabled={pending}
           onClick={() => setReworking([])}
         >
@@ -294,6 +295,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         </Button>
         <Button
           icon={<Send size={18} aria-hidden="true" />}
+          className={styles.publish}
           disabled={!validNote || pending}
           aria-describedby={validNote ? undefined : missingId}
           onClick={() => setConfirming(true)}

@@ -312,6 +312,13 @@
   font-size: 13px;
 }
 
+/* As dicas de teclado (J/K/Esc) só fazem sentido com teclado: na tela de toque, somem. */
+@media (hover: none) and (pointer: coarse) {
+  .shortcuts {
+    display: none;
+  }
+}
+
 .shortcuts kbd {
   display: inline-block;
   min-width: 20px;

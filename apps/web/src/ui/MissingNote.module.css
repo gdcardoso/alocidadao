@@ -1,0 +1,20 @@
+/*
+ * O que falta para confirmar, sob o campo que resolve. Tem marca própria (ícone e cor de atenção
+ * discreta) para não ser lido como a ajuda do campo, e não é vermelho: não é erro, é o próximo
+ * passo.
+ */
+.missing {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--warning);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}

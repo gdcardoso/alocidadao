@@ -8,6 +8,7 @@ import { NETWORK_ERROR_MESSAGE } from '../auth/login-errors';
 import { TEAMS_FAILED } from './effect-text';
 import styles from './AssignDialog.module.css';
 import { byAvailability, hasActiveAgent, teamMeta } from './team-meta';
+import { MissingNote } from '../ui/MissingNote';
 
 export interface TeamOptionsProps {
   data: TeamOptionsResponse | undefined;
@@ -102,11 +103,7 @@ export function TeamOptions({
           Esta equipe não tem agente ativo: ninguém recebe a atividade até um agente entrar no app.
         </p>
       ) : null}
-      {missing?.text ? (
-        <p id={missing.id} className={styles.missing}>
-          {missing.text}
-        </p>
-      ) : null}
+      {missing?.text ? <MissingNote id={missing.id} text={missing.text} /> : null}
     </div>
   );
 }

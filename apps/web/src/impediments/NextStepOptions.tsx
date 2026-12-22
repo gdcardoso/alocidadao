@@ -34,6 +34,7 @@ import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import fields from '../ui/Field.module.css';
 import styles from './NextStepOptions.module.css';
+import { MissingNote } from '../ui/MissingNote';
 
 /** Próximo passo completo, pronto para enviar. */
 export type NextStep =
@@ -157,11 +158,7 @@ function Option(props: {
       {selected ? (
         <div ref={fieldsRef} className={styles.fields}>
           {children}
-          {missing?.text ? (
-            <p id={missing.id} className={styles.missing}>
-              {missing.text}
-            </p>
-          ) : null}
+          {missing?.text ? <MissingNote id={missing.id} text={missing.text} /> : null}
         </div>
       ) : null}
     </div>

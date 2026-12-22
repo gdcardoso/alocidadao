@@ -6,6 +6,7 @@ import fields from '../ui/Field.module.css';
 import styles from './PointPanel.module.css';
 import { rejectEffect, rejectHelp } from './reject-help';
 import effectStyles from '../ui/Effect.module.css';
+import { MissingNote } from '../ui/MissingNote';
 
 /** O que o subtítulo precisa: a gaveta passa a ocorrência; a Revisão, o cabeçalho da atividade. */
 export interface RejectSubject {
@@ -104,11 +105,7 @@ export function RejectDialog({
           {rejectHelp(count)}
         </p>
         {/* O botão desativado diz o que falta, junto do campo. */}
-        {missing ? (
-          <p id={missingId} className={styles.fieldHint}>
-            {missing}
-          </p>
-        ) : null}
+        {missing ? <MissingNote id={missingId} text={missing} /> : null}
       </div>
     </Dialog>
   );

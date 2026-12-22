@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { dueDateHint, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import styles from './DueDateField.module.css';
+import { MissingNote } from '../ui/MissingNote';
 
 export interface DueDateFieldProps {
   /** Data `YYYY-MM-DD`; vazio enquanto o padrão não chegou. */
@@ -56,11 +57,7 @@ export function DueDateField({ value, onChange, label, hint, help, missing }: Du
           {help}
         </p>
       ) : null}
-      {missing?.text ? (
-        <p id={missing.id} className={styles.missing}>
-          {missing.text}
-        </p>
-      ) : null}
+      {missing?.text ? <MissingNote id={missing.id} text={missing.text} /> : null}
     </div>
   );
 }

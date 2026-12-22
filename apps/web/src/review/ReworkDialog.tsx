@@ -17,6 +17,7 @@ import { PhotoToggle } from './PhotoToggle';
 import fields from '../ui/Field.module.css';
 import styles from './ReworkDialog.module.css';
 import effectStyles from '../ui/Effect.module.css';
+import { MissingNote } from '../ui/MissingNote';
 
 const REASON_ICONS: Record<ReworkReason, ReactNode> = {
   new_photos: <Camera size={18} aria-hidden="true" />,
@@ -131,11 +132,7 @@ export function ReworkDialog({
             </label>
           );
         })}
-        {reasons.length === 0 && missing ? (
-          <p id={missingId} className={fields.missing}>
-            {missing}
-          </p>
-        ) : null}
+        {reasons.length === 0 && missing ? <MissingNote id={missingId} text={missing} /> : null}
       </fieldset>
 
       {review.pendingPhotos.length > 0 ? (
@@ -179,11 +176,7 @@ export function ReworkDialog({
           aria-describedby={reasons.length > 0 && missing ? missingId : undefined}
           onChange={(event) => setMessage(event.target.value)}
         />
-        {reasons.length > 0 && missing ? (
-          <p id={missingId} className={fields.missing}>
-            {missing}
-          </p>
-        ) : null}
+        {reasons.length > 0 && missing ? <MissingNote id={missingId} text={missing} /> : null}
       </div>
     </Dialog>
   );

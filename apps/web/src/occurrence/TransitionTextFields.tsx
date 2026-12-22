@@ -5,6 +5,7 @@ import {
   type TransitionTextKey,
   type TransitionTexts,
 } from './transition-text';
+import { MissingNote } from '../ui/MissingNote';
 
 /** Os campos de texto da transição, com o que falta sob o campo que resolve. */
 export function TransitionTextFields({
@@ -84,11 +85,7 @@ export function TextField({
       <p id={`${id}-help`} className={fields.hint}>
         {help}
       </p>
-      {missing?.text ? (
-        <p id={missing.id} className={fields.missing}>
-          {missing.text}
-        </p>
-      ) : null}
+      {missing?.text ? <MissingNote id={missing.id} text={missing.text} /> : null}
     </div>
   );
 }

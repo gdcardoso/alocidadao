@@ -76,10 +76,3 @@
     height: 44px;
   }
 }
-
-/* O que falta para confirmar, logo abaixo do campo que resolve: o rodapé fica com o efeito. */
-.missing {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 14px;
-}

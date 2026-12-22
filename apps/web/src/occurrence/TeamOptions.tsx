@@ -16,10 +16,19 @@ export interface TeamOptionsProps {
    * Em lote, as duas coisas valeriam só para uma delas e ficam de fora.
    */
   singleOccurrence: boolean;
+  /** O que falta na escolha da equipe (lido também no grupo). */
+  missing?: { id: string; text: string | null };
 }
 
 /** Equipes do posto para atribuir, em botões de opção, com o aviso de equipe sem agente. */
-export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }: TeamOptionsProps) {
+export function TeamOptions({
+  data,
+  error,
+  teamId,
+  onChange,
+  singleOccurrence,
+  missing,
+}: TeamOptionsProps) {
   const labelId = useId();
   const groupRef = useRef<HTMLDivElement>(null);
   const selectedTeam = data?.items.find((team) => team.id === teamId);
@@ -27,7 +36,13 @@ export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }:
   // Pré-marcação (equipe única inclusive) vem de `defaultTeamId` e só vale para equipe com
   // agente ativo: a sem agente nunca vem marcada, a pessoa toca nela sabendo que ninguém recebe.
   return (
-    <div ref={groupRef} className={styles.field} role="radiogroup" aria-labelledby={labelId}>
+    <div
+      ref={groupRef}
+      className={styles.field}
+      role="radiogroup"
+      aria-labelledby={labelId}
+      aria-describedby={missing?.text ? missing.id : undefined}
+    >
       <div className={styles.labelRow}>
         <span id={labelId} className={styles.label}>
           Equipe
@@ -79,6 +94,11 @@ export function TeamOptions({ data, error, teamId, onChange, singleOccurrence }:
         <p className={styles.noAgents} role="status">
           <TriangleAlert size={16} aria-hidden="true" />
           Esta equipe não tem agente ativo: ninguém recebe a atividade até um agente entrar no app.
+        </p>
+      ) : null}
+      {missing?.text ? (
+        <p id={missing.id} className={styles.missing}>
+          {missing.text}
         </p>
       ) : null}
     </div>

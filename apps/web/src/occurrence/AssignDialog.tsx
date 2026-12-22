@@ -19,6 +19,7 @@ import { CopyInstructionsButton } from './CopyInstructionsButton';
 import { DueDateField } from './DueDateField';
 import { defaultTeamId, hasActiveAgent } from './team-meta';
 import { TeamOptions } from './TeamOptions';
+import { assignEffect, LOADING_TEAMS, MISSING_DUE, MISSING_TEAM } from './effect-text';
 import { useOccurrenceActions } from './use-occurrence-actions';
 import { withTeam } from '../format/team';
 
@@ -86,10 +87,11 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
   const selectedTeam = data?.items.find((team) => team.id === teamId);
   const canAssign = Boolean(selectedTeam) && dueDate >= today && dueDate !== '' && !actions.pending;
 
-  // Quem relatou vê o status: com vários relatos, "os cidadãos", como em Recusar e Devolver.
-  const citizensSee =
-    occurrence.requestCount > 1 ? `os ${occurrence.requestCount} cidadãos` : 'o cidadão';
-  const citizensVerb = occurrence.requestCount > 1 ? 'veem' : 'vê';
+  // O que falta, sob o campo que resolve (a equipe antes do prazo).
+  const missingId = useId();
+  const missingTeam = data && !selectedTeam ? MISSING_TEAM : null;
+  const missingDue = dueDate === '' || dueDate < today ? MISSING_DUE : null;
+  const missing = missingTeam ?? (data ? missingDue : null);
 
   const subtitle = [
     occurrence.category.name,
@@ -130,20 +132,18 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
       dirty={instructions.trim() !== ''}
       footer={
         <>
-          {/* Com o botão desativado, o rodapé diz o que falta em vez do efeito. */}
-          <p className={styles.effect}>
-            {!selectedTeam && data
-              ? `Escolha uma equipe para ${reassign ? 'reatribuir' : 'atribuir'}.`
-              : dueDate === '' || dueDate < today
-                ? 'Escolha um prazo a partir de hoje.'
-                : // Equipe sem agente ativo: o efeito é o que acontece de fato, não o aviso de sempre.
-                  selectedTeam && !hasActiveAgent(selectedTeam)
-                  ? reassign
-                    ? `A atividade sai ${withTeam(reassign.teamName, 'de')}; ninguém da nova equipe recebe ainda.`
-                    : `Ninguém da equipe recebe ainda; ${citizensSee} já ${citizensVerb} "Em atendimento".`
-                  : reassign
-                    ? `A atividade sai ${withTeam(reassign.teamName, 'de')} e a nova equipe recebe um aviso.`
-                    : `A equipe recebe um aviso e ${citizensSee} ${citizensVerb} "Em atendimento".`}
+          {/* O efeito desde a abertura, anunciado a cada troca de equipe; o que falta fica sob
+              o campo que resolve. */}
+          <p className={styles.effect} aria-live="polite">
+            {data
+              ? assignEffect({
+                  fromTeam: reassign?.teamName ?? null,
+                  team: selectedTeam
+                    ? { name: selectedTeam.name, idle: !hasActiveAgent(selectedTeam) }
+                    : null,
+                  count: occurrence.requestCount,
+                })
+              : LOADING_TEAMS}
           </p>
           <DialogCancelButton />
           <Button
@@ -156,6 +156,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
               )
             }
             disabled={!canAssign}
+            aria-describedby={missing ? missingId : undefined}
             onClick={() => void assign()}
           >
             {reassign ? 'Reatribuir' : 'Atribuir'}
@@ -172,6 +173,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
         teamId={teamId}
         onChange={setTeamChoice}
         singleOccurrence
+        missing={{ id: missingId, text: missingTeam }}
       />
 
       <DueDateField
@@ -181,6 +183,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
         help={suggestedDueHelp(dueChoice === null && Boolean(data?.defaultDueDate))}
         value={dueDate}
         onChange={setDueChoice}
+        missing={{ id: missingId, text: missingTeam ? null : missingDue }}
       />
 
       <div className={styles.field}>

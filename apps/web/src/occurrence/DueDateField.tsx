@@ -13,10 +13,12 @@ export interface DueDateFieldProps {
   hint?: string;
   /** Ajuda abaixo do campo. */
   help?: string;
+  /** O que falta neste campo para confirmar (lido também no campo). */
+  missing?: { id: string; text: string | null };
 }
 
 /** Campo de data da W2 e da W4: mínimo hoje (Brasília) e a dica `(N dias)` ao lado. */
-export function DueDateField({ value, onChange, label, hint, help }: DueDateFieldProps) {
+export function DueDateField({ value, onChange, label, hint, help, missing }: DueDateFieldProps) {
   const now = useNow();
   const today = todayInSaoPaulo(now);
   const id = useId();
@@ -38,7 +40,10 @@ export function DueDateField({ value, onChange, label, hint, help }: DueDateFiel
             className={styles.dateInput}
             min={today}
             value={value}
-            aria-describedby={help ? helpId : undefined}
+            aria-describedby={
+              [help ? helpId : null, missing?.text ? missing.id : null].filter(Boolean).join(' ') ||
+              undefined
+            }
             onChange={(event) => onChange(event.target.value)}
           />
         </span>
@@ -47,6 +52,11 @@ export function DueDateField({ value, onChange, label, hint, help }: DueDateFiel
       {help ? (
         <p id={helpId} className={styles.hint}>
           {help}
+        </p>
+      ) : null}
+      {missing?.text ? (
+        <p id={missing.id} className={styles.missing}>
+          {missing.text}
         </p>
       ) : null}
     </div>

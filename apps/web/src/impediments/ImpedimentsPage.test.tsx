@@ -282,7 +282,11 @@ describe('ImpedimentsPage', () => {
     await user.click(sul);
     // Sem agente ativo: o botão diz que é "mesmo assim" e o rodapé, que ninguém recebe ainda.
     expect(confirm()).toHaveAccessibleName('Reatribuir mesmo assim');
-    expect(screen.getByText(/; ninguém da nova equipe recebe ainda\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /, que ainda não tem agente ativo: ninguém recebe até alguém entrar no app\./,
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/A nova equipe recebe/)).not.toBeInTheDocument();
   });
 

@@ -429,7 +429,7 @@ describe('triage page', () => {
     await user.click(await within(dialog).findByRole('radio', { name: /Equipe Norte/ }));
     expect(
       within(dialog).getByText(
-        'Ninguém da equipe recebe ainda; os cidadãos já veem "Em atendimento".',
+        'A Equipe Norte ainda não tem agente ativo: ninguém recebe até alguém entrar no app, e os cidadãos passam a ver "Em atendimento".',
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Atribuir 2 mesmo assim' })).toBeEnabled();

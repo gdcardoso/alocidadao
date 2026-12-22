@@ -16,7 +16,7 @@ import { CitizenReports } from '../work/CitizenReports';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { impedimentKey, impedimentQueueKey } from './impediment-keys';
 import { rejectEffect, rejectHelp } from '../occurrence/reject-help';
-import { transitionEffect } from '../occurrence/effect-text';
+import { assignEffect, transitionEffect } from '../occurrence/effect-text';
 import styles from './ImpedimentDetail.module.css';
 import { NextStepOptions, type NextStep, type NextStepPreview } from './NextStepOptions';
 import { focusAndFlash } from '../ui/focus-and-flash';
@@ -69,11 +69,12 @@ function stepEffect(
   if (!step) return null;
   switch (step.kind) {
     case 'reassign':
-      if (!step.teamName)
-        return `A atividade sai ${withTeam(teamName, 'de')} e vai para a equipe que você escolher.`;
-      return step.idle
-        ? `A atividade sai ${withTeam(teamName, 'de')}; ninguém da nova equipe recebe ainda.`
-        : `A atividade sai ${withTeam(teamName, 'de')} e ${withTeam(step.teamName)} recebe um aviso.`;
+      // A mesma frase do Reatribuir da gaveta (equipe sem agente pelo nome).
+      return assignEffect({
+        fromTeam: teamName,
+        team: step.teamName ? { name: step.teamName, idle: step.idle } : null,
+        count,
+      });
     case 'reschedule':
       return `${teamSubject(teamName)} continua com a atividade e vê o novo prazo combinado.`;
     case 'transition':

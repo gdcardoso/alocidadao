@@ -90,20 +90,33 @@ export function TransitionDialog({
   const teamId = teamChoice ?? (teams ? defaultTeamId(teams.items, teams.suggestedTeamId) : null);
 
   const trimmedReason = reason.trim();
-  // O que falta, na ordem dos campos; `null` quando dá para confirmar.
+  // O que falta, na ordem dos campos, e o campo que resolve; `null` quando dá para confirmar.
   let missing: string | null = null;
-  if (req.team && !teamId) missing = teams ? MISSING_TEAM : LOADING_TEAMS;
-  else if (needsDueDate && (req.dueDate || dueDate !== '') && !(dueDate >= today))
+  let missingAt: 'team' | 'due' | 'reason' | 'citizen' | 'comment' | null = null;
+  if (req.team && !teamId) {
+    missing = teams ? MISSING_TEAM : LOADING_TEAMS;
+    missingAt = teams ? 'team' : null;
+  } else if (needsDueDate && (req.dueDate || dueDate !== '') && !(dueDate >= today)) {
     missing = MISSING_DUE;
-  else if (req.reason && trimmedReason.length < TRANSITION_REASON_MIN)
+    missingAt = 'due';
+  } else if (req.reason && trimmedReason.length < TRANSITION_REASON_MIN) {
     missing =
       trimmedReason === ''
         ? 'Escreva o motivo.'
         : `Escreva pelo menos ${TRANSITION_REASON_MIN} caracteres no motivo.`;
-  else if (req.comment && toCitizen && !citizenText.trim())
+    missingAt = 'reason';
+  } else if (req.comment && toCitizen && !citizenText.trim()) {
     missing = 'Escreva a mensagem para os cidadãos.';
-  else if (req.comment && !toCitizen && !req.reason && !comment.trim())
+    missingAt = 'citizen';
+  } else if (req.comment && !toCitizen && !req.reason && !comment.trim()) {
     missing = 'Escreva o comentário.';
+    missingAt = 'comment';
+  }
+  const missingId = `${id}-missing`;
+  const missingFor = (field: typeof missingAt) => ({
+    id: missingId,
+    text: missingAt === field ? missing : null,
+  });
   const canSubmit = !pending && missing === null;
 
   function submit() {
@@ -146,12 +159,17 @@ export function TransitionDialog({
       dirty={[comment, reason, instructions, citizenText].some((text) => text.trim() !== '')}
       footer={
         <>
-          {/* Desativado, diz o que falta; pronto, diz o efeito. */}
-          <p className={styles.dialogEffect} role={missing ? 'status' : undefined}>
-            {missing ?? effect}
+          {/* O efeito desde a abertura, anunciado a cada troca; o que falta fica sob o campo. */}
+          <p className={styles.dialogEffect} aria-live="polite">
+            {needsTeam && !teams ? LOADING_TEAMS : effect}
           </p>
           <DialogCancelButton disabled={pending} />
-          <Button size="sm" disabled={!canSubmit} onClick={submit}>
+          <Button
+            size="sm"
+            disabled={!canSubmit}
+            aria-describedby={missingAt ? missingId : undefined}
+            onClick={submit}
+          >
             {transition.label}
           </Button>
         </>
@@ -164,6 +182,7 @@ export function TransitionDialog({
           teamId={teamId}
           onChange={setTeamChoice}
           singleOccurrence
+          missing={missingFor('team')}
         />
       ) : null}
 
@@ -175,6 +194,7 @@ export function TransitionDialog({
           help={suggestedDueHelp(dueDate === suggestedDue)}
           value={dueDate}
           onChange={setDueDate}
+          missing={missingFor('due')}
         />
       ) : null}
 
@@ -213,6 +233,7 @@ export function TransitionDialog({
           max={TRANSITION_REASON_MAX}
           value={reason}
           onChange={setReason}
+          missing={missingFor('reason')}
         />
       ) : null}
 
@@ -226,6 +247,7 @@ export function TransitionDialog({
           max={TRANSITION_COMMENT_MAX}
           value={citizenText}
           onChange={setCitizenText}
+          missing={missingFor('citizen')}
         />
       ) : null}
 
@@ -243,6 +265,7 @@ export function TransitionDialog({
           max={TRANSITION_COMMENT_MAX}
           value={comment}
           onChange={setComment}
+          missing={missingFor('comment')}
         />
       ) : null}
     </Dialog>
@@ -259,6 +282,7 @@ function TextField({
   max,
   value,
   onChange,
+  missing,
 }: {
   id: string;
   label: string;
@@ -268,6 +292,8 @@ function TextField({
   max: number;
   value: string;
   onChange: (value: string) => void;
+  /** O que falta neste campo (lido também nele); só aparece no campo que resolve. */
+  missing?: { id: string; text: string | null };
 }) {
   return (
     <div className={fields.field}>
@@ -283,12 +309,17 @@ function TextField({
         rows={rows}
         maxLength={max}
         value={value}
-        aria-describedby={`${id}-help`}
+        aria-describedby={missing?.text ? `${id}-help ${missing.id}` : `${id}-help`}
         onChange={(e) => onChange(e.target.value)}
       />
       <p id={`${id}-help`} className={fields.hint}>
         {help}
       </p>
+      {missing?.text ? (
+        <p id={missing.id} className={fields.missing}>
+          {missing.text}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -100,6 +100,8 @@ export interface NextStepOptionsProps {
   missingId: string;
 }
 
+const MISSING_COMMENT = 'Escreva o comentário.';
+
 const teamsKey = (tenantId: string, occurrenceId: string) =>
   ['occurrence', occurrenceId, 'teams', tenantId] as const;
 
@@ -262,7 +264,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
       const t = generic(kind);
       missing =
         t?.requirements.comment && !genericText.comment.trim()
-          ? 'Escreva o comentário.'
+          ? MISSING_COMMENT
           : 'Escreva o motivo.';
     }
   }
@@ -453,7 +455,8 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
             </div>
             <textarea
               id={genericCommentId}
-              aria-describedby={missingNote.text ? missingId : undefined}
+              // Só o campo que resolve aponta para o aviso do que falta.
+              aria-describedby={missingNote.text === MISSING_COMMENT ? missingId : undefined}
               className={fields.textarea}
               rows={3}
               value={genericText.comment}
@@ -473,7 +476,9 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
             </div>
             <textarea
               id={genericReasonId}
-              aria-describedby={missingNote.text ? missingId : undefined}
+              aria-describedby={
+                missingNote.text && missingNote.text !== MISSING_COMMENT ? missingId : undefined
+              }
               className={fields.textarea}
               rows={3}
               value={genericText.reason}

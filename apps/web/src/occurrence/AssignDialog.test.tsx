@@ -210,7 +210,19 @@ describe('assign dialog', () => {
     // Sem agente, nem a única vem marcada: o rodapé diz o que falta.
     const only = await screen.findByRole('radio', { name: /Obras · Zona Norte/ });
     expect(only).not.toBeChecked();
-    expect(screen.getByText('Escolha uma equipe para atribuir.')).toBeInTheDocument();
+    expect(screen.getByText('Escolha a equipe.')).toBeInTheDocument();
+    // O efeito já está no rodapé; o que falta fica sob as equipes e é lido no grupo e no botão.
+    expect(
+      screen.getByText(
+        'A equipe que você escolher recebe a atividade e os cidadãos passam a ver "Em atendimento".',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Equipe' })).toHaveAccessibleDescription(
+      'Escolha a equipe.',
+    );
+    expect(screen.getByRole('button', { name: 'Atribuir' })).toHaveAccessibleDescription(
+      'Escolha a equipe.',
+    );
     // Marcada de propósito: o aviso aparece e o botão diz "mesmo assim".
     await user.click(only);
     expect(
@@ -219,7 +231,9 @@ describe('assign dialog', () => {
     expect(screen.getByRole('button', { name: 'Atribuir mesmo assim' })).toBeEnabled();
     // O rodapé diz o que acontece de fato, sem prometer aviso à equipe.
     expect(
-      screen.getByText('Ninguém da equipe recebe ainda; os 6 cidadãos já veem "Em atendimento".'),
+      screen.getByText(
+        'A equipe Obras · Zona Norte ainda não tem agente ativo: ninguém recebe até alguém entrar no app, e os cidadãos passam a ver "Em atendimento".',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/recebe um aviso/)).not.toBeInTheDocument();
   });
@@ -239,7 +253,9 @@ describe('assign dialog', () => {
     });
     await user.click(await screen.findByRole('radio', { name: /Obras · Zona Norte/ }));
     expect(
-      screen.getByText('A atividade sai da equipe Sem base; ninguém da nova equipe recebe ainda.'),
+      screen.getByText(
+        'A atividade sai da equipe Sem base e vai para a equipe Obras · Zona Norte, que ainda não tem agente ativo: ninguém recebe até alguém entrar no app.',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reatribuir mesmo assim' })).toBeEnabled();
   });
@@ -247,7 +263,7 @@ describe('assign dialog', () => {
   it('with no team the footer says what is missing', async () => {
     panelTeams.mockResolvedValue({ ...teamsResponse, suggestedTeamId: null, items: [] });
     renderDialog();
-    expect(await screen.findByText('Escolha uma equipe para atribuir.')).toBeInTheDocument();
+    expect(await screen.findByText('Escolha a equipe.')).toBeInTheDocument();
   });
 
   it('assign sends team, date and trimmed instructions and shows the notice', async () => {

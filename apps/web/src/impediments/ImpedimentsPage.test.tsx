@@ -336,11 +336,15 @@ describe('ImpedimentsPage', () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
     await user.click(await screen.findByRole('radio', { name: /Reatribuir a outra equipe/ }));
+    expect(await screen.findByRole('link', { name: 'Equipes e agentes' })).toHaveAttribute(
+      'href',
+      '/equipes',
+    );
+    // Uma mensagem só: sem "Escolha a equipe." quando não há equipe para escolher.
     expect(
-      await screen.findByText(
-        'Nenhuma outra equipe do posto Obras. Cadastre uma em Equipes e agentes.',
-      ),
-    ).toBeInTheDocument();
+      screen.getAllByText('Não dá para reatribuir: o posto Obras não tem outra equipe.'),
+    ).toHaveLength(1);
+    expect(screen.queryByText('Escolha a equipe.')).not.toBeInTheDocument();
     expect(confirm()).toBeDisabled();
   });
 

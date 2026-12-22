@@ -19,7 +19,7 @@ import { CopyInstructionsButton } from './CopyInstructionsButton';
 import { DueDateField } from './DueDateField';
 import { defaultTeamId, hasActiveAgent } from './team-meta';
 import { TeamOptions } from './TeamOptions';
-import { assignEffect, LOADING_TEAMS, MISSING_DUE, MISSING_TEAM } from './effect-text';
+import { assignEffect, MISSING_DUE, MISSING_TEAM, teamsUnavailable } from './effect-text';
 import { useOccurrenceActions } from './use-occurrence-actions';
 import { withTeam } from '../format/team';
 
@@ -89,9 +89,17 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
 
   // O que falta, sob o campo que resolve (a equipe antes do prazo).
   const missingId = useId();
-  const missingTeam = data && !selectedTeam ? MISSING_TEAM : null;
+  // Sem equipe para escolher (carregando, falhou, posto vazio), o rodapé diz por quê.
+  const unavailable = teamsUnavailable(
+    data,
+    teams.error,
+    reassign ? 'reatribuir' : 'atribuir',
+    Boolean(reassign),
+  );
+  const effectId = useId();
+  const missingTeam = !unavailable && !selectedTeam ? MISSING_TEAM : null;
   const missingDue = dueDate === '' || dueDate < today ? MISSING_DUE : null;
-  const missing = missingTeam ?? (data ? missingDue : null);
+  const missing = missingTeam ?? (unavailable ? null : missingDue);
 
   const subtitle = [
     occurrence.category.name,
@@ -134,16 +142,15 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
         <>
           {/* O efeito desde a abertura, anunciado a cada troca de equipe; o que falta fica sob
               o campo que resolve. */}
-          <p className={styles.effect} aria-live="polite">
-            {data
-              ? assignEffect({
-                  fromTeam: reassign?.teamName ?? null,
-                  team: selectedTeam
-                    ? { name: selectedTeam.name, idle: !hasActiveAgent(selectedTeam) }
-                    : null,
-                  count: occurrence.requestCount,
-                })
-              : LOADING_TEAMS}
+          <p id={effectId} className={styles.effect} aria-live="polite">
+            {unavailable ??
+              assignEffect({
+                fromTeam: reassign?.teamName ?? null,
+                team: selectedTeam
+                  ? { name: selectedTeam.name, idle: !hasActiveAgent(selectedTeam) }
+                  : null,
+                count: occurrence.requestCount,
+              })}
           </p>
           <DialogCancelButton />
           <Button
@@ -156,7 +163,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
               )
             }
             disabled={!canAssign}
-            aria-describedby={missing ? missingId : undefined}
+            aria-describedby={missing ? missingId : unavailable ? effectId : undefined}
             onClick={() => void assign()}
           >
             {reassign ? 'Reatribuir' : 'Atribuir'}
@@ -170,6 +177,8 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
       <TeamOptions
         data={data}
         error={teams.error}
+        onRetry={() => void teams.refetch()}
+        other={Boolean(reassign)}
         teamId={teamId}
         onChange={setTeamChoice}
         singleOccurrence
@@ -183,7 +192,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
         help={suggestedDueHelp(dueChoice === null && Boolean(data?.defaultDueDate))}
         value={dueDate}
         onChange={setDueChoice}
-        missing={{ id: missingId, text: missingTeam ? null : missingDue }}
+        missing={{ id: missingId, text: missingTeam || unavailable ? null : missingDue }}
       />
 
       <div className={styles.field}>

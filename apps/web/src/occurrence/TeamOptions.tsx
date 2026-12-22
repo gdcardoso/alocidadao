@@ -2,6 +2,8 @@ import { ApiError } from '@alocidadao/api-client';
 import type { TeamOptionsResponse } from '@alocidadao/shared';
 import { TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, type RefObject } from 'react';
+import { Link } from 'react-router';
+import { Button } from '../ui/Button';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import styles from './AssignDialog.module.css';
 import { byAvailability, hasActiveAgent, teamMeta } from './team-meta';
@@ -18,6 +20,10 @@ export interface TeamOptionsProps {
   singleOccurrence: boolean;
   /** Escolha opcional (a atividade atual segue sem ela): a marca diz "opcional". */
   optional?: boolean;
+  /** Buscar as equipes de novo, quando a busca falhou. */
+  onRetry?: () => void;
+  /** Reatribuindo: a equipe atual já saiu da lista, então falta "outra". */
+  other?: boolean;
   /** O que falta na escolha da equipe (lido também no grupo). */
   missing?: { id: string; text: string | null };
 }
@@ -30,6 +36,8 @@ export function TeamOptions({
   onChange,
   singleOccurrence,
   optional,
+  onRetry,
+  other,
   missing,
 }: TeamOptionsProps) {
   const labelId = useId();
@@ -52,15 +60,9 @@ export function TeamOptions({
         </span>
         <span className={styles.hint}>{optional ? 'opcional' : 'obrigatório'}</span>
       </div>
-      {error ? (
-        <p className={styles.message} role="alert">
-          {error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE}
-        </p>
-      ) : null}
+      {error && !data ? <TeamsLoadError error={error} onRetry={onRetry} /> : null}
       {data && data.items.length === 0 ? (
-        <p className={styles.message}>
-          Nenhuma equipe do posto {data.departmentName}. Cadastre uma em Equipes e agentes.
-        </p>
+        <NoTeams departmentName={data.departmentName} other={other} />
       ) : null}
       <ul className={styles.teams}>
         {byAvailability(data?.items ?? []).map((team) => {
@@ -105,6 +107,35 @@ export function TeamOptions({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** A busca das equipes falhou: a mensagem e a saída, no lugar da lista. */
+export function TeamsLoadError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  return (
+    <div className={styles.loadError} role="alert">
+      <p className={styles.message}>
+        {error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE}
+      </p>
+      {onRetry ? (
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          Tentar de novo
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** O posto não tem (outra) equipe: o caminho para cadastrar, como link. */
+export function NoTeams({ departmentName, other }: { departmentName: string; other?: boolean }) {
+  return (
+    <p className={styles.message}>
+      {other ? 'Nenhuma outra equipe' : 'Nenhuma equipe'} no posto {departmentName}. Cadastre uma em{' '}
+      <Link to="/equipes" className={styles.inlineLink}>
+        Equipes e agentes
+      </Link>
+      .
+    </p>
   );
 }
 

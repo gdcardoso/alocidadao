@@ -1,4 +1,3 @@
-import { ApiError } from '@alocidadao/api-client';
 import {
   MANAGER_INSTRUCTIONS_MAX,
   REJECT_REASON_MAX,
@@ -14,16 +13,15 @@ import { ArrowRightLeft, CalendarClock, CircleX, Users } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../api';
-import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { DueDateField } from '../occurrence/DueDateField';
 import { CopyInstructionsButton } from '../occurrence/CopyInstructionsButton';
 import { defaultTeamId, hasActiveAgent } from '../occurrence/team-meta';
-import { TeamOptions } from '../occurrence/TeamOptions';
+import { NoTeams, TeamOptions, TeamsLoadError } from '../occurrence/TeamOptions';
 import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
-import { LOADING_TEAMS, MISSING_DUE, MISSING_TEAM } from '../occurrence/effect-text';
+import { MISSING_DUE, MISSING_TEAM, teamsUnavailable } from '../occurrence/effect-text';
 import { TransitionTextFields } from '../occurrence/TransitionTextFields';
 import {
   EMPTY_TRANSITION_TEXTS,
@@ -263,8 +261,14 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
   if (!step) {
     if (!kind) missing = 'Escolha o próximo passo.';
     else if (kind === 'reassign') {
-      if (!data) missing = LOADING_TEAMS;
-      else if (others.length === 0) missing = 'Não há outra equipe no posto para reatribuir.';
+      // Carregando, falhou ou o posto não tem outra equipe: o mesmo texto do Reatribuir.
+      const unavailable = teamsUnavailable(
+        data ? { ...data, items: others } : undefined,
+        teams.error,
+        'reatribuir',
+        true,
+      );
+      if (unavailable) missing = unavailable;
       else if (!selectedTeam) missing = MISSING_TEAM;
       else missing = MISSING_DUE;
     } else if (kind === 'reschedule') missing = MISSING_DUE;
@@ -313,12 +317,6 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
   // Sem opção marcada, o rodapé diz o que falta; com uma marcada, o aviso vai sob os campos dela.
   const missingNote = { id: missingId, text: kind ? missing : null };
 
-  const loadError = teams.isError
-    ? teams.error instanceof ApiError
-      ? UNEXPECTED_ERROR_MESSAGE
-      : NETWORK_ERROR_MESSAGE
-    : null;
-
   const cards: Record<'reassign' | 'reschedule' | 'reject', ReactNode> = {
     reassign: (
       <Option
@@ -331,15 +329,11 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         title="Reatribuir a outra equipe"
         subtitle="Outra equipe assume a atividade, com suas instruções"
       >
-        {loadError ? (
-          <p className={styles.message} role="alert">
-            {loadError}
-          </p>
+        {teams.isError && !data ? (
+          <TeamsLoadError error={teams.error} onRetry={() => void teams.refetch()} />
         ) : null}
         {data && others.length === 0 ? (
-          <p className={styles.message}>
-            Nenhuma outra equipe do posto {data.departmentName}. Cadastre uma em Equipes e agentes.
-          </p>
+          <NoTeams departmentName={data.departmentName} other />
         ) : null}
         {others.length > 0 ? (
           <>

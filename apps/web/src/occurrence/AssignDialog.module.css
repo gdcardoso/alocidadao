@@ -26,6 +26,24 @@
   font-size: 14px;
 }
 
+.loadError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.inlineLink {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.inlineLink:hover {
+  color: var(--primary-strong);
+}
+
 .effect {
   flex: 1;
   color: var(--text-secondary);

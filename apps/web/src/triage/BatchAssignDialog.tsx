@@ -16,7 +16,12 @@ import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import { occurrencesLabel } from './batch-text';
-import { assignEffect, LOADING_TEAMS, MISSING_DUE, MISSING_TEAM } from '../occurrence/effect-text';
+import {
+  assignEffect,
+  MISSING_DUE,
+  MISSING_TEAM,
+  teamsUnavailable,
+} from '../occurrence/effect-text';
 
 export interface BatchAssignChoice {
   teamId: string;
@@ -59,9 +64,11 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
   const canAssign = Boolean(selectedTeam) && dueDate !== '' && dueDate >= today;
   const withSuggestion = rows.filter((row) => row.suggestionCount > 0);
   const missingId = useId();
-  const missingTeam = data && !selectedTeam ? MISSING_TEAM : null;
+  const unavailable = teamsUnavailable(data, teams.error, 'atribuir');
+  const effectId = useId();
+  const missingTeam = !unavailable && !selectedTeam ? MISSING_TEAM : null;
   const missingDue = dueDate === '' || dueDate < today ? MISSING_DUE : null;
-  const missing = missingTeam ?? (data ? missingDue : null);
+  const missing = missingTeam ?? (unavailable ? null : missingDue);
 
   return (
     <Dialog
@@ -72,24 +79,23 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
       footer={
         <>
           {/* O efeito desde a abertura, anunciado a cada troca; o que falta fica sob o campo. */}
-          <p className={styles.effect} aria-live="polite">
-            {data
-              ? assignEffect({
-                  fromTeam: null,
-                  team: selectedTeam
-                    ? { name: selectedTeam.name, idle: !hasActiveAgent(selectedTeam) }
-                    : null,
-                  // Várias ocorrências: sempre "os cidadãos".
-                  count: Math.max(2, rows.length),
-                })
-              : LOADING_TEAMS}
+          <p id={effectId} className={styles.effect} aria-live="polite">
+            {unavailable ??
+              assignEffect({
+                fromTeam: null,
+                team: selectedTeam
+                  ? { name: selectedTeam.name, idle: !hasActiveAgent(selectedTeam) }
+                  : null,
+                // Várias ocorrências: sempre "os cidadãos".
+                count: Math.max(2, rows.length),
+              })}
           </p>
           <DialogCancelButton />
           <Button
             size="sm"
             icon={<UserCheck size={16} aria-hidden="true" />}
             disabled={!canAssign}
-            aria-describedby={missing ? missingId : undefined}
+            aria-describedby={missing ? missingId : unavailable ? effectId : undefined}
             onClick={() => {
               if (!selectedTeam) return;
               onConfirm({
@@ -137,6 +143,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
       <TeamOptions
         data={data}
         error={teams.error}
+        onRetry={() => void teams.refetch()}
         teamId={teamId}
         onChange={setTeamId}
         singleOccurrence={false}
@@ -148,7 +155,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
         help={suggestedDueHelp(dueChoice === null && Boolean(data?.defaultDueDate))}
         value={dueDate}
         onChange={setDueChoice}
-        missing={{ id: missingId, text: missingTeam ? null : missingDue }}
+        missing={{ id: missingId, text: missingTeam || unavailable ? null : missingDue }}
       />
       <div className={styles.field}>
         <div className={styles.labelRow}>

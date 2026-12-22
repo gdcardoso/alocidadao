@@ -27,11 +27,11 @@ import {
   type TransitionTexts,
 } from './transition-text';
 import {
-  LOADING_TEAMS,
   MISSING_DUE,
   MISSING_TEAM,
   activityContinues,
   publicStatusOf,
+  teamsUnavailable,
   transitionEffect,
 } from './effect-text';
 
@@ -99,9 +99,11 @@ export function TransitionDialog({
   // O que falta, na ordem dos campos, e o campo que resolve; `null` quando dá para confirmar.
   let missing: string | null = null;
   let missingAt: 'team' | 'due' | 'reason' | 'citizen' | 'comment' | null = null;
+  // Sem equipe para escolher (carregando, falhou, posto vazio): o rodapé diz por quê.
+  const unavailable = needsTeam ? teamsUnavailable(teams, teamsQuery.error, 'seguir') : null;
   if (teamRequired && !teamId) {
-    missing = teams ? MISSING_TEAM : LOADING_TEAMS;
-    missingAt = teams ? 'team' : null;
+    missing = unavailable ?? MISSING_TEAM;
+    missingAt = unavailable ? null : 'team';
   } else if (needsDueDate && (req.dueDate || dueDate !== '') && !(dueDate >= today)) {
     missing = MISSING_DUE;
     missingAt = 'due';
@@ -113,6 +115,7 @@ export function TransitionDialog({
     }
   }
   const missingId = `${id}-missing`;
+  const effectId = `${id}-effect`;
   const missingFor = (field: typeof missingAt) => ({
     id: missingId,
     text: missingAt === field ? missing : null,
@@ -157,14 +160,14 @@ export function TransitionDialog({
       footer={
         <>
           {/* O efeito desde a abertura, anunciado a cada troca; o que falta fica sob o campo. */}
-          <p className={styles.dialogEffect} aria-live="polite">
-            {needsTeam && !teams ? LOADING_TEAMS : effect}
+          <p id={effectId} className={styles.dialogEffect} aria-live="polite">
+            {(teamRequired || !teams) && unavailable ? unavailable : effect}
           </p>
           <DialogCancelButton disabled={pending} />
           <Button
             size="sm"
             disabled={!canSubmit}
-            aria-describedby={missingAt ? missingId : undefined}
+            aria-describedby={missingAt ? missingId : missing ? effectId : undefined}
             onClick={submit}
           >
             {transition.label}
@@ -176,6 +179,7 @@ export function TransitionDialog({
         <TeamOptions
           data={teams}
           error={teamsQuery.error}
+          onRetry={() => void teamsQuery.refetch()}
           teamId={teamId}
           onChange={setTeamChoice}
           singleOccurrence

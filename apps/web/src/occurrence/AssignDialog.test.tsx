@@ -1,4 +1,5 @@
 import { ApiError } from '@alocidadao/api-client';
+import { MemoryRouter } from 'react-router';
 import type { OccurrenceDetail, PanelContext, TeamOptionsResponse } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -76,20 +77,24 @@ function renderDialog(reassign?: Parameters<typeof AssignDialog>[0]['reassign'])
   const onClose = vi.fn();
   const onAssigned = vi.fn();
   render(
-    <QueryClientProvider client={queryClient}>
-      <SessionProvider session={session}>
-        <PanelValueContext.Provider value={{ tenantId, context, counts: undefined, support: null }}>
-          <ToastProvider>
-            <AssignDialog
-              occurrence={occurrence}
-              reassign={reassign}
-              onClose={onClose}
-              onAssigned={onAssigned}
-            />
-          </ToastProvider>
-        </PanelValueContext.Provider>
-      </SessionProvider>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider session={session}>
+          <PanelValueContext.Provider
+            value={{ tenantId, context, counts: undefined, support: null }}
+          >
+            <ToastProvider>
+              <AssignDialog
+                occurrence={occurrence}
+                reassign={reassign}
+                onClose={onClose}
+                onAssigned={onAssigned}
+              />
+            </ToastProvider>
+          </PanelValueContext.Provider>
+        </SessionProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
   return { onClose, onAssigned, user: userEvent.setup() };
 }
@@ -171,10 +176,29 @@ describe('assign dialog', () => {
   it('no team in the department disables assign with the message', async () => {
     panelTeams.mockResolvedValue({ ...teamsResponse, suggestedTeamId: null, items: [] });
     renderDialog();
+    // Uma mensagem só, com o caminho como link; o rodapé diz por que não dá.
+    expect(await screen.findByRole('link', { name: 'Equipes e agentes' })).toHaveAttribute(
+      'href',
+      '/equipes',
+    );
     expect(
-      await screen.findByText('Nenhuma equipe do posto Obras. Cadastre uma em Equipes e agentes.'),
+      screen.getByText('Não dá para atribuir: o posto Obras não tem equipe.'),
     ).toBeInTheDocument();
+    expect(screen.queryByText('Escolha a equipe.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Atribuir' })).toHaveAccessibleDescription(
+      'Não dá para atribuir: o posto Obras não tem equipe.',
+    );
+  });
+
+  it('when the teams fail to load the footer says so and offers to try again', async () => {
+    panelTeams.mockRejectedValueOnce(new ApiError(500, { code: 'internal' }));
+    panelTeams.mockResolvedValueOnce(teamsResponse);
+    const { user } = renderDialog();
+    expect(await screen.findByText('As equipes não carregaram.')).toBeInTheDocument();
+    expect(screen.queryByText('Carregando as equipes…')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('radio', { name: /Obras · Centro/ })).toBeInTheDocument();
   });
 
   it('team without an active agent warns that nobody receives the activity', async () => {
@@ -260,8 +284,12 @@ describe('assign dialog', () => {
     expect(screen.getByRole('button', { name: 'Reatribuir mesmo assim' })).toBeEnabled();
   });
 
-  it('with no team the footer says what is missing', async () => {
-    panelTeams.mockResolvedValue({ ...teamsResponse, suggestedTeamId: null, items: [] });
+  it('with no team chosen the team group says what is missing', async () => {
+    panelTeams.mockResolvedValue({
+      ...teamsResponse,
+      suggestedTeamId: null,
+      items: teamsResponse.items.map((team) => ({ ...team, activeAgentCount: 0 })),
+    });
     renderDialog();
     expect(await screen.findByText('Escolha a equipe.')).toBeInTheDocument();
   });

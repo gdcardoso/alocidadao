@@ -15,6 +15,26 @@ import { citizensWho } from './reject-help';
 export const MISSING_TEAM = 'Escolha a equipe.';
 export const MISSING_DUE = 'Escolha um prazo de hoje em diante.';
 export const LOADING_TEAMS = 'Carregando as equipes…';
+export const TEAMS_FAILED = 'As equipes não carregaram.';
+
+/**
+ * Por que ainda não dá para escolher equipe: carregando, falhou ou o posto não tem nenhuma.
+ * `null` quando há equipes. O rodapé diz isto no lugar do efeito; o grupo mostra a saída
+ * (tentar de novo, cadastrar em Equipes e agentes).
+ */
+export function teamsUnavailable(
+  data: { departmentName: string; items: readonly unknown[] } | undefined,
+  error: unknown,
+  action: string,
+  /** Reatribuindo: a equipe atual já saiu da lista, falta "outra". */
+  other = false,
+): string | null {
+  if (!data) return error ? TEAMS_FAILED : LOADING_TEAMS;
+  if (data.items.length === 0) {
+    return `Não dá para ${action}: o posto ${data.departmentName} não tem ${other ? 'outra equipe' : 'equipe'}.`;
+  }
+  return null;
+}
 
 /** O que o cidadão vê hoje, pelo status da ocorrência (`null` quando não acompanha mais). */
 export function publicStatusOf(status: OccurrenceStatus): RequestStatus | null {

@@ -5,3 +5,7 @@
   estão. São as mesmas cores que o agente vê no app, e a exceção à regra do vermelho só para ação
   destrutiva está registrada em `docs/design-system.md` (Selo de status do agente). Decidido em
   2026-12-20.
+- **Atribuir em lote sem equipe pré-marcada** (`triage/BatchAssignDialog.tsx`): o lote começa sem
+  equipe marcada, mesmo havendo equipe com agente ativo, ao contrário do Atribuir individual (que
+  marca a sugerida). É de propósito: em várias ocorrências de uma vez, a pessoa escolhe a equipe
+  explicitamente. Decidido em 2026-12-22.

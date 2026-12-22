@@ -84,7 +84,7 @@ export function StaffDialog({ member, onClose }: StaffDialogProps) {
           `Este CPF já tem outro e-mail cadastrado: ${apiErrorField(error, 'maskedEmail') ?? ''}.`,
         );
       } else if (code === 'email_in_use') {
-        setEmailError('Este e-mail já é de outra pessoa.');
+        setEmailError('Este e-mail já está cadastrado no sistema, em outra conta.');
       } else if (code === 'already_staff') {
         setCpfError('Esta pessoa já está na equipe Alô Cidadão.');
       } else if (code === 'tenant_member_not_allowed') {

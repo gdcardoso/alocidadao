@@ -230,12 +230,34 @@ describe('cadastro do agente com e-mail', () => {
     });
   });
 
-  it('e-mail de outra conta cai no índice único', async () => {
+  it('e-mail de uma conta com outro celular: recusa sem criar outra conta', async () => {
     const taken = newEmail();
-    await createUser({ email: taken });
+    const other = await createUser({ email: taken });
+    const phone = newPhone();
     expect(
-      await pgError(findOrCreateAgent(asManagerA(), 'X', newPhone(), taken.toUpperCase())),
-    ).toMatchObject({ code: '23505', constraint: 'users_email_lower_idx' });
+      await pgError(findOrCreateAgent(asManagerA(), 'X', phone, taken.toUpperCase())),
+    ).toMatchObject({ code: '23514', message: 'email_in_use' });
+    expect((await userRow(other)).phone).not.toBe(phone);
+    expect(await owner.db.select().from(users).where(eq(users.phone, phone))).toEqual([]);
+  });
+
+  it('celular de uma conta sem e-mail e e-mail de outra conta: recusa sem gravar', async () => {
+    const phone = newPhone();
+    const citizen = await createUser({ phone });
+    const taken = newEmail();
+    await createUser({ name: 'Gestor sem celular', phone: null, cpf: newCpf(), email: taken });
+    expect(await pgError(findOrCreateAgent(asManagerA(), 'X', phone, taken))).toMatchObject({
+      code: '23514',
+      message: 'email_in_other_account',
+    });
+    expect((await userRow(citizen)).email).toBeNull();
+  });
+
+  it('e-mail da equipe Alô Cidadão: recusa', async () => {
+    const staffEmail = (await userRow(supportId)).email!;
+    expect(
+      await pgError(findOrCreateAgent(asManagerA(), 'X', newPhone(), staffEmail)),
+    ).toMatchObject({ code: '23514', message: 'staff_email_not_allowed' });
   });
 
   it('pessoa achada sem e-mail, agente de outra prefeitura: recusa gravar o e-mail', async () => {
@@ -300,6 +322,111 @@ describe('cadastro do agente com e-mail', () => {
     expect((await pgError(findOrCreateAgent(asAgent, 'X', newPhone(), newEmail()))).code).toBe(
       '42501',
     );
+  });
+});
+
+describe('gestor também como agente (conta sem celular achada pelo e-mail)', () => {
+  async function managerWithoutPhone(tenantId: string) {
+    const email = newEmail();
+    const id = await createUser({ name: 'Gestor sem celular', phone: null, cpf: newCpf(), email });
+    await link(tenantId, id, 'manager');
+    return { id, email };
+  }
+
+  it('o gestor sem celular se pondo como agente: recusa sem gravar o celular', async () => {
+    const manager = await managerWithoutPhone(a.tenantId);
+    const phone = newPhone();
+    expect(
+      await pgError(
+        findOrCreateAgent(
+          { tenantId: a.tenantId, userId: manager.id },
+          'Nome digitado',
+          phone,
+          manager.email.toUpperCase(),
+        ),
+      ),
+    ).toMatchObject({ code: '23514', message: 'own_account_without_phone' });
+    expect((await userRow(manager.id)).phone).toBeNull();
+    expect(await owner.db.select().from(users).where(eq(users.phone, phone))).toEqual([]);
+  });
+
+  it('depois de ligar o celular pelo app, o gestor é achado pelo celular', async () => {
+    const manager = await managerWithoutPhone(a.tenantId);
+    const phone = newPhone();
+    await owner.db.update(users).set({ phone }).where(eq(users.id, manager.id));
+    expect(
+      await findOrCreateAgent(
+        { tenantId: a.tenantId, userId: manager.id },
+        'X',
+        phone,
+        manager.email,
+      ),
+    ).toEqual({ id: manager.id, email: manager.email });
+    expect((await userRow(manager.id)).name).toBe('Gestor sem celular');
+  });
+
+  it('outro gestor não grava celular na conta sem celular de outra pessoa', async () => {
+    const manager = await managerWithoutPhone(a.tenantId);
+    const phone = newPhone();
+    expect(await pgError(findOrCreateAgent(asManagerA(), 'X', phone, manager.email))).toMatchObject(
+      { code: '23514', message: 'email_without_phone' },
+    );
+    expect((await userRow(manager.id)).phone).toBeNull();
+    expect(await owner.db.select().from(users).where(eq(users.phone, phone))).toEqual([]);
+  });
+
+  it('nem o admin da prefeitura, nem para conta de outra prefeitura', async () => {
+    const same = await managerWithoutPhone(a.tenantId);
+    expect(await pgError(findOrCreateAgent(asAdminA(), 'X', newPhone(), same.email))).toMatchObject(
+      { code: '23514', message: 'email_without_phone' },
+    );
+    const other = await managerWithoutPhone(b.tenantId);
+    expect(
+      await pgError(findOrCreateAgent(asManagerA(), 'X', newPhone(), other.email)),
+    ).toMatchObject({ code: '23514', message: 'email_without_phone' });
+    expect((await userRow(same.id)).phone).toBeNull();
+    expect((await userRow(other.id)).phone).toBeNull();
+  });
+
+  it('o admin da prefeitura sem celular recebe a mesma recusa', async () => {
+    const email = newEmail();
+    const admin = await createUser({
+      name: 'Admin sem celular',
+      phone: null,
+      cpf: newCpf(),
+      email,
+    });
+    await link(a.tenantId, admin, 'tenant_admin');
+    expect(
+      await pgError(
+        findOrCreateAgent({ tenantId: a.tenantId, userId: admin }, 'X', newPhone(), email),
+      ),
+    ).toMatchObject({ code: '23514', message: 'own_account_without_phone' });
+    expect((await userRow(admin)).phone).toBeNull();
+  });
+
+  it('o suporte não se põe como agente pelo próprio e-mail', async () => {
+    const staffEmail = (await userRow(supportId)).email!;
+    expect(
+      await pgError(findOrCreateAgent(asSupport(a.tenantId), 'X', newPhone(), staffEmail)),
+    ).toMatchObject({ code: '23514', message: 'staff_email_not_allowed' });
+  });
+
+  it('celular da equipe interna com e-mail de conta sem celular: recusa pelo celular', async () => {
+    const manager = await managerWithoutPhone(a.tenantId);
+    const staffPhone = (await userRow(supportId)).phone!;
+    expect(
+      await pgError(findOrCreateAgent(asManagerA(), 'X', staffPhone, manager.email)),
+    ).toMatchObject({ code: '23514', message: 'staff_account_not_allowed' });
+    expect((await userRow(manager.id)).phone).toBeNull();
+  });
+
+  it('modo suporte também não grava celular em conta de outra pessoa', async () => {
+    const manager = await managerWithoutPhone(a.tenantId);
+    expect(
+      await pgError(findOrCreateAgent(asSupport(a.tenantId), 'X', newPhone(), manager.email)),
+    ).toMatchObject({ code: '23514', message: 'email_without_phone' });
+    expect((await userRow(manager.id)).phone).toBeNull();
   });
 });
 

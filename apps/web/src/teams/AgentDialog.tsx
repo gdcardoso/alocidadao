@@ -179,10 +179,26 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
       } else if (code === 'agent_out_of_scope') {
         setGeneralError(OUT_OF_SCOPE_MESSAGE);
       } else if (code === 'email_in_use') {
-        // A pessoa é achada pelo celular: o e-mail já é de uma conta com outro número.
+        // O e-mail é de outra conta: com outro celular ou congelada.
         setEmailError(
-          'Este e-mail já está cadastrado com outro celular. Confira o celular ou use outro e-mail.',
+          'Este e-mail já está cadastrado no sistema, em outra conta. Confira o celular ou use outro e-mail.',
         );
+      } else if (code === 'email_in_other_account') {
+        setEmailError(
+          'Este celular e este e-mail estão em contas diferentes no sistema. Confira os dois ou use outro e-mail.',
+        );
+      } else if (code === 'email_without_phone') {
+        // Só a própria pessoa liga o celular à conta (no app, com o código enviado ao e-mail).
+        setEmailError(
+          'Este e-mail é de uma conta sem celular. A pessoa precisa entrar uma vez no app Alô Cidadão com o celular dela e este e-mail; depois, adicione de novo.',
+        );
+      } else if (code === 'own_account_without_phone') {
+        // O painel não grava celular em conta que já existe; o app confirma o número por SMS.
+        setEmailError(
+          'Sua conta ainda não tem celular. Entre uma vez no app Alô Cidadão com o seu celular e este e-mail (o app confirma os dois por código); depois, adicione-se de novo.',
+        );
+      } else if (code === 'staff_email_not_allowed') {
+        setEmailError('Este e-mail é de alguém da equipe Alô Cidadão. Use outro e-mail.');
       } else {
         setGeneralError(generalErrorMessage(error));
       }
@@ -363,7 +379,7 @@ export function ChangeEmailDialog({ agent, onClose }: ChangeEmailDialogProps) {
     onError: (error) => {
       const code = errorCode(error);
       if (code === 'email_in_use') {
-        setEmailError('Este e-mail já é de outra pessoa.');
+        setEmailError('Este e-mail já está cadastrado no sistema, em outra conta.');
       } else if (code === 'email_change_not_allowed') {
         setGeneralError(inviteErrorMessage(error));
         void refresh();

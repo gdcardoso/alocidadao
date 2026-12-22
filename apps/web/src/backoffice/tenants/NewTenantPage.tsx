@@ -76,7 +76,7 @@ export function NewTenantPage() {
           email: `Este CPF já tem outro e-mail cadastrado: ${apiErrorField(error, 'maskedEmail') ?? ''}.`,
         });
       } else if (code === 'email_in_use') {
-        setErrors({ email: 'Este e-mail já é de outra pessoa.' });
+        setErrors({ email: 'Este e-mail já está cadastrado no sistema, em outra conta.' });
       } else if (code === 'staff_account_not_allowed') {
         setErrors({ cpf: 'Esta pessoa é da equipe Alô Cidadão. Use outro CPF.' });
       } else if (code === 'cpf_unavailable') {

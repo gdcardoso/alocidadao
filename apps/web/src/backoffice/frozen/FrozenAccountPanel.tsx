@@ -64,7 +64,8 @@ export function FrozenAccountPanel({ cpf, email, tenantId, onResolved }: FrozenA
       return 'A conta antiga não tem celular, então o CPF não pode sair dela.';
     }
     if (code === 'invalid_code') return 'Código incorreto ou expirado. Confira ou peça um novo.';
-    if (code === 'email_in_use') return 'Este e-mail já é de outra pessoa.';
+    if (code === 'email_in_use')
+      return 'Este e-mail já está cadastrado no sistema, em outra conta.';
     return generalErrorMessage(failure);
   }
 

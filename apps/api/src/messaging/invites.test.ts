@@ -71,6 +71,42 @@ describe('agentInviteEmail', () => {
     expect(m.text).toContain('agente da equipe Iluminação Pública no');
   });
 
+  it('keeps the store buttons and no install note for store links', () => {
+    const m = agent();
+    expect(m.html).toContain('Baixar no Google Play');
+    expect(m.text).not.toContain('fora da loja');
+    expect(m.text).not.toContain('só para Android');
+  });
+
+  it('names the APK link as the Android app and explains how to install it', () => {
+    const apkLinks: InviteLinks = {
+      panelUrl: links.panelUrl,
+      playStoreUrl: 'https://homolog.test/app/alocidadao-homolog.apk',
+      appStoreUrl: null,
+    };
+    const m = agent(apkLinks);
+    expect(m.html).toContain('Baixar o app para Android');
+    expect(m.html).toContain('href="https://homolog.test/app/alocidadao-homolog.apk"');
+    expect(m.html).not.toContain('Google Play');
+    expect(m.text).toContain(
+      'Baixar o app para Android: https://homolog.test/app/alocidadao-homolog.apk',
+    );
+    expect(m.text).toContain('fora da loja');
+    expect(m.text).toContain('permita instalar apps vindos do navegador ou do app de e-mail');
+    expect(m.text).toContain('Instalar mesmo assim');
+    expect(m.text).toContain('Por enquanto o app existe só para Android.');
+    expect(m.html).toContain('Por enquanto o app existe só para Android.');
+    // O aviso vem antes do passo de entrar.
+    expect(m.text.indexOf('fora da loja')).toBeLessThan(m.text.indexOf('Depois de instalar'));
+  });
+
+  it('with an APK and an App Store link, does not say Android only', () => {
+    const m = agent({ ...links, playStoreUrl: 'https://homolog.test/app/a.apk' });
+    expect(m.text).toContain('fora da loja');
+    expect(m.text).not.toContain('só para Android');
+    expect(m.html).toContain('Baixar na App Store');
+  });
+
   it('names every team of an agent in more than one', () => {
     expect(agent(links, ['Limpeza', 'Poda']).text).toContain(
       'agente das equipes Limpeza e Poda no',

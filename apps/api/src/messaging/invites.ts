@@ -1,4 +1,4 @@
-import { maskPhone, PLATFORM_ROLE_LABELS, type PlatformRole } from '@alocidadao/shared';
+import { isApkUrl, maskPhone, PLATFORM_ROLE_LABELS, type PlatformRole } from '@alocidadao/shared';
 import type { EmailMessage } from './email.js';
 
 export type InviteLinks = {
@@ -115,10 +115,22 @@ export function agentInviteEmail(p: {
     `A ${esc(p.tenantName)} cadastrou você como agente ${teamsPhrase(p.teamNames.map((name) => bold(esc(name))))} no Alô Cidadão. Pelo app, você recebe as solicitações dos moradores e registra o atendimento.`;
   const after = `Depois de instalar, abra o app e digite o seu celular ${phone}. Você recebe um código pelo WhatsApp. Não existe senha. O app já abre na sua lista de atividades.`;
 
+  // Enquanto o app não está nas lojas, o link do Android é o APK: o botão diz o que ele baixa, e o
+  // texto avisa da permissão que o Android pede para instalar fora da loja.
+  const apk = p.links.playStoreUrl !== null && isApkUrl(p.links.playStoreUrl);
   const stores: { label: string; href: string }[] = [];
   if (p.links.playStoreUrl)
-    stores.push({ label: 'Baixar no Google Play', href: p.links.playStoreUrl });
+    stores.push({
+      label: apk ? 'Baixar o app para Android' : 'Baixar no Google Play',
+      href: p.links.playStoreUrl,
+    });
   if (p.links.appStoreUrl) stores.push({ label: 'Baixar na App Store', href: p.links.appStoreUrl });
+  const apkNote = apk
+    ? [
+        'O app é instalado direto por este link, fora da loja. Se o Android pedir, toque em Configurações e permita instalar apps vindos do navegador ou do app de e-mail. Se aparecer um aviso de app desconhecido, toque em "Instalar mesmo assim".',
+        ...(p.links.appStoreUrl ? [] : ['Por enquanto o app existe só para Android.']),
+      ].join(' ')
+    : null;
 
   const text = [
     greeting,
@@ -129,6 +141,7 @@ export function agentInviteEmail(p: {
     stores.length > 0
       ? stores.map((s) => `${s.label}: ${s.href}`).join('\n')
       : 'Procure Alô Cidadão na loja de aplicativos do seu celular.',
+    ...(apkNote ? [apkNote] : []),
     after,
     FOOTER_TEXT,
   ].join('\n\n');
@@ -140,6 +153,7 @@ export function agentInviteEmail(p: {
       stores.length > 0
         ? centered(stores.map((s) => button(s.label, s.href)).join(''))
         : '<p style="margin:0 0 14px">Procure <b>Alô Cidadão</b> na loja de aplicativos do seu celular.</p>',
+      ...(apkNote ? [escapeHtml(apkNote)] : []),
       escapeHtml(after),
     ],
   });

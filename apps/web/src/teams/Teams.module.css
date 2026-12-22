@@ -266,3 +266,72 @@
 .contact span {
   overflow-wrap: anywhere;
 }
+
+/* Aviso do app do agente, acima da lista de equipes. */
+.appNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 16px;
+  margin: 16px 24px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--primary-soft);
+}
+
+.appNoticeIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--primary);
+}
+
+.appNoticeText {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.appNoticeTitle {
+  font-weight: 600;
+}
+
+.appNoticeActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Link com cara de botão principal pequeno (o `Button` é <button>; baixar pede <a download>). */
+.appDownload {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.appDownload:active {
+  background: var(--primary-strong);
+}
+
+.appLink {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+@media (max-width: 767px) {
+  .appNotice {
+    margin: 12px 16px 0;
+  }
+}

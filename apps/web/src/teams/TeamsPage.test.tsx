@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { AgentRow, PanelContext, TeamSummary } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ import { TeamsPage } from './TeamsPage';
 
 vi.mock('../api', () => ({
   api: {
+    publicAgentApp: vi.fn(),
     panelTeamsList: vi.fn(),
     panelCreateTeam: vi.fn(),
     panelUpdateTeam: vi.fn(),
@@ -149,6 +150,10 @@ function renderPage(
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(api.publicAgentApp).mockResolvedValue({
+    androidUrl: 'https://homolog.test/app/alocidadao-homolog.apk',
+    androidIsApk: true,
+  });
   teamsList.mockResolvedValue({ items: teams, activeAgentCount: 3 });
   agentsList.mockResolvedValue({ items: [joao, marcos, carla] });
   departments.mockResolvedValue({
@@ -302,7 +307,13 @@ describe('TeamsPage', () => {
     await user.type(within(again).getByLabelText('Celular'), '11977771020');
     await user.type(within(again).getByLabelText('E-mail'), 'bia@goiania.go.gov.br');
     await user.click(within(again).getByRole('button', { name: 'Adicionar' }));
-    expect(await screen.findByText('Bia Reis adicionado à equipe.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'Bia Reis adicionado à equipe. O convite com o link do app foi por e-mail.',
+      ),
+    ).toBeInTheDocument();
+    // O aviso de agente novo traz o atalho para copiar o link do app.
+    expect(screen.getAllByRole('button', { name: 'Copiar link' })).toHaveLength(2);
   });
 
   it('add agent who is inactive with teams out of scope shows who can reactivate', async () => {
@@ -654,5 +665,99 @@ describe('TeamsPage', () => {
     renderPage('tenant_admin', '/equipes');
     expect(await screen.findByText('2 equipes · 3 agentes ativos')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('tells that agents work in the Android app, with download and copy link', async () => {
+    renderPage();
+    const notice = await screen.findByRole('region', {
+      name: 'Os agentes trabalham pelo app Alô Cidadão, no celular Android',
+    });
+    expect(within(notice).getByText(/registra o atendimento com foto/)).toBeVisible();
+    expect(within(notice).getByText(/Ainda não há versão para iPhone/)).toBeVisible();
+    const download = await within(notice).findByRole('link', { name: 'Baixar o app (Android)' });
+    expect(download).toHaveAttribute('href', 'https://homolog.test/app/alocidadao-homolog.apk');
+    expect(download).toHaveAttribute('download');
+    expect(await within(notice).findByRole('button', { name: 'Copiar link' })).toBeVisible();
+  });
+
+  it('without a configured app link, the notice explains the app but has no buttons', async () => {
+    vi.mocked(api.publicAgentApp).mockResolvedValue({ androidUrl: null, androidIsApk: false });
+    renderPage();
+    const notice = await screen.findByRole('region', {
+      name: 'Os agentes trabalham pelo app Alô Cidadão, no celular Android',
+    });
+    await waitFor(() => expect(api.publicAgentApp).toHaveBeenCalled());
+    // Deixa a resposta da API chegar à tela antes de conferir a ausência dos botões.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(within(notice).queryByRole('link')).toBeNull();
+    expect(within(notice).queryByRole('button', { name: 'Copiar link' })).toBeNull();
+  });
+
+  async function addNewAgent(user: ReturnType<typeof renderPage>) {
+    addAgent.mockResolvedValueOnce(agent({ name: 'Bia Reis' }));
+    await user.click(await screen.findByRole('button', { name: 'Adicionar agente' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar agente' });
+    await user.type(within(dialog).getByLabelText('Nome'), 'Bia');
+    await user.type(within(dialog).getByLabelText('Celular'), '11977771020');
+    await user.type(within(dialog).getByLabelText('E-mail'), 'bia@goiania.go.gov.br');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+  }
+
+  function mockClipboard(writeText: (text: string) => Promise<void>) {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn(writeText) },
+    });
+    return navigator.clipboard.writeText as ReturnType<typeof vi.fn>;
+  }
+
+  it('Copiar link in the added-agent toast copies the app link', async () => {
+    const user = renderPage();
+    const writeText = mockClipboard(async () => undefined);
+    await addNewAgent(user);
+    const toastText = await screen.findByText(/^Bia Reis adicionado à equipe\./);
+    const toastAction = within(toastText.parentElement!).getByRole('button', {
+      name: 'Copiar link',
+    });
+
+    await user.click(toastAction);
+
+    expect(writeText).toHaveBeenCalledWith('https://homolog.test/app/alocidadao-homolog.apk');
+    expect(
+      await screen.findByText(
+        'Link do app copiado. Mande para o agente, pelo WhatsApp por exemplo.',
+      ),
+    ).toBeInTheDocument();
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
+  it('when the browser refuses to copy from the toast, points to the notice', async () => {
+    const user = renderPage();
+    mockClipboard(async () => {
+      throw new Error('denied');
+    });
+    await addNewAgent(user);
+    const toastText = await screen.findByText(/^Bia Reis adicionado à equipe\./);
+
+    await user.click(within(toastText.parentElement!).getByRole('button', { name: 'Copiar link' }));
+
+    expect(
+      await screen.findByText(
+        'Não foi possível copiar. Use "Copiar link" no aviso do app, nesta página.',
+      ),
+    ).toBeInTheDocument();
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
+  it('while the tenant is onboarding, the toast says the invite goes out on activation', async () => {
+    const user = renderPage('manager', '/equipes', 'onboarding');
+    await addNewAgent(user);
+    expect(
+      await screen.findByText(
+        'Bia Reis adicionado à equipe. O convite por e-mail sai quando a prefeitura for ativada.',
+      ),
+    ).toBeInTheDocument();
   });
 });

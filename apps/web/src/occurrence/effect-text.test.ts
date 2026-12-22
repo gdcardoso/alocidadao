@@ -82,6 +82,22 @@ describe('activityContinues', () => {
 });
 
 describe('assignEffect', () => {
+  it('counts the activities in a batch', () => {
+    expect(
+      assignEffect({
+        fromTeam: null,
+        team: { name: 'Equipe Obras – Norte', idle: true },
+        count: 3,
+        activities: 3,
+      }),
+    ).toBe(
+      'A Equipe Obras – Norte fica com as 3 atividades, mas elas só chegam quando um agente entrar no app; os cidadãos passam a ver "Em atendimento".',
+    );
+    expect(assignEffect({ fromTeam: null, team: null, count: 2, activities: 2 })).toBe(
+      'A equipe que você escolher recebe as 2 atividades e os cidadãos passam a ver "Em atendimento".',
+    );
+  });
+
   it('names an idle team instead of "a nova equipe"', () => {
     expect(
       assignEffect({

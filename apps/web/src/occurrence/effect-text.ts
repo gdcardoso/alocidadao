@@ -176,8 +176,12 @@ export function assignEffect(input: {
   fromTeam: string | null;
   team: { name: string; idle: boolean } | null;
   count: number;
+  /** Atividades criadas de uma vez (lote); 1 quando omitido. */
+  activities?: number;
 }): string {
-  const { fromTeam, team, count } = input;
+  const { fromTeam, team, count, activities = 1 } = input;
+  const theActivity = activities === 1 ? 'a atividade' : `as ${activities} atividades`;
+  const itArrives = activities === 1 ? 'ela só chega' : 'elas só chegam';
   const who = citizensWho(count);
   if (fromTeam) {
     const leaves = `A atividade sai ${withTeam(fromTeam, 'de')}`;
@@ -187,8 +191,8 @@ export function assignEffect(input: {
       : `${leaves} e ${withTeam(team.name)} recebe um aviso.`;
   }
   const sees = `${who} ${verb(count, 'passa', 'passam')} a ver "Em atendimento"`;
-  if (!team) return `A equipe que você escolher recebe a atividade e ${sees}.`;
+  if (!team) return `A equipe que você escolher recebe ${theActivity} e ${sees}.`;
   return team.idle
-    ? `${teamSubject(team.name)} fica com a atividade, mas ela só chega quando um agente entrar no app; ${sees}.`
+    ? `${teamSubject(team.name)} fica com ${theActivity}, mas ${itArrives} quando um agente entrar no app; ${sees}.`
     : `${teamSubject(team.name)} recebe um aviso e ${sees}.`;
 }

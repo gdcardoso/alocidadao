@@ -90,6 +90,8 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
                   : null,
                 // Várias ocorrências: sempre "os cidadãos".
                 count: Math.max(2, rows.length),
+                // E as atividades, contadas: "fica com as 2 atividades".
+                activities: rows.length,
               })}
           </p>
           <DialogCancelButton />

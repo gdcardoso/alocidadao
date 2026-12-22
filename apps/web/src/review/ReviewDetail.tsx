@@ -311,9 +311,9 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             requestCount: review.activeRequestCount,
           }}
           teamName={review.teamName}
-          effect={`O serviço registrado ${withTeam(review.teamName, 'por')} não é publicado; a ocorrência sai das filas e os cidadãos veem "Recusada".${
-            trimmed ? ' O texto que você escreveu para o cidadão é descartado.' : ''
-          }`}
+          effect={`O serviço registrado ${withTeam(review.teamName, 'por')} não é publicado; a ocorrência sai das filas e ${
+            count === 1 ? 'o cidadão vê' : 'os cidadãos veem'
+          } "Recusada".${trimmed ? ' O texto que você escreveu para o cidadão é descartado.' : ''}`}
           pending={pending}
           onCancel={() => setRejecting(false)}
           onConfirm={reject}

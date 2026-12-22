@@ -67,7 +67,7 @@ export function RejectDialog({
         <>
           {/* O efeito desde o começo: quem abre a recusa vê o peso antes de escrever. */}
           <p className={styles.dialogEffect}>
-            {effect ? `${effect} Não dá para desfazer.` : rejectEffect(teamName)}
+            {effect ? `${effect} Não dá para desfazer.` : rejectEffect(teamName, count)}
           </p>
           <DialogCancelButton />
           <Button

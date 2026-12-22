@@ -19,7 +19,7 @@ import { useWorkOrderDecision } from '../work/use-work-order-decision';
 import { CitizenReports } from '../work/CitizenReports';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { impedimentKey, impedimentQueueKey } from './impediment-keys';
-import { rejectEffect, rejectHelp } from '../occurrence/reject-help';
+import { citizensWho, rejectEffect, rejectHelp } from '../occurrence/reject-help';
 import styles from './ImpedimentDetail.module.css';
 import { NextStepOptions, type NextStep, type NextStepPreview } from './NextStepOptions';
 import { focusAndFlash } from '../ui/focus-and-flash';
@@ -63,7 +63,9 @@ function stepLabel(step: NextStep | null, preview: NextStepPreview | null): stri
  * atividade e o que os cidadãos veem. Aparece ao marcar, antes de preencher: a pessoa sabe o peso
  * antes de escrever.
  */
-function stepEffect(step: NextStepPreview | null, teamName: string): string | null {
+function stepEffect(step: NextStepPreview | null, teamName: string, count: number): string | null {
+  const who = citizensWho(count);
+  const plural = count !== 1;
   if (!step) return null;
   switch (step.kind) {
     case 'reassign':
@@ -80,12 +82,12 @@ function stepEffect(step: NextStepPreview | null, teamName: string): string | nu
         step.toPublicStatus === null
           ? ''
           : step.toPublicStatus === 'in_progress'
-            ? '; os cidadãos continuam vendo "Em atendimento"'
-            : `; os cidadãos passam a ver "${REQUEST_STATUS_LABELS[step.toPublicStatus]}"`;
+            ? `; ${who} ${plural ? 'continuam' : 'continua'} vendo "Em atendimento"`
+            : `; ${who} ${plural ? 'passam' : 'passa'} a ver "${REQUEST_STATUS_LABELS[step.toPublicStatus]}"`;
       return `A atividade ${withTeam(teamName, 'de')} é cancelada e a ocorrência vai para ${step.toStepName}${citizens}.`;
     }
     case 'reject':
-      return rejectEffect(teamName);
+      return rejectEffect(teamName, count);
   }
 }
 
@@ -228,7 +230,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
   }
 
   const count = impediment.activeRequestCount;
-  const effect = stepEffect(preview, impediment.teamName);
+  const effect = stepEffect(preview, impediment.teamName, count);
 
   return (
     <>
@@ -317,7 +319,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         <ConfirmDialog
           // O mesmo título e as mesmas frases do diálogo de recusa da gaveta e da Revisão.
           title="Recusar ocorrência"
-          text={`${rejectHelp(count)} ${rejectEffect(impediment.teamName)}`}
+          text={`${rejectHelp(count)} ${rejectEffect(impediment.teamName, count)}`}
           confirmLabel="Recusar e avisar"
           tone="danger"
           pending={pending}

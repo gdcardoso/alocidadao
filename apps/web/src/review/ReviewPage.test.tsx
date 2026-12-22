@@ -203,7 +203,7 @@ describe('ReviewPage', () => {
     expect(within(dialog).getByText(/Buraco na via · Rua das Flores, 120/)).toBeInTheDocument();
     // O peso aparece antes de escrever; o que falta fica junto do campo.
     expect(
-      within(dialog).getByText(/^O serviço registrado por Centro não é publicado/),
+      within(dialog).getByText(/^O serviço registrado pela equipe Centro não é publicado/),
     ).toBeInTheDocument();
     expect(within(dialog).getByText('Escreva o motivo para os cidadãos.')).toBeInTheDocument();
     expect(
@@ -216,7 +216,7 @@ describe('ReviewPage', () => {
     // O serviço já foi feito: o efeito diz que ele não é publicado, não que é "cancelado".
     expect(
       within(dialog).getByText(
-        'O serviço registrado por Centro não é publicado; a ocorrência sai das filas e os cidadãos veem "Recusada". Não dá para desfazer.',
+        'O serviço registrado pela equipe Centro não é publicado; a ocorrência sai das filas e os cidadãos veem "Recusada". Não dá para desfazer.',
       ),
     ).toBeInTheDocument();
     expect(within(dialog).queryByText(/é cancelada/)).not.toBeInTheDocument();

@@ -437,14 +437,14 @@ describe('triage page', () => {
     await user.click(within(dialog).getByRole('radio', { name: /Equipe Centro/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Atribuir 2' }));
 
-    expect(screen.getByText('Atribuindo 2 ocorrências a Equipe Centro.')).toBeInTheDocument();
+    expect(screen.getByText('Atribuindo 2 ocorrências à Equipe Centro.')).toBeInTheDocument();
     expect(panelAssign).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
     const body = { teamId, dueDate: '2099-01-10', instructions: null };
     expect(panelAssign).toHaveBeenCalledWith(tenantId, holeId, body);
     expect(panelAssign).toHaveBeenCalledWith(tenantId, sidewalkId, body);
     expect(
-      await screen.findByText('2 ocorrências atribuídas a Equipe Centro.'),
+      await screen.findByText('2 ocorrências atribuídas à Equipe Centro.'),
     ).toBeInTheDocument();
   });
 

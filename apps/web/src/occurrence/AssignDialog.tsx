@@ -20,6 +20,7 @@ import { DueDateField } from './DueDateField';
 import { defaultTeamId, hasActiveAgent } from './team-meta';
 import { TeamOptions } from './TeamOptions';
 import { useOccurrenceActions } from './use-occurrence-actions';
+import { withTeam } from '../format/team';
 
 export interface AssignDialogProps {
   occurrence: OccurrenceDetail;
@@ -85,6 +86,11 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
   const selectedTeam = data?.items.find((team) => team.id === teamId);
   const canAssign = Boolean(selectedTeam) && dueDate >= today && dueDate !== '' && !actions.pending;
 
+  // Quem relatou vê o status: com vários relatos, "os cidadãos", como em Recusar e Devolver.
+  const citizensSee =
+    occurrence.requestCount > 1 ? `os ${occurrence.requestCount} cidadãos` : 'o cidadão';
+  const citizensVerb = occurrence.requestCount > 1 ? 'veem' : 'vê';
+
   const subtitle = [
     occurrence.category.name,
     occurrence.address,
@@ -119,7 +125,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
   return (
     <Dialog
       title={reassign ? 'Reatribuir a outra equipe' : 'Atribuir a uma equipe'}
-      subtitle={reassign ? `Hoje com ${reassign.teamName} · ${subtitle}` : subtitle}
+      subtitle={reassign ? `Hoje com ${withTeam(reassign.teamName)} · ${subtitle}` : subtitle}
       onClose={onClose}
       dirty={instructions.trim() !== ''}
       footer={
@@ -133,11 +139,11 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
                 : // Equipe sem agente ativo: o efeito é o que acontece de fato, não o aviso de sempre.
                   selectedTeam && !hasActiveAgent(selectedTeam)
                   ? reassign
-                    ? `A atividade sai de ${reassign.teamName}; ninguém da nova equipe recebe ainda.`
-                    : 'Ninguém da equipe recebe ainda; o cidadão já vê "Em atendimento".'
+                    ? `A atividade sai ${withTeam(reassign.teamName, 'de')}; ninguém da nova equipe recebe ainda.`
+                    : `Ninguém da equipe recebe ainda; ${citizensSee} já ${citizensVerb} "Em atendimento".`
                   : reassign
-                    ? `A atividade sai de ${reassign.teamName} e a nova equipe recebe um aviso.`
-                    : 'A equipe recebe um aviso e o cidadão vê "Em atendimento".'}
+                    ? `A atividade sai ${withTeam(reassign.teamName, 'de')} e a nova equipe recebe um aviso.`
+                    : `A equipe recebe um aviso e ${citizensSee} ${citizensVerb} "Em atendimento".`}
           </p>
           <DialogCancelButton />
           <Button

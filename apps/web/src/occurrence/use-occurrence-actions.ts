@@ -11,6 +11,7 @@ import { actionFailedMessage } from '../work/action-errors';
 import { useSession } from '../session/SessionProvider';
 import { panelCountsKey } from '../shell/use-panel';
 import { useToast } from '../ui/Toast';
+import { withTeam } from '../format/team';
 
 /** Chave do detalhe da ocorrência (painel do ponto). */
 export const occurrenceKey = (id: string) => ['occurrence', id] as const;
@@ -289,10 +290,10 @@ export function useOccurrenceActions(tenantId: string) {
     }
     if (result.kind === 'reject') toast.show('Ocorrência recusada.');
     if (result.kind === 'assign' && action.kind === 'assign') {
-      toast.show(`Atribuída a ${action.teamName}.`);
+      toast.show(`Atribuída ${withTeam(action.teamName, 'a')}.`);
     }
     if (result.kind === 'reassign' && action.kind === 'reassign') {
-      toast.show(`Reatribuída a ${action.teamName}.`);
+      toast.show(`Reatribuída ${withTeam(action.teamName, 'a')}.`);
     }
     if (action.kind === 'reschedule') {
       toast.show(

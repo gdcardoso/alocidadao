@@ -175,10 +175,10 @@ beforeEach(() => {
   panelOccurrenceWorkflow.mockRejectedValue(new ApiError(404, { code: 'workflow_not_found' }));
 });
 
-/** Botão do rodapé: o rótulo diz o passo escolhido ("Reatribuir a Sul", "Recusar ocorrência"…). */
+/** Botão do rodapé: o rótulo diz o passo escolhido ("Reatribuir à equipe Sul", "Recusar ocorrência"…). */
 const confirm = () =>
   screen.getByRole('button', {
-    name: /^(Confirmar próximo passo|Reatribuir$|Reatribuir a |Reatribuir mesmo assim|Reagendar$|Reagendar para |Recusar ocorrência|Devolver para triagem)/,
+    name: /^(Confirmar próximo passo|Reatribuir$|Reatribuir à |Reatribuir mesmo assim|Reagendar$|Reagendar para |Recusar ocorrência|Devolver para triagem)/,
   });
 
 describe('ImpedimentsPage', () => {
@@ -229,7 +229,7 @@ describe('ImpedimentsPage', () => {
     await user.click(await screen.findByRole('radio', { name: /^Recusar/ }));
     expect(
       await screen.findByText(
-        'A atividade de Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada". Não dá para desfazer.',
+        'A atividade da equipe Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada". Não dá para desfazer.',
       ),
     ).toBeInTheDocument();
     expect(confirm()).toHaveAccessibleDescription('Escreva o motivo para os cidadãos.');
@@ -237,7 +237,9 @@ describe('ImpedimentsPage', () => {
     // Reagendar já diz quem continua com a atividade.
     await user.click(screen.getByRole('radio', { name: /Reagendar com a mesma equipe/ }));
     expect(
-      await screen.findByText('Centro continua com a atividade e vê o novo prazo combinado.'),
+      await screen.findByText(
+        'A equipe Centro continua com a atividade e vê o novo prazo combinado.',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -302,9 +304,9 @@ describe('ImpedimentsPage', () => {
     await user.click(within(group).getByRole('radio', { name: /^Sul/ }));
     await user.clear(instructions);
     await user.type(instructions, 'Levar rolo.');
-    expect(confirm()).toHaveAccessibleName('Reatribuir a Sul');
+    expect(confirm()).toHaveAccessibleName('Reatribuir à equipe Sul');
     expect(
-      screen.getByText('A atividade sai de Centro e Sul recebe um aviso.'),
+      screen.getByText('A atividade sai da equipe Centro e a equipe Sul recebe um aviso.'),
     ).toBeInTheDocument();
     await user.click(confirm());
 
@@ -316,7 +318,7 @@ describe('ImpedimentsPage', () => {
         expectedStatus: 'impeded',
       }),
     );
-    expect(await screen.findByText('Reatribuída a Sul.')).toBeInTheDocument();
+    expect(await screen.findByText('Reatribuída à equipe Sul.')).toBeInTheDocument();
   });
 
   it('reassign without other teams shows the empty text', async () => {
@@ -340,7 +342,7 @@ describe('ImpedimentsPage', () => {
     await waitFor(() => expect(date).toHaveValue('2099-01-10'));
     // O rodapé diz quem fica com a atividade, como no Mudar prazo da gaveta.
     expect(
-      screen.getByText('Centro continua com a atividade e vê o novo prazo combinado.'),
+      screen.getByText('A equipe Centro continua com a atividade e vê o novo prazo combinado.'),
     ).toBeInTheDocument();
     await user.click(confirm());
 
@@ -370,7 +372,7 @@ describe('ImpedimentsPage', () => {
     // A mesma frase de efeito do diálogo de recusa da gaveta e da Revisão.
     expect(
       within(dialog).getByText(
-        /A atividade de Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada"\. Não dá para desfazer\.$/,
+        /A atividade da equipe Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada"\. Não dá para desfazer\.$/,
       ),
     ).toBeInTheDocument();
     expect(panelReject).not.toHaveBeenCalled();
@@ -423,7 +425,7 @@ describe('ImpedimentsPage', () => {
     await user.type(screen.getByLabelText('Comentário'), 'Não é buraco, é rede de água');
     // Fora do campo, a atividade é cancelada: o rodapé diz isso antes de confirmar.
     expect(
-      screen.getByText('A atividade de Centro é cancelada e a ocorrência vai para Triagem.'),
+      screen.getByText('A atividade da equipe Centro é cancelada e a ocorrência vai para Triagem.'),
     ).toBeInTheDocument();
     await user.click(confirm());
     await waitFor(() =>

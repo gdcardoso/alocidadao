@@ -25,6 +25,7 @@ import { clearReviewDraft, loadReviewDraft, saveReviewDraft } from './review-dra
 import { reviewQueueKey } from './review-keys';
 import { focusAndFlash } from '../ui/focus-and-flash';
 import styles from './ReviewDetail.module.css';
+import { withTeam } from '../format/team';
 
 const reviewKey = (tenantId: string, id: string) => ['review', tenantId, id] as const;
 
@@ -308,7 +309,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             requestCount: review.activeRequestCount,
           }}
           teamName={review.teamName}
-          effect={`O serviço registrado por ${review.teamName} não é publicado; a ocorrência sai das filas e os cidadãos veem "Recusada".${
+          effect={`O serviço registrado ${withTeam(review.teamName, 'por')} não é publicado; a ocorrência sai das filas e os cidadãos veem "Recusada".${
             trimmed ? ' O texto que você escreveu para o cidadão é descartado.' : ''
           }`}
           pending={pending}

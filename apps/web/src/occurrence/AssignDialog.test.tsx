@@ -219,7 +219,7 @@ describe('assign dialog', () => {
     expect(screen.getByRole('button', { name: 'Atribuir mesmo assim' })).toBeEnabled();
     // O rodapé diz o que acontece de fato, sem prometer aviso à equipe.
     expect(
-      screen.getByText('Ninguém da equipe recebe ainda; o cidadão já vê "Em atendimento".'),
+      screen.getByText('Ninguém da equipe recebe ainda; os 6 cidadãos já veem "Em atendimento".'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/recebe um aviso/)).not.toBeInTheDocument();
   });
@@ -239,7 +239,7 @@ describe('assign dialog', () => {
     });
     await user.click(await screen.findByRole('radio', { name: /Obras · Zona Norte/ }));
     expect(
-      screen.getByText('A atividade sai de Sem base; ninguém da nova equipe recebe ainda.'),
+      screen.getByText('A atividade sai da equipe Sem base; ninguém da nova equipe recebe ainda.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reatribuir mesmo assim' })).toBeEnabled();
   });
@@ -261,7 +261,7 @@ describe('assign dialog', () => {
       dueDate: '2099-01-10',
       instructions: 'Levar cones',
     });
-    expect(await screen.findByText('Atribuída a Obras · Zona Norte.')).toBeInTheDocument();
+    expect(await screen.findByText('Atribuída à equipe Obras · Zona Norte.')).toBeInTheDocument();
     expect(onAssigned).toHaveBeenCalled();
   });
 

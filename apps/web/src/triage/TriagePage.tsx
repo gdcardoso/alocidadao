@@ -25,6 +25,7 @@ import { ApiError } from '@alocidadao/api-client';
 import { BatchAssignDialog, type BatchAssignChoice } from './BatchAssignDialog';
 import { batchSummary, occurrencesLabel } from './batch-text';
 import styles from './TriagePage.module.css';
+import { withTeam } from '../format/team';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALL = 'todas';
@@ -124,7 +125,7 @@ export function TriagePage() {
     const release = () =>
       setInFlight((current) => new Set([...current].filter((id) => !ids.includes(id))));
     // Avisa a equipe e muda o que o cidadão vê: vai com Desfazer, como o Juntar.
-    toast.show(`Atribuindo ${occurrencesLabel(ids.length)} a ${choice.teamName}.`, {
+    toast.show(`Atribuindo ${occurrencesLabel(ids.length)} ${withTeam(choice.teamName, 'a')}.`, {
       durationMs: UNDO_WINDOW_MS,
       action: {
         label: 'Desfazer',

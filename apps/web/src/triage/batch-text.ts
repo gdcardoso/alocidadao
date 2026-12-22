@@ -1,3 +1,5 @@
+import { withTeam } from '../format/team';
+
 /** Textos do atribuir em lote da triagem. */
 
 export function occurrencesLabel(count: number): string {
@@ -13,8 +15,8 @@ export function batchSummary(
   if (counts.done > 0) {
     parts.push(
       counts.done === 1
-        ? `1 ocorrência atribuída a ${teamName}.`
-        : `${counts.done} ocorrências atribuídas a ${teamName}.`,
+        ? `1 ocorrência atribuída ${withTeam(teamName, 'a')}.`
+        : `${counts.done} ocorrências atribuídas ${withTeam(teamName, 'a')}.`,
     );
   }
   if (counts.skipped > 0) {

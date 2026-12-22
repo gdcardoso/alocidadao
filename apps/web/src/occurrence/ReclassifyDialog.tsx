@@ -12,6 +12,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import fields from '../ui/Field.module.css';
 import styles from './WorkflowSection.module.css';
+import { withTeam } from '../format/team';
 
 export interface ReclassifyDialogProps {
   detail: OccurrenceDetail;
@@ -133,7 +134,7 @@ function reclassifyEffect(
   if (!workflow || !chosen.workflowId) {
     return {
       text: `Se ${chosen.name} seguir outro fluxo, a ocorrência recomeça na primeira etapa dele${
-        teamName ? ` e a atividade de ${teamName} é cancelada` : ''
+        teamName ? ` e a atividade ${withTeam(teamName, 'de')} é cancelada` : ''
       }.`,
       warning: true,
     };
@@ -141,7 +142,7 @@ function reclassifyEffect(
   if (chosen.workflowId === workflow.workflowId) {
     return {
       text: `${chosen.name} segue o mesmo fluxo: a ocorrência continua em ${workflow.currentStep.name}${
-        teamName ? `, com ${teamName}` : ''
+        teamName ? `, ${withTeam(teamName, 'com')}` : ''
       }.`,
       warning: false,
     };
@@ -149,7 +150,7 @@ function reclassifyEffect(
   return {
     text: `${chosen.name} segue outro fluxo (${chosen.workflowName}): a ocorrência sai de ${
       workflow.currentStep.name
-    } e recomeça na primeira etapa dele${teamName ? `, e a atividade de ${teamName} é cancelada` : ''}.`,
+    } e recomeça na primeira etapa dele${teamName ? `, e a atividade ${withTeam(teamName, 'de')} é cancelada` : ''}.`,
     warning: true,
   };
 }

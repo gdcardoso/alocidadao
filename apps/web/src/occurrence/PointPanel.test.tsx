@@ -550,7 +550,7 @@ describe('point panel', () => {
       instructions: null,
       expectedStatus: 'assigned',
     });
-    expect(await screen.findByText('Reatribuída a Equipe Norte.')).toBeInTheDocument();
+    expect(await screen.findByText('Reatribuída à Equipe Norte.')).toBeInTheDocument();
   });
 
   it('rework requested: change the due date without changing the team', async () => {

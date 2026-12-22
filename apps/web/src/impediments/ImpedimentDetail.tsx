@@ -23,6 +23,7 @@ import { rejectEffect, rejectHelp } from '../occurrence/reject-help';
 import styles from './ImpedimentDetail.module.css';
 import { NextStepOptions, type NextStep, type NextStepPreview } from './NextStepOptions';
 import { focusAndFlash } from '../ui/focus-and-flash';
+import { teamSubject, withTeam } from '../format/team';
 
 /**
  * Rótulo do botão pelo passo escolhido: a pessoa lê o que vai acontecer antes de clicar. Com a
@@ -47,7 +48,7 @@ function stepLabel(step: NextStep | null, preview: NextStepPreview | null): stri
     case 'reassign':
       // Equipe sem agente ativo: o nome dela e o aviso estão logo acima, na opção; o botão diz
       // só que é "mesmo assim", igual ao diálogo (com o nome, o rótulo não cabia no celular).
-      return step.idle ? 'Reatribuir mesmo assim' : `Reatribuir a ${step.teamName}`;
+      return step.idle ? 'Reatribuir mesmo assim' : `Reatribuir ${withTeam(step.teamName, 'a')}`;
     case 'reschedule':
       return `Reagendar para ${formatDayMonth(new Date(`${step.dueDate}T12:00:00-03:00`))}`;
     case 'reject':
@@ -67,12 +68,12 @@ function stepEffect(step: NextStepPreview | null, teamName: string): string | nu
   switch (step.kind) {
     case 'reassign':
       if (!step.teamName)
-        return `A atividade sai de ${teamName} e vai para a equipe que você escolher.`;
+        return `A atividade sai ${withTeam(teamName, 'de')} e vai para a equipe que você escolher.`;
       return step.idle
-        ? `A atividade sai de ${teamName}; ninguém da nova equipe recebe ainda.`
-        : `A atividade sai de ${teamName} e ${step.teamName} recebe um aviso.`;
+        ? `A atividade sai ${withTeam(teamName, 'de')}; ninguém da nova equipe recebe ainda.`
+        : `A atividade sai ${withTeam(teamName, 'de')} e ${withTeam(step.teamName)} recebe um aviso.`;
     case 'reschedule':
-      return `${teamName} continua com a atividade e vê o novo prazo combinado.`;
+      return `${teamSubject(teamName)} continua com a atividade e vê o novo prazo combinado.`;
     case 'transition': {
       // Fora do campo, a atividade ativa é cancelada (regra do fluxo).
       const citizens =
@@ -81,7 +82,7 @@ function stepEffect(step: NextStepPreview | null, teamName: string): string | nu
           : step.toPublicStatus === 'in_progress'
             ? '; os cidadãos continuam vendo "Em atendimento"'
             : `; os cidadãos passam a ver "${REQUEST_STATUS_LABELS[step.toPublicStatus]}"`;
-      return `A atividade de ${teamName} é cancelada e a ocorrência vai para ${step.toStepName}${citizens}.`;
+      return `A atividade ${withTeam(teamName, 'de')} é cancelada e a ocorrência vai para ${step.toStepName}${citizens}.`;
     }
     case 'reject':
       return rejectEffect(teamName);
@@ -173,7 +174,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
                 expectedStatus: 'impeded',
               }),
             ),
-          `Reatribuída a ${step.teamName}.`,
+          `Reatribuída ${withTeam(step.teamName, 'a')}.`,
           'A atividade não foi reatribuída.',
         );
         break;

@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import styles from './AssignDialog.module.css';
 import { DueDateField } from './DueDateField';
+import { teamSubject } from '../format/team';
 
 export interface RescheduleDialogProps {
   occurrence: OccurrenceDetail;
@@ -61,7 +62,7 @@ export function RescheduleDialog({
               ? 'Escolha uma data diferente do prazo combinado.'
               : dueDate === '' || dueDate < today
                 ? 'Escolha um prazo a partir de hoje.'
-                : `${workOrder.teamName} continua com a atividade e vê o novo prazo combinado.`}
+                : `${teamSubject(workOrder.teamName)} continua com a atividade e vê o novo prazo combinado.`}
           </p>
           <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancelar

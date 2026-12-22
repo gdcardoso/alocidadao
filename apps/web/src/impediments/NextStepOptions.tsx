@@ -10,7 +10,7 @@ import {
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRightLeft, CalendarClock, CircleX, Users } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -118,6 +118,12 @@ function Option(props: {
   children?: ReactNode;
 }) {
   const { selected, onSelect, icon, title, subtitle, danger, missing, children } = props;
+  const fieldsRef = useRef<HTMLDivElement>(null);
+  // Ao marcar, os campos abrem abaixo do cartão: rola até eles (no tablet e no celular ficavam
+  // atrás do rodapé). `?.` porque o jsdom não tem `scrollIntoView`.
+  useEffect(() => {
+    if (selected) fieldsRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selected]);
   return (
     <div className={`${styles.option} ${selected ? styles.optionSelected : ''}`}>
       <label className={styles.optionHead}>
@@ -135,7 +141,7 @@ function Option(props: {
         </span>
       </label>
       {selected ? (
-        <div className={styles.fields}>
+        <div ref={fieldsRef} className={styles.fields}>
           {children}
           {missing?.text ? (
             <p id={missing.id} className={styles.missing}>

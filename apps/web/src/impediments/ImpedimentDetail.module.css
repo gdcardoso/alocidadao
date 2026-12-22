@@ -12,6 +12,8 @@
   /* Mesmos recuos da Revisão e do cabeçalho (32 dos lados). */
   padding: 24px 32px;
   overflow-y: auto;
+  /* O campo focado e o aviso do que falta (logo abaixo dele) não ficam colados no rodapé. */
+  scroll-padding-bottom: 96px;
 }
 
 .column {

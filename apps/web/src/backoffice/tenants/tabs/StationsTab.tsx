@@ -45,9 +45,13 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
     onError: (error) => {
       const code = errorCode(error);
       if (code === 'station_in_use') {
-        toast.show('Posto em uso em um workflow publicado. Remova-o antes de desativar.');
+        toast.show(
+          'Secretaria em uso em um workflow publicado. Remova-a do workflow antes de desativar.',
+        );
       } else if (code === 'cannot_deactivate_central') {
-        toast.show('Não é possível desativar o posto central. Promova outro posto primeiro.');
+        toast.show(
+          'Não é possível desativar a secretaria central. Promova outra secretaria primeiro.',
+        );
       } else {
         toast.show(generalErrorMessage(error));
       }
@@ -59,7 +63,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
   const columns: DataTableColumn<StationRow>[] = [
     {
       key: 'name',
-      header: 'Posto',
+      header: 'Secretaria',
       width: 280,
       render: (row) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -108,7 +112,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
                             mutateStation.mutate({
                               stationId: row.id,
                               body: { kind: 'central' },
-                              message: `${row.name} definido como posto central.`,
+                              message: `Secretaria central: ${row.name}.`,
                             }),
                         },
                       ]
@@ -152,8 +156,8 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
     <div className={styles.column}>
       <div className={styles.header}>
         <p className={styles.hint}>
-          Postos de trabalho da prefeitura usados nas etapas de workflows. A prefeitura consulta a
-          lista em modo somente leitura.
+          Secretarias da prefeitura usadas nas etapas de workflows. A prefeitura consulta a lista em
+          modo somente leitura.
         </p>
         {isAdmin ? (
           <Button
@@ -161,21 +165,21 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
             icon={<Plus size={16} aria-hidden="true" />}
             onClick={() => setDialog({ kind: 'create' })}
           >
-            Novo posto
+            Nova secretaria
           </Button>
         ) : null}
       </div>
 
       {query.isError ? (
         <div role="alert" className={styles.error}>
-          <span>Não foi possível carregar os postos.</span>
+          <span>Não foi possível carregar as secretarias.</span>
           <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
             Tentar de novo
           </Button>
         </div>
       ) : query.data ? (
         rows.length === 0 ? (
-          <p className={styles.state}>Nenhum posto cadastrado.</p>
+          <p className={styles.state}>Nenhuma secretaria cadastrada.</p>
         ) : (
           <DataTable
             columns={columns}

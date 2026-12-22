@@ -21,8 +21,8 @@ import styles from './ImpedimentsPage.module.css';
 
 function subtitle(total: number): string {
   return total === 1
-    ? '1 atividade nas categorias dos seus postos que a equipe não conseguiu resolver. Decida o próximo passo.'
-    : `${total} atividades nas categorias dos seus postos que a equipe não conseguiu resolver. Decida o próximo passo.`;
+    ? '1 atividade nas categorias das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.'
+    : `${total} atividades nas categorias das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.`;
 }
 
 /** W4 · Impedimentos: fila de atividades que o agente não conseguiu resolver, com o detalhe ao lado. */
@@ -56,7 +56,7 @@ export function ImpedimentsPage() {
         <span className={styles.cardTop}>
           <span className={styles.category}>{item.categoryName}</span>
         </span>
-        {/* Mesma linha da Revisão: local, posto e equipe. */}
+        {/* Mesma linha da Revisão: local, secretaria e equipe. */}
         <span className={styles.address}>
           {[item.address, item.departmentName, item.teamName].filter(Boolean).join(' · ')}
         </span>

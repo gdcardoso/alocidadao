@@ -67,7 +67,7 @@ export const workflowTransitionActorSchema = z.enum(WORKFLOW_TRANSITION_ACTORS);
 export type WorkflowTransitionActor = z.infer<typeof workflowTransitionActorSchema>;
 
 export const WORKFLOW_TRANSITION_ACTOR_LABELS: Record<WorkflowTransitionActor, string> = {
-  manager: 'Gestor do posto',
+  manager: 'Gestor da secretaria',
   tenant_admin: 'Admin da prefeitura',
   field_agent: 'Agente de campo',
   citizen: 'Cidadão',
@@ -651,7 +651,7 @@ export function validateWorkflowDefinition(
         issues.push({
           code: 'department_not_allowed',
           stepKey: step.key,
-          message: `Etapa "${step.key}" do tipo "${WORKFLOW_STEP_TYPE_LABELS[step.stepType]}" não pode apontar para um posto.`,
+          message: `Etapa "${step.key}" do tipo "${WORKFLOW_STEP_TYPE_LABELS[step.stepType]}" não pode apontar para uma secretaria.`,
         });
       }
       continue;
@@ -662,7 +662,7 @@ export function validateWorkflowDefinition(
         issues.push({
           code: 'department_required',
           stepKey: step.key,
-          message: `Etapa "${step.key}" precisa apontar para um posto específico da prefeitura.`,
+          message: `Etapa "${step.key}" precisa apontar para uma secretaria específica da prefeitura.`,
         });
       }
       continue;
@@ -672,7 +672,7 @@ export function validateWorkflowDefinition(
       issues.push({
         code: 'department_required',
         stepKey: step.key,
-        message: `Etapa "${step.key}" precisa apontar para um posto ativo da prefeitura.`,
+        message: `Etapa "${step.key}" precisa apontar para uma secretaria ativa da prefeitura.`,
       });
       continue;
     }
@@ -682,19 +682,19 @@ export function validateWorkflowDefinition(
       issues.push({
         code: 'department_not_found',
         stepKey: step.key,
-        message: `Posto configurado na etapa "${step.key}" não pertence a esta prefeitura.`,
+        message: `Secretaria configurada na etapa "${step.key}" não pertence a esta prefeitura.`,
       });
     } else if (!station.active) {
       issues.push({
         code: 'department_inactive',
         stepKey: step.key,
-        message: `O posto da etapa "${step.key}" está desativado.`,
+        message: `A secretaria da etapa "${step.key}" está desativada.`,
       });
     } else if (step.stepType === 'field' && station.teamCount < 1) {
       issues.push({
         code: 'field_station_without_team',
         stepKey: step.key,
-        message: `Etapa de campo "${step.key}" exige que o posto tenha ao menos uma equipe.`,
+        message: `Etapa de campo "${step.key}" exige que a secretaria tenha ao menos uma equipe.`,
       });
     }
   }
@@ -714,13 +714,13 @@ export function validateWorkflowTemplateDefinition(
       issues.push({
         code: 'station_role_required',
         stepKey: step.key,
-        message: `Etapa "${step.key}" precisa definir o papel do posto (ex.: "Posto de Obras").`,
+        message: `Etapa "${step.key}" precisa definir o papel da secretaria (ex.: "Obras").`,
       });
     } else if (!needsStation && step.stationRole !== null) {
       issues.push({
         code: 'station_role_not_allowed',
         stepKey: step.key,
-        message: `Etapa "${step.key}" do tipo "${WORKFLOW_STEP_TYPE_LABELS[step.stepType]}" não usa papel de posto.`,
+        message: `Etapa "${step.key}" do tipo "${WORKFLOW_STEP_TYPE_LABELS[step.stepType]}" não usa papel de secretaria.`,
       });
     }
   }

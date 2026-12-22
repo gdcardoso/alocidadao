@@ -110,7 +110,11 @@ describe('WorkflowsTab', () => {
     await user.click(await screen.findByRole('button', { name: 'Clonar workflow Fluxo padrão' }));
     const dialog = screen.getByRole('dialog', { name: 'Clonar workflow' });
     expect(within(dialog).getByText(/Copia a versão publicada \(v1\)\./)).toBeVisible();
-    expect(within(dialog).getByText(/As etapas do posto da categoria vêm sem posto/)).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        /As etapas que usam a secretaria da categoria ficam sem secretaria na cópia/,
+      ),
+    ).toBeVisible();
     expect(within(dialog).getByLabelText('Nome do workflow')).toHaveValue('Cópia de Fluxo padrão');
     expect(within(dialog).getByLabelText('Descrição')).toHaveValue('Fluxo padrão da prefeitura');
 

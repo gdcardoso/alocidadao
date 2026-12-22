@@ -82,7 +82,7 @@ export function notificationText(
     case 'workflow_step_entered':
       return details?.stepName
         ? `Ocorrência ${protocol}: encaminhada para ${details.stepName}`
-        : `Ocorrência ${protocol}: encaminhada para o seu posto`;
+        : `Ocorrência ${protocol}: encaminhada para a sua secretaria`;
   }
 }
 

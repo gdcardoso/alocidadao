@@ -19,7 +19,7 @@ export const QUEUE_TABS: QueueTab[] = [
   {
     to: '/fila',
     label: 'Todas',
-    longLabel: 'Fila dos seus postos',
+    longLabel: 'Fila das suas secretarias',
     icon: Layers,
     counter: 'stationQueue',
   },

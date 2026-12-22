@@ -90,7 +90,12 @@ export function CategoriesPage() {
         </span>
       ),
     },
-    { key: 'department', header: 'Posto responsável', width: 140, render: (r) => r.departmentName },
+    {
+      key: 'department',
+      header: 'Secretaria responsável',
+      width: 140,
+      render: (r) => r.departmentName,
+    },
     {
       key: 'radius',
       header: 'Raio para juntar',

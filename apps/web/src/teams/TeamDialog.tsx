@@ -71,7 +71,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
       if (code === 'team_name_taken') {
         setNameError('Já existe uma equipe com este nome.');
       } else if (code === 'department_not_eligible') {
-        setGeneralError('Este posto não está disponível para você.');
+        setGeneralError('Esta secretaria não está disponível para você.');
       } else {
         setGeneralError(generalErrorMessage(error));
       }
@@ -129,14 +129,14 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
 
       {editing ? (
         <div className={styles.field}>
-          <span className={styles.label}>Posto</span>
+          <span className={styles.label}>Secretaria</span>
           <span className={styles.readonly}>{team.departmentName}</span>
         </div>
       ) : (
         <div className={styles.field}>
           <div className={styles.labelRow}>
             <label htmlFor={`${ids}-department`} className={styles.label}>
-              Posto
+              Secretaria
             </label>
             <span className={styles.hint}>obrigatório</span>
           </div>

@@ -188,12 +188,12 @@ describe('triage page', () => {
     expect(within(hole).getByText('6')).toBeInTheDocument();
     // Duas vezes no DOM: na coluna (desktop) e embaixo do protocolo (tablet); o CSS mostra uma.
     expect(within(hole).getAllByText('+2 parecidas')).toHaveLength(2);
-    expect(within(hole).getByText('6 relatos · Posto Obras')).toBeInTheDocument();
+    expect(within(hole).getByText('6 relatos · Secretaria: Obras')).toBeInTheDocument();
     expect(within(hole).getByText(/^Vence/)).toHaveAttribute('data-late', 'false');
     expect(within(hole).getByText('Obras')).toBeInTheDocument();
     expect(
       screen.getByText(
-        '12 ocorrências novas nas categorias dos seus postos · 1 atrasada, a mais atrasada há 10 dias',
+        '12 ocorrências novas nas categorias das suas secretarias · 1 atrasada, a mais atrasada há 10 dias',
       ),
     ).toBeInTheDocument();
   });
@@ -406,7 +406,7 @@ describe('triage page', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Selecionar 2026-000123' }));
     // Postos diferentes: a barra diz por que não dá.
     const bar = screen.getByRole('region', { name: 'Seleção' });
-    expect(within(bar).getByText(/de postos diferentes/)).toBeInTheDocument();
+    expect(within(bar).getByText(/de secretarias diferentes/)).toBeInTheDocument();
     expect(within(bar).getByRole('button', { name: 'Atribuir a uma equipe' })).toBeDisabled();
     // A seleção não abre a gaveta.
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/triagem$/);

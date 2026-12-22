@@ -605,7 +605,7 @@ export function WorkflowTemplateEditorPage() {
                     {needsRole ? (
                       <div>
                         <label className={styles.fieldLabel} htmlFor={`tstep-role-${index}`}>
-                          Papel do posto (ex.: Obras)
+                          Papel da secretaria (ex.: Obras)
                         </label>
                         <input
                           id={`tstep-role-${index}`}

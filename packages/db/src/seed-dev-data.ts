@@ -1095,7 +1095,7 @@ export async function seedDev(db: Database, options: SeedDevOptions = {}): Promi
 async function ensureDemoWorkflowInstances(tx: Transaction, tenantId: string): Promise<void> {
   await tx.execute(sql`
     INSERT INTO departments (tenant_id, name, kind, description)
-    SELECT ${tenantId}, 'Prefeitura', 'central', 'Posto central da prefeitura'
+    SELECT ${tenantId}, 'Prefeitura', 'central', 'Secretaria central da prefeitura'
     WHERE NOT EXISTS (
       SELECT 1 FROM departments d WHERE d.tenant_id = ${tenantId} AND d.kind = 'central'
     )

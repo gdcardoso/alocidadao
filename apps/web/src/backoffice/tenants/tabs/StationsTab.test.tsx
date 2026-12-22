@@ -80,7 +80,7 @@ describe('StationsTab', () => {
     expect(await screen.findByText('Prefeitura')).toBeVisible();
     expect(screen.getByText('Central')).toBeVisible();
     expect(screen.getByText('Secretaria de Obras')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Novo posto' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nova secretaria' })).not.toBeInTheDocument();
   });
 
   it('allows admin to create a station and shows station_in_use message on deactivate refusal', async () => {
@@ -92,9 +92,9 @@ describe('StationsTab', () => {
     updateStation.mockRejectedValue(new ApiError(409, { code: 'station_in_use' }));
 
     const user = renderTab(true);
-    await user.click(await screen.findByRole('button', { name: 'Novo posto' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Novo posto' });
-    await user.type(within(dialog).getByLabelText('Nome do posto'), 'Vistoria');
+    await user.click(await screen.findByRole('button', { name: 'Nova secretaria' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nova secretaria' });
+    await user.type(within(dialog).getByLabelText('Nome da secretaria'), 'Vistoria');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     expect(createStation).toHaveBeenCalledWith(tenant.id, {
       name: 'Vistoria',
@@ -106,7 +106,7 @@ describe('StationsTab', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Desativar' }));
     expect(
       await screen.findByText(
-        'Posto em uso em um workflow publicado. Remova-o antes de desativar.',
+        'Secretaria em uso em um workflow publicado. Remova-a do workflow antes de desativar.',
       ),
     ).toBeInTheDocument();
   });

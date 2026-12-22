@@ -7,7 +7,7 @@ import styles from './ReadOnlyTab.module.css';
 
 const columns: DataTableColumn<TeamSummary>[] = [
   { key: 'name', header: 'Equipe', width: 260, render: (row) => row.name },
-  { key: 'department', header: 'Posto', width: 200, render: (row) => row.departmentName },
+  { key: 'department', header: 'Secretaria', width: 200, render: (row) => row.departmentName },
   {
     key: 'agents',
     header: 'Agentes',

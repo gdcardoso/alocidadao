@@ -301,7 +301,7 @@ describe('TenantDetailPage', () => {
       'Contrato',
       'Equipes e agentes',
       'Gestores',
-      'Postos',
+      'Secretarias',
       'Workflows',
       'Categorias',
       'Cidadãos',

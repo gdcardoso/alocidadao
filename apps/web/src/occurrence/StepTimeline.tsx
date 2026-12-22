@@ -28,7 +28,7 @@ export function StepTimeline({ history }: { history: readonly OccurrenceStepEven
         const time = at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
         const meta = [
           `${formatDayMonth(at)} às ${time}`,
-          event.toDepartmentName ? `Posto: ${event.toDepartmentName}` : null,
+          event.toDepartmentName ? `Secretaria: ${event.toDepartmentName}` : null,
           event.actorName,
         ]
           .filter(Boolean)

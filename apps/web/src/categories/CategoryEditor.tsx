@@ -210,7 +210,7 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
 
         <div className={fields.field}>
           <label htmlFor={`${ids}-department`} className={fields.label}>
-            Posto responsável
+            Secretaria responsável
           </label>
           <select
             id={`${ids}-department`}

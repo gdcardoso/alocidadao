@@ -81,7 +81,7 @@ export function ApplyTemplateDialog({ tenantId, onClose }: ApplyTemplateDialogPr
         setErrorMsg('Já existe um workflow com este nome nesta prefeitura.');
       } else if (code === 'workflow_invalid') {
         setErrorMsg(
-          'Não foi possível publicar imediatamente (ex.: posto de campo sem equipe). Desmarque a publicação imediata para ajustar em rascunho.',
+          'Não foi possível publicar imediatamente (ex.: etapa de campo cuja secretaria não tem equipe). Desmarque a publicação imediata para ajustar em rascunho.',
         );
       } else {
         setErrorMsg(generalErrorMessage(error));
@@ -92,7 +92,7 @@ export function ApplyTemplateDialog({ tenantId, onClose }: ApplyTemplateDialogPr
   return (
     <Dialog
       title="Criar workflow a partir de template"
-      subtitle="Escolha um modelo do catálogo e associe cada papel aos postos ativos desta prefeitura."
+      subtitle="Escolha um modelo do catálogo e associe cada papel às secretarias ativas desta prefeitura."
       onClose={onClose}
       footer={
         <>
@@ -187,7 +187,7 @@ export function ApplyTemplateDialog({ tenantId, onClose }: ApplyTemplateDialogPr
             <div key={role} className={fields.field}>
               <div className={fields.labelRow}>
                 <label htmlFor={`${id}-role-${role}`} className={fields.label}>
-                  Posto para “{role}”
+                  Secretaria para “{role}”
                 </label>
                 <span className={fields.hint}>obrigatório</span>
               </div>
@@ -197,7 +197,7 @@ export function ApplyTemplateDialog({ tenantId, onClose }: ApplyTemplateDialogPr
                 value={roleMapping[role] ?? ''}
                 onChange={(e) => setRoleMapping((prev) => ({ ...prev, [role]: e.target.value }))}
               >
-                <option value="">Selecione um posto ativo…</option>
+                <option value="">Selecione uma secretaria ativa…</option>
                 {activeStations.map((station) => (
                   <option key={station.id} value={station.id}>
                     {station.name}

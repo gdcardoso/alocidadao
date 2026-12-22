@@ -111,11 +111,14 @@ describe('migração de dados para workflow padrão', () => {
     const after = new pg.Client({ connectionString: url });
     await after.connect();
     try {
-      const central = await after.query<{ name: string; kind: string }>(
-        `select name, kind::text from departments where tenant_id = $1 and kind = 'central'`,
+      // A 0051 grava "Posto central…"; a 0057 troca pelo termo da interface (#8).
+      const central = await after.query<{ name: string; kind: string; description: string }>(
+        `select name, kind::text, description from departments where tenant_id = $1 and kind = 'central'`,
         [tenantId],
       );
-      expect(central.rows).toEqual([{ name: 'Prefeitura', kind: 'central' }]);
+      expect(central.rows).toEqual([
+        { name: 'Prefeitura', kind: 'central', description: 'Secretaria central da prefeitura' },
+      ]);
 
       const instances = await after.query<{
         occurrence_id: string;

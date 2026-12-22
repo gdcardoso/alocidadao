@@ -391,9 +391,9 @@ export function WorkflowEditorPage() {
       name: step.name || step.key,
       stepType: step.stepType,
       stationLabel: step.useCategoryDepartment
-        ? 'Posto da categoria'
+        ? 'Secretaria da categoria'
         : step.departmentId
-          ? (stationNameById.get(step.departmentId) ?? 'Posto')
+          ? (stationNameById.get(step.departmentId) ?? 'Secretaria')
           : null,
       publicStatus: step.publicStatus,
       slaDays: step.slaDays,
@@ -841,7 +841,7 @@ export function WorkflowEditorPage() {
                     {needsStation ? (
                       <div>
                         <label className={styles.fieldLabel} htmlFor={`step-dept-${index}`}>
-                          Posto responsável
+                          Secretaria responsável
                         </label>
                         <select
                           id={`step-dept-${index}`}
@@ -864,9 +864,9 @@ export function WorkflowEditorPage() {
                             }
                           }}
                         >
-                          <option value="">Selecione um posto...</option>
+                          <option value="">Selecione uma secretaria...</option>
                           {detail.isDefault ? (
-                            <option value="__category__">Posto da categoria (dinâmico)</option>
+                            <option value="__category__">Secretaria da categoria (dinâmica)</option>
                           ) : null}
                           {stations.map((s) => (
                             <option key={s.id} value={s.id}>
@@ -920,7 +920,7 @@ export function WorkflowEditorPage() {
                         disabled={!isEditable}
                         onChange={(e) => updateStep(index, { visibleToCitizen: e.target.checked })}
                       />
-                      Mostrar posto ao cidadão no histórico do app
+                      Mostrar a secretaria ao cidadão no histórico do app
                     </label>
                   </div>
                 </div>

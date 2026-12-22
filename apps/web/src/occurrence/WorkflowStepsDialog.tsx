@@ -55,10 +55,10 @@ function stepMeta(step: Step, categoryStation: string | null, since: string | nu
       ? STEP_WHERE_LABELS.citizen
       : step.useCategoryDepartment
         ? categoryStation
-          ? `Posto ${categoryStation}`
-          : 'Posto da categoria'
+          ? `Secretaria: ${categoryStation}`
+          : 'Secretaria da categoria'
         : step.departmentName
-          ? `Posto ${step.departmentName}`
+          ? `Secretaria: ${step.departmentName}`
           : null;
   if (since) return [where, `desde ${since}`].filter(Boolean).join(' · ');
   const due = step.slaDays ? `prazo de ${plural(step.slaDays)}` : null;

@@ -189,7 +189,7 @@ describe('ImpedimentsPage', () => {
     expect(screen.getByText('Outro motivo')).toBeInTheDocument();
     expect(
       screen.getByText(
-        '2 atividades nas categorias dos seus postos que a equipe não conseguiu resolver. Decida o próximo passo.',
+        '2 atividades nas categorias das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Registrado em 22 out, 09:10')).toBeInTheDocument();
@@ -202,7 +202,7 @@ describe('ImpedimentsPage', () => {
     renderPage();
     expect(
       await screen.findByText(
-        '1 atividade nas categorias dos seus postos que a equipe não conseguiu resolver. Decida o próximo passo.',
+        '1 atividade nas categorias das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.',
       ),
     ).toBeInTheDocument();
     expect(await screen.findByText('O agente não escreveu detalhes.')).toBeInTheDocument();
@@ -345,14 +345,14 @@ describe('ImpedimentsPage', () => {
     );
     // Uma mensagem só: sem "Escolha a equipe." quando não há equipe para escolher.
     expect(
-      screen.getAllByText('Não dá para reatribuir: o posto Obras não tem outra equipe.'),
+      screen.getAllByText('Não dá para reatribuir: a secretaria “Obras” não tem outra equipe.'),
     ).toHaveLength(1);
     expect(screen.queryByText('Escolha a equipe.')).not.toBeInTheDocument();
     // O rodapé diz por que não dá, no lugar do efeito ("vai para a equipe que você escolher").
     expect(screen.queryByText(/a equipe que você escolher/)).not.toBeInTheDocument();
     expect(confirm()).toBeDisabled();
     expect(confirm()).toHaveAccessibleDescription(
-      'Não dá para reatribuir: o posto Obras não tem outra equipe.',
+      'Não dá para reatribuir: a secretaria “Obras” não tem outra equipe.',
     );
   });
 

@@ -369,6 +369,7 @@
     flex-direction: column;
     gap: 2px;
     max-height: calc(100vh - 96px);
+    max-height: calc(100dvh - 96px);
     padding: 12px;
     overflow-y: auto;
     border: 1px solid var(--border);

@@ -9,12 +9,18 @@
   background: #0f172a80;
 }
 
+/*
+ * Altura pela tela visível (`dvh`): no Safari do celular, `vh` conta a tela sem a barra de
+ * endereço, e o rodapé com os botões ficava atrás dela. `vh` antes é a reserva para navegador
+ * sem `dvh`.
+ */
 .dialog {
   display: flex;
   flex-direction: column;
   width: 560px;
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 120px);
+  max-height: calc(100dvh - 120px);
   border-radius: 20px;
   background: var(--surface);
   box-shadow: 0 12px 40px #0f172a40;
@@ -116,6 +122,7 @@
 
   .dialog {
     max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
   }
 
   /* No celular, todo texto do rodapé (efeito, erro, pergunta de descarte) fica na linha dele. */

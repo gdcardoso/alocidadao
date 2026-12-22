@@ -21,6 +21,13 @@ import styles from './PointPanel.module.css';
 import { defaultTeamId } from './team-meta';
 import { CopyInstructionsButton } from './CopyInstructionsButton';
 import { TeamOptions } from './TeamOptions';
+import {
+  LOADING_TEAMS,
+  MISSING_DUE,
+  MISSING_TEAM,
+  publicStatusOf,
+  transitionEffect,
+} from './effect-text';
 
 export interface TransitionDialogProps {
   detail: OccurrenceDetail;
@@ -85,9 +92,9 @@ export function TransitionDialog({
   const trimmedReason = reason.trim();
   // O que falta, na ordem dos campos; `null` quando dá para confirmar.
   let missing: string | null = null;
-  if (req.team && !teamId) missing = teams ? 'Escolha a equipe.' : 'Carregando as equipes…';
+  if (req.team && !teamId) missing = teams ? MISSING_TEAM : LOADING_TEAMS;
   else if (needsDueDate && (req.dueDate || dueDate !== '') && !(dueDate >= today))
-    missing = 'Escolha um prazo de hoje em diante.';
+    missing = MISSING_DUE;
   else if (req.reason && trimmedReason.length < TRANSITION_REASON_MIN)
     missing =
       trimmedReason === ''
@@ -115,10 +122,21 @@ export function TransitionDialog({
   const subtitle = [detail.category.name, detail.address, reportsLabel(detail.requestCount)]
     .filter(Boolean)
     .join(' · ');
-  const destination = `${transition.toStepName}${
-    transition.toDepartmentName ? ` (${transition.toDepartmentName})` : ''
-  }`;
-  const citizensRead = transition.visibleToCitizen || toCitizen;
+  const chosenTeam = teams?.items.find((team) => team.id === teamId);
+  // O mesmo efeito dos Impedimentos: quem fica com a atividade e o que os cidadãos veem.
+  const effect = transitionEffect({
+    activeWorkOrder: detail.activeWorkOrder,
+    to: {
+      stepType: transition.toStepType,
+      stepName: transition.toStepName,
+      departmentName: transition.toDepartmentName,
+      publicStatus: transition.toPublicStatus,
+    },
+    newTeam: needsTeam && chosenTeam ? { id: chosenTeam.id, name: chosenTeam.name } : null,
+    currentPublicStatus: publicStatusOf(detail.status),
+    count: detail.requestCount,
+    citizensRead: transition.visibleToCitizen || toCitizen,
+  });
 
   return (
     <Dialog
@@ -130,10 +148,7 @@ export function TransitionDialog({
         <>
           {/* Desativado, diz o que falta; pronto, diz o efeito. */}
           <p className={styles.dialogEffect} role={missing ? 'status' : undefined}>
-            {missing ??
-              `A ocorrência vai para ${destination}${
-                citizensRead ? ' e os cidadãos leem o texto.' : '.'
-              }`}
+            {missing ?? effect}
           </p>
           <DialogCancelButton disabled={pending} />
           <Button size="sm" disabled={!canSubmit} onClick={submit}>

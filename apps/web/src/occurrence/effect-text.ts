@@ -1,0 +1,132 @@
+import {
+  REQUEST_STATUS_LABELS,
+  type OccurrenceStatus,
+  type RequestStatus,
+  type WorkOrderStatus,
+  type WorkflowStepType,
+} from '@alocidadao/shared';
+import { teamSubject, withTeam } from '../format/team';
+import { citizensWho } from './reject-help';
+
+/**
+ * As frases de efeito e do que falta, iguais em todo lugar (gaveta, Triagem, Impedimentos,
+ * lote): quem fica com a atividade e o que os cidadãos veem. Um texto por situação.
+ */
+export const MISSING_TEAM = 'Escolha a equipe.';
+export const MISSING_DUE = 'Escolha um prazo de hoje em diante.';
+export const LOADING_TEAMS = 'Carregando as equipes…';
+
+/** O que o cidadão vê hoje, pelo status da ocorrência (`null` quando não acompanha mais). */
+export function publicStatusOf(status: OccurrenceStatus): RequestStatus | null {
+  switch (status) {
+    case 'triage':
+      return 'open';
+    case 'merged':
+      return null;
+    default:
+      return status;
+  }
+}
+
+/** Concordância pelo número de relatos: "vê"/"veem", "passa"/"passam"… */
+function verb(count: number, singular: string, plural: string): string {
+  return count === 1 ? singular : plural;
+}
+
+/** O que os cidadãos passam a ver (ou continuam vendo), com o sujeito: "; o cidadão passa a ver…". */
+function citizensClause(
+  current: RequestStatus | null,
+  next: RequestStatus | null,
+  count: number,
+): string {
+  if (next === null) return '';
+  const who = citizensWho(count);
+  const label = REQUEST_STATUS_LABELS[next];
+  return next === current
+    ? `; ${who} ${verb(count, 'continua', 'continuam')} vendo "${label}"`
+    : `; ${who} ${verb(count, 'passa', 'passam')} a ver "${label}"`;
+}
+
+export interface TransitionEffectInput {
+  /** Atividade ativa da ocorrência, se houver. */
+  activeWorkOrder: { status: WorkOrderStatus; teamId: string; teamName: string } | null;
+  to: {
+    stepType: WorkflowStepType;
+    stepName: string;
+    departmentName?: string | null;
+    publicStatus: RequestStatus | null;
+  };
+  /** Equipe escolhida no diálogo (etapa de campo), se houver. */
+  newTeam?: { id: string; name: string } | null;
+  /** O que o cidadão vê hoje. */
+  currentPublicStatus: RequestStatus | null;
+  /** Relatos ativos: decide o singular ou o plural. */
+  count: number;
+  /** O texto escrito chega aos cidadãos (mensagem pública ou motivo visível). */
+  citizensRead?: boolean;
+}
+
+/**
+ * Efeito de uma transição do fluxo, com a mesma regra do motor (`executeWorkflowTransition`):
+ * revisão para campo sem equipe pede ajuste à mesma equipe; revisão para a etapa do cidadão (ou
+ * final concluída) publica o serviço; impedida para campo com a mesma equipe é reagendamento;
+ * qualquer outra saída cancela a atividade ativa.
+ */
+export function transitionEffect(input: TransitionEffectInput): string {
+  const { activeWorkOrder: wo, to, newTeam, count } = input;
+  const dest = `${to.stepName}${to.departmentName ? ` (${to.departmentName})` : ''}`;
+  let start: string;
+  if (!wo) {
+    start = `A ocorrência vai para ${dest}`;
+  } else if (wo.status === 'awaiting_review' && to.stepType === 'field' && !newTeam) {
+    start = `A atividade volta para ${withTeam(wo.teamName)} ajustar e a ocorrência vai para ${dest}`;
+  } else if (
+    wo.status === 'awaiting_review' &&
+    (to.stepType === 'citizen' || (to.stepType === 'final' && to.publicStatus === 'completed'))
+  ) {
+    start = `O serviço registrado ${withTeam(wo.teamName, 'por')} é publicado e a ocorrência vai para ${dest}`;
+  } else if (
+    wo.status === 'impeded' &&
+    to.stepType === 'field' &&
+    (!newTeam || newTeam.id === wo.teamId)
+  ) {
+    start = `${teamSubject(wo.teamName)} continua com a atividade e a ocorrência vai para ${dest}`;
+  } else {
+    start = `A atividade ${withTeam(wo.teamName, 'de')} é cancelada e a ocorrência vai para ${dest}`;
+  }
+  const receives =
+    to.stepType === 'field' && newTeam && newTeam.id !== wo?.teamId
+      ? `, e ${withTeam(newTeam.name)} recebe a atividade`
+      : '';
+  const citizens = citizensClause(input.currentPublicStatus, to.publicStatus, count);
+  const reads = input.citizensRead
+    ? `${citizens ? ' e' : `; ${citizensWho(count)}`} ${verb(count, 'recebe', 'recebem')} o texto`
+    : '';
+  return `${start}${receives}${citizens}${reads}.`;
+}
+
+/**
+ * Efeito de atribuir ou reatribuir a uma equipe. Sem equipe escolhida, o que vai acontecer em
+ * geral; com equipe sem agente ativo, o nome dela e que ninguém recebe ainda.
+ */
+export function assignEffect(input: {
+  /** Equipe que hoje tem a atividade (reatribuir); `null` ao atribuir. */
+  fromTeam: string | null;
+  team: { name: string; idle: boolean } | null;
+  count: number;
+}): string {
+  const { fromTeam, team, count } = input;
+  const who = citizensWho(count);
+  if (fromTeam) {
+    const leaves = `A atividade sai ${withTeam(fromTeam, 'de')}`;
+    if (!team) return `${leaves} e vai para a equipe que você escolher.`;
+    return team.idle
+      ? `${leaves} e vai para ${withTeam(team.name)}, que ainda não tem agente ativo: ninguém recebe até alguém entrar no app.`
+      : `${leaves} e ${withTeam(team.name)} recebe um aviso.`;
+  }
+  const sees = `${who} ${verb(count, 'passa', 'passam')} a ver "Em atendimento"`;
+  if (!team) return `A equipe que você escolher recebe a atividade e ${sees}.`;
+  return team.idle
+    ? `${teamSubject(team.name)} ainda não tem agente ativo: ninguém recebe até alguém entrar no app, e ${sees}.`
+    : `${teamSubject(team.name)} recebe um aviso e ${sees}.`;
+}

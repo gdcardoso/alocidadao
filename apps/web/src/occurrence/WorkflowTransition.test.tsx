@@ -322,7 +322,7 @@ describe('PointPanel workflow integration', () => {
     await user.type(within(dialog).getByLabelText('Motivo para os cidadãos'), ' sim');
     expect(
       within(dialog).getByText(
-        'A ocorrência vai para Parecer de Obras (Obras) e os cidadãos leem o texto.',
+        'A ocorrência vai para Parecer de Obras (Obras); o cidadão continua vendo "Aberta" e recebe o texto.',
       ),
     ).toBeVisible();
     expect(within(dialog).queryByText(/Destino:/)).not.toBeInTheDocument();

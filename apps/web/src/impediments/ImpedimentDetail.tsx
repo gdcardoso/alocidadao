@@ -1,9 +1,5 @@
 import { ApiError } from '@alocidadao/api-client';
-import {
-  IMPEDIMENT_REASON_LABELS,
-  REQUEST_STATUS_LABELS,
-  type ImpedimentDetail,
-} from '@alocidadao/shared';
+import { IMPEDIMENT_REASON_LABELS, type ImpedimentDetail } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Check, CircleX, Users } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -19,7 +15,8 @@ import { useWorkOrderDecision } from '../work/use-work-order-decision';
 import { CitizenReports } from '../work/CitizenReports';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { impedimentKey, impedimentQueueKey } from './impediment-keys';
-import { citizensWho, rejectEffect, rejectHelp } from '../occurrence/reject-help';
+import { rejectEffect, rejectHelp } from '../occurrence/reject-help';
+import { transitionEffect } from '../occurrence/effect-text';
 import styles from './ImpedimentDetail.module.css';
 import { NextStepOptions, type NextStep, type NextStepPreview } from './NextStepOptions';
 import { focusAndFlash } from '../ui/focus-and-flash';
@@ -63,9 +60,12 @@ function stepLabel(step: NextStep | null, preview: NextStepPreview | null): stri
  * atividade e o que os cidadãos veem. Aparece ao marcar, antes de preencher: a pessoa sabe o peso
  * antes de escrever.
  */
-function stepEffect(step: NextStepPreview | null, teamName: string, count: number): string | null {
-  const who = citizensWho(count);
-  const plural = count !== 1;
+function stepEffect(
+  step: NextStepPreview | null,
+  teamId: string,
+  teamName: string,
+  count: number,
+): string | null {
   if (!step) return null;
   switch (step.kind) {
     case 'reassign':
@@ -76,16 +76,18 @@ function stepEffect(step: NextStepPreview | null, teamName: string, count: numbe
         : `A atividade sai ${withTeam(teamName, 'de')} e ${withTeam(step.teamName)} recebe um aviso.`;
     case 'reschedule':
       return `${teamSubject(teamName)} continua com a atividade e vê o novo prazo combinado.`;
-    case 'transition': {
-      // Fora do campo, a atividade ativa é cancelada (regra do fluxo).
-      const citizens =
-        step.toPublicStatus === null
-          ? ''
-          : step.toPublicStatus === 'in_progress'
-            ? `; ${who} ${plural ? 'continuam' : 'continua'} vendo "Em atendimento"`
-            : `; ${who} ${plural ? 'passam' : 'passa'} a ver "${REQUEST_STATUS_LABELS[step.toPublicStatus]}"`;
-      return `A atividade ${withTeam(teamName, 'de')} é cancelada e a ocorrência vai para ${step.toStepName}${citizens}.`;
-    }
+    case 'transition':
+      // A mesma frase da gaveta: impedida saindo do campo, a atividade é cancelada.
+      return transitionEffect({
+        activeWorkOrder: { status: 'impeded', teamId, teamName },
+        to: {
+          stepType: step.toStepType,
+          stepName: step.toStepName,
+          publicStatus: step.toPublicStatus,
+        },
+        currentPublicStatus: 'in_progress',
+        count,
+      });
     case 'reject':
       return rejectEffect(teamName, count);
   }
@@ -230,7 +232,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
   }
 
   const count = impediment.activeRequestCount;
-  const effect = stepEffect(preview, impediment.teamName, count);
+  const effect = stepEffect(preview, impediment.teamId, impediment.teamName, count);
 
   return (
     <>

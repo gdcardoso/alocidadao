@@ -6,6 +6,7 @@ import {
   type AvailableWorkflowTransition,
   type ImpedimentDetail,
   type RequestStatus,
+  type WorkflowStepType,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRightLeft, CalendarClock, CircleX, Users } from 'lucide-react';
@@ -21,6 +22,7 @@ import { defaultTeamId, hasActiveAgent } from '../occurrence/team-meta';
 import { TeamOptions } from '../occurrence/TeamOptions';
 import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
+import { LOADING_TEAMS, MISSING_DUE, MISSING_TEAM } from '../occurrence/effect-text';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import fields from '../ui/Field.module.css';
@@ -61,6 +63,7 @@ export type NextStepPreview =
   | {
       kind: 'transition';
       label: string;
+      toStepType: WorkflowStepType;
       toStepName: string;
       toPublicStatus: RequestStatus | null;
     };
@@ -245,11 +248,11 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
   if (!step) {
     if (!kind) missing = 'Escolha o próximo passo.';
     else if (kind === 'reassign') {
-      if (!data) missing = 'Carregando as equipes…';
+      if (!data) missing = LOADING_TEAMS;
       else if (others.length === 0) missing = 'Não há outra equipe no posto para reatribuir.';
-      else if (!selectedTeam) missing = 'Escolha a equipe.';
-      else missing = 'Escolha um prazo de hoje em diante.';
-    } else if (kind === 'reschedule') missing = 'Escolha uma data de hoje em diante.';
+      else if (!selectedTeam) missing = MISSING_TEAM;
+      else missing = MISSING_DUE;
+    } else if (kind === 'reschedule') missing = MISSING_DUE;
     else if (kind === 'reject') {
       missing =
         trimmedReason === ''
@@ -279,6 +282,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
       preview = {
         kind: 'transition',
         label: t.label,
+        toStepType: t.toStepType,
         toStepName: t.toStepName,
         toPublicStatus: t.toPublicStatus,
       };

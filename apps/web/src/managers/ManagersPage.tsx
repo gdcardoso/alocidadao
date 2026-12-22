@@ -2,10 +2,11 @@ import type { ManagerRow } from '@alocidadao/shared';
 import { maskCpf } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Info, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../api';
 import { errorCode } from '../occurrence/use-occurrence-actions';
 import { useSession } from '../session/SessionProvider';
+import { useCreateRequest } from '../shell/create-request';
 import { usePanel } from '../shell/use-panel';
 import { initialsOf } from '../shell/menu';
 import { generalErrorMessage } from '../teams/team-errors';
@@ -59,6 +60,7 @@ export function ManagersPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [dialog, setDialog] = useState<Dialogs | null>(null);
+  useCreateRequest(() => setDialog({ kind: 'create' }));
   const [actionError, setActionError] = useState<string | null>(null);
 
   const query = useQuery({
@@ -201,7 +203,13 @@ export function ManagersPage() {
     },
   ];
 
-  const close = () => setDialog(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  // Diálogo aberto pela URL não tem botão de origem: ao fechar o cadastro, o foco vai para
+  // "Novo gestor" (o lugar de onde ele se abre), e não para o começo da página.
+  const close = () => {
+    if (dialog?.kind === 'create') createButton.current?.focus();
+    setDialog(null);
+  };
 
   return (
     <div className={styles.page}>
@@ -213,6 +221,7 @@ export function ManagersPage() {
             variant="secondary"
             size="sm"
             icon={<Plus size={16} aria-hidden="true" />}
+            ref={createButton}
             onClick={() => setDialog({ kind: 'create' })}
           >
             Novo gestor

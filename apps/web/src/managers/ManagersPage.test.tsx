@@ -318,4 +318,15 @@ describe('ManagersPage', () => {
     });
     expect(await screen.findByText('Paulo Nunes reativado.')).toBeInTheDocument();
   });
+
+  it('opens Novo gestor when the panel is entered with the create request', async () => {
+    const user = renderAdminPage(<ManagersPage />, '/equipes/gestores?cadastrar=1');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Novo gestor' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Novo gestor' })).toHaveFocus();
+    expect(await screen.findByText('Rita Campos')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

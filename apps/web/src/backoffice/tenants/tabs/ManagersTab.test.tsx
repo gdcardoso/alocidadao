@@ -132,4 +132,45 @@ describe('ManagersTab', () => {
     renderTab();
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar');
   });
+
+  it('empty state offers Cadastrar gestor, which enters the panel with the create request', async () => {
+    load.mockResolvedValue({ items: [] });
+    const onOpenPanel = renderTab();
+
+    expect(await screen.findByText('Nenhum gestor cadastrado.')).toBeVisible();
+    expect(
+      screen.getByText(/Gestores e admins são cadastrados no painel da prefeitura/),
+    ).toBeVisible();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cadastrar gestor' }));
+    expect(onOpenPanel).toHaveBeenCalledWith('/equipes/gestores?cadastrar=1');
+  });
+
+  it('with managers, Cadastrar gestor stays at the top and enters the panel with the request', async () => {
+    load.mockResolvedValue({
+      items: [
+        {
+          userId: '11111111-1111-4111-8111-111111111111',
+          name: 'Gestora de Obras',
+          cpfMasked: '•••.982.247-••',
+          emailMasked: null,
+          role: 'manager',
+          status: 'active',
+          departments: [],
+        },
+      ],
+    });
+    const onOpenPanel = renderTab();
+
+    await screen.findByText('Gestora de Obras');
+    expect(screen.getAllByRole('button', { name: 'Cadastrar gestor' })).toHaveLength(1);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cadastrar gestor' }));
+    expect(onOpenPanel).toHaveBeenCalledWith('/equipes/gestores?cadastrar=1');
+  });
+
+  it('while loading, Cadastrar gestor is not shown yet', () => {
+    load.mockReturnValue(new Promise(() => {}));
+    renderTab();
+    expect(screen.getByText('Carregando…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cadastrar gestor' })).toBeNull();
+  });
 });

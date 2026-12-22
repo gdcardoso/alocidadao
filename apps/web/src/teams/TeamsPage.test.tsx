@@ -637,4 +637,22 @@ describe('TeamsPage', () => {
       await screen.findByText('Nenhuma equipe cadastrada. Crie a primeira em "Nova equipe".'),
     ).toBeInTheDocument();
   });
+
+  it('opens Nova equipe when the panel is entered with the create request', async () => {
+    const user = renderPage('tenant_admin', '/equipes?cadastrar=1');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Nova equipe' });
+    expect(dialog).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog', { name: 'Nova equipe' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Nova equipe' })).toHaveFocus();
+    expect(await screen.findByText('2 equipes · 3 agentes ativos')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not open a dialog without the create request', async () => {
+    renderPage('tenant_admin', '/equipes');
+    expect(await screen.findByText('2 equipes · 3 agentes ativos')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

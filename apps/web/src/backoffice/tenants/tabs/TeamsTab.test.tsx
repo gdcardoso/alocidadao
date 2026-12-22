@@ -70,4 +70,58 @@ describe('TeamsTab', () => {
     renderTab();
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar');
   });
+
+  it('with teams, Cadastrar equipe enters the panel with the create dialog request', async () => {
+    load.mockResolvedValue({
+      items: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          name: 'Turno A',
+          departmentId: '11111111-1111-4111-8111-111111111111',
+          departmentName: 'Obras',
+          baseAddress: null,
+          baseLocation: null,
+          agentCount: 0,
+          activeAgentCount: 0,
+          openWorkOrderCount: 0,
+        },
+      ],
+      activeAgentCount: 0,
+    });
+    const onOpenPanel = renderTab();
+
+    await screen.findByText('Turno A');
+    expect(screen.getAllByRole('button', { name: 'Cadastrar equipe' })).toHaveLength(1);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cadastrar equipe' }));
+    expect(onOpenPanel).toHaveBeenCalledWith('/equipes?cadastrar=1');
+  });
+
+  it('empty state says the register is in the panel and offers the button', async () => {
+    load.mockResolvedValue({ items: [], activeAgentCount: 0 });
+    const onOpenPanel = renderTab();
+
+    expect(await screen.findByText('Nenhuma equipe cadastrada.')).toBeVisible();
+    expect(
+      screen.getByText(/Equipes e agentes são cadastrados no painel da prefeitura/),
+    ).toBeVisible();
+    const buttons = screen.getAllByRole('button', { name: 'Cadastrar equipe' });
+    expect(buttons).toHaveLength(1);
+    await userEvent.setup().click(buttons[0]!);
+    expect(onOpenPanel).toHaveBeenCalledWith('/equipes?cadastrar=1');
+  });
+
+  it('while loading, Cadastrar equipe is not shown yet', () => {
+    load.mockReturnValue(new Promise(() => {}));
+    renderTab();
+    expect(screen.getByText('Carregando…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cadastrar equipe' })).toBeNull();
+  });
+
+  it('when loading fails, Cadastrar equipe stays available at the top', async () => {
+    load.mockRejectedValue(new Error('boom'));
+    const onOpenPanel = renderTab();
+    await screen.findByRole('alert');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cadastrar equipe' }));
+    expect(onOpenPanel).toHaveBeenCalledWith('/equipes?cadastrar=1');
+  });
 });

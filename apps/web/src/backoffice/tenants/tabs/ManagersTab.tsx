@@ -96,6 +96,11 @@ export function ManagersTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
       rowLabel={(row) => row.name}
       hint="Gestores e admins da prefeitura, com os postos de cada um."
       emptyText="Nenhum gestor cadastrado."
+      create={{
+        label: 'Cadastrar gestor',
+        emptyText:
+          'Gestores e admins são cadastrados no painel da prefeitura, com os postos que cada um acompanha.',
+      }}
       errorText="Não foi possível carregar os gestores."
       panelPath="/equipes/gestores"
       onOpenPanel={onOpenPanel}

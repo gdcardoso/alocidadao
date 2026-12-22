@@ -82,6 +82,23 @@ export function activityContinues(
   );
 }
 
+/**
+ * Devolver ao agente (da revisão): a mesma frase do ajuste na gaveta, com quem recebe a
+ * mensagem. O cidadão continua vendo "Em atendimento".
+ */
+export function reworkEffect({
+  teamName,
+  agentName,
+  count,
+}: {
+  teamName: string;
+  agentName: string | null;
+  count: number;
+}): string {
+  const who = agentName ? `, e ${agentName} recebe a sua mensagem` : '';
+  return `A atividade volta para ${withTeam(teamName)} ajustar${who}${citizensClause('in_progress', 'in_progress', count)}.`;
+}
+
 export interface TransitionEffectInput {
   /** Atividade ativa da ocorrência, se houver. */
   activeWorkOrder: { status: WorkOrderStatus; teamId: string; teamName: string } | null;

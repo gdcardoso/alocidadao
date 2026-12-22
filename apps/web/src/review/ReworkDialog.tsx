@@ -12,6 +12,7 @@ import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '../ui/Button';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
+import { reworkEffect } from '../occurrence/effect-text';
 import { PhotoToggle } from './PhotoToggle';
 import fields from '../ui/Field.module.css';
 import styles from './ReworkDialog.module.css';
@@ -40,6 +41,7 @@ export function ReworkDialog({
   onConfirm,
 }: ReworkDialogProps) {
   const messageId = useId();
+  const missingId = useId();
   const [reasons, setReasons] = useState<ReworkReason[]>(() => [...initialReasons]);
   const [discarded, setDiscarded] = useState<string[]>([]);
   const [message, setMessage] = useState('');
@@ -48,7 +50,7 @@ export function ReworkDialog({
     reasons.length > 0 &&
     trimmed.length >= REWORK_MESSAGE_MIN &&
     trimmed.length <= REWORK_MESSAGE_MAX;
-  // Desativado, o rodapé diz o que falta, na ordem do formulário.
+  // O que falta, na ordem do formulário, sob o campo que resolve; o rodapé diz o efeito.
   const missing =
     reasons.length === 0
       ? 'Marque o que precisa ajustar.'
@@ -85,15 +87,20 @@ export function ReworkDialog({
       dirty={message.trim() !== ''}
       footer={
         <>
-          <p className={styles.effect} role={missing ? 'status' : undefined}>
-            {missing ??
-              'A atividade volta para a lista do agente. O cidadão continua vendo "Em atendimento".'}
+          {/* O efeito desde a abertura, igual ao ajuste da gaveta (equipe e concordância). */}
+          <p className={styles.effect} aria-live="polite">
+            {reworkEffect({
+              teamName: review.teamName,
+              agentName: review.agentName,
+              count: review.activeRequestCount,
+            })}
           </p>
           <DialogCancelButton />
           <Button
             size="sm"
             icon={<Undo2 size={16} aria-hidden="true" />}
             disabled={!valid || pending}
+            aria-describedby={missing ? missingId : undefined}
             onClick={submit}
           >
             Devolver
@@ -101,7 +108,10 @@ export function ReworkDialog({
         </>
       }
     >
-      <fieldset className={styles.section}>
+      <fieldset
+        className={styles.section}
+        aria-describedby={reasons.length === 0 ? missingId : undefined}
+      >
         <legend className={styles.legend}>
           <span className={styles.label}>O que precisa ajustar?</span>
           <span className={styles.hint}>marque um ou mais</span>
@@ -120,6 +130,11 @@ export function ReworkDialog({
             </label>
           );
         })}
+        {reasons.length === 0 && missing ? (
+          <p id={missingId} className={fields.missing}>
+            {missing}
+          </p>
+        ) : null}
       </fieldset>
 
       {review.pendingPhotos.length > 0 ? (
@@ -160,8 +175,14 @@ export function ReworkDialog({
           rows={3}
           maxLength={REWORK_MESSAGE_MAX}
           value={message}
+          aria-describedby={reasons.length > 0 && missing ? missingId : undefined}
           onChange={(event) => setMessage(event.target.value)}
         />
+        {reasons.length > 0 && missing ? (
+          <p id={missingId} className={fields.missing}>
+            {missing}
+          </p>
+        ) : null}
       </div>
     </Dialog>
   );

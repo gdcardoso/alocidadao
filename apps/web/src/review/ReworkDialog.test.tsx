@@ -9,6 +9,8 @@ const photoB = 'aaaaaaa2-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 const review = {
   agentName: 'João Pereira',
+  teamName: 'Equipe Obras – Centro',
+  activeRequestCount: 2,
   categoryName: 'Buraco na via',
   address: 'Rua das Flores, 120',
   pendingPhotos: [
@@ -30,10 +32,20 @@ describe('ReworkDialog', () => {
     expect(send).toBeDisabled();
     // Desativado, o rodapé diz o que falta, na ordem do formulário.
     expect(screen.getByText('Marque o que precisa ajustar.')).toBeVisible();
+    // O efeito desde a abertura, com a equipe e quem recebe a mensagem.
+    expect(
+      screen.getByText(
+        /^A atividade volta para .+ ajustar, e João Pereira recebe a sua mensagem; /,
+      ),
+    ).toBeVisible();
+    expect(send).toHaveAccessibleDescription('Marque o que precisa ajustar.');
 
     await user.click(screen.getByRole('checkbox', { name: 'Tirar novas fotos' }));
     expect(send).toBeDisabled();
     expect(screen.getByText('Escreva a mensagem para o agente.')).toBeVisible();
+    expect(screen.getByLabelText('Mensagem para o agente')).toHaveAccessibleDescription(
+      'Escreva a mensagem para o agente.',
+    );
 
     const message = screen.getByLabelText('Mensagem para o agente');
     await user.type(message, '  ab ');
@@ -41,7 +53,7 @@ describe('ReworkDialog', () => {
     expect(screen.getByText('Escreva pelo menos 3 caracteres na mensagem.')).toBeVisible();
     await user.type(message, 'c');
     expect(send).toBeEnabled();
-    expect(screen.getByText(/A atividade volta para a lista do agente/)).toBeVisible();
+    expect(send).not.toHaveAccessibleDescription();
 
     await user.click(screen.getByRole('checkbox', { name: 'Descartar foto 2' }));
     await user.click(send);

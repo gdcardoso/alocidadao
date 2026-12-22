@@ -67,6 +67,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
   const missingId = useId();
   const unavailable = teamsUnavailable(data, teams.error, 'atribuir');
   const effectId = useId();
+  const reasonId = useId();
   const missingTeam = !unavailable && !selectedTeam ? MISSING_TEAM : null;
   const missingDue = dueDate === '' || dueDate < today ? MISSING_DUE : null;
   const missing = missingTeam ?? (unavailable ? null : missingDue);
@@ -96,7 +97,9 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
             size="sm"
             icon={<UserCheck size={16} aria-hidden="true" />}
             disabled={!canAssign}
-            aria-describedby={missing ? missingId : unavailable ? effectId : undefined}
+            aria-describedby={
+              missing ? missingId : unavailable ? `${effectId} ${reasonId}` : undefined
+            }
             onClick={() => {
               if (!selectedTeam) return;
               onConfirm({
@@ -144,6 +147,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
       <TeamOptions
         data={data}
         error={teams.error}
+        reasonId={reasonId}
         onRetry={() => void teams.refetch()}
         teamId={teamId}
         onChange={setTeamId}

@@ -263,12 +263,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
   // no rodapé (no lugar do efeito); o cartão mostra a saída (tentar de novo, cadastrar).
   const unavailable =
     kind === 'reassign'
-      ? teamsUnavailable(
-          data ? { ...data, items: others } : undefined,
-          teams.error,
-          'reatribuir',
-          true,
-        )
+      ? teamsUnavailable(data ? { ...data, items: others } : undefined, teams.error, 'reatribuir')
       : null;
 
   // O que falta na opção marcada, na ordem em que a pessoa preenche.
@@ -338,10 +333,14 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         subtitle="Outra equipe assume a atividade, com suas instruções"
       >
         {teams.isError && !data ? (
-          <TeamsLoadError error={teams.error} onRetry={() => void teams.refetch()} />
+          <TeamsLoadError
+            id={`${missingId}-reason`}
+            error={teams.error}
+            onRetry={() => void teams.refetch()}
+          />
         ) : null}
         {data && others.length === 0 ? (
-          <NoTeams departmentName={data.departmentName} other />
+          <NoTeams id={`${missingId}-reason`} departmentName={data.departmentName} other />
         ) : null}
         {others.length > 0 ? (
           <>

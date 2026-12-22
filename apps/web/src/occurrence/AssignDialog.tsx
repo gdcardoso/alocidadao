@@ -91,13 +91,9 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
   // O que falta, sob o campo que resolve (a equipe antes do prazo).
   const missingId = useId();
   // Sem equipe para escolher (carregando, falhou, posto vazio), o rodapé diz por quê.
-  const unavailable = teamsUnavailable(
-    data,
-    teams.error,
-    reassign ? 'reatribuir' : 'atribuir',
-    Boolean(reassign),
-  );
+  const unavailable = teamsUnavailable(data, teams.error, reassign ? 'reatribuir' : 'atribuir');
   const effectId = useId();
+  const reasonId = useId();
   const missingTeam = !unavailable && !selectedTeam ? MISSING_TEAM : null;
   const missingDue = dueDate === '' || dueDate < today ? MISSING_DUE : null;
   const missing = missingTeam ?? (unavailable ? null : missingDue);
@@ -164,7 +160,9 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
               )
             }
             disabled={!canAssign}
-            aria-describedby={missing ? missingId : unavailable ? effectId : undefined}
+            aria-describedby={
+              missing ? missingId : unavailable ? `${effectId} ${reasonId}` : undefined
+            }
             onClick={() => void assign()}
           >
             {reassign ? 'Reatribuir' : 'Atribuir'}
@@ -178,6 +176,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
       <TeamOptions
         data={data}
         error={teams.error}
+        reasonId={reasonId}
         onRetry={() => void teams.refetch()}
         other={Boolean(reassign)}
         teamId={teamId}

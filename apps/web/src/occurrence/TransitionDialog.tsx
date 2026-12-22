@@ -167,7 +167,9 @@ export function TransitionDialog({
           <Button
             size="sm"
             disabled={!canSubmit}
-            aria-describedby={missingAt ? missingId : missing ? effectId : undefined}
+            aria-describedby={
+              missingAt ? missingId : missing ? `${effectId} ${id}-reason` : undefined
+            }
             onClick={submit}
           >
             {transition.label}
@@ -179,6 +181,7 @@ export function TransitionDialog({
         <TeamOptions
           data={teams}
           error={teamsQuery.error}
+          reasonId={`${id}-reason`}
           onRetry={() => void teamsQuery.refetch()}
           teamId={teamId}
           onChange={setTeamChoice}

@@ -24,21 +24,18 @@ export const LOADING_TEAMS = 'Carregando as equipes…';
 export const TEAMS_FAILED = 'As equipes não carregaram.';
 
 /**
- * Por que ainda não dá para escolher equipe: carregando, falhou ou o posto não tem nenhuma.
- * `null` quando há equipes. O rodapé diz isto no lugar do efeito; o grupo mostra a saída
- * (tentar de novo, cadastrar em Equipes e agentes).
+ * Ainda não dá para escolher equipe: carregando, falhou ou o posto não tem nenhuma. `null`
+ * quando há equipes. O rodapé diz só a consequência ("Não dá para atribuir."), no lugar do
+ * efeito; o motivo e a saída (tentar de novo, cadastrar em Equipes e agentes) ficam no grupo,
+ * uma vez só, e o botão lê os dois.
  */
 export function teamsUnavailable(
-  data: { departmentName: string; items: readonly unknown[] } | undefined,
+  data: { items: readonly unknown[] } | undefined,
   error: unknown,
   action: string,
-  /** Reatribuindo: a equipe atual já saiu da lista, falta "outra". */
-  other = false,
 ): string | null {
-  if (!data) return error ? `Não dá para ${action}: as equipes não carregaram.` : LOADING_TEAMS;
-  if (data.items.length === 0) {
-    return `Não dá para ${action}: a secretaria “${data.departmentName}” não tem ${other ? 'outra equipe' : 'equipe'}.`;
-  }
+  if (!data && !error) return LOADING_TEAMS;
+  if (!data || data.items.length === 0) return `Não dá para ${action}.`;
   return null;
 }
 
@@ -171,7 +168,8 @@ export function transitionEffect(input: TransitionEffectInput): string {
 
 /**
  * Efeito de atribuir ou reatribuir a uma equipe. Sem equipe escolhida, o que vai acontecer em
- * geral; com equipe sem agente ativo, o nome dela e que ninguém recebe ainda.
+ * geral; com equipe sem agente ativo, o nome dela e que a atividade só chega quando um agente
+ * entrar no app (o único aviso por extenso: o grupo tem o selo e o botão diz "mesmo assim").
  */
 export function assignEffect(input: {
   /** Equipe que hoje tem a atividade (reatribuir); `null` ao atribuir. */
@@ -185,12 +183,12 @@ export function assignEffect(input: {
     const leaves = `A atividade sai ${withTeam(fromTeam, 'de')}`;
     if (!team) return `${leaves} e vai para a equipe que você escolher.`;
     return team.idle
-      ? `${leaves} e vai para ${withTeam(team.name)}, que ainda não tem agente ativo: ninguém recebe até alguém entrar no app.`
+      ? `${leaves} e vai para ${withTeam(team.name)}, que não tem agente ativo: a atividade só chega quando um agente entrar no app.`
       : `${leaves} e ${withTeam(team.name)} recebe um aviso.`;
   }
   const sees = `${who} ${verb(count, 'passa', 'passam')} a ver "Em atendimento"`;
   if (!team) return `A equipe que você escolher recebe a atividade e ${sees}.`;
   return team.idle
-    ? `${teamSubject(team.name)} ainda não tem agente ativo: ninguém recebe até alguém entrar no app, e ${sees}.`
+    ? `${teamSubject(team.name)} fica com a atividade, mas ela só chega quando um agente entrar no app; ${sees}.`
     : `${teamSubject(team.name)} recebe um aviso e ${sees}.`;
 }

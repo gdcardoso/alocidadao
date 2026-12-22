@@ -285,11 +285,11 @@ describe('ImpedimentsPage', () => {
     expect(within(group).getByText('Escolha a equipe.')).toBeInTheDocument();
     expect(group).toHaveAccessibleDescription('Escolha a equipe.');
     await user.click(sul);
-    // Sem agente ativo: o botão diz que é "mesmo assim" e o rodapé, que ninguém recebe ainda.
+    // Sem agente ativo: o botão diz que é "mesmo assim" e o rodapé, quando a atividade chega.
     expect(confirm()).toHaveAccessibleName('Reatribuir mesmo assim');
     expect(
       screen.getByText(
-        /, que ainda não tem agente ativo: ninguém recebe até alguém entrar no app\./,
+        /, que não tem agente ativo: a atividade só chega quando um agente entrar no app\./,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/A nova equipe recebe/)).not.toBeInTheDocument();
@@ -344,15 +344,14 @@ describe('ImpedimentsPage', () => {
       '/equipes',
     );
     // Uma mensagem só: sem "Escolha a equipe." quando não há equipe para escolher.
-    expect(
-      screen.getAllByText('Não dá para reatribuir: a secretaria “Obras” não tem outra equipe.'),
-    ).toHaveLength(1);
+    expect(screen.getAllByText(/Nenhuma outra equipe na secretaria “Obras”/)).toHaveLength(1);
+    expect(screen.getByText('Não dá para reatribuir.')).toBeInTheDocument();
     expect(screen.queryByText('Escolha a equipe.')).not.toBeInTheDocument();
     // O rodapé diz por que não dá, no lugar do efeito ("vai para a equipe que você escolher").
     expect(screen.queryByText(/a equipe que você escolher/)).not.toBeInTheDocument();
     expect(confirm()).toBeDisabled();
     expect(confirm()).toHaveAccessibleDescription(
-      'Não dá para reatribuir: a secretaria “Obras” não tem outra equipe.',
+      'Não dá para reatribuir. Nenhuma outra equipe na secretaria “Obras”. Cadastre uma em Equipes e agentes.',
     );
   });
 
@@ -361,9 +360,7 @@ describe('ImpedimentsPage', () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
     await user.click(await screen.findByRole('radio', { name: /Reatribuir a outra equipe/ }));
-    expect(
-      await screen.findByText('Não dá para reatribuir: as equipes não carregaram.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Não dá para reatribuir.')).toBeInTheDocument();
     expect(screen.getByText('As equipes não carregaram.')).toBeInTheDocument();
     expect(screen.queryByText(/a equipe que você escolher/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));

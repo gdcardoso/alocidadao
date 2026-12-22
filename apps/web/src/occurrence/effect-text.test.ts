@@ -90,7 +90,7 @@ describe('assignEffect', () => {
         count: 1,
       }),
     ).toBe(
-      'A atividade sai da Equipe Obras – Centro e vai para a Equipe Obras – Norte, que ainda não tem agente ativo: ninguém recebe até alguém entrar no app.',
+      'A atividade sai da Equipe Obras – Centro e vai para a Equipe Obras – Norte, que não tem agente ativo: a atividade só chega quando um agente entrar no app.',
     );
   });
 });

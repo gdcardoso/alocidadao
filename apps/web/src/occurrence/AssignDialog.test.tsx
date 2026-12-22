@@ -181,13 +181,12 @@ describe('assign dialog', () => {
       'href',
       '/equipes',
     );
-    expect(
-      screen.getByText('Não dá para atribuir: a secretaria “Obras” não tem equipe.'),
-    ).toBeInTheDocument();
+    // O motivo fica no grupo, uma vez; o rodapé diz só a consequência, e o botão lê os dois.
+    expect(screen.getByText('Não dá para atribuir.')).toBeInTheDocument();
     expect(screen.queryByText('Escolha a equipe.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Atribuir' })).toHaveAccessibleDescription(
-      'Não dá para atribuir: a secretaria “Obras” não tem equipe.',
+      'Não dá para atribuir. Nenhuma equipe na secretaria “Obras”. Cadastre uma em Equipes e agentes.',
     );
   });
 
@@ -195,9 +194,7 @@ describe('assign dialog', () => {
     panelTeams.mockRejectedValueOnce(new ApiError(500, { code: 'internal' }));
     panelTeams.mockResolvedValueOnce(teamsResponse);
     const { user } = renderDialog();
-    expect(
-      await screen.findByText('Não dá para atribuir: as equipes não carregaram.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Não dá para atribuir.')).toBeInTheDocument();
     expect(screen.getByText('As equipes não carregaram.')).toBeInTheDocument();
     expect(screen.queryByText('Carregando as equipes…')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
@@ -218,12 +215,12 @@ describe('assign dialog', () => {
     expect(screen.getByRole('radio', { name: /Obras · Zona Norte/ })).toBeChecked();
     const radios = screen.getAllByRole('radio');
     expect(radios[radios.length - 1]).toBe(idle);
-    expect(screen.queryByText(/Esta equipe não tem agente ativo/)).not.toBeInTheDocument();
-    // Marcada de propósito, o aviso aparece; o botão continua liberado (aviso, não bloqueio).
+    expect(screen.queryByText(/só chega quando um agente entrar/)).not.toBeInTheDocument();
+    // Marcada de propósito: um aviso só, no rodapé (o selo está no cartão e o botão diz "mesmo
+    // assim"); o botão continua liberado (aviso, não bloqueio).
     await user.click(idle);
-    expect(
-      screen.getByText(/Esta equipe não tem agente ativo: ninguém recebe a atividade/),
-    ).toBeInTheDocument();
+    expect(screen.getAllByText(/só chega quando um agente entrar no app/)).toHaveLength(1);
+    expect(screen.queryByText(/Esta equipe não tem agente ativo/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atribuir mesmo assim' })).toBeEnabled();
   });
 
@@ -250,16 +247,13 @@ describe('assign dialog', () => {
     expect(screen.getByRole('button', { name: 'Atribuir' })).toHaveAccessibleDescription(
       'Escolha a equipe.',
     );
-    // Marcada de propósito: o aviso aparece e o botão diz "mesmo assim".
+    // Marcada de propósito: o botão diz "mesmo assim".
     await user.click(only);
-    expect(
-      screen.getByText(/Esta equipe não tem agente ativo: ninguém recebe a atividade/),
-    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atribuir mesmo assim' })).toBeEnabled();
     // O rodapé diz o que acontece de fato, sem prometer aviso à equipe.
     expect(
       screen.getByText(
-        'A equipe Obras · Zona Norte ainda não tem agente ativo: ninguém recebe até alguém entrar no app, e os cidadãos passam a ver "Em atendimento".',
+        'A equipe Obras · Zona Norte fica com a atividade, mas ela só chega quando um agente entrar no app; os cidadãos passam a ver "Em atendimento".',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/recebe um aviso/)).not.toBeInTheDocument();
@@ -281,7 +275,7 @@ describe('assign dialog', () => {
     await user.click(await screen.findByRole('radio', { name: /Obras · Zona Norte/ }));
     expect(
       screen.getByText(
-        'A atividade sai da equipe Sem base e vai para a equipe Obras · Zona Norte, que ainda não tem agente ativo: ninguém recebe até alguém entrar no app.',
+        'A atividade sai da equipe Sem base e vai para a equipe Obras · Zona Norte, que não tem agente ativo: a atividade só chega quando um agente entrar no app.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reatribuir mesmo assim' })).toBeEnabled();

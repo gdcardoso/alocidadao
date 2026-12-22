@@ -318,7 +318,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
           disabled={!step || pending}
           aria-describedby={
             preview?.kind === 'reassign' && preview.unavailable
-              ? effectId
+              ? `${effectId} ${missingId}-reason`
               : preview && missing
                 ? missingId
                 : undefined

@@ -1,6 +1,5 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { TeamOptionsResponse } from '@alocidadao/shared';
-import { TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../ui/Button';
@@ -22,6 +21,8 @@ export interface TeamOptionsProps {
   singleOccurrence: boolean;
   /** Escolha opcional (a atividade atual segue sem ela): a marca diz "opcional". */
   optional?: boolean;
+  /** Id do motivo de não haver equipe (falha ou posto vazio): o botão de confirmar lê. */
+  reasonId?: string;
   /** Buscar as equipes de novo, quando a busca falhou. */
   onRetry?: () => void;
   /** Reatribuindo: a equipe atual já saiu da lista, então falta "outra". */
@@ -40,11 +41,11 @@ export function TeamOptions({
   optional,
   onRetry,
   other,
+  reasonId,
   missing,
 }: TeamOptionsProps) {
   const labelId = useId();
   const groupRef = useRef<HTMLDivElement>(null);
-  const selectedTeam = data?.items.find((team) => team.id === teamId);
   useFocusWhenLoaded(groupRef, Boolean(data?.items.length));
   // Pré-marcação (equipe única inclusive) vem de `defaultTeamId` e só vale para equipe com
   // agente ativo: a sem agente nunca vem marcada, a pessoa toca nela sabendo que ninguém recebe.
@@ -62,9 +63,9 @@ export function TeamOptions({
         </span>
         <span className={styles.hint}>{optional ? 'opcional' : 'obrigatório'}</span>
       </div>
-      {error && !data ? <TeamsLoadError error={error} onRetry={onRetry} /> : null}
+      {error && !data ? <TeamsLoadError id={reasonId} error={error} onRetry={onRetry} /> : null}
       {data && data.items.length === 0 ? (
-        <NoTeams departmentName={data.departmentName} other={other} />
+        <NoTeams id={reasonId} departmentName={data.departmentName} other={other} />
       ) : null}
       <ul className={styles.teams}>
         {byAvailability(data?.items ?? []).map((team) => {
@@ -97,23 +98,25 @@ export function TeamOptions({
           );
         })}
       </ul>
-      {selectedTeam && selectedTeam.activeAgentCount === 0 ? (
-        <p className={styles.noAgents} role="status">
-          <TriangleAlert size={16} aria-hidden="true" />
-          Esta equipe não tem agente ativo: ninguém recebe a atividade até um agente entrar no app.
-        </p>
-      ) : null}
       {missing?.text ? <MissingNote id={missing.id} text={missing.text} /> : null}
     </div>
   );
 }
 
 /** A busca das equipes falhou: a mensagem e a saída, no lugar da lista. */
-export function TeamsLoadError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function TeamsLoadError({
+  id,
+  error,
+  onRetry,
+}: {
+  id?: string;
+  error: unknown;
+  onRetry?: () => void;
+}) {
   return (
     <div className={styles.loadError} role="alert">
       {/* Uma leitura que falhou: "não carregaram" (não "concluir"); sem rede, diz isso. */}
-      <p className={styles.message}>
+      <p id={id} className={styles.message}>
         {error instanceof ApiError ? TEAMS_FAILED : NETWORK_ERROR_MESSAGE}
       </p>
       {onRetry ? (
@@ -126,9 +129,17 @@ export function TeamsLoadError({ error, onRetry }: { error: unknown; onRetry?: (
 }
 
 /** O posto não tem (outra) equipe: o caminho para cadastrar, como link. */
-export function NoTeams({ departmentName, other }: { departmentName: string; other?: boolean }) {
+export function NoTeams({
+  id,
+  departmentName,
+  other,
+}: {
+  id?: string;
+  departmentName: string;
+  other?: boolean;
+}) {
   return (
-    <p className={styles.message}>
+    <p id={id} className={styles.message}>
       {other ? 'Nenhuma outra equipe' : 'Nenhuma equipe'} na secretaria “{departmentName}”. Cadastre
       uma em{' '}
       <Link to="/equipes" className={styles.inlineLink}>

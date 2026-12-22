@@ -1,7 +1,5 @@
 import {
   TRANSITION_COMMENT_MAX,
-  TRANSITION_REASON_MAX,
-  TRANSITION_REASON_MIN,
   type AvailableWorkflowTransition,
   type OccurrenceDetail,
   type WorkflowTransitionBody,
@@ -14,13 +12,20 @@ import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
-import fields from '../ui/Field.module.css';
 import { useNow } from '../format/use-now';
 import { DueDateField } from './DueDateField';
 import styles from './PointPanel.module.css';
 import { defaultTeamId } from './team-meta';
 import { CopyInstructionsButton } from './CopyInstructionsButton';
 import { TeamOptions } from './TeamOptions';
+import { TextField, TransitionTextFields } from './TransitionTextFields';
+import {
+  EMPTY_TRANSITION_TEXTS,
+  transitionCitizensRead,
+  transitionTextBody,
+  transitionTextMissing,
+  type TransitionTexts,
+} from './transition-text';
 import {
   LOADING_TEAMS,
   MISSING_DUE,
@@ -64,13 +69,8 @@ export function TransitionDialog({
   const continues = activityContinues(detail.activeWorkOrder, transition.toStepType);
   const teamRequired = req.team || (transition.toStepType === 'field' && !continues);
   const needsDueDate = req.dueDate || needsTeam;
-  // Etapa do cidadão: o motor publica a mensagem (ou, sem ela, o comentário). Um campo só.
-  const toCitizen = transition.toStepType === 'citizen';
-  // O motor grava o motivo no lugar do comentário: com motivo, ele é o único texto.
-  const showComment = !req.reason && !toCitizen;
 
-  const [comment, setComment] = useState('');
-  const [reason, setReason] = useState('');
+  const [texts, setTexts] = useState<TransitionTexts>(EMPTY_TRANSITION_TEXTS);
   const [teamChoice, setTeamChoice] = useState<string | null>(null);
   // O padrão é o prazo configurado na etapa de destino; sem ele, o da categoria.
   const suggestedDue = addDays(
@@ -79,7 +79,6 @@ export function TransitionDialog({
   );
   const [dueDate, setDueDate] = useState(suggestedDue);
   const [instructions, setInstructions] = useState('');
-  const [citizenText, setCitizenText] = useState('');
 
   const teamsQuery = useQuery({
     queryKey: ['occurrence-teams', tenantId, detail.id, transition.toDepartmentId],
@@ -97,7 +96,6 @@ export function TransitionDialog({
   const teamId =
     teamChoice ?? (teams && !continues ? defaultTeamId(teams.items, teams.suggestedTeamId) : null);
 
-  const trimmedReason = reason.trim();
   // O que falta, na ordem dos campos, e o campo que resolve; `null` quando dá para confirmar.
   let missing: string | null = null;
   let missingAt: 'team' | 'due' | 'reason' | 'citizen' | 'comment' | null = null;
@@ -107,18 +105,12 @@ export function TransitionDialog({
   } else if (needsDueDate && (req.dueDate || dueDate !== '') && !(dueDate >= today)) {
     missing = MISSING_DUE;
     missingAt = 'due';
-  } else if (req.reason && trimmedReason.length < TRANSITION_REASON_MIN) {
-    missing =
-      trimmedReason === ''
-        ? 'Escreva o motivo.'
-        : `Escreva pelo menos ${TRANSITION_REASON_MIN} caracteres no motivo.`;
-    missingAt = 'reason';
-  } else if (req.comment && toCitizen && !citizenText.trim()) {
-    missing = 'Escreva a mensagem para quem relatou.';
-    missingAt = 'citizen';
-  } else if (req.comment && !toCitizen && !req.reason && !comment.trim()) {
-    missing = 'Escreva o comentário.';
-    missingAt = 'comment';
+  } else {
+    const textMissing = transitionTextMissing(transition, texts);
+    if (textMissing) {
+      missing = textMissing.text;
+      missingAt = textMissing.key;
+    }
   }
   const missingId = `${id}-missing`;
   const missingFor = (field: typeof missingAt) => ({
@@ -128,12 +120,9 @@ export function TransitionDialog({
   const canSubmit = !pending && missing === null;
 
   function submit() {
-    const text = toCitizen ? citizenText.trim() : comment.trim();
     onConfirm({
       transition: transition.key,
-      ...(text && (showComment || (toCitizen && req.comment)) ? { comment: text } : {}),
-      ...(toCitizen && text ? { publicNote: text } : {}),
-      ...(trimmedReason ? { reason: trimmedReason } : {}),
+      ...transitionTextBody(transition, texts),
       ...(needsTeam && teamId ? { teamId } : {}),
       ...(needsDueDate && dueDate ? { dueDate } : {}),
       ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
@@ -156,7 +145,7 @@ export function TransitionDialog({
     newTeam: needsTeam && chosenTeam ? { id: chosenTeam.id, name: chosenTeam.name } : null,
     currentPublicStatus: publicStatusOf(detail.status),
     count: detail.requestCount,
-    citizensRead: transition.visibleToCitizen || toCitizen,
+    citizensRead: transitionCitizensRead(transition),
   });
 
   return (
@@ -164,7 +153,7 @@ export function TransitionDialog({
       title={transition.label}
       subtitle={subtitle}
       onClose={onCancel}
-      dirty={[comment, reason, instructions, citizenText].some((text) => text.trim() !== '')}
+      dirty={[...Object.values(texts), instructions].some((text) => text.trim() !== '')}
       footer={
         <>
           {/* O efeito desde a abertura, anunciado a cada troca; o que falta fica sob o campo. */}
@@ -228,109 +217,17 @@ export function TransitionDialog({
         />
       ) : null}
 
-      {req.reason ? (
-        <TextField
-          id={`${id}-reason`}
-          label={transition.visibleToCitizen ? 'Motivo para quem relatou' : 'Motivo'}
-          hint="obrigatório"
-          help={
-            transition.visibleToCitizen
-              ? 'Os cidadãos que relataram recebem este texto.'
-              : 'Fica no histórico, só para a prefeitura.'
-          }
-          rows={3}
-          max={TRANSITION_REASON_MAX}
-          value={reason}
-          onChange={setReason}
-          missing={missingFor('reason')}
-        />
-      ) : null}
-
-      {toCitizen ? (
-        <TextField
-          id={`${id}-citizen`}
-          label="Mensagem para quem relatou"
-          hint={req.comment ? 'obrigatório' : 'opcional'}
-          help="Os cidadãos que relataram recebem este texto com a conclusão do atendimento."
-          rows={3}
-          max={TRANSITION_COMMENT_MAX}
-          value={citizenText}
-          onChange={setCitizenText}
-          missing={missingFor('citizen')}
-        />
-      ) : null}
-
-      {showComment ? (
-        <TextField
-          id={`${id}-comment`}
-          label={
-            transition.visibleToCitizen ? 'Observação para quem relatou' : 'Comentário interno'
-          }
-          hint={req.comment ? 'obrigatório' : 'opcional'}
-          help={
-            transition.visibleToCitizen
-              ? 'Os cidadãos que relataram recebem este texto.'
-              : 'Fica no histórico, para quem cuida da próxima etapa.'
-          }
-          rows={3}
-          max={TRANSITION_COMMENT_MAX}
-          value={comment}
-          onChange={setComment}
-          missing={missingFor('comment')}
-        />
-      ) : null}
-    </Dialog>
-  );
-}
-
-/** Texto livre com rótulo, marca (obrigatório/opcional) e ajuda visível abaixo. */
-function TextField({
-  id,
-  label,
-  hint,
-  help,
-  rows,
-  max,
-  value,
-  onChange,
-  missing,
-}: {
-  id: string;
-  label: string;
-  hint: string;
-  help: string;
-  rows: number;
-  max: number;
-  value: string;
-  onChange: (value: string) => void;
-  /** O que falta neste campo (lido também nele); só aparece no campo que resolve. */
-  missing?: { id: string; text: string | null };
-}) {
-  return (
-    <div className={fields.field}>
-      <div className={fields.labelRow}>
-        <label htmlFor={id} className={fields.label}>
-          {label}
-        </label>
-        <span className={fields.hint}>{hint}</span>
-      </div>
-      <textarea
-        id={id}
-        className={fields.textarea}
-        rows={rows}
-        maxLength={max}
-        value={value}
-        aria-describedby={missing?.text ? `${id}-help ${missing.id}` : `${id}-help`}
-        onChange={(e) => onChange(e.target.value)}
+      <TransitionTextFields
+        transition={transition}
+        idPrefix={id}
+        texts={texts}
+        onChange={setTexts}
+        missing={{
+          id: missingId,
+          key: missingAt === 'team' || missingAt === 'due' ? null : missingAt,
+          text: missing,
+        }}
       />
-      <p id={`${id}-help`} className={fields.hint}>
-        {help}
-      </p>
-      {missing?.text ? (
-        <p id={missing.id} className={fields.missing}>
-          {missing.text}
-        </p>
-      ) : null}
-    </div>
+    </Dialog>
   );
 }

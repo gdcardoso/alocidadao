@@ -7,6 +7,7 @@ import {
   type ImpedimentDetail,
   type RequestStatus,
   type WorkflowStepType,
+  type WorkflowTransitionBody,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRightLeft, CalendarClock, CircleX, Users } from 'lucide-react';
@@ -23,6 +24,14 @@ import { TeamOptions } from '../occurrence/TeamOptions';
 import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
 import { LOADING_TEAMS, MISSING_DUE, MISSING_TEAM } from '../occurrence/effect-text';
+import { TransitionTextFields } from '../occurrence/TransitionTextFields';
+import {
+  EMPTY_TRANSITION_TEXTS,
+  transitionCitizensRead,
+  transitionTextBody,
+  transitionTextMissing,
+  type TransitionTexts,
+} from '../occurrence/transition-text';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import fields from '../ui/Field.module.css';
@@ -48,8 +57,8 @@ export type NextStep =
       /** Para onde vai e o que os cidadãos passam a ver: o rodapé diz o efeito. */
       toStepName: string;
       toPublicStatus: RequestStatus | null;
-      comment: string | null;
-      reason: string | null;
+      /** Os textos, como o diálogo da gaveta manda (comentário, mensagem pública, motivo). */
+      body: Pick<WorkflowTransitionBody, 'comment' | 'publicNote' | 'reason'>;
     };
 
 /**
@@ -65,7 +74,10 @@ export type NextStepPreview =
       label: string;
       toStepType: WorkflowStepType;
       toStepName: string;
+      toDepartmentName: string | null;
       toPublicStatus: RequestStatus | null;
+      /** O texto escrito chega a quem relatou. */
+      citizensRead: boolean;
     };
 
 /** Opção marcada: uma das três com formulário próprio ou `t:<chave>` de outra transição do fluxo. */
@@ -99,8 +111,6 @@ export interface NextStepOptionsProps {
   /** Id do aviso do que falta, dentro do cartão marcado: o botão do rodapé aponta para ele. */
   missingId: string;
 }
-
-const MISSING_COMMENT = 'Escreva o comentário.';
 
 const teamsKey = (tenantId: string, occurrenceId: string) =>
   ['occurrence', occurrenceId, 'teams', tenantId] as const;
@@ -174,9 +184,8 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
   // Começa vazio, como no Reatribuir da gaveta: "Usar as instruções atuais" copia de propósito.
   const [instructions, setInstructions] = useState('');
   const [reason, setReason] = useState('');
-  const [genericText, setGenericText] = useState({ comment: '', reason: '' });
-  const genericCommentId = useId();
-  const genericReasonId = useId();
+  const [genericText, setGenericText] = useState<TransitionTexts>(EMPTY_TRANSITION_TEXTS);
+  const genericId = useId();
 
   const workflowQuery = useQuery({
     queryKey: occurrenceWorkflowKey(impediment.occurrenceId),
@@ -236,17 +245,15 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
     step = { kind, reason: trimmedReason };
   } else if (kind?.startsWith('t:')) {
     const t = generic(kind);
-    const comment = genericText.comment.trim();
-    const why = genericText.reason.trim();
-    if (t && (!t.requirements.comment || comment) && (!t.requirements.reason || why)) {
+    // As mesmas regras do diálogo da gaveta (mínimo do motivo, mensagem na etapa do cidadão).
+    if (t && !transitionTextMissing(t, genericText)) {
       step = {
         kind: 'transition',
         transition: t.key,
         label: t.label,
         toStepName: t.toStepName,
         toPublicStatus: t.toPublicStatus,
-        comment: comment || null,
-        reason: why || null,
+        body: transitionTextBody(t, genericText),
       };
     }
   }
@@ -268,10 +275,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
           : `Escreva pelo menos ${REJECT_REASON_MIN} caracteres no motivo.`;
     } else {
       const t = generic(kind);
-      missing =
-        t?.requirements.comment && !genericText.comment.trim()
-          ? MISSING_COMMENT
-          : 'Escreva o motivo.';
+      missing = t ? (transitionTextMissing(t, genericText)?.text ?? null) : null;
     }
   }
 
@@ -292,7 +296,9 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         label: t.label,
         toStepType: t.toStepType,
         toStepName: t.toStepName,
+        toDepartmentName: t.toDepartmentName,
         toPublicStatus: t.toPublicStatus,
+        citizensRead: transitionCitizensRead(t),
       };
     }
   }
@@ -446,54 +452,22 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         kind={key}
         selected={kind === key}
         onSelect={() => setKind(key)}
-        missing={missingNote}
         icon={<ArrowRightLeft size={18} aria-hidden="true" />}
         title={t.label}
         subtitle={`Leva para ${t.toStepName}${t.toDepartmentName ? ` · ${t.toDepartmentName}` : ''}`}
       >
-        {t.requirements.comment ? (
-          <div className={styles.field}>
-            <div className={styles.labelRow}>
-              <label htmlFor={genericCommentId} className={styles.label}>
-                Comentário
-              </label>
-              <span className={styles.hint}>obrigatório · interno</span>
-            </div>
-            <textarea
-              id={genericCommentId}
-              // Só o campo que resolve aponta para o aviso do que falta.
-              aria-describedby={missingNote.text === MISSING_COMMENT ? missingId : undefined}
-              className={fields.textarea}
-              rows={3}
-              value={genericText.comment}
-              onChange={(event) =>
-                setGenericText((current) => ({ ...current, comment: event.target.value }))
-              }
-            />
-          </div>
-        ) : null}
-        {t.requirements.reason ? (
-          <div className={styles.field}>
-            <div className={styles.labelRow}>
-              <label htmlFor={genericReasonId} className={styles.label}>
-                Motivo
-              </label>
-              <span className={styles.hint}>obrigatório</span>
-            </div>
-            <textarea
-              id={genericReasonId}
-              aria-describedby={
-                missingNote.text && missingNote.text !== MISSING_COMMENT ? missingId : undefined
-              }
-              className={fields.textarea}
-              rows={3}
-              value={genericText.reason}
-              onChange={(event) =>
-                setGenericText((current) => ({ ...current, reason: event.target.value }))
-              }
-            />
-          </div>
-        ) : null}
+        {/* Os mesmos campos do diálogo da gaveta; o que falta fica sob o campo que resolve. */}
+        <TransitionTextFields
+          transition={t}
+          idPrefix={genericId}
+          texts={genericText}
+          onChange={setGenericText}
+          missing={{
+            id: missingId,
+            key: kind === key ? (transitionTextMissing(t, genericText)?.key ?? null) : null,
+            text: kind === key ? missing : null,
+          }}
+        />
       </Option>
     );
   }

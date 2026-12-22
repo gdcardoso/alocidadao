@@ -84,10 +84,12 @@ function stepEffect(
         to: {
           stepType: step.toStepType,
           stepName: step.toStepName,
+          departmentName: step.toDepartmentName,
           publicStatus: step.toPublicStatus,
         },
         currentPublicStatus: 'in_progress',
         count,
+        citizensRead: step.citizensRead,
       });
     case 'reject':
       return rejectEffect(teamName, count);
@@ -206,8 +208,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             session.withAuth(() =>
               api.panelExecuteWorkflowTransition(tenantId, occurrenceId, {
                 transition: step.transition,
-                comment: step.comment,
-                reason: step.reason,
+                ...step.body,
               }),
             ),
           `${step.label}: feito.`,

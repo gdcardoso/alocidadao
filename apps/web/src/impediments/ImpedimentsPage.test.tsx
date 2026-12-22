@@ -432,7 +432,11 @@ describe('ImpedimentsPage', () => {
     ]);
     await user.click(screen.getByRole('radio', { name: /Devolver para triagem/ }));
     expect(confirm()).toBeDisabled();
-    await user.type(screen.getByLabelText('Comentário'), 'Não é buraco, é rede de água');
+    // Os mesmos campos do diálogo da gaveta: o comentário é interno.
+    expect(screen.getByLabelText('Comentário interno')).toHaveAccessibleDescription(
+      /Fica no histórico, para quem cuida da próxima etapa\. Escreva o comentário\.$/,
+    );
+    await user.type(screen.getByLabelText('Comentário interno'), 'Não é buraco, é rede de água');
     // Fora do campo, a atividade é cancelada: o rodapé diz isso antes de confirmar.
     expect(
       screen.getByText('A atividade da equipe Centro é cancelada e a ocorrência vai para Triagem.'),
@@ -442,7 +446,6 @@ describe('ImpedimentsPage', () => {
       expect(panelExecuteWorkflowTransition).toHaveBeenCalledWith(tenantId, hole.occurrenceId, {
         transition: 'devolver_triagem',
         comment: 'Não é buraco, é rede de água',
-        reason: null,
       }),
     );
   });

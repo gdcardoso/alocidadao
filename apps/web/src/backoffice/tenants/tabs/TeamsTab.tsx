@@ -26,7 +26,7 @@ const columns: DataTableColumn<TeamSummary>[] = [
   },
 ];
 
-/** Aba Equipes e agentes da P3: só leitura (equipes e contagens); a edição é no painel. */
+/** Aba Equipes e agentes da P3: só leitura; o cadastro e a edição são no painel. */
 export function TeamsTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
   return (
     <ReadOnlyTab
@@ -38,6 +38,11 @@ export function TeamsTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
       rowLabel={(row) => row.name}
       hint="Equipes da prefeitura e quantos agentes cada uma tem."
       emptyText="Nenhuma equipe cadastrada."
+      create={{
+        label: 'Cadastrar equipe',
+        emptyText:
+          'Equipes e agentes são cadastrados no painel da prefeitura. Comece pela equipe; os agentes são adicionados depois, dentro dela.',
+      }}
       errorText="Não foi possível carregar as equipes."
       panelPath="/equipes"
       onOpenPanel={onOpenPanel}

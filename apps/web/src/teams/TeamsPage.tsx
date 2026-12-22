@@ -1,11 +1,12 @@
 import type { AgentRow, TeamSummary } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Info, Pencil, Plus, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../api';
 import { errorCode } from '../occurrence/use-occurrence-actions';
 import { useSession } from '../session/SessionProvider';
+import { useCreateRequest } from '../shell/create-request';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -82,6 +83,7 @@ export function TeamsPage() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [dialog, setDialog] = useState<Dialogs | null>(null);
+  useCreateRequest(() => setDialog({ kind: 'create-team' }));
   const [actionError, setActionError] = useState<string | null>(null);
 
   const teamsQuery = useQuery({
@@ -186,7 +188,13 @@ export function TeamsPage() {
   const tabs = [{ to: '/equipes', label: 'Equipes e agentes' }];
   if (context.role === 'tenant_admin') tabs.push({ to: '/equipes/gestores', label: 'Gestores' });
 
-  const close = () => setDialog(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  // Diálogo aberto pela URL não tem botão de origem: ao fechar o cadastro, o foco vai para
+  // "Nova equipe" (o lugar de onde ele se abre), e não para o começo da página.
+  const close = () => {
+    if (dialog?.kind === 'create-team') createButton.current?.focus();
+    setDialog(null);
+  };
 
   return (
     <div className={styles.page}>
@@ -200,6 +208,7 @@ export function TeamsPage() {
             variant="secondary"
             size="sm"
             icon={<Plus size={16} aria-hidden="true" />}
+            ref={createButton}
             onClick={() => setDialog({ kind: 'create-team' })}
           >
             Nova equipe

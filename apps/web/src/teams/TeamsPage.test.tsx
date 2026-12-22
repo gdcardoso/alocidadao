@@ -359,9 +359,39 @@ describe('TeamsPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     expect(
       await within(dialog).findByText(
-        'Este e-mail já está cadastrado com outro celular. Confira o celular ou use outro e-mail.',
+        'Este e-mail já está cadastrado no sistema, em outra conta. Confira o celular ou use outro e-mail.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'email_in_other_account',
+      'Este celular e este e-mail estão em contas diferentes no sistema. Confira os dois ou use outro e-mail.',
+    ],
+    [
+      'email_without_phone',
+      'Este e-mail é de uma conta sem celular. A pessoa precisa entrar uma vez no app Alô Cidadão com o celular dela e este e-mail; depois, adicione de novo.',
+    ],
+    [
+      'own_account_without_phone',
+      'Sua conta ainda não tem celular. Entre uma vez no app Alô Cidadão com o seu celular e este e-mail (o app confirma os dois por código); depois, adicione-se de novo.',
+    ],
+    ['staff_email_not_allowed', 'Este e-mail é de alguém da equipe Alô Cidadão. Use outro e-mail.'],
+  ])('add agent refused with %s explains it on the email field', async (code, message) => {
+    addAgent.mockRejectedValueOnce(new ApiError(409, { code }));
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Adicionar agente' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar agente' });
+    await user.type(within(dialog).getByLabelText('Nome'), 'Ana');
+    await user.type(within(dialog).getByLabelText('Celular'), '11988771020');
+    await user.type(within(dialog).getByLabelText('E-mail'), 'ana@goiania.go.gov.br');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    const error = await within(dialog).findByText(message);
+    expect(within(dialog).getByLabelText('E-mail')).toHaveAccessibleDescription(
+      expect.stringContaining(message),
+    );
+    expect(error).toBeInTheDocument();
   });
 
   it('resend invite is offered only with an email and not to inactive agents', async () => {

@@ -139,7 +139,9 @@ describe('NewTenantPage', () => {
 
     create.mockRejectedValueOnce(new ApiError(409, { code: 'email_in_use' }));
     await user.click(submit);
-    expect(await screen.findByText('Este e-mail já é de outra pessoa.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Este e-mail já está cadastrado no sistema, em outra conta.'),
+    ).toBeInTheDocument();
 
     create.mockRejectedValueOnce(new ApiError(409, { code: 'staff_account_not_allowed' }));
     await user.click(submit);

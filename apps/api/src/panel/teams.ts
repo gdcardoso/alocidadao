@@ -43,6 +43,10 @@ type TeamsError =
         | 'phone_in_use'
         | 'staff_account_not_allowed'
         | 'email_in_use'
+        | 'email_in_other_account'
+        | 'email_without_phone'
+        | 'own_account_without_phone'
+        | 'staff_email_not_allowed'
         | 'email_change_not_allowed'
         | 'tenant_not_active'
         | 'invite_not_allowed'
@@ -418,11 +422,23 @@ export async function addAgent(
   }
 }
 
-/** E-mail de outra conta ou pessoa cujo e-mail só o suporte troca (cadastro e troca de e-mail). */
+/** Recusas do e-mail que o banco levanta pelo nome (panel_find_or_create_agent_user, 0056). */
+const EMAIL_REFUSALS = [
+  'email_change_not_allowed',
+  'email_in_use',
+  'email_in_other_account',
+  'email_without_phone',
+  'own_account_without_phone',
+  'staff_email_not_allowed',
+] as const;
+
+/**
+ * E-mail de outra conta, conta sem celular (de quem cadastra ou de outra pessoa), conta da equipe
+ * interna ou pessoa cujo e-mail só o suporte troca (cadastro e troca de e-mail).
+ */
 function translateEmailError(error: unknown): TeamsError | undefined {
-  if (isPgError(error, '23514', 'email_change_not_allowed')) {
-    return { status: 409, code: 'email_change_not_allowed' };
-  }
+  const refusal = EMAIL_REFUSALS.find((code) => isPgError(error, '23514', code));
+  if (refusal) return { status: 409, code: refusal };
   if (isUniqueViolation(error) && violatedConstraint(error) === USER_EMAIL_CONSTRAINT) {
     return { status: 409, code: 'email_in_use' };
   }

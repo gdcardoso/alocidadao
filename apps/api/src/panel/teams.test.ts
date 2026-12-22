@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { createDatabase, schema, withContext } from '@alocidadao/db';
 import {
   agentRowSchema,
@@ -95,6 +96,18 @@ const teamOf = async (userId: string) => {
   const rows = await owner.db.select().from(teamMembers).where(eq(teamMembers.userId, userId));
   return rows.map((row) => row.teamId);
 };
+
+const newCpf = () => `71${String(randomInt(0, 1_000_000_000)).padStart(9, '0')}`;
+
+/** Gestor como o painel cadastra: nome, CPF e e-mail, sem celular. */
+async function withoutPhone(userId: string) {
+  const email = newEmail();
+  await owner.db
+    .update(users)
+    .set({ phone: null, cpf: newCpf(), email })
+    .where(eq(users.id, userId));
+  return email;
+}
 
 describe('equipes e agentes na API', () => {
   it('teams list counts agents and open work orders', async () => {
@@ -304,6 +317,106 @@ describe('equipes e agentes na API', () => {
     const same = await add(base.teamId);
     expect(same.statusCode).toBe(409);
     expect(same.json()).toEqual({ code: 'agent_already_in_team' });
+  });
+
+  it('a manager without phone is told to link it in the app, then adds herself', async () => {
+    const base = await seedBase();
+    const email = await withoutPhone(base.managerId);
+    const phone = newPhone();
+    const add = () =>
+      call('POST', `/panel/teams/${base.teamId}/agents`, base.managerId, base.tenantId, {
+        name: 'Nome Digitado',
+        phone,
+        email,
+      });
+
+    const refused = await add();
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toEqual({ code: 'own_account_without_phone' });
+    const [before] = await owner.db.select().from(users).where(eq(users.id, base.managerId));
+    expect(before?.phone).toBeNull();
+    expect(await membershipOf(base.tenantId, base.managerId)).toBeUndefined();
+
+    // O app liga o celular à conta (código por SMS e pelo e-mail); aqui, direto no banco.
+    await owner.db.update(users).set({ phone }).where(eq(users.id, base.managerId));
+    const response = await add();
+    expect(response.statusCode).toBe(201);
+    const row = agentRowSchema.parse(response.json());
+    expect(row).toMatchObject({ userId: base.managerId, name: 'Gestor', phone, status: 'invited' });
+    expect((await membershipOf(base.tenantId, base.managerId))?.status).toBe('invited');
+    expect(await teamOf(base.managerId)).toEqual([base.teamId]);
+    const [manager] = await owner.db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.userId, base.managerId), eq(memberships.role, 'manager')));
+    expect(manager?.status).toBe('active');
+  });
+
+  it('another manager cannot add a phone to an account without phone: 409 email_without_phone', async () => {
+    const base = await seedBase();
+    const email = await withoutPhone(base.managerId);
+    const phone = newPhone();
+    const response = await call(
+      'POST',
+      `/panel/teams/${base.teamId}/agents`,
+      base.adminId,
+      base.tenantId,
+      { name: 'Gestor', phone, email },
+    );
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ code: 'email_without_phone' });
+    const [user] = await owner.db.select().from(users).where(eq(users.id, base.managerId));
+    expect(user?.phone).toBeNull();
+    expect(await membershipOf(base.tenantId, base.managerId)).toBeUndefined();
+  });
+
+  it('an email of an account with another phone is 409 email_in_use', async () => {
+    const base = await seedBase();
+    const response = await call(
+      'POST',
+      `/panel/teams/${base.teamId}/agents`,
+      base.managerId,
+      base.tenantId,
+      { name: 'Outra', phone: newPhone(), email: base.citizen.email },
+    );
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ code: 'email_in_use' });
+  });
+
+  it('a phone without email and an email of another account is 409 email_in_other_account', async () => {
+    const base = await seedBase();
+    const agentId = await fx.addAgent(base.tenantId, base.teamId, 'active');
+    const [agent] = await owner.db.select().from(users).where(eq(users.id, agentId));
+    const otherTeamId = await fx.addTeam(base.tenantId, {
+      departmentId: base.worksId,
+      name: 'Equipe Sul',
+    });
+    const response = await call(
+      'POST',
+      `/panel/teams/${otherTeamId}/agents`,
+      base.adminId,
+      base.tenantId,
+      { name: 'Agente', phone: agent!.phone, email: base.citizen.email },
+    );
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ code: 'email_in_other_account' });
+    expect(await teamOf(agentId)).toEqual([base.teamId]);
+  });
+
+  it('an email of the Alô Cidadão team is 409 staff_email_not_allowed', async () => {
+    const base = await seedBase();
+    const staffId = await fx.newStaff('support');
+    const email = newEmail();
+    await owner.db.update(users).set({ email }).where(eq(users.id, staffId));
+    const response = await call(
+      'POST',
+      `/panel/teams/${base.teamId}/agents`,
+      base.managerId,
+      base.tenantId,
+      { name: 'Equipe', phone: newPhone(), email },
+    );
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ code: 'staff_email_not_allowed' });
   });
 
   it('an agent in two teams is listed once in each and counted once', async () => {

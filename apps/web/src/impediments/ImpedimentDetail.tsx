@@ -16,11 +16,11 @@ import { CitizenReports } from '../work/CitizenReports';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { impedimentKey, impedimentQueueKey } from './impediment-keys';
 import { rejectEffect, rejectHelp } from '../occurrence/reject-help';
-import { assignEffect, transitionEffect } from '../occurrence/effect-text';
+import { assignEffect, rescheduleEffect, transitionEffect } from '../occurrence/effect-text';
 import styles from './ImpedimentDetail.module.css';
 import { NextStepOptions, type NextStep, type NextStepPreview } from './NextStepOptions';
 import { focusAndFlash } from '../ui/focus-and-flash';
-import { teamSubject, withTeam } from '../format/team';
+import { withTeam } from '../format/team';
 
 /**
  * Rótulo do botão pelo passo escolhido: a pessoa lê o que vai acontecer antes de clicar. Com a
@@ -78,7 +78,7 @@ function stepEffect(
         count,
       });
     case 'reschedule':
-      return `${teamSubject(teamName)} continua com a atividade e vê o novo prazo combinado.`;
+      return rescheduleEffect(teamName);
     case 'transition':
       // A mesma frase da gaveta: impedida saindo do campo, a atividade é cancelada.
       return transitionEffect({

@@ -14,10 +14,14 @@ function dayNumber(date: string): number {
   return Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
 }
 
-/** Dica ao lado do prazo: `(hoje)`, `(1 dia)` ou `(N dias)`. */
-export function dueDateHint(dueDate: string, today: string): string {
+/**
+ * Dica ao lado do prazo: `(hoje)`, `(1 dia)` ou `(N dias)`. Data passada não tem dica (o aviso
+ * do que falta, sob o campo, diz para escolher de hoje em diante).
+ */
+export function dueDateHint(dueDate: string, today: string): string | null {
   const days = dayNumber(dueDate) - dayNumber(today);
-  if (days <= 0) return '(hoje)';
+  if (days < 0) return null;
+  if (days === 0) return '(hoje)';
   return days === 1 ? '(1 dia)' : `(${days} dias)`;
 }
 

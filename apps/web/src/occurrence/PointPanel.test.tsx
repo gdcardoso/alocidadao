@@ -575,9 +575,17 @@ describe('point panel', () => {
     await user.click(await screen.findByRole('button', { name: 'Mudar prazo' }));
     const dialog = screen.getByRole('dialog', { name: 'Mudar prazo' });
     const confirm = within(dialog).getByRole('button', { name: 'Mudar prazo' });
-    // Começa no prazo atual: igual não é mudança.
+    // Começa no prazo atual: igual não é mudança. O que falta fica sob o campo (ligado a ele e
+    // ao botão); o rodapé diz o efeito desde a abertura.
     expect(confirm).toBeDisabled();
     const field = within(dialog).getByLabelText('Novo prazo combinado');
+    expect(confirm).toHaveAccessibleDescription('Escolha uma data diferente do prazo combinado.');
+    expect(field).toHaveAccessibleDescription('Escolha uma data diferente do prazo combinado.');
+    expect(
+      within(dialog).getByText(
+        'A Equipe Tapa-buraco Centro continua com a atividade e vê o novo prazo combinado.',
+      ),
+    ).toBeInTheDocument();
     await user.clear(field);
     await user.type(field, '2099-10-30');
     await user.click(confirm);

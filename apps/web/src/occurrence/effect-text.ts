@@ -14,6 +14,12 @@ import { citizensWho } from './reject-help';
  */
 export const MISSING_TEAM = 'Escolha a equipe.';
 export const MISSING_DUE = 'Escolha um prazo de hoje em diante.';
+export const MISSING_NEW_DUE = 'Escolha uma data diferente do prazo combinado.';
+
+/** Mudar prazo e Reagendar: a mesma equipe segue, com o prazo novo. */
+export function rescheduleEffect(teamName: string): string {
+  return `${teamSubject(teamName)} continua com a atividade e vê o novo prazo combinado.`;
+}
 export const LOADING_TEAMS = 'Carregando as equipes…';
 export const TEAMS_FAILED = 'As equipes não carregaram.';
 

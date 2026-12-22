@@ -47,7 +47,9 @@ export function DueDateField({ value, onChange, label, hint, help, missing }: Du
             onChange={(event) => onChange(event.target.value)}
           />
         </span>
-        {value ? <span className={styles.dateHint}>{dueDateHint(value, today)}</span> : null}
+        {value && dueDateHint(value, today) ? (
+          <span className={styles.dateHint}>{dueDateHint(value, today)}</span>
+        ) : null}
       </div>
       {help ? (
         <p id={helpId} className={styles.hint}>

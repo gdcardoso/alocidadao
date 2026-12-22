@@ -1,14 +1,14 @@
 import type { OccurrenceDetail, RedirectableWorkOrderStatus } from '@alocidadao/shared';
 import { CalendarClock } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { formatDayMonth } from '../format/date';
 import { addDays, suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import styles from './AssignDialog.module.css';
 import { DueDateField } from './DueDateField';
-import { teamSubject } from '../format/team';
+import { MISSING_DUE, MISSING_NEW_DUE, rescheduleEffect } from './effect-text';
 
 export interface RescheduleDialogProps {
   occurrence: OccurrenceDetail;
@@ -41,7 +41,11 @@ export function RescheduleDialog({
   const suggestedDate = current && current >= today ? null : addDays(today, Math.max(1, stepDays));
   const [dueDate, setDueDate] = useState(() => suggestedDate ?? current ?? '');
   const suggested = suggestedDate !== null && dueDate === suggestedDate;
-  const valid = dueDate !== '' && dueDate >= today && dueDate !== current;
+  // O que falta, sob o campo; o rodapé diz o efeito desde a abertura.
+  const missing =
+    dueDate === '' || dueDate < today ? MISSING_DUE : dueDate === current ? MISSING_NEW_DUE : null;
+  const missingId = useId();
+  const valid = missing === null;
   const subtitle = [
     workOrder.teamName,
     current
@@ -57,20 +61,15 @@ export function RescheduleDialog({
       onClose={onCancel}
       footer={
         <>
-          <p className={styles.effect}>
-            {dueDate === current
-              ? 'Escolha uma data diferente do prazo combinado.'
-              : dueDate === '' || dueDate < today
-                ? 'Escolha um prazo a partir de hoje.'
-                : `${teamSubject(workOrder.teamName)} continua com a atividade e vê o novo prazo combinado.`}
+          <p className={styles.effect} aria-live="polite">
+            {rescheduleEffect(workOrder.teamName)}
           </p>
-          <Button variant="secondary" size="sm" onClick={onCancel}>
-            Cancelar
-          </Button>
+          <DialogCancelButton />
           <Button
             size="sm"
             icon={<CalendarClock size={16} aria-hidden="true" />}
             disabled={!valid || pending}
+            aria-describedby={missing ? missingId : undefined}
             onClick={() => onConfirm(dueDate)}
           >
             Mudar prazo
@@ -84,6 +83,7 @@ export function RescheduleDialog({
         help={suggestedDueHelp(suggested)}
         value={dueDate}
         onChange={setDueDate}
+        missing={{ id: missingId, text: missing }}
       />
     </Dialog>
   );

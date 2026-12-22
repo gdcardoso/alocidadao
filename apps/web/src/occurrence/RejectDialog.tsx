@@ -52,7 +52,7 @@ export function RejectDialog({
   // Desativado, o rodapé diz o que falta; pronto, o efeito.
   const missing =
     trimmed === ''
-      ? 'Escreva o motivo para os cidadãos.'
+      ? 'Escreva o motivo para quem relatou.'
       : !valid
         ? `Escreva pelo menos ${REJECT_REASON_MIN} caracteres no motivo.`
         : null;
@@ -85,7 +85,7 @@ export function RejectDialog({
       <div className={styles.field}>
         <div className={styles.fieldLabelRow}>
           <label htmlFor={fieldId} className={styles.fieldLabel}>
-            Motivo para os cidadãos
+            Motivo para quem relatou
           </label>
           <span className={styles.fieldHint}>obrigatório</span>
         </div>

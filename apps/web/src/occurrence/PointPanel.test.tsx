@@ -394,8 +394,8 @@ describe('point panel', () => {
       within(dialog).getByText('Os 6 cidadãos que relataram recebem este texto.'),
     ).toBeInTheDocument();
     // Desativado, o rodapé diz o que falta; pronto, o efeito.
-    expect(within(dialog).getByText('Escreva o motivo para os cidadãos.')).toBeInTheDocument();
-    const field = within(dialog).getByLabelText(/Motivo para os cidadãos/);
+    expect(within(dialog).getByText('Escreva o motivo para quem relatou.')).toBeInTheDocument();
+    const field = within(dialog).getByLabelText(/Motivo para quem relatou/);
     expect(field).toHaveFocus();
     const confirm = within(dialog).getByRole('button', { name: 'Recusar e avisar' });
     await user.type(field, '  curto   ');

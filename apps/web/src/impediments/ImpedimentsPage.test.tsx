@@ -193,7 +193,7 @@ describe('ImpedimentsPage', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Registrado em 22 out, 09:10')).toBeInTheDocument();
-    expect(screen.getByText('Cidadãos veem: Em atendimento')).toBeInTheDocument();
+    expect(screen.getByText('Quem relatou vê: Em atendimento')).toBeInTheDocument();
     expect(screen.getByText('Buraco maior que o previsto.')).toBeInTheDocument();
   });
 
@@ -232,12 +232,14 @@ describe('ImpedimentsPage', () => {
         'A atividade da equipe Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada". Não dá para desfazer.',
       ),
     ).toBeInTheDocument();
-    expect(confirm()).toHaveAccessibleDescription('Escreva o motivo para os cidadãos.');
+    expect(confirm()).toHaveAccessibleDescription('Escreva o motivo para quem relatou.');
     // O botão desativado não recebe foco: o campo também diz o que falta.
-    expect(screen.getByLabelText('Motivo para os cidadãos')).toHaveAccessibleDescription(
-      /Escreva o motivo para os cidadãos\.$/,
+    expect(screen.getByLabelText('Motivo para quem relatou')).toHaveAccessibleDescription(
+      /Escreva o motivo para quem relatou\.$/,
     );
-    expect(screen.queryByRole('button', { name: 'Escreva o motivo para os cidadãos.' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Escreva o motivo para quem relatou.' }),
+    ).toBeNull();
     // Reagendar já diz quem continua com a atividade.
     await user.click(screen.getByRole('radio', { name: /Reagendar com a mesma equipe/ }));
     expect(
@@ -256,13 +258,13 @@ describe('ImpedimentsPage', () => {
 
     await user.click(screen.getByRole('radio', { name: /^Recusar/ }));
     expect(confirm()).toBeDisabled();
-    expect(await screen.findByText('Escreva o motivo para os cidadãos.')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Motivo para os cidadãos'), 'curto');
+    expect(await screen.findByText('Escreva o motivo para quem relatou.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Motivo para quem relatou'), 'curto');
     expect(confirm()).toBeDisabled();
     expect(
       await screen.findByText('Escreva pelo menos 10 caracteres no motivo.'),
     ).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Motivo para os cidadãos'), ' o suficiente');
+    await user.type(screen.getByLabelText('Motivo para quem relatou'), ' o suficiente');
     expect(confirm()).toBeEnabled();
     expect(screen.queryByText(/Escreva pelo menos/)).not.toBeInTheDocument();
   });
@@ -371,7 +373,7 @@ describe('ImpedimentsPage', () => {
     expect(screen.getByText('Buraco enorme na frente da escola.')).toBeInTheDocument();
     await user.click(await screen.findByRole('radio', { name: /^Recusar/ }));
     expect(screen.getByText('Os 6 cidadãos que relataram recebem este texto.')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Motivo para os cidadãos'), '  Não é da prefeitura.  ');
+    await user.type(screen.getByLabelText('Motivo para quem relatou'), '  Não é da prefeitura.  ');
     expect(confirm()).toHaveAccessibleName('Recusar ocorrência');
     await user.click(confirm());
     // Chega ao cidadão e não tem volta: confirma mostrando o motivo.

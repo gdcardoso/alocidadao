@@ -38,7 +38,7 @@ function citizensHelp(count: number, photos: number): string {
 
 /** Por que "Publicar" está desativado: o que falta no texto. */
 function missingNote(length: number): string {
-  if (length === 0) return 'Escreva o texto para o cidadão para publicar.';
+  if (length === 0) return 'Escreva o texto antes de publicar.';
   const left = PUBLIC_NOTE_MIN - length;
   return left === 1 ? 'Falta 1 caractere no texto.' : `Faltam ${left} caracteres no texto.`;
 }
@@ -165,7 +165,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
           <p className={styles.agentNote}>{review.agentNote || 'O agente não escreveu relato.'}</p>
           <div className={styles.titleRow}>
             <label htmlFor={noteId} className={styles.sectionTitle}>
-              Texto para o cidadão
+              Texto para quem relatou
             </label>
             <span className={styles.hint}>
               {/* Só enquanto há texto: esvaziado, não há rascunho para retomar. */}
@@ -235,7 +235,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             <div className={styles.noPhotos} role="status">
               <p>
                 <ImageOff size={18} aria-hidden="true" />
-                Sem foto do serviço: o cidadão não vai ver o resultado.
+                Sem foto do serviço: quem relatou não vai ver o resultado.
               </p>
               <Button
                 variant="secondary"
@@ -313,7 +313,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
           teamName={review.teamName}
           effect={`O serviço registrado ${withTeam(review.teamName, 'por')} não é publicado; a ocorrência sai das filas e ${
             count === 1 ? 'o cidadão vê' : 'os cidadãos veem'
-          } "Recusada".${trimmed ? ' O texto que você escreveu para o cidadão é descartado.' : ''}`}
+          } "Recusada".${trimmed ? ' O texto que você escreveu para publicar é descartado.' : ''}`}
           pending={pending}
           onCancel={() => setRejecting(false)}
           onConfirm={reject}

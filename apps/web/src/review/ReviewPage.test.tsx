@@ -175,7 +175,7 @@ const publishButton = () => screen.getByRole('button', { name: 'Publicar para os
 
 /** Publica pela confirmação, que mostra a prévia antes de enviar (o texto começa vazio). */
 async function publishAndConfirm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('Texto para o cidadão'), 'Serviço concluído no local.');
+  await user.type(screen.getByLabelText('Texto para quem relatou'), 'Serviço concluído no local.');
   await user.click(publishButton());
   const dialog = screen.getByRole('dialog', { name: 'Publicar para os cidadãos?' });
   await user.click(within(dialog).getByRole('button', { name: 'Publicar agora' }));
@@ -185,12 +185,12 @@ describe('ReviewPage', () => {
   it('recusar com texto escrito avisa que o texto é descartado', async () => {
     const { user } = renderPage();
     await screen.findByText('Fotos do serviço');
-    await user.type(screen.getByLabelText('Texto para o cidadão'), 'Buraco tapado.');
+    await user.type(screen.getByLabelText('Texto para quem relatou'), 'Buraco tapado.');
     await user.click(screen.getByRole('button', { name: 'Recusar' }));
     const dialog = screen.getByRole('dialog', { name: 'Recusar ocorrência' });
-    await user.type(within(dialog).getByLabelText('Motivo para os cidadãos'), 'Área particular.');
+    await user.type(within(dialog).getByLabelText('Motivo para quem relatou'), 'Área particular.');
     expect(
-      within(dialog).getByText(/O texto que você escreveu para o cidadão é descartado\./),
+      within(dialog).getByText(/O texto que você escreveu para publicar é descartado\./),
     ).toBeInTheDocument();
   });
 
@@ -199,8 +199,8 @@ describe('ReviewPage', () => {
     const { user } = renderPage();
     await screen.findByText('Fotos do serviço');
     // Publicar desativado não recebe foco: o campo diz o que falta.
-    expect(screen.getByLabelText('Texto para o cidadão')).toHaveAccessibleDescription(
-      'Escreva o texto para o cidadão para publicar.',
+    expect(screen.getByLabelText('Texto para quem relatou')).toHaveAccessibleDescription(
+      'Escreva o texto antes de publicar.',
     );
     await user.click(screen.getByRole('button', { name: 'Recusar' }));
     const dialog = screen.getByRole('dialog', { name: 'Recusar ocorrência' });
@@ -209,15 +209,15 @@ describe('ReviewPage', () => {
     expect(
       within(dialog).getByText(/^O serviço registrado pela equipe Centro não é publicado/),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText('Escreva o motivo para os cidadãos.')).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Motivo para os cidadãos')).toHaveAccessibleDescription(
-      /Escreva o motivo para os cidadãos\.$/,
+    expect(within(dialog).getByText('Escreva o motivo para quem relatou.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Motivo para quem relatou')).toHaveAccessibleDescription(
+      /Escreva o motivo para quem relatou\.$/,
     );
     expect(
       within(dialog).getByRole('button', { name: 'Recusar e avisar' }),
-    ).toHaveAccessibleDescription('Escreva o motivo para os cidadãos.');
+    ).toHaveAccessibleDescription('Escreva o motivo para quem relatou.');
     await user.type(
-      within(dialog).getByLabelText('Motivo para os cidadãos'),
+      within(dialog).getByLabelText('Motivo para quem relatou'),
       'Área particular, não é da prefeitura.',
     );
     // O serviço já foi feito: o efeito diz que ele não é publicado, não que é "cancelado".
@@ -261,16 +261,16 @@ describe('ReviewPage', () => {
   it('keeps the draft per activity when switching items and clears it after publishing', async () => {
     const { user } = renderPage();
     await screen.findByText('Fotos do serviço');
-    await user.type(screen.getByLabelText('Texto para o cidadão'), 'Buraco tapado.');
+    await user.type(screen.getByLabelText('Texto para quem relatou'), 'Buraco tapado.');
     await user.click(screen.getAllByRole('checkbox')[1]!);
 
     await user.click(screen.getByRole('button', { name: /Poda de árvore/ }));
     await screen.findByRole('heading', { name: 'Poda de árvore' });
-    expect(screen.getByLabelText('Texto para o cidadão')).toHaveValue('');
+    expect(screen.getByLabelText('Texto para quem relatou')).toHaveValue('');
 
     await user.click(screen.getByRole('button', { name: /Buraco na via/ }));
     await screen.findByRole('heading', { name: 'Buraco na via · Rua das Flores, 120' });
-    expect(await screen.findByLabelText('Texto para o cidadão')).toHaveValue('Buraco tapado.');
+    expect(await screen.findByLabelText('Texto para quem relatou')).toHaveValue('Buraco tapado.');
     expect(screen.getByText('obrigatório · rascunho retomado')).toBeInTheDocument();
     const [first, second] = screen.getAllByRole('checkbox') as [HTMLElement, HTMLElement];
     expect(first).toBeChecked();
@@ -303,7 +303,7 @@ describe('ReviewPage', () => {
     expect(screen.getByText('Não publicar')).toBeInTheDocument();
 
     // O relato do agente é interno: o texto começa vazio e só vem dele de propósito.
-    const note = screen.getByLabelText('Texto para o cidadão');
+    const note = screen.getByLabelText('Texto para quem relatou');
     expect(note).toHaveValue('');
     expect(publishButton()).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Usar o relato do agente' }));
@@ -333,18 +333,16 @@ describe('ReviewPage', () => {
     const { user } = renderPage();
     await screen.findByText('Fotos do serviço');
     // Empilhado, o campo fica abaixo da dobra: o aviso do rodapé leva até ele.
-    await user.click(
-      screen.getByRole('button', { name: 'Escreva o texto para o cidadão para publicar.' }),
-    );
-    expect(screen.getByLabelText('Texto para o cidadão')).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Escreva o texto antes de publicar.' }));
+    expect(screen.getByLabelText('Texto para quem relatou')).toHaveFocus();
   });
 
   it('publish is disabled with fewer than 10 characters', async () => {
     const { user } = renderPage();
     await screen.findByText('Fotos do serviço');
-    const note = screen.getByLabelText('Texto para o cidadão');
+    const note = screen.getByLabelText('Texto para quem relatou');
     // Desativado, o rodapé diz o que falta (e o botão aponta para essa frase).
-    expect(screen.getByText('Escreva o texto para o cidadão para publicar.')).toBeInTheDocument();
+    expect(screen.getByText('Escreva o texto antes de publicar.')).toBeInTheDocument();
     await user.clear(note);
     await user.type(note, '  curto   ');
     expect(publishButton()).toBeDisabled();
@@ -369,7 +367,7 @@ describe('ReviewPage', () => {
     );
     const { user } = renderPage();
     expect(await screen.findByText('obrigatório · rascunho retomado')).toBeInTheDocument();
-    await user.clear(screen.getByLabelText('Texto para o cidadão'));
+    await user.clear(screen.getByLabelText('Texto para quem relatou'));
     expect(screen.queryByText('obrigatório · rascunho retomado')).not.toBeInTheDocument();
     expect(screen.getByText('obrigatório')).toBeInTheDocument();
   });
@@ -486,7 +484,7 @@ describe('ReviewPage', () => {
     panelReview.mockImplementation(async () => detail(hole, { pendingPhotos: [] }));
     const { user } = renderPage();
     expect(
-      await screen.findByText('Sem foto do serviço: o cidadão não vai ver o resultado.'),
+      await screen.findByText('Sem foto do serviço: quem relatou não vai ver o resultado.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Devolver: tirar novas fotos' }));
     const dialog = await screen.findByRole('dialog');

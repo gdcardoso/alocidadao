@@ -284,7 +284,7 @@ describe('PointPanel workflow integration', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Recusar ocorrência' });
     expect(within(dialog).getByText('Buraco na via · Rua A, 10 · 1 relato')).toBeVisible();
     await user.type(
-      within(dialog).getByLabelText('Motivo para os cidadãos'),
+      within(dialog).getByLabelText('Motivo para quem relatou'),
       'Trecho é rodovia estadual.',
     );
     expect(
@@ -313,13 +313,13 @@ describe('PointPanel workflow integration', () => {
     const user = renderPanel();
     await user.click(await screen.findByRole('button', { name: 'Encaminhar para Obras' }));
     const dialog = await screen.findByRole('dialog', { name: 'Encaminhar para Obras' });
-    expect(within(dialog).getByLabelText('Motivo para os cidadãos')).toBeVisible();
+    expect(within(dialog).getByLabelText('Motivo para quem relatou')).toBeVisible();
     expect(within(dialog).queryByLabelText(/Observação|Comentário/)).not.toBeInTheDocument();
     // Desativado, o rodapé diz o que falta; preenchido, diz o efeito.
     expect(within(dialog).getByText('Escreva o motivo.')).toBeVisible();
-    await user.type(within(dialog).getByLabelText('Motivo para os cidadãos'), 'ok');
+    await user.type(within(dialog).getByLabelText('Motivo para quem relatou'), 'ok');
     expect(within(dialog).getByText('Escreva pelo menos 3 caracteres no motivo.')).toBeVisible();
-    await user.type(within(dialog).getByLabelText('Motivo para os cidadãos'), ' sim');
+    await user.type(within(dialog).getByLabelText('Motivo para quem relatou'), ' sim');
     expect(
       within(dialog).getByText(
         'A ocorrência vai para Parecer de Obras (Obras); o cidadão continua vendo "Aberta" e recebe o texto.',

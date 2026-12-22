@@ -243,7 +243,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         lastItem={
           <>
             <Users size={16} aria-hidden="true" />
-            Cidadãos veem: Em atendimento
+            Quem relatou vê: Em atendimento
           </>
         }
       />

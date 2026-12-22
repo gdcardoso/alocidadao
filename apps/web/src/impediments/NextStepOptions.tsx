@@ -258,7 +258,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
     else if (kind === 'reject') {
       missing =
         trimmedReason === ''
-          ? 'Escreva o motivo para os cidadãos.'
+          ? 'Escreva o motivo para quem relatou.'
           : `Escreva pelo menos ${REJECT_REASON_MIN} caracteres no motivo.`;
     } else {
       const t = generic(kind);
@@ -404,12 +404,12 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         missing={missingNote}
         icon={<CircleX size={18} aria-hidden="true" />}
         title="Recusar"
-        subtitle="Você escreve o motivo que os cidadãos vão ler"
+        subtitle="Você escreve o motivo que chega a quem relatou"
       >
         <div className={styles.field}>
           <div className={styles.labelRow}>
             <label htmlFor={reasonId} className={styles.label}>
-              Motivo para os cidadãos
+              Motivo para quem relatou
             </label>
             <span className={styles.hint}>obrigatório</span>
           </div>

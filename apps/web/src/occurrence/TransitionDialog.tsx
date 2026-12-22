@@ -106,7 +106,7 @@ export function TransitionDialog({
         : `Escreva pelo menos ${TRANSITION_REASON_MIN} caracteres no motivo.`;
     missingAt = 'reason';
   } else if (req.comment && toCitizen && !citizenText.trim()) {
-    missing = 'Escreva a mensagem para os cidadãos.';
+    missing = 'Escreva a mensagem para quem relatou.';
     missingAt = 'citizen';
   } else if (req.comment && !toCitizen && !req.reason && !comment.trim()) {
     missing = 'Escreva o comentário.';
@@ -222,7 +222,7 @@ export function TransitionDialog({
       {req.reason ? (
         <TextField
           id={`${id}-reason`}
-          label={transition.visibleToCitizen ? 'Motivo para os cidadãos' : 'Motivo'}
+          label={transition.visibleToCitizen ? 'Motivo para quem relatou' : 'Motivo'}
           hint="obrigatório"
           help={
             transition.visibleToCitizen
@@ -240,7 +240,7 @@ export function TransitionDialog({
       {toCitizen ? (
         <TextField
           id={`${id}-citizen`}
-          label="Mensagem para os cidadãos"
+          label="Mensagem para quem relatou"
           hint={req.comment ? 'obrigatório' : 'opcional'}
           help="Os cidadãos que relataram recebem este texto com a conclusão do atendimento."
           rows={3}
@@ -254,7 +254,9 @@ export function TransitionDialog({
       {showComment ? (
         <TextField
           id={`${id}-comment`}
-          label={transition.visibleToCitizen ? 'Observação para os cidadãos' : 'Comentário interno'}
+          label={
+            transition.visibleToCitizen ? 'Observação para quem relatou' : 'Comentário interno'
+          }
           hint={req.comment ? 'obrigatório' : 'opcional'}
           help={
             transition.visibleToCitizen

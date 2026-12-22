@@ -413,7 +413,8 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
             rows={3}
             maxLength={REJECT_REASON_MAX}
             value={reason}
-            aria-describedby={reasonHelpId}
+            // O que falta também é lido no campo: o botão desativado não recebe foco.
+            aria-describedby={missingNote.text ? `${reasonHelpId} ${missingId}` : reasonHelpId}
             onChange={(event) => setReason(event.target.value)}
           />
           <p id={reasonHelpId} className={styles.hint}>
@@ -448,6 +449,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
             </div>
             <textarea
               id={genericCommentId}
+              aria-describedby={missingNote.text ? missingId : undefined}
               className={fields.textarea}
               rows={3}
               value={genericText.comment}
@@ -467,6 +469,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
             </div>
             <textarea
               id={genericReasonId}
+              aria-describedby={missingNote.text ? missingId : undefined}
               className={fields.textarea}
               rows={3}
               value={genericText.reason}

@@ -178,6 +178,8 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             className={styles.textarea}
             rows={5}
             maxLength={PUBLIC_NOTE_MAX}
+            // O que falta para publicar também é lido no campo: o botão desativado não recebe foco.
+            aria-describedby={validNote ? undefined : missingId}
             value={note}
             onChange={(event) => {
               setTouched(true);

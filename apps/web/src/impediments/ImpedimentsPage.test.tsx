@@ -233,6 +233,10 @@ describe('ImpedimentsPage', () => {
       ),
     ).toBeInTheDocument();
     expect(confirm()).toHaveAccessibleDescription('Escreva o motivo para os cidadãos.');
+    // O botão desativado não recebe foco: o campo também diz o que falta.
+    expect(screen.getByLabelText('Motivo para os cidadãos')).toHaveAccessibleDescription(
+      /Escreva o motivo para os cidadãos\.$/,
+    );
     expect(screen.queryByRole('button', { name: 'Escreva o motivo para os cidadãos.' })).toBeNull();
     // Reagendar já diz quem continua com a atividade.
     await user.click(screen.getByRole('radio', { name: /Reagendar com a mesma equipe/ }));
@@ -260,7 +264,7 @@ describe('ImpedimentsPage', () => {
     ).toBeInTheDocument();
     await user.type(screen.getByLabelText('Motivo para os cidadãos'), ' o suficiente');
     expect(confirm()).toBeEnabled();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Escreva pelo menos/)).not.toBeInTheDocument();
   });
 
   it('reassign does not preselect a team without an active agent', async () => {

@@ -280,9 +280,11 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
       <footer className={styles.footer}>
         {/* Sem opção marcada, o rodapé diz o que falta e leva até as opções. Com uma marcada, o que
             falta vai sob os campos dela e o rodapé diz o efeito. */}
-        {!preview && missing ? (
-          <p className={styles.footerHint} role="status">
-            {/* Leva até o que falta: empilhado (celular, tablet), fica abaixo da dobra. */}
+        {/* Uma linha só, sempre presente: anuncia a troca (leitor de tela) entre o que falta e o
+            efeito da opção marcada. */}
+        <p className={styles.footerHint} aria-live="polite">
+          {!preview && missing ? (
+            // Leva até o que falta: empilhado (celular, tablet), fica abaixo da dobra.
             <button
               type="button"
               className={styles.hintLink}
@@ -290,10 +292,10 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             >
               {missing}
             </button>
-          </p>
-        ) : null}
-        {/* O efeito da opção marcada, desde que ela é marcada. Sem agente ativo, ninguém recebe. */}
-        {effect ? <p className={styles.footerHint}>{effect}</p> : null}
+          ) : (
+            effect
+          )}
+        </p>
         {/* O botão diz o que vai acontecer; recusar fica em vermelho. */}
         <Button
           variant={preview?.kind === 'reject' ? 'danger' : 'primary'}

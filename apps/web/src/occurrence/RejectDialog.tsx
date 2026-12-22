@@ -95,7 +95,8 @@ export function RejectDialog({
           rows={4}
           maxLength={REJECT_REASON_MAX}
           value={reason}
-          aria-describedby={helpId}
+          // O que falta também é lido no campo: o botão desativado não recebe foco.
+          aria-describedby={missing ? `${helpId} ${missingId}` : helpId}
           onChange={(event) => setReason(event.target.value)}
         />
         <p id={helpId} className={styles.fieldHint}>

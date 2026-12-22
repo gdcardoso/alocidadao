@@ -198,6 +198,10 @@ describe('ReviewPage', () => {
     panelReject.mockResolvedValue(undefined as never);
     const { user } = renderPage();
     await screen.findByText('Fotos do serviço');
+    // Publicar desativado não recebe foco: o campo diz o que falta.
+    expect(screen.getByLabelText('Texto para o cidadão')).toHaveAccessibleDescription(
+      'Escreva o texto para o cidadão para publicar.',
+    );
     await user.click(screen.getByRole('button', { name: 'Recusar' }));
     const dialog = screen.getByRole('dialog', { name: 'Recusar ocorrência' });
     expect(within(dialog).getByText(/Buraco na via · Rua das Flores, 120/)).toBeInTheDocument();
@@ -206,6 +210,9 @@ describe('ReviewPage', () => {
       within(dialog).getByText(/^O serviço registrado pela equipe Centro não é publicado/),
     ).toBeInTheDocument();
     expect(within(dialog).getByText('Escreva o motivo para os cidadãos.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Motivo para os cidadãos')).toHaveAccessibleDescription(
+      /Escreva o motivo para os cidadãos\.$/,
+    );
     expect(
       within(dialog).getByRole('button', { name: 'Recusar e avisar' }),
     ).toHaveAccessibleDescription('Escreva o motivo para os cidadãos.');

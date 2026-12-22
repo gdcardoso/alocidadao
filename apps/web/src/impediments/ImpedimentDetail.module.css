@@ -94,6 +94,12 @@
   background: var(--surface);
 }
 
+/* O texto do rodapé (efeito ou o que falta): o estilo vem de `ui/Effect.module.css`; aqui só o
+   lugar dele no rodapé. */
+.footerHint {
+  min-width: 0;
+}
+
 @media (max-width: 767px) {
   .body {
     flex-direction: column;
@@ -108,39 +114,6 @@
     z-index: 2;
     box-shadow: 0 -4px 16px #0f172a14;
   }
-}
-
-/* O efeito da opção marcada: lê como texto principal (como o efeito dos diálogos). */
-.footerHint {
-  color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-/* O aviso é um atalho para o que falta: texto com sublinhado, sem cara de botão. */
-.hintLink {
-  position: relative;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-/* Área de toque de 44 sem crescer o texto (o aviso tem ~20 de altura). */
-.hintLink::before {
-  position: absolute;
-  inset: -12px -4px;
-  content: '';
-}
-
-.hintLink:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 
 /* Motivo que o cidadão vai receber, na confirmação da recusa. */

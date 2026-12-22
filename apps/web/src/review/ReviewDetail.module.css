@@ -148,39 +148,12 @@
 /* O aviso ganha a linha dele, acima dos botões: ao lado deles e de Recusar, espremeria. */
 .footerHint {
   flex: 1 1 100%;
-  color: var(--text-secondary);
-  font-size: 14px;
+  margin: 0;
 }
 
 /* Recusar é exceção: fica no canto oposto às ações que resolvem. */
 .refuse {
   margin-right: auto;
-}
-
-/* O aviso é um atalho para o campo: texto com sublinhado, sem cara de botão. */
-.hintLink {
-  position: relative;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-/* Área de toque de 44 sem crescer o texto (o aviso tem ~20 de altura). */
-.hintLink::before {
-  position: absolute;
-  inset: -12px -4px;
-  content: '';
-}
-
-.hintLink:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 
 /* Prévia na confirmação de publicar: o texto e as fotos como o cidadão vai receber. */

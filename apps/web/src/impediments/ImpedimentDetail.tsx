@@ -21,6 +21,8 @@ import styles from './ImpedimentDetail.module.css';
 import { NextStepOptions, type NextStep, type NextStepPreview } from './NextStepOptions';
 import { focusAndFlash } from '../ui/focus-and-flash';
 import { withTeam } from '../format/team';
+import { MissingLink } from '../ui/MissingNote';
+import effectStyles from '../ui/Effect.module.css';
 
 /**
  * Rótulo do botão pelo passo escolhido: a pessoa lê o que vai acontecer antes de clicar. Com a
@@ -291,16 +293,14 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             falta vai sob os campos dela e o rodapé diz o efeito. */}
         {/* Uma linha só, sempre presente: anuncia a troca (leitor de tela) entre o que falta e o
             efeito da opção marcada. */}
-        <p id={effectId} className={styles.footerHint} aria-live="polite">
+        <p
+          id={effectId}
+          className={`${effectStyles.effect} ${styles.footerHint}`}
+          aria-live="polite"
+        >
           {!preview && missing ? (
             // Leva até o que falta: empilhado (celular, tablet), fica abaixo da dobra.
-            <button
-              type="button"
-              className={styles.hintLink}
-              onClick={() => focusMissing(nextStepRef.current)}
-            >
-              {missing}
-            </button>
+            <MissingLink text={missing} onClick={() => focusMissing(nextStepRef.current)} />
           ) : (
             effect
           )}

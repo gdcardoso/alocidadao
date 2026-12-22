@@ -26,6 +26,7 @@ import { reviewQueueKey } from './review-keys';
 import { focusAndFlash } from '../ui/focus-and-flash';
 import styles from './ReviewDetail.module.css';
 import { withTeam } from '../format/team';
+import { MissingLink } from '../ui/MissingNote';
 
 const reviewKey = (tenantId: string, id: string) => ['review', tenantId, id] as const;
 
@@ -264,15 +265,12 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         {validNote ? null : (
           <p id={missingId} className={styles.footerHint}>
             {/* Leva até o campo: empilhado (celular, tablet), ele fica abaixo da dobra. */}
-            <button
-              type="button"
-              className={styles.hintLink}
+            <MissingLink
+              text={missingNote(trimmed.length)}
               onClick={() => {
                 if (noteRef.current) focusAndFlash(noteRef.current);
               }}
-            >
-              {missingNote(trimmed.length)}
-            </button>
+            />
           </p>
         )}
         {/* Exceção, longe do que resolve: à esquerda e sem caixa, como na gaveta. Antes das ações

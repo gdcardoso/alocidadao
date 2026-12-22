@@ -21,8 +21,11 @@
   font-size: 13px;
 }
 
+/* Motivo de não haver equipe para escolher (falha, secretaria vazia): bloqueia a ação, então lê
+   como texto principal, não como ajuda. */
 .message {
-  color: var(--text-secondary);
+  margin: 0;
+  color: var(--text-primary);
   font-size: 14px;
 }
 

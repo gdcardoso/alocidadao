@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignEffect, transitionEffect } from './effect-text';
+import { activityContinues, assignEffect, transitionEffect } from './effect-text';
 
 const centro = { teamId: 't1', teamName: 'Equipe Obras – Centro' };
 
@@ -53,6 +53,30 @@ describe('transitionEffect', () => {
       }),
     ).toBe(
       'A ocorrência vai para Execução, e a Equipe Obras – Norte recebe a atividade; o cidadão passa a ver "Em atendimento".',
+    );
+  });
+});
+
+describe('activityContinues', () => {
+  it('only rework and reschedule keep the activity without choosing a team', () => {
+    expect(activityContinues({ status: 'awaiting_review' }, 'field')).toBe(true);
+    expect(activityContinues({ status: 'impeded' }, 'field')).toBe(true);
+    expect(activityContinues({ status: 'assigned' }, 'field')).toBe(false);
+    expect(activityContinues(null, 'field')).toBe(false);
+    expect(activityContinues({ status: 'impeded' }, 'review')).toBe(false);
+  });
+
+  it('says the same team gets a new activity when the current one is cancelled', () => {
+    expect(
+      transitionEffect({
+        activeWorkOrder: { status: 'assigned', ...centro },
+        to: { stepType: 'field', stepName: 'Execução', publicStatus: 'in_progress' },
+        newTeam: { id: 't1', name: 'Equipe Obras – Centro' },
+        currentPublicStatus: 'in_progress',
+        count: 1,
+      }),
+    ).toBe(
+      'A atividade da Equipe Obras – Centro é cancelada e a ocorrência vai para Execução, e a Equipe Obras – Centro recebe uma nova atividade; o cidadão continua vendo "Em atendimento".',
     );
   });
 });

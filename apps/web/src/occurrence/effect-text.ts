@@ -47,6 +47,21 @@ function citizensClause(
     : `; ${who} ${verb(count, 'passa', 'passam')} a ver "${label}"`;
 }
 
+/**
+ * A atividade atual segue sem escolher equipe ao entrar numa etapa de campo: da revisão, volta
+ * para a mesma equipe ajustar; impedida, é reagendada com a mesma equipe (regra do motor). Fora
+ * disso, entrar em campo sem equipe deixaria a ocorrência sem atividade: a equipe é obrigatória.
+ */
+export function activityContinues(
+  activeWorkOrder: { status: WorkOrderStatus } | null,
+  toStepType: WorkflowStepType,
+): boolean {
+  return (
+    toStepType === 'field' &&
+    (activeWorkOrder?.status === 'awaiting_review' || activeWorkOrder?.status === 'impeded')
+  );
+}
+
 export interface TransitionEffectInput {
   /** Atividade ativa da ocorrência, se houver. */
   activeWorkOrder: { status: WorkOrderStatus; teamId: string; teamName: string } | null;
@@ -76,6 +91,7 @@ export function transitionEffect(input: TransitionEffectInput): string {
   const { activeWorkOrder: wo, to, newTeam, count } = input;
   const dest = `${to.stepName}${to.departmentName ? ` (${to.departmentName})` : ''}`;
   let start: string;
+  let cancelled = false;
   if (!wo) {
     start = `A ocorrência vai para ${dest}`;
   } else if (wo.status === 'awaiting_review' && to.stepType === 'field' && !newTeam) {
@@ -93,10 +109,15 @@ export function transitionEffect(input: TransitionEffectInput): string {
     start = `${teamSubject(wo.teamName)} continua com a atividade e a ocorrência vai para ${dest}`;
   } else {
     start = `A atividade ${withTeam(wo.teamName, 'de')} é cancelada e a ocorrência vai para ${dest}`;
+    cancelled = true;
   }
+  // Em campo com equipe escolhida, o motor cria a atividade: inclusive para a mesma equipe
+  // (a anterior foi cancelada), que recebe uma nova.
   const receives =
-    to.stepType === 'field' && newTeam && newTeam.id !== wo?.teamId
-      ? `, e ${withTeam(newTeam.name)} recebe a atividade`
+    to.stepType === 'field' && newTeam && (newTeam.id !== wo?.teamId || cancelled)
+      ? `, e ${withTeam(newTeam.name)} recebe ${
+          newTeam.id === wo?.teamId ? 'uma nova atividade' : 'a atividade'
+        }`
       : '';
   const citizens = citizensClause(input.currentPublicStatus, to.publicStatus, count);
   const reads = input.citizensRead

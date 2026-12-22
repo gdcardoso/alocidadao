@@ -389,6 +389,48 @@ describe('PointPanel workflow integration', () => {
     );
   });
 
+  it('a field step needs a team even when the workflow does not ask for one, so the occurrence never lands there without an activity', async () => {
+    const norte = 'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd';
+    vi.mocked(api.panelTeams).mockResolvedValue({
+      suggestedTeamId: null,
+      defaultDueDate: '2099-01-10',
+      departmentName: 'Obras',
+      items: [
+        {
+          id: norte,
+          name: 'Obras · Norte',
+          activeAgentCount: 0,
+          openWorkOrderCount: 0,
+          baseDistanceM: 5000,
+        },
+      ],
+    });
+    panelOccurrenceWorkflow.mockResolvedValue({
+      ...customWorkflow,
+      availableTransitions: [
+        {
+          ...customWorkflow.availableTransitions[0]!,
+          label: 'Enviar para campo',
+          toStepType: 'field',
+          requirements: { ...EMPTY_TRANSITION_REQUIREMENTS },
+        },
+      ],
+    });
+    const user = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Enviar para campo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Enviar para campo' });
+    // A única equipe não tem agente: não vem marcada, e sem ela não dá para enviar.
+    const only = await within(dialog).findByRole('radio', { name: /Obras · Norte/ });
+    expect(only).not.toBeChecked();
+    expect(within(dialog).getByText('Escolha a equipe.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Enviar para campo' })).toBeDisabled();
+    await user.click(only);
+    expect(within(dialog).getByRole('button', { name: 'Enviar para campo' })).toBeEnabled();
+    expect(
+      within(dialog).getByText(/a equipe Obras · Norte recebe a atividade/),
+    ).toBeInTheDocument();
+  });
+
   it('allows reclassifying the occurrence via dialog', async () => {
     panelReclassify.mockResolvedValue({
       occurrenceId,

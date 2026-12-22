@@ -25,6 +25,7 @@ import {
   LOADING_TEAMS,
   MISSING_DUE,
   MISSING_TEAM,
+  activityContinues,
   publicStatusOf,
   transitionEffect,
 } from './effect-text';
@@ -58,6 +59,10 @@ export function TransitionDialog({
   const id = useId();
   const req = transition.requirements;
   const needsTeam = req.team || transition.toStepType === 'field';
+  // Em campo, sem equipe só quando a atividade atual segue (ajuste ou reagendamento): fora
+  // disso a ocorrência ficaria na etapa sem atividade.
+  const continues = activityContinues(detail.activeWorkOrder, transition.toStepType);
+  const teamRequired = req.team || (transition.toStepType === 'field' && !continues);
   const needsDueDate = req.dueDate || needsTeam;
   // Etapa do cidadão: o motor publica a mensagem (ou, sem ela, o comentário). Um campo só.
   const toCitizen = transition.toStepType === 'citizen';
@@ -87,13 +92,16 @@ export function TransitionDialog({
     enabled: needsTeam,
   });
   const teams = teamsQuery.data;
-  const teamId = teamChoice ?? (teams ? defaultTeamId(teams.items, teams.suggestedTeamId) : null);
+  // Quando a atividade atual segue, nada vem marcado: marcar uma equipe troca o ajuste (ou o
+  // reagendamento) por uma atividade nova, e isso tem de ser escolha da pessoa.
+  const teamId =
+    teamChoice ?? (teams && !continues ? defaultTeamId(teams.items, teams.suggestedTeamId) : null);
 
   const trimmedReason = reason.trim();
   // O que falta, na ordem dos campos, e o campo que resolve; `null` quando dá para confirmar.
   let missing: string | null = null;
   let missingAt: 'team' | 'due' | 'reason' | 'citizen' | 'comment' | null = null;
-  if (req.team && !teamId) {
+  if (teamRequired && !teamId) {
     missing = teams ? MISSING_TEAM : LOADING_TEAMS;
     missingAt = teams ? 'team' : null;
   } else if (needsDueDate && (req.dueDate || dueDate !== '') && !(dueDate >= today)) {
@@ -182,6 +190,7 @@ export function TransitionDialog({
           teamId={teamId}
           onChange={setTeamChoice}
           singleOccurrence
+          optional={!teamRequired}
           missing={missingFor('team')}
         />
       ) : null}

@@ -16,6 +16,8 @@ export interface TeamOptionsProps {
    * Em lote, as duas coisas valeriam só para uma delas e ficam de fora.
    */
   singleOccurrence: boolean;
+  /** Escolha opcional (a atividade atual segue sem ela): a marca diz "opcional". */
+  optional?: boolean;
   /** O que falta na escolha da equipe (lido também no grupo). */
   missing?: { id: string; text: string | null };
 }
@@ -27,6 +29,7 @@ export function TeamOptions({
   teamId,
   onChange,
   singleOccurrence,
+  optional,
   missing,
 }: TeamOptionsProps) {
   const labelId = useId();
@@ -47,7 +50,7 @@ export function TeamOptions({
         <span id={labelId} className={styles.label}>
           Equipe
         </span>
-        <span className={styles.hint}>obrigatório</span>
+        <span className={styles.hint}>{optional ? 'opcional' : 'obrigatório'}</span>
       </div>
       {error ? (
         <p className={styles.message} role="alert">

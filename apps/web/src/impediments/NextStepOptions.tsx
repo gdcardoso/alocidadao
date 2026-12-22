@@ -50,6 +50,21 @@ export type NextStep =
       reason: string | null;
     };
 
+/**
+ * A opção marcada, mesmo incompleta: o bastante para o rodapé dizer o efeito antes de a pessoa
+ * preencher (quem fica com a atividade e o que os cidadãos veem).
+ */
+export type NextStepPreview =
+  | { kind: 'reassign'; teamName: string | null; idle: boolean }
+  | { kind: 'reschedule' }
+  | { kind: 'reject' }
+  | {
+      kind: 'transition';
+      label: string;
+      toStepName: string;
+      toPublicStatus: RequestStatus | null;
+    };
+
 /** Opção marcada: uma das três com formulário próprio ou `t:<chave>` de outra transição do fluxo. */
 type Kind = 'reassign' | 'reschedule' | 'reject' | `t:${string}`;
 
@@ -70,10 +85,16 @@ function isSimple(t: AvailableWorkflowTransition): boolean {
 export interface NextStepOptionsProps {
   impediment: ImpedimentDetail;
   /**
-   * Recebe o passo quando a opção marcada está completa (`null` enquanto não está) e, sem
-   * passo, o que falta para completá-la: o rodapé diz isso no lugar de um aviso genérico.
+   * Recebe o passo quando a opção marcada está completa (`null` enquanto não está), o que falta
+   * para completá-la e a opção marcada (`null` sem nenhuma), para o rodapé dizer o efeito já.
    */
-  onChange: (step: NextStep | null, missing: string | null) => void;
+  onChange: (
+    step: NextStep | null,
+    missing: string | null,
+    preview: NextStepPreview | null,
+  ) => void;
+  /** Id do aviso do que falta, dentro do cartão marcado: o botão do rodapé aponta para ele. */
+  missingId: string;
 }
 
 const teamsKey = (tenantId: string, occurrenceId: string) =>
@@ -87,9 +108,11 @@ function Option(props: {
   title: string;
   subtitle: string;
   danger?: boolean;
+  /** O que falta na opção marcada, sob os campos dela (junto de onde se resolve). */
+  missing?: { id: string; text: string | null };
   children?: ReactNode;
 }) {
-  const { selected, onSelect, icon, title, subtitle, danger, children } = props;
+  const { selected, onSelect, icon, title, subtitle, danger, missing, children } = props;
   return (
     <div className={`${styles.option} ${selected ? styles.optionSelected : ''}`}>
       <label className={styles.optionHead}>
@@ -106,7 +129,16 @@ function Option(props: {
           <span className={styles.optionSubtitle}>{subtitle}</span>
         </span>
       </label>
-      {selected ? <div className={styles.fields}>{children}</div> : null}
+      {selected ? (
+        <div className={styles.fields}>
+          {children}
+          {missing?.text ? (
+            <p id={missing.id} className={styles.missing}>
+              {missing.text}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -116,7 +148,7 @@ function Option(props: {
  * próprio; outras transições do impedimento (ex.: "Devolver para triagem") entram num cartão
  * genérico com os campos que exigem. Sem fluxo, as três de sempre. Nenhuma vem marcada.
  */
-export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) {
+export function NextStepOptions({ impediment, onChange, missingId }: NextStepOptionsProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const now = useNow();
@@ -232,12 +264,36 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
     }
   }
 
+  let preview: NextStepPreview | null = null;
+  if (kind === 'reassign') {
+    preview = {
+      kind,
+      teamName: selectedTeam?.name ?? null,
+      idle: selectedTeam ? !hasActiveAgent(selectedTeam) : false,
+    };
+  } else if (kind === 'reschedule' || kind === 'reject') {
+    preview = { kind };
+  } else if (kind) {
+    const t = generic(kind);
+    if (t) {
+      preview = {
+        kind: 'transition',
+        label: t.label,
+        toStepName: t.toStepName,
+        toPublicStatus: t.toPublicStatus,
+      };
+    }
+  }
+
   const stepKey = step ? JSON.stringify(step) : null;
+  const previewKey = preview ? JSON.stringify(preview) : null;
   useEffect(() => {
-    onChange(step, missing);
-    // `stepKey` resume o conteúdo de `step`.
+    onChange(step, missing, preview);
+    // `stepKey` e `previewKey` resumem o conteúdo de `step` e `preview`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stepKey, missing]);
+  }, [stepKey, missing, previewKey]);
+  // Sem opção marcada, o rodapé diz o que falta; com uma marcada, o aviso vai sob os campos dela.
+  const missingNote = { id: missingId, text: kind ? missing : null };
 
   const loadError = teams.isError
     ? teams.error instanceof ApiError
@@ -252,6 +308,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         kind="reassign"
         selected={kind === 'reassign'}
         onSelect={() => setKind('reassign')}
+        missing={missingNote}
         icon={<Users size={18} aria-hidden="true" />}
         title="Reatribuir a outra equipe"
         subtitle="Outra equipe assume a atividade, com suas instruções"
@@ -316,6 +373,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         kind="reschedule"
         selected={kind === 'reschedule'}
         onSelect={() => setKind('reschedule')}
+        missing={missingNote}
         icon={<CalendarClock size={18} aria-hidden="true" />}
         title="Reagendar com a mesma equipe"
         subtitle="Define um novo prazo combinado; a equipe atual continua responsável"
@@ -337,6 +395,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         danger
         selected={kind === 'reject'}
         onSelect={() => setKind('reject')}
+        missing={missingNote}
         icon={<CircleX size={18} aria-hidden="true" />}
         title="Recusar"
         subtitle="Você escreve o motivo que os cidadãos vão ler"
@@ -374,6 +433,7 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         kind={key}
         selected={kind === key}
         onSelect={() => setKind(key)}
+        missing={missingNote}
         icon={<ArrowRightLeft size={18} aria-hidden="true" />}
         title={t.label}
         subtitle={`Leva para ${t.toStepName}${t.toDepartmentName ? ` · ${t.toDepartmentName}` : ''}`}

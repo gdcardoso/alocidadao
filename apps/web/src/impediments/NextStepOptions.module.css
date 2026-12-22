@@ -117,3 +117,10 @@
   color: var(--text-secondary);
   font-size: 14px;
 }
+
+/* O que falta na opção marcada, logo abaixo dos campos: o rodapé fica com o efeito. */
+.missing {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}

@@ -6,7 +6,7 @@ import {
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Check, CircleX, Users } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatDayMonth } from '../format/date';
@@ -19,14 +19,30 @@ import { useWorkOrderDecision } from '../work/use-work-order-decision';
 import { CitizenReports } from '../work/CitizenReports';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { impedimentKey, impedimentQueueKey } from './impediment-keys';
-import { rejectEffect } from '../occurrence/reject-help';
+import { rejectEffect, rejectHelp } from '../occurrence/reject-help';
 import styles from './ImpedimentDetail.module.css';
-import { NextStepOptions, type NextStep } from './NextStepOptions';
+import { NextStepOptions, type NextStep, type NextStepPreview } from './NextStepOptions';
 import { focusAndFlash } from '../ui/focus-and-flash';
 
-/** Rótulo do botão pelo passo escolhido: a pessoa lê o que vai acontecer antes de clicar. */
-function stepLabel(step: NextStep | null): string {
-  if (!step) return 'Confirmar próximo passo';
+/**
+ * Rótulo do botão pelo passo escolhido: a pessoa lê o que vai acontecer antes de clicar. Com a
+ * opção marcada e ainda incompleta, o nome do passo (sem equipe nem data).
+ */
+function stepLabel(step: NextStep | null, preview: NextStepPreview | null): string {
+  if (!step) {
+    switch (preview?.kind) {
+      case undefined:
+        return 'Confirmar próximo passo';
+      case 'reassign':
+        return 'Reatribuir';
+      case 'reschedule':
+        return 'Reagendar';
+      case 'reject':
+        return 'Recusar ocorrência';
+      case 'transition':
+        return preview.label;
+    }
+  }
   switch (step.kind) {
     case 'reassign':
       // Equipe sem agente ativo: o nome dela e o aviso estão logo acima, na opção; o botão diz
@@ -42,13 +58,16 @@ function stepLabel(step: NextStep | null): string {
 }
 
 /**
- * O efeito do passo escolhido, no rodapé, nas palavras dos diálogos da gaveta: quem fica com a
- * atividade e o que os cidadãos veem. Recusar diz o efeito na confirmação.
+ * O efeito da opção marcada, no rodapé, nas palavras dos diálogos da gaveta: quem fica com a
+ * atividade e o que os cidadãos veem. Aparece ao marcar, antes de preencher: a pessoa sabe o peso
+ * antes de escrever.
  */
-function stepEffect(step: NextStep | null, teamName: string): string | null {
+function stepEffect(step: NextStepPreview | null, teamName: string): string | null {
   if (!step) return null;
   switch (step.kind) {
     case 'reassign':
+      if (!step.teamName)
+        return `A atividade sai de ${teamName} e vai para a equipe que você escolher.`;
       return step.idle
         ? `A atividade sai de ${teamName}; ninguém da nova equipe recebe ainda.`
         : `A atividade sai de ${teamName} e ${step.teamName} recebe um aviso.`;
@@ -65,7 +84,7 @@ function stepEffect(step: NextStep | null, teamName: string): string | null {
       return `A atividade de ${teamName} é cancelada e a ocorrência vai para ${step.toStepName}${citizens}.`;
     }
     case 'reject':
-      return null;
+      return rejectEffect(teamName);
   }
 }
 
@@ -126,7 +145,9 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const [step, setStep] = useState<NextStep | null>(null);
+  const [preview, setPreview] = useState<NextStepPreview | null>(null);
   const [missing, setMissing] = useState<string | null>('Escolha o próximo passo.');
+  const missingId = useId();
   const nextStepRef = useRef<HTMLDivElement>(null);
   // Recusar chega ao cidadão e não tem volta: passa por uma confirmação com o motivo.
   const [confirmingReject, setConfirmingReject] = useState(false);
@@ -206,7 +227,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
   }
 
   const count = impediment.activeRequestCount;
-  const effect = stepEffect(step, impediment.teamName);
+  const effect = stepEffect(preview, impediment.teamName);
 
   return (
     <>
@@ -246,16 +267,19 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
           </div>
           <NextStepOptions
             impediment={impediment}
-            onChange={(next, stillMissing) => {
+            missingId={missingId}
+            onChange={(next, stillMissing, marked) => {
               setStep(next);
               setMissing(stillMissing);
+              setPreview(marked);
             }}
           />
         </div>
       </div>
       <footer className={styles.footer}>
-        {/* Botão desativado diz o que falta na opção marcada. */}
-        {!step && missing ? (
+        {/* Sem opção marcada, o rodapé diz o que falta e leva até as opções. Com uma marcada, o que
+            falta vai sob os campos dela e o rodapé diz o efeito. */}
+        {!preview && missing ? (
           <p className={styles.footerHint} role="status">
             {/* Leva até o que falta: empilhado (celular, tablet), fica abaixo da dobra. */}
             <button
@@ -267,32 +291,30 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             </button>
           </p>
         ) : null}
-        {/* O efeito do passo escolhido. Sem agente ativo, ninguém recebe ainda. */}
+        {/* O efeito da opção marcada, desde que ela é marcada. Sem agente ativo, ninguém recebe. */}
         {effect ? <p className={styles.footerHint}>{effect}</p> : null}
         {/* O botão diz o que vai acontecer; recusar fica em vermelho. */}
         <Button
-          variant={step?.kind === 'reject' ? 'danger' : 'primary'}
+          variant={preview?.kind === 'reject' ? 'danger' : 'primary'}
           icon={
-            step?.kind === 'reject' ? (
+            preview?.kind === 'reject' ? (
               <CircleX size={16} aria-hidden="true" />
             ) : (
               <Check size={16} aria-hidden="true" />
             )
           }
           disabled={!step || pending}
+          aria-describedby={preview && missing ? missingId : undefined}
           onClick={confirm}
         >
-          {stepLabel(step)}
+          {stepLabel(step, preview)}
         </Button>
       </footer>
       {confirmingReject && step?.kind === 'reject' ? (
         <ConfirmDialog
-          title="Recusar a ocorrência?"
-          text={`${
-            count === 1
-              ? 'O cidadão que relatou recebe'
-              : `Os ${count} cidadãos que relataram recebem`
-          } este motivo. ${rejectEffect(impediment.teamName)}`}
+          // O mesmo título e as mesmas frases do diálogo de recusa da gaveta e da Revisão.
+          title="Recusar ocorrência"
+          text={`${rejectHelp(count)} ${rejectEffect(impediment.teamName)}`}
           confirmLabel="Recusar e avisar"
           tone="danger"
           pending={pending}

@@ -178,7 +178,7 @@ beforeEach(() => {
 /** Botão do rodapé: o rótulo diz o passo escolhido ("Reatribuir a Sul", "Recusar ocorrência"…). */
 const confirm = () =>
   screen.getByRole('button', {
-    name: /^(Confirmar próximo passo|Reatribuir a |Reatribuir mesmo assim|Reagendar para |Recusar ocorrência|Devolver para triagem)/,
+    name: /^(Confirmar próximo passo|Reatribuir$|Reatribuir a |Reatribuir mesmo assim|Reagendar$|Reagendar para |Recusar ocorrência|Devolver para triagem)/,
   });
 
 describe('ImpedimentsPage', () => {
@@ -215,17 +215,30 @@ describe('ImpedimentsPage', () => {
     expect(screen.getByText('Nenhum impedimento.')).toBeInTheDocument();
   });
 
-  it('the footer note takes you to what is missing', async () => {
+  it('the footer note takes you to the options while none is marked', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
-    // Sem opção marcada, leva à primeira; com Recusar marcado, ao campo do motivo.
     await user.click(await screen.findByRole('button', { name: 'Escolha o próximo passo.' }));
     expect(screen.getAllByRole('radio')[0]).toHaveFocus();
-    await user.click(screen.getByRole('radio', { name: /^Recusar/ }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Escreva o motivo para os cidadãos.' }),
-    );
-    expect(document.activeElement?.tagName).toBe('TEXTAREA');
+  });
+
+  it('marking an option shows its effect before filling it in', async () => {
+    const { user } = renderPage();
+    await screen.findByText('Próximo passo');
+    // Recusar: o peso aparece antes de escrever; o que falta fica sob o campo.
+    await user.click(await screen.findByRole('radio', { name: /^Recusar/ }));
+    expect(
+      await screen.findByText(
+        'A atividade de Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada". Não dá para desfazer.',
+      ),
+    ).toBeInTheDocument();
+    expect(confirm()).toHaveAccessibleDescription('Escreva o motivo para os cidadãos.');
+    expect(screen.queryByRole('button', { name: 'Escreva o motivo para os cidadãos.' })).toBeNull();
+    // Reagendar já diz quem continua com a atividade.
+    await user.click(screen.getByRole('radio', { name: /Reagendar com a mesma equipe/ }));
+    expect(
+      await screen.findByText('Centro continua com a atividade e vê o novo prazo combinado.'),
+    ).toBeInTheDocument();
   });
 
   it('confirm stays disabled until an option is complete and the footer says what is missing', async () => {
@@ -352,7 +365,7 @@ describe('ImpedimentsPage', () => {
     expect(confirm()).toHaveAccessibleName('Recusar ocorrência');
     await user.click(confirm());
     // Chega ao cidadão e não tem volta: confirma mostrando o motivo.
-    const dialog = await screen.findByRole('dialog', { name: 'Recusar a ocorrência?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Recusar ocorrência' });
     expect(within(dialog).getByText('Não é da prefeitura.')).toBeInTheDocument();
     // A mesma frase de efeito do diálogo de recusa da gaveta e da Revisão.
     expect(

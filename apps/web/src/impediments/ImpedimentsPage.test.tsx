@@ -354,6 +354,12 @@ describe('ImpedimentsPage', () => {
     // Chega ao cidadão e não tem volta: confirma mostrando o motivo.
     const dialog = await screen.findByRole('dialog', { name: 'Recusar a ocorrência?' });
     expect(within(dialog).getByText('Não é da prefeitura.')).toBeInTheDocument();
+    // A mesma frase de efeito do diálogo de recusa da gaveta e da Revisão.
+    expect(
+      within(dialog).getByText(
+        /A atividade de Centro é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada"\. Não dá para desfazer\.$/,
+      ),
+    ).toBeInTheDocument();
     expect(panelReject).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Recusar e avisar' }));
 

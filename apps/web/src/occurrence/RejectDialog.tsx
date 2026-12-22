@@ -4,7 +4,7 @@ import { Button } from '../ui/Button';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import fields from '../ui/Field.module.css';
 import styles from './PointPanel.module.css';
-import { rejectHelp } from './reject-help';
+import { rejectEffect, rejectHelp } from './reject-help';
 
 /** O que o subtítulo precisa: a gaveta passa a ocorrência; a Revisão, o cabeçalho da atividade. */
 export interface RejectSubject {
@@ -41,6 +41,7 @@ export function RejectDialog({
 }: RejectDialogProps) {
   const fieldId = useId();
   const helpId = useId();
+  const missingId = useId();
   const [reason, setReason] = useState('');
   const count = detail.requestCount;
   const subtitle = [detail.category.name, detail.address, reportsLabel(count)]
@@ -64,21 +65,16 @@ export function RejectDialog({
       dirty={reason.trim() !== ''}
       footer={
         <>
-          <p className={styles.dialogEffect} role={missing ? 'status' : undefined}>
-            {/* Igual nos Impedimentos: recusar avisa os cidadãos e não tem volta. */}
-            {missing ??
-              `${
-                effect ??
-                (teamName
-                  ? `A atividade de ${teamName} é cancelada, a ocorrência sai das filas e os cidadãos veem "Recusada".`
-                  : 'A ocorrência sai das filas e os cidadãos veem "Recusada".')
-              } Não dá para desfazer.`}
+          {/* O efeito desde o começo: quem abre a recusa vê o peso antes de escrever. */}
+          <p className={styles.dialogEffect}>
+            {effect ? `${effect} Não dá para desfazer.` : rejectEffect(teamName)}
           </p>
           <DialogCancelButton />
           <Button
             variant="danger"
             size="sm"
             disabled={!valid || pending}
+            aria-describedby={missing ? missingId : undefined}
             onClick={() => onConfirm(reason.trim())}
           >
             Recusar e avisar
@@ -105,6 +101,12 @@ export function RejectDialog({
         <p id={helpId} className={styles.fieldHint}>
           {rejectHelp(count)}
         </p>
+        {/* O botão desativado diz o que falta, junto do campo. */}
+        {missing ? (
+          <p id={missingId} className={styles.fieldHint}>
+            {missing}
+          </p>
+        ) : null}
       </div>
     </Dialog>
   );

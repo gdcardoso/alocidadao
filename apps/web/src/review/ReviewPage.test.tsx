@@ -201,6 +201,14 @@ describe('ReviewPage', () => {
     await user.click(screen.getByRole('button', { name: 'Recusar' }));
     const dialog = screen.getByRole('dialog', { name: 'Recusar ocorrência' });
     expect(within(dialog).getByText(/Buraco na via · Rua das Flores, 120/)).toBeInTheDocument();
+    // O peso aparece antes de escrever; o que falta fica junto do campo.
+    expect(
+      within(dialog).getByText(/^O serviço registrado por Centro não é publicado/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('Escreva o motivo para os cidadãos.')).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Recusar e avisar' }),
+    ).toHaveAccessibleDescription('Escreva o motivo para os cidadãos.');
     await user.type(
       within(dialog).getByLabelText('Motivo para os cidadãos'),
       'Área particular, não é da prefeitura.',

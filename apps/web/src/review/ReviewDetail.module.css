@@ -146,7 +146,6 @@
 /* O aviso ganha a linha dele, acima dos botões: ao lado deles e de Recusar, espremeria. */
 .footerHint {
   flex: 1 1 100%;
-  order: -1;
   color: var(--text-secondary);
   font-size: 14px;
 }
@@ -281,9 +280,8 @@
     text-wrap: balance;
   }
 
-  /* Empilhado, a exceção vai para baixo das ações, numa linha só dela. */
+  /* Empilhado, a exceção fica numa linha só dela, acima das ações (a mesma ordem do Tab). */
   .footer > .refuse {
-    order: 1;
     flex-basis: 100%;
   }
 

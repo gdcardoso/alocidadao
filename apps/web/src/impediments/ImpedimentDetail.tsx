@@ -19,6 +19,7 @@ import { useWorkOrderDecision } from '../work/use-work-order-decision';
 import { CitizenReports } from '../work/CitizenReports';
 import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { impedimentKey, impedimentQueueKey } from './impediment-keys';
+import { rejectEffect } from '../occurrence/reject-help';
 import styles from './ImpedimentDetail.module.css';
 import { NextStepOptions, type NextStep } from './NextStepOptions';
 import { focusAndFlash } from '../ui/focus-and-flash';
@@ -291,7 +292,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             count === 1
               ? 'O cidadão que relatou recebe'
               : `Os ${count} cidadãos que relataram recebem`
-          } este motivo, a atividade de ${impediment.teamName} é cancelada e não dá para desfazer.`}
+          } este motivo. ${rejectEffect(impediment.teamName)}`}
           confirmLabel="Recusar e avisar"
           tone="danger"
           pending={pending}

@@ -257,16 +257,6 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         </div>
       </div>
       <footer className={styles.footer}>
-        {/* Exceção, longe do que resolve: à esquerda e sem caixa, como na gaveta. */}
-        <Button
-          variant="danger-text"
-          icon={<CircleX size={16} aria-hidden="true" />}
-          className={styles.refuse}
-          disabled={pending}
-          onClick={() => setRejecting(true)}
-        >
-          Recusar
-        </Button>
         {/* Botão desativado diz o que falta. */}
         {validNote ? null : (
           <p id={missingId} className={styles.footerHint}>
@@ -282,6 +272,17 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             </button>
           </p>
         )}
+        {/* Exceção, longe do que resolve: à esquerda e sem caixa, como na gaveta. Antes das ações
+            no código, para o Tab seguir a tela (empilhado, ele fica na linha acima delas). */}
+        <Button
+          variant="danger-text"
+          icon={<CircleX size={16} aria-hidden="true" />}
+          className={styles.refuse}
+          disabled={pending}
+          onClick={() => setRejecting(true)}
+        >
+          Recusar
+        </Button>
         <Button
           variant="secondary"
           icon={<Undo2 size={18} aria-hidden="true" />}

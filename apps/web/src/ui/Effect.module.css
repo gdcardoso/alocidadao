@@ -1,0 +1,13 @@
+/*
+ * O efeito no rodapé de um diálogo: quem fica com a atividade e o que os cidadãos veem. É o que
+ * decide, então lê como texto principal (14, cor do texto); o cinza fica para a ajuda dos campos.
+ * Um estilo só em todos os rodapés.
+ */
+.effect {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.45;
+}

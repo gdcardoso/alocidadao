@@ -70,9 +70,3 @@ legend.legend {
   flex-wrap: wrap;
   gap: 12px;
 }
-
-.effect {
-  flex: 1;
-  color: var(--text-secondary);
-  font-size: 13px;
-}

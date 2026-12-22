@@ -5,6 +5,7 @@ import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import fields from '../ui/Field.module.css';
 import styles from './PointPanel.module.css';
 import { rejectEffect, rejectHelp } from './reject-help';
+import effectStyles from '../ui/Effect.module.css';
 
 /** O que o subtítulo precisa: a gaveta passa a ocorrência; a Revisão, o cabeçalho da atividade. */
 export interface RejectSubject {
@@ -66,7 +67,7 @@ export function RejectDialog({
       footer={
         <>
           {/* O efeito desde o começo: quem abre a recusa vê o peso antes de escrever. */}
-          <p className={styles.dialogEffect}>
+          <p className={effectStyles.effect}>
             {effect ? `${effect} Não dá para desfazer.` : rejectEffect(teamName, count)}
           </p>
           <DialogCancelButton />

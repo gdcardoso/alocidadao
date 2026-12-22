@@ -44,12 +44,6 @@
   color: var(--primary-strong);
 }
 
-.effect {
-  flex: 1;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
 .teams {
   display: flex;
   flex-direction: column;

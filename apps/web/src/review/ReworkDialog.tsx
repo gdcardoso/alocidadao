@@ -16,6 +16,7 @@ import { reworkEffect } from '../occurrence/effect-text';
 import { PhotoToggle } from './PhotoToggle';
 import fields from '../ui/Field.module.css';
 import styles from './ReworkDialog.module.css';
+import effectStyles from '../ui/Effect.module.css';
 
 const REASON_ICONS: Record<ReworkReason, ReactNode> = {
   new_photos: <Camera size={18} aria-hidden="true" />,
@@ -88,7 +89,7 @@ export function ReworkDialog({
       footer={
         <>
           {/* O efeito desde a abertura, igual ao ajuste da gaveta (equipe e concordância). */}
-          <p className={styles.effect} aria-live="polite">
+          <p className={effectStyles.effect} aria-live="polite">
             {reworkEffect({
               teamName: review.teamName,
               agentName: review.agentName,

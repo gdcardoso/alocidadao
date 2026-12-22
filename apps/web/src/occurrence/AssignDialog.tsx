@@ -22,6 +22,7 @@ import { TeamOptions } from './TeamOptions';
 import { assignEffect, MISSING_DUE, MISSING_TEAM, teamsUnavailable } from './effect-text';
 import { useOccurrenceActions } from './use-occurrence-actions';
 import { withTeam } from '../format/team';
+import effectStyles from '../ui/Effect.module.css';
 
 export interface AssignDialogProps {
   occurrence: OccurrenceDetail;
@@ -142,7 +143,7 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
         <>
           {/* O efeito desde a abertura, anunciado a cada troca de equipe; o que falta fica sob
               o campo que resolve. */}
-          <p id={effectId} className={styles.effect} aria-live="polite">
+          <p id={effectId} className={effectStyles.effect} aria-live="polite">
             {unavailable ??
               assignEffect({
                 fromTeam: reassign?.teamName ?? null,

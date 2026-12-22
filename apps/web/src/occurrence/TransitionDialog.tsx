@@ -14,7 +14,6 @@ import { Button } from '../ui/Button';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import { useNow } from '../format/use-now';
 import { DueDateField } from './DueDateField';
-import styles from './PointPanel.module.css';
 import { defaultTeamId } from './team-meta';
 import { CopyInstructionsButton } from './CopyInstructionsButton';
 import { TeamOptions } from './TeamOptions';
@@ -34,6 +33,7 @@ import {
   teamsUnavailable,
   transitionEffect,
 } from './effect-text';
+import effectStyles from '../ui/Effect.module.css';
 
 export interface TransitionDialogProps {
   detail: OccurrenceDetail;
@@ -160,7 +160,7 @@ export function TransitionDialog({
       footer={
         <>
           {/* O efeito desde a abertura, anunciado a cada troca; o que falta fica sob o campo. */}
-          <p id={effectId} className={styles.dialogEffect} aria-live="polite">
+          <p id={effectId} className={effectStyles.effect} aria-live="polite">
             {teamRequired && unavailable ? unavailable : effect}
           </p>
           <DialogCancelButton disabled={pending} />

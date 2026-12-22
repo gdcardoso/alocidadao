@@ -22,6 +22,7 @@ import {
   MISSING_TEAM,
   teamsUnavailable,
 } from '../occurrence/effect-text';
+import effectStyles from '../ui/Effect.module.css';
 
 export interface BatchAssignChoice {
   teamId: string;
@@ -79,7 +80,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
       footer={
         <>
           {/* O efeito desde a abertura, anunciado a cada troca; o que falta fica sob o campo. */}
-          <p id={effectId} className={styles.effect} aria-live="polite">
+          <p id={effectId} className={effectStyles.effect} aria-live="polite">
             {unavailable ??
               assignEffect({
                 fromTeam: null,

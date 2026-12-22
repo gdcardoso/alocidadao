@@ -110,9 +110,11 @@
   }
 }
 
+/* O efeito da opção marcada: lê como texto principal (como o efeito dos diálogos). */
 .footerHint {
-  color: var(--text-secondary);
+  color: var(--text-primary);
   font-size: 14px;
+  line-height: 1.45;
 }
 
 /* O aviso é um atalho para o que falta: texto com sublinhado, sem cara de botão. */

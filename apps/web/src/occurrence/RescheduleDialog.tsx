@@ -6,9 +6,9 @@ import { addDays, suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { Button } from '../ui/Button';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
-import styles from './AssignDialog.module.css';
 import { DueDateField } from './DueDateField';
 import { MISSING_DUE, MISSING_NEW_DUE, rescheduleEffect } from './effect-text';
+import effectStyles from '../ui/Effect.module.css';
 
 export interface RescheduleDialogProps {
   occurrence: OccurrenceDetail;
@@ -61,7 +61,7 @@ export function RescheduleDialog({
       onClose={onCancel}
       footer={
         <>
-          <p className={styles.effect} aria-live="polite">
+          <p className={effectStyles.effect} aria-live="polite">
             {rescheduleEffect(workOrder.teamName)}
           </p>
           <DialogCancelButton />

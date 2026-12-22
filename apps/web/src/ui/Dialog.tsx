@@ -16,6 +16,11 @@ export interface DialogProps {
    * escreveu?" antes de fechar, em vez de perder o texto sem aviso.
    */
   dirty?: boolean;
+  /**
+   * A pergunta de descarte quando o que se perde não é texto (ex.: motivos e fotos marcados):
+   * "Descartar o que você marcou?" e "Continuar". Sem ela, a pergunta é sobre o texto escrito.
+   */
+  discard?: { question: string; keep: string };
   children: ReactNode;
 }
 
@@ -57,7 +62,15 @@ function topDialog(): HTMLElement | undefined {
  * quem abriu ao fechar. O Tab fica preso dentro. O teclado é ouvido na página inteira: depois de
  * um clique no fundo, Esc e Tab continuam valendo.
  */
-export function Dialog({ title, subtitle, onClose, footer, dirty = false, children }: DialogProps) {
+export function Dialog({
+  title,
+  subtitle,
+  onClose,
+  footer,
+  dirty = false,
+  discard,
+  children,
+}: DialogProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const depth = useContext(DialogDepth) + 1;
@@ -215,10 +228,10 @@ export function Dialog({ title, subtitle, onClose, footer, dirty = false, childr
                 aria-labelledby={`${titleId}-discard`}
               >
                 <p id={`${titleId}-discard`} className={styles.discardQuestion}>
-                  Descartar o que você escreveu?
+                  {discard?.question ?? 'Descartar o que você escreveu?'}
                 </p>
                 <Button ref={keepRef} variant="secondary" size="sm" onClick={keepWriting}>
-                  Continuar escrevendo
+                  {discard?.keep ?? 'Continuar escrevendo'}
                 </Button>
                 <Button variant="danger" size="sm" onClick={() => onCloseRef.current()}>
                   Descartar

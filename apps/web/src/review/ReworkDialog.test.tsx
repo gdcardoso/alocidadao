@@ -64,6 +64,41 @@ describe('ReworkDialog', () => {
     });
   });
 
+  it('asks before discarding marked reasons or photos, not only written text', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    render(
+      <ReworkDialog review={review} pending={false} onCancel={onCancel} onConfirm={vi.fn()} />,
+    );
+    // Nada marcado: fecha direto.
+    await user.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    onCancel.mockClear();
+    await user.click(screen.getByRole('checkbox', { name: 'Tirar novas fotos' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Descartar foto 1' }));
+    await user.keyboard('{Escape}');
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByText('Descartar o que você marcou?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(screen.getByRole('checkbox', { name: 'Tirar novas fotos' })).toBeChecked();
+  });
+
+  it('a reason that came marked by the shortcut is not something to lose', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    render(
+      <ReworkDialog
+        review={review}
+        initialReasons={['new_photos']}
+        pending={false}
+        onCancel={onCancel}
+        onConfirm={vi.fn()}
+      />,
+    );
+    await user.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it('hides the photo section without pending photos', () => {
     render(
       <ReworkDialog

@@ -61,6 +61,13 @@ export function ReworkDialog({
         : trimmed.length < REWORK_MESSAGE_MIN
           ? `Escreva pelo menos ${REWORK_MESSAGE_MIN} caracteres na mensagem.`
           : null;
+  // O que se perde ao fechar: o texto, e também os motivos marcados (além dos que já vieram
+  // marcados pelo atalho) e as fotos marcadas para descarte. Esc, o `x` e Cancelar perguntam.
+  const written = message.trim() !== '';
+  const marked =
+    discarded.length > 0 ||
+    reasons.length !== initialReasons.length ||
+    reasons.some((reason) => !initialReasons.includes(reason));
   const subtitle = [review.agentName, review.categoryName, review.address]
     .filter(Boolean)
     .join(' · ');
@@ -86,7 +93,10 @@ export function ReworkDialog({
       title="Devolver ao agente"
       subtitle={subtitle}
       onClose={onCancel}
-      dirty={message.trim() !== ''}
+      dirty={written || marked}
+      discard={
+        written ? undefined : { question: 'Descartar o que você marcou?', keep: 'Continuar' }
+      }
       footer={
         <>
           {/* O efeito desde a abertura, igual ao ajuste da gaveta (equipe e concordância). */}

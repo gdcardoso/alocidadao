@@ -69,7 +69,9 @@ function stepEffect(
   if (!step) return null;
   switch (step.kind) {
     case 'reassign':
-      // A mesma frase do Reatribuir da gaveta (equipe sem agente pelo nome).
+      // Sem equipe para escolher, o rodapé diz por quê (como o diálogo); senão, a mesma frase
+      // do Reatribuir da gaveta (equipe sem agente pelo nome).
+      if (step.unavailable) return step.unavailable;
       return assignEffect({
         fromTeam: teamName,
         team: step.teamName ? { name: step.teamName, idle: step.idle } : null,
@@ -156,6 +158,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
   const [preview, setPreview] = useState<NextStepPreview | null>(null);
   const [missing, setMissing] = useState<string | null>('Escolha o próximo passo.');
   const missingId = useId();
+  const effectId = useId();
   const nextStepRef = useRef<HTMLDivElement>(null);
   // Recusar chega ao cidadão e não tem volta: passa por uma confirmação com o motivo.
   const [confirmingReject, setConfirmingReject] = useState(false);
@@ -288,7 +291,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             falta vai sob os campos dela e o rodapé diz o efeito. */}
         {/* Uma linha só, sempre presente: anuncia a troca (leitor de tela) entre o que falta e o
             efeito da opção marcada. */}
-        <p className={styles.footerHint} aria-live="polite">
+        <p id={effectId} className={styles.footerHint} aria-live="polite">
           {!preview && missing ? (
             // Leva até o que falta: empilhado (celular, tablet), fica abaixo da dobra.
             <button
@@ -313,7 +316,13 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             )
           }
           disabled={!step || pending}
-          aria-describedby={preview && missing ? missingId : undefined}
+          aria-describedby={
+            preview?.kind === 'reassign' && preview.unavailable
+              ? effectId
+              : preview && missing
+                ? missingId
+                : undefined
+          }
           onClick={confirm}
         >
           {stepLabel(step, preview)}

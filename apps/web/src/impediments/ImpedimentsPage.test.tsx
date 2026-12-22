@@ -281,6 +281,9 @@ describe('ImpedimentsPage', () => {
     const sul = within(group).getByRole('radio', { name: /Sul.*Sem agente ativo/ });
     for (const radio of within(group).getAllByRole('radio')) expect(radio).not.toBeChecked();
     expect(confirm()).toBeDisabled();
+    // O que falta fica sob a lista de equipes (o campo que resolve), não no fim do cartão.
+    expect(within(group).getByText('Escolha a equipe.')).toBeInTheDocument();
+    expect(group).toHaveAccessibleDescription('Escolha a equipe.');
     await user.click(sul);
     // Sem agente ativo: o botão diz que é "mesmo assim" e o rodapé, que ninguém recebe ainda.
     expect(confirm()).toHaveAccessibleName('Reatribuir mesmo assim');
@@ -345,7 +348,26 @@ describe('ImpedimentsPage', () => {
       screen.getAllByText('Não dá para reatribuir: o posto Obras não tem outra equipe.'),
     ).toHaveLength(1);
     expect(screen.queryByText('Escolha a equipe.')).not.toBeInTheDocument();
+    // O rodapé diz por que não dá, no lugar do efeito ("vai para a equipe que você escolher").
+    expect(screen.queryByText(/a equipe que você escolher/)).not.toBeInTheDocument();
     expect(confirm()).toBeDisabled();
+    expect(confirm()).toHaveAccessibleDescription(
+      'Não dá para reatribuir: o posto Obras não tem outra equipe.',
+    );
+  });
+
+  it('reassign when the teams fail to load says so in the footer and offers to try again', async () => {
+    panelTeams.mockRejectedValueOnce(new ApiError(500, { code: 'internal' }));
+    const { user } = renderPage();
+    await screen.findByText('Próximo passo');
+    await user.click(await screen.findByRole('radio', { name: /Reatribuir a outra equipe/ }));
+    expect(
+      await screen.findByText('Não dá para reatribuir: as equipes não carregaram.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('As equipes não carregaram.')).toBeInTheDocument();
+    expect(screen.queryByText(/a equipe que você escolher/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('radiogroup', { name: 'Equipe' })).toBeInTheDocument();
   });
 
   it('reschedule sends the new date and shows the notice', async () => {

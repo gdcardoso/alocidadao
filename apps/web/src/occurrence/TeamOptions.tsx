@@ -4,7 +4,8 @@ import { TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../ui/Button';
-import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
+import { NETWORK_ERROR_MESSAGE } from '../auth/login-errors';
+import { TEAMS_FAILED } from './effect-text';
 import styles from './AssignDialog.module.css';
 import { byAvailability, hasActiveAgent, teamMeta } from './team-meta';
 
@@ -114,8 +115,9 @@ export function TeamOptions({
 export function TeamsLoadError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   return (
     <div className={styles.loadError} role="alert">
+      {/* Uma leitura que falhou: "não carregaram" (não "concluir"); sem rede, diz isso. */}
       <p className={styles.message}>
-        {error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE}
+        {error instanceof ApiError ? TEAMS_FAILED : NETWORK_ERROR_MESSAGE}
       </p>
       {onRetry ? (
         <Button variant="secondary" size="sm" onClick={onRetry}>

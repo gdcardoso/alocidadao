@@ -161,7 +161,7 @@ export function TransitionDialog({
         <>
           {/* O efeito desde a abertura, anunciado a cada troca; o que falta fica sob o campo. */}
           <p id={effectId} className={styles.dialogEffect} aria-live="polite">
-            {(teamRequired || !teams) && unavailable ? unavailable : effect}
+            {teamRequired && unavailable ? unavailable : effect}
           </p>
           <DialogCancelButton disabled={pending} />
           <Button

@@ -29,7 +29,7 @@ export function teamsUnavailable(
   /** Reatribuindo: a equipe atual já saiu da lista, falta "outra". */
   other = false,
 ): string | null {
-  if (!data) return error ? TEAMS_FAILED : LOADING_TEAMS;
+  if (!data) return error ? `Não dá para ${action}: as equipes não carregaram.` : LOADING_TEAMS;
   if (data.items.length === 0) {
     return `Não dá para ${action}: o posto ${data.departmentName} não tem ${other ? 'outra equipe' : 'equipe'}.`;
   }

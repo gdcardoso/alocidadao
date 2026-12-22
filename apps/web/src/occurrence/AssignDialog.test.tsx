@@ -195,7 +195,10 @@ describe('assign dialog', () => {
     panelTeams.mockRejectedValueOnce(new ApiError(500, { code: 'internal' }));
     panelTeams.mockResolvedValueOnce(teamsResponse);
     const { user } = renderDialog();
-    expect(await screen.findByText('As equipes não carregaram.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Não dá para atribuir: as equipes não carregaram.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('As equipes não carregaram.')).toBeInTheDocument();
     expect(screen.queryByText('Carregando as equipes…')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(await screen.findByRole('radio', { name: /Obras · Centro/ })).toBeInTheDocument();

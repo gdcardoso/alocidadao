@@ -64,7 +64,13 @@ export type NextStep =
  * preencher (quem fica com a atividade e o que os cidadãos veem).
  */
 export type NextStepPreview =
-  | { kind: 'reassign'; teamName: string | null; idle: boolean }
+  | {
+      kind: 'reassign';
+      teamName: string | null;
+      idle: boolean;
+      /** Por que ainda não dá para escolher equipe (carregando, falhou, posto sem outra). */
+      unavailable: string | null;
+    }
   | { kind: 'reschedule' }
   | { kind: 'reject' }
   | {
@@ -256,18 +262,23 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
     }
   }
 
+  // Carregando, falhou ou o posto não tem outra equipe: o mesmo texto do Reatribuir da gaveta,
+  // no rodapé (no lugar do efeito); o cartão mostra a saída (tentar de novo, cadastrar).
+  const unavailable =
+    kind === 'reassign'
+      ? teamsUnavailable(
+          data ? { ...data, items: others } : undefined,
+          teams.error,
+          'reatribuir',
+          true,
+        )
+      : null;
+
   // O que falta na opção marcada, na ordem em que a pessoa preenche.
   let missing: string | null = null;
   if (!step) {
     if (!kind) missing = 'Escolha o próximo passo.';
     else if (kind === 'reassign') {
-      // Carregando, falhou ou o posto não tem outra equipe: o mesmo texto do Reatribuir.
-      const unavailable = teamsUnavailable(
-        data ? { ...data, items: others } : undefined,
-        teams.error,
-        'reatribuir',
-        true,
-      );
       if (unavailable) missing = unavailable;
       else if (!selectedTeam) missing = MISSING_TEAM;
       else missing = MISSING_DUE;
@@ -289,6 +300,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
       kind,
       teamName: selectedTeam?.name ?? null,
       idle: selectedTeam ? !hasActiveAgent(selectedTeam) : false,
+      unavailable,
     };
   } else if (kind === 'reschedule' || kind === 'reject') {
     preview = { kind };
@@ -324,7 +336,6 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         kind="reassign"
         selected={kind === 'reassign'}
         onSelect={() => setKind('reassign')}
-        missing={missingNote}
         icon={<Users size={18} aria-hidden="true" />}
         title="Reatribuir a outra equipe"
         subtitle="Outra equipe assume a atividade, com suas instruções"
@@ -344,6 +355,8 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
               teamId={selectedTeam?.id ?? null}
               onChange={setTeamChoice}
               singleOccurrence
+              // O que falta fica sob o campo que resolve, como no Atribuir.
+              missing={{ id: missingId, text: missing === MISSING_TEAM ? missing : null }}
             />
             <DueDateField
               // Reatribuir substitui o prazo que já existe.
@@ -352,6 +365,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
               help={suggestedHelp}
               value={dueDate}
               onChange={setDueChoice}
+              missing={{ id: missingId, text: missing === MISSING_DUE ? missing : null }}
             />
             <div className={styles.field}>
               <div className={styles.labelRow}>

@@ -1,5 +1,6 @@
 import { ApiError } from '@alocidadao/api-client';
-import { act, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,7 @@ import { SessionProvider } from '../session/SessionProvider';
 import { LoginPage } from './LoginPage';
 
 vi.mock('../api', () => ({
-  api: { panelStart: vi.fn(), panelVerify: vi.fn(), me: vi.fn() },
+  api: { panelStart: vi.fn(), panelVerify: vi.fn(), me: vi.fn(), publicAgentApp: vi.fn() },
 }));
 
 const panelStart = vi.mocked(api.panelStart);
@@ -33,16 +34,19 @@ function renderLogin() {
     },
   });
   const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <SessionProvider session={session}>
-      <MemoryRouter initialEntries={['/entrar']}>
-        <Routes>
-          <Route path="/entrar" element={<LoginPage />} />
-          <Route path="/mapa" element={<p>Página do mapa</p>} />
-          <Route path="/backoffice/prefeituras" element={<p>Página do backoffice</p>} />
-        </Routes>
-      </MemoryRouter>
-    </SessionProvider>,
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider session={session}>
+        <MemoryRouter initialEntries={['/entrar']}>
+          <Routes>
+            <Route path="/entrar" element={<LoginPage />} />
+            <Route path="/mapa" element={<p>Página do mapa</p>} />
+            <Route path="/backoffice/prefeituras" element={<p>Página do backoffice</p>} />
+          </Routes>
+        </MemoryRouter>
+      </SessionProvider>
+    </QueryClientProvider>,
   );
   return { user, session };
 }
@@ -53,6 +57,7 @@ async function sendCpf(user: ReturnType<typeof userEvent.setup>, cpf = '52998224
 }
 
 beforeEach(() => {
+  vi.mocked(api.publicAgentApp).mockResolvedValue({ androidUrl: null, androidIsApk: false });
   vi.useFakeTimers({ shouldAdvanceTime: true });
   panelStart.mockReset();
   panelVerify.mockReset();
@@ -64,6 +69,27 @@ afterEach(() => {
 });
 
 describe('LoginPage', () => {
+  it('without a configured app link, the login has no download link', async () => {
+    renderLogin();
+    await waitFor(() => expect(api.publicAgentApp).toHaveBeenCalled());
+    // Deixa a resposta da API chegar à tela antes de conferir a ausência do link.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('link', { name: /Baixar o app/ })).toBeNull();
+  });
+
+  it('offers the Android app from the configured link', async () => {
+    vi.mocked(api.publicAgentApp).mockResolvedValue({
+      androidUrl: 'https://homolog.test/app/alocidadao-homolog.apk',
+      androidIsApk: true,
+    });
+    renderLogin();
+    expect(
+      await screen.findByRole('link', { name: 'Baixar o app para Android (APK)' }),
+    ).toHaveAttribute('href', 'https://homolog.test/app/alocidadao-homolog.apk');
+  });
+
   it('masks the cpf while typing', async () => {
     const { user } = renderLogin();
     await user.type(await screen.findByLabelText('CPF'), '1234567890999');
@@ -176,11 +202,13 @@ describe('LoginPage', () => {
       .withAuth(async () => Promise.reject(new ApiError(401, {})))
       .catch(() => undefined);
     render(
-      <SessionProvider session={session}>
-        <MemoryRouter initialEntries={['/entrar']}>
-          <LoginPage />
-        </MemoryRouter>
-      </SessionProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <SessionProvider session={session}>
+          <MemoryRouter initialEntries={['/entrar']}>
+            <LoginPage />
+          </MemoryRouter>
+        </SessionProvider>
+      </QueryClientProvider>,
     );
     expect(await screen.findByText('Sua sessão expirou. Entre de novo.')).toBeInTheDocument();
   });

@@ -23,6 +23,7 @@ import type { InviteLinks } from './messaging/invites.js';
 import { createLogPhoneCodeSender, type PhoneCodeSender } from './messaging/phone-code.js';
 import { registerMeRoutes } from './me/routes.js';
 import { startScheduler, type Scheduler } from './notifications/scheduler.js';
+import { registerAgentAppRoute } from './invites/agent-app.js';
 import { registerPanelAudit } from './panel/audit.js';
 import { registerPanelRoutes } from './panel/routes.js';
 import { registerBackofficeSiteRoutes, registerPublicSiteRoutes } from './site/routes.js';
@@ -155,6 +156,8 @@ export async function buildApp({
   registerAuth(app, auth?.secret, {
     termsGateDb: auth?.termsGate ? database : undefined,
   });
+
+  registerAgentAppRoute(app, { links: invites });
 
   if (database) {
     // Contato da página de apresentação: rota pública, sem login.

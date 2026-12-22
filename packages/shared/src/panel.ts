@@ -44,6 +44,23 @@ export const panelContextSchema = z.object({
 });
 export type PanelContext = z.infer<typeof panelContextSchema>;
 
+/**
+ * Onde o agente baixa o app (`GET /public/agent-app`): o mesmo link do convite por e-mail,
+ * configurado em cada ambiente. `androidIsApk`: o link é um APK (instalação fora da loja).
+ */
+export const agentAppResponseSchema = z.object({
+  androidUrl: z.string().nullable(),
+  androidIsApk: z.boolean(),
+});
+export type AgentAppResponse = z.infer<typeof agentAppResponseSchema>;
+
+/** Link de APK (instalação direta, fora da loja), e não de uma loja de aplicativos. */
+export function isApkUrl(url: string): boolean {
+  // Sem `URL`: o shared compila sem os tipos do navegador e do Node. Olha só o caminho.
+  const path = url.split(/[?#]/, 1)[0] ?? '';
+  return /^https?:\/\/[^/]+\/.*\.apk$/i.test(path);
+}
+
 export const panelCountsSchema = z.object({
   triage: z.number().int(),
   awaitingReview: z.number().int(),

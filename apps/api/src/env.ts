@@ -97,6 +97,10 @@ const schema = z.object({
   RESEND_API_KEY: optionalText,
   EMAIL_FROM: optionalText,
   PANEL_URL: optionalText,
+  /**
+   * Link do app Android: a página na Play Store ou um APK. Um APK precisa terminar em `.apk` para o
+   * convite e o painel o tratarem como instalação fora da loja (`isApkUrl`).
+   */
   AGENT_APP_PLAY_URL: optionalText,
   AGENT_APP_STORE_URL: optionalText,
   ENABLE_DEV_ROUTES: optionalText,

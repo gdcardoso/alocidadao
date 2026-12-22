@@ -3,6 +3,7 @@ import type { PanelChallengeResponse } from '@alocidadao/shared';
 import { ArrowLeft, Download } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
+import { useAgentApp } from '../agent-app';
 import { api } from '../api';
 import panelLoginImage from '../assets/painel-login.png';
 import symbolImage from '../assets/simbolo.png';
@@ -15,8 +16,6 @@ import styles from './LoginPage.module.css';
 
 const HOME_PATH = '/mapa';
 const BACKOFFICE_PATH = '/backoffice/prefeituras';
-/** APK de homologação servido pelo Caddy no mesmo domínio do painel (volume `apk`). */
-const APK_URL = '/app/alocidadao-homolog.apk';
 
 const emptyCode = (): string[] => Array.from({ length: CODE_LENGTH }, () => '');
 
@@ -24,6 +23,7 @@ type Step = { kind: 'cpf' } | { kind: 'code'; challenge: PanelChallengeResponse;
 
 /** W0a (CPF) e W0b (código do e-mail) na mesma rota, por etapa. */
 export function LoginPage() {
+  const agentApp = useAgentApp();
   const { status, expiredNotice, session } = useSession();
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>({ kind: 'cpf' });
@@ -148,11 +148,20 @@ export function LoginPage() {
           <p className={styles.restricted}>
             Acesso restrito a servidores cadastrados pela prefeitura.
           </p>
-          {/* Provisório: enquanto o app não está na loja, o APK é baixado direto daqui. */}
-          <a className={styles.apkLink} href={APK_URL} download>
-            <Download size={16} aria-hidden />
-            Baixar o app para Android (APK)
-          </a>
+          {agentApp?.androidUrl ? (
+            <a
+              className={styles.apkLink}
+              href={agentApp.androidUrl}
+              {...(agentApp.androidIsApk
+                ? { download: true }
+                : { target: '_blank', rel: 'noreferrer' })}
+            >
+              <Download size={16} aria-hidden />
+              {agentApp.androidIsApk
+                ? 'Baixar o app para Android (APK)'
+                : 'Baixar o app para Android'}
+            </a>
+          ) : null}
         </div>
       </aside>
 

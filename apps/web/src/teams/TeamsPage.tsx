@@ -21,6 +21,7 @@ import {
   ChangeEmailDialog,
   ChangePhoneDialog,
 } from './AgentDialog';
+import { AgentAppNotice } from './AgentAppNotice';
 import { AgentsTable, type AgentAction } from './AgentsTable';
 import { generalErrorMessage, OUT_OF_SCOPE_MESSAGE, teamsLabel } from './team-errors';
 import { agentsKey, teamsKey } from './team-keys';
@@ -216,6 +217,7 @@ export function TeamsPage() {
         }
       />
       <Tabs items={tabs} />
+      <AgentAppNotice />
       <div className={styles.area}>
         {teamsQuery.isError ? (
           <p className={styles.state} role="alert">

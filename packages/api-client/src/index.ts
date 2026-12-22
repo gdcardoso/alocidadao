@@ -1,5 +1,7 @@
 import {
   TERMS_VERSION,
+  agentAppResponseSchema,
+  type AgentAppResponse,
   siteContactSchema,
   type SiteContact,
   type AcceptTermsBody,
@@ -406,6 +408,16 @@ export function createApiClient({
   return {
     health: async (): Promise<HealthResponse> =>
       healthResponseSchema.parse(await request('/health')),
+
+    /** Onde o agente baixa o app Android (o mesmo link do convite): rota pública, sem token. */
+    publicAgentApp: async (options?: RequestOptions): Promise<AgentAppResponse> =>
+      agentAppResponseSchema.parse(
+        await request(
+          '/public/agent-app',
+          { method: 'GET', signal: options?.signal ?? null },
+          'none',
+        ),
+      ),
 
     /** Contato da página de apresentação: rota pública, sem token. */
     publicSiteContact: async (options?: RequestOptions): Promise<SiteContact> =>

@@ -9,6 +9,7 @@ import {
 } from '@alocidadao/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
+import { useAgentApp, useCopyAgentAppLink } from '../agent-app';
 import { api } from '../api';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
@@ -118,9 +119,16 @@ export interface AddAgentDialogProps {
 
 /** Adicionar agente: nome e celular; o agente entra como convidado. */
 export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
-  const { tenantId } = usePanel();
+  const { tenantId, context } = usePanel();
   const { session } = useSession();
   const toast = useToast();
+  const agentApp = useAgentApp();
+  const copyLink = useCopyAgentAppLink();
+  // Na recusa do navegador, o aviso do app da página mostra o link para copiar à mão.
+  const copyAgentAppLink = async (url: string) => {
+    if (!(await copyLink(url)))
+      toast.show('Não foi possível copiar. Use "Copiar link" no aviso do app, nesta página.');
+  };
   const refresh = useAfterAgentChange(tenantId);
   const nameId = useId();
   const [name, setName] = useState('');
@@ -144,10 +152,19 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
       await refresh();
       // Já agente de outra equipe: entra nesta também, e o aviso diz onde mais ele está.
       const others = agent.teams.filter((item) => item.id !== team.id).map((item) => item.name);
+      const appUrl = agentApp?.androidUrl ?? null;
+      // A API manda o convite por e-mail (com o link do app) só com a prefeitura ativa.
+      const invited = context.tenant.status === 'active';
       toast.show(
         others.length > 0
           ? `${agent.name} já fazia parte da ${teamsLabel(others)} e agora também está em ${team.name}.`
-          : `${agent.name} adicionado à equipe.`,
+          : invited
+            ? `${agent.name} adicionado à equipe. O convite com o link do app foi por e-mail.`
+            : `${agent.name} adicionado à equipe. O convite por e-mail sai quando a prefeitura for ativada.`,
+        // Agente novo: atalho para mandar o link também pelo WhatsApp.
+        others.length === 0 && appUrl
+          ? { action: { label: 'Copiar link', onClick: () => void copyAgentAppLink(appUrl) } }
+          : undefined,
       );
       onClose();
     },

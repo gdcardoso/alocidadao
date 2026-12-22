@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assignBodySchema,
+  isApkUrl,
   isTriageLate,
   occurrenceMapQuerySchema,
   panelContextSchema,
@@ -123,5 +124,16 @@ describe('panelContextSchema', () => {
       panelContextSchema.safeParse({ ...base, tenant: { ...base.tenant, bounds: [1, 2, 3] } })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('isApkUrl', () => {
+  it('recognizes APK links and nothing else', () => {
+    expect(isApkUrl('https://homolog.test/app/alocidadao-homolog.apk')).toBe(true);
+    expect(isApkUrl('https://homolog.test/app/APP.APK?v=2')).toBe(true);
+    expect(isApkUrl('https://play.google.com/store/apps/details?id=br.alocidadao')).toBe(false);
+    expect(isApkUrl('não é url')).toBe(false);
+    expect(isApkUrl('https://homolog.test/?arquivo=app.apk')).toBe(false);
+    expect(isApkUrl('app.apk')).toBe(false);
   });
 });

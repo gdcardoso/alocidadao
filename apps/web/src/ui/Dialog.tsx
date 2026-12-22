@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
 import styles from './Dialog.module.css';
+import { DialogRequestClose } from './dialog-context';
 
 export interface DialogProps {
   title: string;
@@ -37,9 +38,6 @@ const FOCUSABLE = `${FIELD}, button:not([disabled]), a[href], [tabindex]:not([ta
  */
 const openDialogs: { el: HTMLElement; depth: number }[] = [];
 const DialogDepth = createContext(0);
-/** Pedido de fechar do diálogo em volta: passa pela pergunta de descarte quando há texto. */
-const DialogRequestClose = createContext<(() => void) | null>(null);
-
 /** "Cancelar" do rodapé: fecha como o Esc e o `x`, perguntando antes se há texto digitado. */
 export function DialogCancelButton({ disabled }: { disabled?: boolean }) {
   const requestClose = useContext(DialogRequestClose);
@@ -90,9 +88,18 @@ export function Dialog({
     confirmingRef.current = confirming;
   });
 
-  function requestClose() {
+  // O que segue depois de fechar (um link de dentro do diálogo); some se a pessoa continua.
+  const afterCloseRef = useRef<(() => void) | undefined>(undefined);
+  function close() {
+    const then = afterCloseRef.current;
+    afterCloseRef.current = undefined;
+    onCloseRef.current();
+    then?.();
+  }
+  function requestClose(then?: () => void) {
+    afterCloseRef.current = then;
     if (!dirtyRef.current) {
-      onCloseRef.current();
+      close();
       return;
     }
     setConfirming(true);
@@ -103,6 +110,7 @@ export function Dialog({
   });
 
   function keepWriting() {
+    afterCloseRef.current = undefined;
     setConfirming(false);
     requestAnimationFrame(() => {
       const dialog = dialogRef.current;
@@ -210,7 +218,7 @@ export function Dialog({
             className={styles.close}
             aria-label="Fechar"
             // Durante a pergunta de descarte, o x faz o mesmo que o Esc: volta a escrever.
-            onClick={confirming ? keepWriting : requestClose}
+            onClick={confirming ? keepWriting : () => requestClose()}
           >
             <X size={18} />
           </button>
@@ -233,7 +241,7 @@ export function Dialog({
                 <Button ref={keepRef} variant="secondary" size="sm" onClick={keepWriting}>
                   {discard?.keep ?? 'Continuar escrevendo'}
                 </Button>
-                <Button variant="danger" size="sm" onClick={() => onCloseRef.current()}>
+                <Button variant="danger" size="sm" onClick={close}>
                   Descartar
                 </Button>
               </footer>

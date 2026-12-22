@@ -1,8 +1,9 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { TeamOptionsResponse } from '@alocidadao/shared';
 import { useEffect, useId, useRef, type RefObject } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Button } from '../ui/Button';
+import { useDialogLeave } from '../ui/dialog-context';
 import { NETWORK_ERROR_MESSAGE } from '../auth/login-errors';
 import { TEAMS_FAILED } from './effect-text';
 import styles from './AssignDialog.module.css';
@@ -138,11 +139,23 @@ export function NoTeams({
   departmentName: string;
   other?: boolean;
 }) {
+  // Dentro de um diálogo, o link passa pela pergunta de descarte: o que já foi escrito não se
+  // perde sem aviso.
+  const leave = useDialogLeave();
+  const navigate = useNavigate();
   return (
     <p id={id} className={styles.message}>
       {other ? 'Nenhuma outra equipe' : 'Nenhuma equipe'} na secretaria “{departmentName}”. Cadastre
       uma em{' '}
-      <Link to="/equipes" className={styles.inlineLink}>
+      <Link
+        to="/equipes"
+        className={styles.inlineLink}
+        onClick={(event) => {
+          if (!leave) return;
+          event.preventDefault();
+          leave(() => void navigate('/equipes'));
+        }}
+      >
         Equipes e agentes
       </Link>
       .

@@ -190,6 +190,22 @@ describe('assign dialog', () => {
     );
   });
 
+  it('the Equipes e agentes link asks before discarding written instructions', async () => {
+    panelTeams.mockResolvedValue({ ...teamsResponse, suggestedTeamId: null, items: [] });
+    const { user, onClose } = renderDialog();
+    await user.type(screen.getByLabelText('Instruções para o agente'), 'Levar cones');
+    await user.click(await screen.findByRole('link', { name: 'Equipes e agentes' }));
+    // Com texto escrito, a pergunta vem antes de sair; continuar mantém o texto.
+    expect(screen.getByText('Descartar o que você escreveu?')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Continuar escrevendo' }));
+    expect(screen.getByLabelText('Instruções para o agente')).toHaveValue('Levar cones');
+    // Descartar fecha o diálogo e segue o link.
+    await user.click(screen.getByRole('link', { name: 'Equipes e agentes' }));
+    await user.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('when the teams fail to load the footer says so and offers to try again', async () => {
     panelTeams.mockRejectedValueOnce(new ApiError(500, { code: 'internal' }));
     panelTeams.mockResolvedValueOnce(teamsResponse);

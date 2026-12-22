@@ -325,6 +325,10 @@ describe('ImpedimentsPage', () => {
     await user.click(await screen.findByRole('radio', { name: /Reagendar com a mesma equipe/ }));
     const date = await screen.findByLabelText('Novo prazo combinado');
     await waitFor(() => expect(date).toHaveValue('2099-01-10'));
+    // O rodapé diz quem fica com a atividade, como no Mudar prazo da gaveta.
+    expect(
+      screen.getByText('Centro continua com a atividade e vê o novo prazo combinado.'),
+    ).toBeInTheDocument();
     await user.click(confirm());
 
     await waitFor(() =>
@@ -398,6 +402,10 @@ describe('ImpedimentsPage', () => {
     await user.click(screen.getByRole('radio', { name: /Devolver para triagem/ }));
     expect(confirm()).toBeDisabled();
     await user.type(screen.getByLabelText('Comentário'), 'Não é buraco, é rede de água');
+    // Fora do campo, a atividade é cancelada: o rodapé diz isso antes de confirmar.
+    expect(
+      screen.getByText('A atividade de Centro é cancelada e a ocorrência vai para Triagem.'),
+    ).toBeInTheDocument();
     await user.click(confirm());
     await waitFor(() =>
       expect(panelExecuteWorkflowTransition).toHaveBeenCalledWith(tenantId, hole.occurrenceId, {

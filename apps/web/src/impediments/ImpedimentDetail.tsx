@@ -1,5 +1,9 @@
 import { ApiError } from '@alocidadao/api-client';
-import { IMPEDIMENT_REASON_LABELS, type ImpedimentDetail } from '@alocidadao/shared';
+import {
+  IMPEDIMENT_REASON_LABELS,
+  REQUEST_STATUS_LABELS,
+  type ImpedimentDetail,
+} from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Check, CircleX, Users } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -33,6 +37,34 @@ function stepLabel(step: NextStep | null): string {
       return 'Recusar ocorrência';
     case 'transition':
       return step.label;
+  }
+}
+
+/**
+ * O efeito do passo escolhido, no rodapé, nas palavras dos diálogos da gaveta: quem fica com a
+ * atividade e o que os cidadãos veem. Recusar diz o efeito na confirmação.
+ */
+function stepEffect(step: NextStep | null, teamName: string): string | null {
+  if (!step) return null;
+  switch (step.kind) {
+    case 'reassign':
+      return step.idle
+        ? `A atividade sai de ${teamName}; ninguém da nova equipe recebe ainda.`
+        : `A atividade sai de ${teamName} e ${step.teamName} recebe um aviso.`;
+    case 'reschedule':
+      return `${teamName} continua com a atividade e vê o novo prazo combinado.`;
+    case 'transition': {
+      // Fora do campo, a atividade ativa é cancelada (regra do fluxo).
+      const citizens =
+        step.toPublicStatus === null
+          ? ''
+          : step.toPublicStatus === 'in_progress'
+            ? '; os cidadãos continuam vendo "Em atendimento"'
+            : `; os cidadãos passam a ver "${REQUEST_STATUS_LABELS[step.toPublicStatus]}"`;
+      return `A atividade de ${teamName} é cancelada e a ocorrência vai para ${step.toStepName}${citizens}.`;
+    }
+    case 'reject':
+      return null;
   }
 }
 
@@ -173,6 +205,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
   }
 
   const count = impediment.activeRequestCount;
+  const effect = stepEffect(step, impediment.teamName);
 
   return (
     <>
@@ -233,15 +266,8 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
             </button>
           </p>
         ) : null}
-        {/* Reatribuir: o efeito, nas mesmas palavras do diálogo da gaveta. Sem agente ativo,
-            ninguém recebe ainda, e o rodapé não promete aviso. */}
-        {step?.kind === 'reassign' ? (
-          <p className={styles.footerHint}>
-            {step.idle
-              ? `A atividade sai de ${impediment.teamName}; ninguém da nova equipe recebe ainda.`
-              : `A atividade sai de ${impediment.teamName} e ${step.teamName} recebe um aviso.`}
-          </p>
-        ) : null}
+        {/* O efeito do passo escolhido. Sem agente ativo, ninguém recebe ainda. */}
+        {effect ? <p className={styles.footerHint}>{effect}</p> : null}
         {/* O botão diz o que vai acontecer; recusar fica em vermelho. */}
         <Button
           variant={step?.kind === 'reject' ? 'danger' : 'primary'}

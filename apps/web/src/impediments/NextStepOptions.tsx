@@ -5,6 +5,7 @@ import {
   REJECT_REASON_MIN,
   type AvailableWorkflowTransition,
   type ImpedimentDetail,
+  type RequestStatus,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRightLeft, CalendarClock, CircleX, Users } from 'lucide-react';
@@ -42,6 +43,9 @@ export type NextStep =
       kind: 'transition';
       transition: string;
       label: string;
+      /** Para onde vai e o que os cidadãos passam a ver: o rodapé diz o efeito. */
+      toStepName: string;
+      toPublicStatus: RequestStatus | null;
       comment: string | null;
       reason: string | null;
     };
@@ -196,6 +200,8 @@ export function NextStepOptions({ impediment, onChange }: NextStepOptionsProps) 
         kind: 'transition',
         transition: t.key,
         label: t.label,
+        toStepName: t.toStepName,
+        toPublicStatus: t.toPublicStatus,
         comment: comment || null,
         reason: why || null,
       };

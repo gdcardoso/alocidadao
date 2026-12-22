@@ -237,7 +237,7 @@ describe('WorkflowEditorPage: foco nos outros campos (#16)', () => {
   it.each([
     ['Tipo de etapa', 'field'],
     ['Status público (cidadão)', 'in_progress'],
-    ['Posto responsável', ''],
+    ['Secretaria responsável', ''],
   ])('trocar "%s" de uma etapa não tira o foco', async (label, value) => {
     const user = renderEditor();
     const select = (await screen.findAllByLabelText(label))[0]!;

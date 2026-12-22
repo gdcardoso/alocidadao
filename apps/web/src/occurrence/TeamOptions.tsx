@@ -132,7 +132,8 @@ export function TeamsLoadError({ error, onRetry }: { error: unknown; onRetry?: (
 export function NoTeams({ departmentName, other }: { departmentName: string; other?: boolean }) {
   return (
     <p className={styles.message}>
-      {other ? 'Nenhuma outra equipe' : 'Nenhuma equipe'} no posto {departmentName}. Cadastre uma em{' '}
+      {other ? 'Nenhuma outra equipe' : 'Nenhuma equipe'} na secretaria “{departmentName}”. Cadastre
+      uma em{' '}
       <Link to="/equipes" className={styles.inlineLink}>
         Equipes e agentes
       </Link>

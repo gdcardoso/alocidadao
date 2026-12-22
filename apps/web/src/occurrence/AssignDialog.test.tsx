@@ -182,12 +182,12 @@ describe('assign dialog', () => {
       '/equipes',
     );
     expect(
-      screen.getByText('Não dá para atribuir: o posto Obras não tem equipe.'),
+      screen.getByText('Não dá para atribuir: a secretaria “Obras” não tem equipe.'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Escolha a equipe.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Atribuir' })).toHaveAccessibleDescription(
-      'Não dá para atribuir: o posto Obras não tem equipe.',
+      'Não dá para atribuir: a secretaria “Obras” não tem equipe.',
     );
   });
 

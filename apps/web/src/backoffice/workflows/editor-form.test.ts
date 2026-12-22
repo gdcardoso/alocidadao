@@ -379,7 +379,7 @@ describe('findTemplateProblems', () => {
     const problems = findTemplateProblems(template);
 
     expect(problems).toEqual([
-      'Etapa 1 ("Triagem"): papel do posto: use de 2 a 60 caracteres.',
+      'Etapa 1 ("Triagem"): papel da secretaria: use de 2 a 60 caracteres.',
       'Transição 2 ("Encerrar"): tem a mesma chave da Transição 1 ("Concluir"), que sai da mesma etapa. Troque a etapa de origem, a ação do painel ou remova uma das duas.',
     ]);
   });

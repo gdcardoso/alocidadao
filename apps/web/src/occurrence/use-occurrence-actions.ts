@@ -260,7 +260,7 @@ export function useOccurrenceActions(tenantId: string) {
         return { status: 'stale' };
       }
       if (code === 'forbidden_transition') {
-        toast.show('Você não tem permissão para executar esta transição neste posto.');
+        toast.show('Você não tem permissão para executar esta transição nesta secretaria.');
         return { status: 'failed' };
       }
       if (code === 'both_have_work_orders') {

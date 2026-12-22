@@ -59,7 +59,7 @@ function CreateTemplateDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       title="Novo template de workflow"
-      subtitle="Modelos reutilizáveis com papéis de posto que podem ser aplicados em qualquer prefeitura."
+      subtitle="Modelos reutilizáveis com papéis de secretaria que podem ser aplicados em qualquer prefeitura."
       onClose={onClose}
       footer={
         <>
@@ -93,7 +93,7 @@ function CreateTemplateDialog({ onClose }: { onClose: () => void }) {
           className={fields.input}
           value={name}
           maxLength={WORKFLOW_NAME_MAX}
-          placeholder="Ex.: Buraco na via (3 postos)"
+          placeholder="Ex.: Buraco na via (3 secretarias)"
           aria-invalid={nameError !== null}
           onChange={(e) => {
             setName(e.target.value);
@@ -162,8 +162,8 @@ export function WorkflowTemplatesPage() {
             Templates de workflow
           </h1>
           <p className={sharedTabStyles.hint}>
-            Fluxos modelo com papéis de posto que podem ser aplicados a qualquer prefeitura com
-            mapeamento dos postos locais.
+            Fluxos modelo com papéis de secretaria que podem ser aplicados a qualquer prefeitura com
+            mapeamento das secretarias locais.
           </p>
         </div>
         {isAdmin ? (
@@ -209,10 +209,10 @@ export function WorkflowTemplatesPage() {
                 </div>
 
                 <div>
-                  <div className={wfTabStyles.sectionLabel}>Papéis de posto necessários</div>
+                  <div className={wfTabStyles.sectionLabel}>Papéis de secretaria necessários</div>
                   {tpl.stationRoles.length === 0 ? (
                     <p className={sharedTabStyles.muted} style={{ fontSize: 13, marginTop: 4 }}>
-                      Nenhum papel de posto definido.
+                      Nenhum papel de secretaria definido.
                     </p>
                   ) : (
                     <div className={wfTabStyles.chips}>

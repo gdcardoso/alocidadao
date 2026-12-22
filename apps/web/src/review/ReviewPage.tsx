@@ -20,8 +20,8 @@ import styles from './ReviewPage.module.css';
 
 function subtitle(total: number): string {
   return total === 1
-    ? '1 atendimento concluído nas categorias dos seus postos. O cidadão só recebe depois que você publicar.'
-    : `${total} atendimentos concluídos nas categorias dos seus postos. O cidadão só recebe depois que você publicar.`;
+    ? '1 atendimento concluído nas categorias das suas secretarias. O cidadão só recebe depois que você publicar.'
+    : `${total} atendimentos concluídos nas categorias das suas secretarias. O cidadão só recebe depois que você publicar.`;
 }
 
 /** W3 · Aguardando revisão: fila de atividades concluídas, com o detalhe ao lado. */

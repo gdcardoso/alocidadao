@@ -151,8 +151,10 @@ describe('WorkflowStepsDialog', () => {
     expect(current).toHaveAttribute('aria-current', 'step');
     expect(within(current).getByText('Você está aqui')).toBeInTheDocument();
     // Na etapa atual, a situação real no lugar do prazo configurado, com o relógio da fila.
-    const meta = within(current).getByText(/^Posto Obras · desde 2 nov/);
-    expect(meta).toHaveTextContent('Posto Obras · desde 2 nov · Atrasada há 46 dias (atrasada)');
+    const meta = within(current).getByText(/^Secretaria: Obras · desde 2 nov/);
+    expect(meta).toHaveTextContent(
+      'Secretaria: Obras · desde 2 nov · Atrasada há 46 dias (atrasada)',
+    );
     expect(meta.querySelector('[data-late="true"]')).not.toBeNull();
     // O título diz o que é e o subtítulo, de qual fluxo e ocorrência.
     expect(screen.getByRole('dialog', { name: 'Etapas do fluxo' })).toBeInTheDocument();

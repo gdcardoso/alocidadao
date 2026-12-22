@@ -37,7 +37,7 @@ export function teamsUnavailable(
 ): string | null {
   if (!data) return error ? `Não dá para ${action}: as equipes não carregaram.` : LOADING_TEAMS;
   if (data.items.length === 0) {
-    return `Não dá para ${action}: o posto ${data.departmentName} não tem ${other ? 'outra equipe' : 'equipe'}.`;
+    return `Não dá para ${action}: a secretaria “${data.departmentName}” não tem ${other ? 'outra equipe' : 'equipe'}.`;
   }
   return null;
 }

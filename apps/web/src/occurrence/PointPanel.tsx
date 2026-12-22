@@ -451,7 +451,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
             </div>
             <div className={wfStyles.meta}>
               {workflow.currentStep.departmentName ? (
-                <Badge tone="subtle">Posto: {workflow.currentStep.departmentName}</Badge>
+                <Badge tone="subtle">Secretaria: {workflow.currentStep.departmentName}</Badge>
               ) : null}
             </div>
             <div className={wfStyles.inlineActions}>

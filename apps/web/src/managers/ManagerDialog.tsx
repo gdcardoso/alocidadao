@@ -231,7 +231,7 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
       </div>
 
       <fieldset className={styles.checks}>
-        <legend className={fields.label}>Postos</legend>
+        <legend className={fields.label}>Secretarias</legend>
         {departments.isError ? (
           <p className={fields.error} role="alert">
             {generalErrorMessage(departments.error)}

@@ -24,7 +24,7 @@ describe('notificationText', () => {
     ['request_contested', 'Relato 2026-000123: contestado pelo cidadão'],
     ['occurrence_new', 'Ocorrência 2026-000123: chegou na triagem'],
     ['request_cancelled', 'Relato 2026-000123: cancelado pelo cidadão'],
-    ['workflow_step_entered', 'Ocorrência 2026-000123: encaminhada para o seu posto'],
+    ['workflow_step_entered', 'Ocorrência 2026-000123: encaminhada para a sua secretaria'],
   ];
 
   it.each(cases)('returns the text of %s', (kind, text) => {

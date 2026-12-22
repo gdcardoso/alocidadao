@@ -138,8 +138,8 @@ describe('WorkflowTemplatesPage & Fase 4 dialogs', () => {
     await within(dialog).findByRole('option', { name: /Buraco na via/ });
     await user.selectOptions(within(dialog).getByLabelText('Template'), templateId);
     await within(dialog).findAllByRole('option', { name: /Secretaria de Obras/ });
-    await user.selectOptions(within(dialog).getByLabelText('Posto para “Central”'), centralId);
-    await user.selectOptions(within(dialog).getByLabelText('Posto para “Obras”'), obrasId);
+    await user.selectOptions(within(dialog).getByLabelText('Secretaria para “Central”'), centralId);
+    await user.selectOptions(within(dialog).getByLabelText('Secretaria para “Obras”'), obrasId);
     expect(submitBtn).toBeEnabled();
 
     await user.click(submitBtn);

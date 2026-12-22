@@ -80,7 +80,7 @@ function subtitle(
 ): string {
   const countText =
     total > 0 && allTotal !== null && allTotal !== total
-      ? `${total} de ${allTotal} ${allTotal === 1 ? 'ocorrência' : 'ocorrências'} dos seus postos`
+      ? `${total} de ${allTotal} ${allTotal === 1 ? 'ocorrência' : 'ocorrências'} das suas secretarias`
       : total === 0
         ? 'nenhuma ocorrência aguardando ação'
         : total === 1
@@ -176,7 +176,7 @@ export function StationQueuePage() {
         .flatMap((res) => res.items.map((item) => ({ ...item, stationName: res.stationName })))
         .filter((item) => !seen.has(item.occurrenceId) && Boolean(seen.add(item.occurrenceId)))
         .toSorted(byDue);
-      return { stationName: 'Todos os postos', total: items.length, items };
+      return { stationName: 'Todas as secretarias', total: items.length, items };
     },
     enabled: stationId !== null,
     placeholderData: keepPreviousData,
@@ -227,10 +227,10 @@ export function StationQueuePage() {
                 late,
               )
             : showAll
-              ? 'Todos os postos'
+              ? 'Todas as secretarias'
               : selectedStation
                 ? selectedStation.name
-                : 'Nenhum posto vinculado à sua conta'
+                : 'Nenhuma secretaria vinculada à sua conta'
         }
         actions={
           <Link to="/mapa" className={styles.mapLink}>
@@ -242,8 +242,8 @@ export function StationQueuePage() {
           stations.length > 0 ? (
             <>
               <FilterSelect
-                name="Posto"
-                valueLabel={showAll ? 'todos' : (selectedStation?.name ?? 'Selecione')}
+                name="Secretaria"
+                valueLabel={showAll ? 'todas' : (selectedStation?.name ?? 'Selecione')}
                 value={stationId ?? ''}
                 options={[
                   ...(stations.length > 1
@@ -251,7 +251,9 @@ export function StationQueuePage() {
                         {
                           value: ALL_STATIONS,
                           label:
-                            allTotal !== null ? `Todos os postos · ${allTotal}` : 'Todos os postos',
+                            allTotal !== null
+                              ? `Todas as secretarias · ${allTotal}`
+                              : 'Todas as secretarias',
                         },
                       ]
                     : []),
@@ -296,7 +298,7 @@ export function StationQueuePage() {
         <div className={styles.content}>
           {stations.length === 0 ? (
             <p className={styles.state}>
-              Você não possui postos vinculados. Fale com o administrador da prefeitura.
+              Você não tem secretarias vinculadas. Fale com o administrador da prefeitura.
             </p>
           ) : null}
           {error ? <p className={styles.state}>{error}</p> : null}
@@ -305,8 +307,8 @@ export function StationQueuePage() {
               current="stationQueue"
               text={
                 showAll
-                  ? 'Nenhuma ocorrência na fila dos seus postos.'
-                  : 'Nenhuma ocorrência na fila deste posto.'
+                  ? 'Nenhuma ocorrência na fila das suas secretarias.'
+                  : 'Nenhuma ocorrência na fila desta secretaria.'
               }
             />
           ) : null}
@@ -366,7 +368,7 @@ export function StationQueuePage() {
                                   com espaço para o endereço não quebrar palavra por linha. */}
                               <span className={`${styles.muted} ${own.inlinePlace}`}>
                                 {row.address ?? 'Sem endereço'}
-                                {row.stationName ? ` · Posto ${row.stationName}` : ''}
+                                {row.stationName ? ` · Secretaria: ${row.stationName}` : ''}
                               </span>
                             </div>
                           </div>
@@ -390,12 +392,12 @@ export function StationQueuePage() {
                           </div>
                         </td>
                         <td className={own.placeCol}>
-                          {/* Em todos os postos, o posto fica sob o local: a etapa não encurta. */}
+                          {/* Em todas as secretarias, a secretaria fica sob o local: a etapa não encurta. */}
                           <div className={own.stage}>
                             {row.address ?? <span className={styles.muted}>Sem endereço</span>}
                             {row.stationName ? (
                               <span className={`${styles.muted} ${own.sub}`}>
-                                Posto {row.stationName}
+                                Secretaria: {row.stationName}
                               </span>
                             ) : null}
                           </div>

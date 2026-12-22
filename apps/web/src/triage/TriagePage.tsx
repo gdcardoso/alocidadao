@@ -37,8 +37,8 @@ function uuidOrNull(value: string | null): string | null {
 function subtitle(total: number, late: string): string {
   const text =
     total === 1
-      ? '1 ocorrência nova nas categorias dos seus postos'
-      : `${total} ocorrências novas nas categorias dos seus postos`;
+      ? '1 ocorrência nova nas categorias das suas secretarias'
+      : `${total} ocorrências novas nas categorias das suas secretarias`;
   return late ? `${text} · ${late}` : `${text} · mais antigas primeiro`;
 }
 
@@ -249,7 +249,7 @@ export function TriagePage() {
                       </th>
                       <th scope="col">Prazo</th>
                       <th scope="col" className={styles.wideOnly}>
-                        Posto
+                        Secretaria
                       </th>
                       <th scope="col">
                         <span className={styles.srOnly}>Ações</span>
@@ -283,14 +283,16 @@ export function TriagePage() {
                               <div className={styles.requestText}>
                                 <strong>{row.categoryName}</strong>
                                 <span className={styles.protocol}>{row.protocol}</span>
-                                {/* Tablet (768–1279): Relatos e Posto saem das colunas e vêm aqui,
+                                {/* Tablet (768–1279): Relatos e Secretaria saem das colunas e vêm aqui,
                                     para o Local caber. */}
                                 <span className={styles.inlineMeta}>
                                   <span>
                                     {row.requestCount === 1
                                       ? '1 relato'
                                       : `${row.requestCount} relatos`}
-                                    {row.departmentName ? ` · Posto ${row.departmentName}` : ''}
+                                    {row.departmentName
+                                      ? ` · Secretaria: ${row.departmentName}`
+                                      : ''}
                                   </span>
                                   {row.suggestionCount > 0 ? (
                                     <span className={styles.suggestion}>
@@ -359,8 +361,8 @@ export function TriagePage() {
                       {selected.length === 1 ? '1 selecionada' : `${selected.length} selecionadas`}
                     </strong>
                     {sameStation
-                      ? ` · posto ${selected[0]!.departmentName}`
-                      : ' · de postos diferentes: atribuir em lote junta só ocorrências do mesmo posto'}
+                      ? ` · Secretaria: ${selected[0]!.departmentName}`
+                      : ' · de secretarias diferentes: atribuir em lote junta só ocorrências da mesma secretaria'}
                   </p>
                   <Button variant="secondary" size="sm" onClick={() => setChecked(new Set())}>
                     Limpar

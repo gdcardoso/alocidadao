@@ -53,17 +53,17 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['backoffice', 'stations', tenantId] });
-      toast.show(editing ? 'Posto atualizado.' : 'Posto criado.');
+      toast.show(editing ? 'Secretaria atualizada.' : 'Secretaria criada.');
       onClose();
     },
     onError: (error) => {
       const code = errorCode(error);
       if (code === 'department_name_taken') {
-        setNameError('Já existe um posto com este nome nesta prefeitura.');
+        setNameError('Já existe uma secretaria com este nome nesta prefeitura.');
       } else if (code === 'cannot_promote_inactive_station') {
-        setGeneralError('Reative o posto antes de torná-lo posto central.');
+        setGeneralError('Reative a secretaria antes de torná-la secretaria central.');
       } else if (code === 'last_central_station') {
-        setGeneralError('Promova outro posto a central antes de alterar este.');
+        setGeneralError('Promova outra secretaria a central antes de alterar esta.');
       } else {
         setGeneralError(generalErrorMessage(error));
       }
@@ -74,8 +74,8 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
 
   return (
     <Dialog
-      title={editing ? 'Editar posto' : 'Novo posto'}
-      subtitle="Postos são as unidades (secretarias, central ou equipes) que participam dos workflows."
+      title={editing ? 'Editar secretaria' : 'Nova secretaria'}
+      subtitle="Secretarias são as unidades responsáveis pelas atividades (ex.: Obras, Meio Ambiente ou a central de atendimento) e participam dos workflows."
       onClose={onClose}
       footer={
         <>
@@ -100,7 +100,7 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
       <div className={fields.field}>
         <div className={fields.labelRow}>
           <label htmlFor={`${id}-name`} className={fields.label}>
-            Nome do posto
+            Nome da secretaria
           </label>
           <span className={fields.hint}>obrigatório</span>
         </div>
@@ -109,14 +109,17 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
           className={fields.input}
           value={name}
           maxLength={DEPARTMENT_NAME_MAX}
-          placeholder="Ex.: Secretaria de Obras"
+          placeholder="Ex.: Obras"
           aria-invalid={nameError !== null}
-          aria-describedby={nameError ? `${id}-name-error` : undefined}
+          aria-describedby={nameError ? `${id}-name-help ${id}-name-error` : `${id}-name-help`}
           onChange={(event) => {
             setName(event.target.value);
             setNameError(null);
           }}
         />
+        <p id={`${id}-name-help`} className={fields.help}>
+          Só o nome da área, sem “Secretaria de”: o painel mostra “Secretaria: Obras”.
+        </p>
         {nameError ? (
           <p id={`${id}-name-error`} className={fields.error}>
             {nameError}
@@ -137,7 +140,7 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
           rows={3}
           maxLength={STATION_DESCRIPTION_MAX}
           value={description}
-          placeholder="Breve descrição da atuação deste posto"
+          placeholder="Breve descrição da atuação desta secretaria"
           onChange={(event) => setDescription(event.target.value)}
         />
       </div>
@@ -150,11 +153,11 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
               checked={kind === 'central'}
               onChange={(event) => setKind(event.target.checked ? 'central' : 'regular')}
             />
-            Definir como posto central da prefeitura
+            Definir como secretaria central da prefeitura
           </label>
           <p className={fields.help}>
-            Cada prefeitura tem um único posto central (ex.: Prefeitura ou Central 156). Ao marcar
-            esta opção, o posto central anterior passa a ser um posto regular.
+            Cada prefeitura tem uma única secretaria central (ex.: Prefeitura ou Central 156). Ao
+            marcar esta opção, a secretaria central anterior passa a ser uma secretaria comum.
           </p>
         </div>
       ) : null}

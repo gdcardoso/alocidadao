@@ -225,8 +225,8 @@ const STEP_FIELD_MESSAGES: Record<string, string> = {
   key: `chave interna: ${KEY_RULE}.`,
   name: `nome exibido: ${textRange(WORKFLOW_ITEM_TEXT_MAX)}.`,
   slaDays: `prazo: ${DAYS_RANGE} dias.`,
-  departmentId: 'posto inválido.',
-  stationRole: `papel do posto: ${textRange(WORKFLOW_STATION_ROLE_MAX)}.`,
+  departmentId: 'secretaria inválida.',
+  stationRole: `papel da secretaria: ${textRange(WORKFLOW_STATION_ROLE_MAX)}.`,
   stepType: 'tipo de etapa inválido.',
   publicStatus: 'situação mostrada ao cidadão inválida.',
 };

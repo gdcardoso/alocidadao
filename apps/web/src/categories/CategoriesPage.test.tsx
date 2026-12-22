@@ -133,7 +133,7 @@ describe('CategoriesPage', () => {
       ),
     ).toBeInTheDocument();
     await user.type(within(panel).getByLabelText('Nome no app'), 'Semáforo');
-    await user.selectOptions(within(panel).getByLabelText('Posto responsável'), 'Obras');
+    await user.selectOptions(within(panel).getByLabelText('Secretaria responsável'), 'Obras');
     await user.selectOptions(within(panel).getByLabelText('Ícone'), 'Lâmpada');
     const radius = within(panel).getByLabelText('Raio para juntar relatos');
     const saveButton = within(panel).getByRole('button', { name: 'Salvar' });
@@ -223,7 +223,7 @@ describe('CategoriesPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Nova categoria' }));
     const panel = await screen.findByRole('complementary', { name: 'Nova categoria' });
     await user.type(within(panel).getByLabelText('Nome no app'), 'Animal');
-    await user.selectOptions(within(panel).getByLabelText('Posto responsável'), 'Obras');
+    await user.selectOptions(within(panel).getByLabelText('Secretaria responsável'), 'Obras');
     await user.click(within(panel).getByRole('button', { name: 'Salvar' }));
     expect(
       await within(panel).findByText('Já existe uma categoria com este nome.'),
@@ -246,6 +246,6 @@ describe('DepartmentsPage', () => {
     expect(within(rows[1]!).getByText('Central')).toBeInTheDocument();
     expect(within(rows[2]!).getByText('Obras')).toBeInTheDocument();
     expect(within(rows[2]!).getByText('Manutenção viária')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Novo setor' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nova secretaria' })).not.toBeInTheDocument();
   });
 });

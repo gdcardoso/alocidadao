@@ -119,7 +119,7 @@ function WorkflowNameDialog({
           className={fields.input}
           value={name}
           maxLength={WORKFLOW_NAME_MAX}
-          placeholder="Ex.: Buraco na via (3 postos)"
+          placeholder="Ex.: Buraco na via (3 secretarias)"
           aria-invalid={nameError !== null}
           aria-describedby={nameError ? `${id}-name-error` : undefined}
           onChange={(event) => {
@@ -177,7 +177,7 @@ export function WorkflowsTab({ tenant, isAdmin }: TenantTabProps) {
     <div className={sharedStyles.column}>
       <div className={sharedStyles.header}>
         <p className={sharedStyles.hint}>
-          Workflows publicados determinam por quais postos e etapas cada ocorrência passa.
+          Workflows publicados determinam por quais secretarias e etapas cada ocorrência passa.
         </p>
         {isAdmin ? (
           <div className={styles.headerActions}>
@@ -309,7 +309,7 @@ export function WorkflowsTab({ tenant, isAdmin }: TenantTabProps) {
         <WorkflowNameDialog
           tenantId={tenant.id}
           title="Novo workflow"
-          subtitle="O workflow é criado em rascunho (v1). Publique-o depois de configurar postos e transições."
+          subtitle="O workflow é criado em rascunho (v1). Publique-o depois de configurar secretarias e transições."
           successMessage="Workflow criado em rascunho."
           submit={(body) => api.backofficeCreateWorkflow(tenant.id, body)}
           onClose={() => setCreating(false)}
@@ -322,7 +322,7 @@ export function WorkflowsTab({ tenant, isAdmin }: TenantTabProps) {
           subtitle={[
             `${cloneSourceText(cloning)} A cópia de "${cloning.name}" nasce em rascunho (v1), sem categoria, e o original não muda.`,
             cloning.isDefault
-              ? 'As etapas do posto da categoria vêm sem posto: escolha um antes de publicar.'
+              ? 'As etapas que usam a secretaria da categoria ficam sem secretaria na cópia: escolha uma para cada antes de publicar.'
               : null,
           ]
             .filter(Boolean)

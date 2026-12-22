@@ -236,7 +236,7 @@ async function createTenant(
     tenantId,
     name: CENTRAL_STATION_NAME,
     kind: 'central',
-    description: 'Posto central da prefeitura',
+    description: 'Secretaria central da prefeitura',
   });
 
   if (body.copyDefaultCatalog) {

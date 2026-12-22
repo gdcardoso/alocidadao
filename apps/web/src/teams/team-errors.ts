@@ -21,4 +21,4 @@ export function teamsLabel(names: readonly string[]): string {
 
 /** Recusa de desativar, reativar ou cadastrar de novo quem tem equipe fora do alcance. */
 export const OUT_OF_SCOPE_MESSAGE =
-  'Este agente também está em equipes de outros postos. Só o admin da prefeitura pode desativá-lo ou reativá-lo.';
+  'Este agente também está em equipes de outras secretarias. Só o admin da prefeitura pode desativá-lo ou reativá-lo.';

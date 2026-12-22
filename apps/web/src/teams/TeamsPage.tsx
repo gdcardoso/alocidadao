@@ -257,8 +257,8 @@ export function TeamsPage() {
                     <h2 className={styles.detailTitle}>{selected.name}</h2>
                     <p className={styles.detailMeta}>
                       {selected.baseAddress
-                        ? `Posto: ${selected.departmentName} · base: ${selected.baseAddress}`
-                        : `Posto: ${selected.departmentName} · sem base`}
+                        ? `Secretaria: ${selected.departmentName} · base: ${selected.baseAddress}`
+                        : `Secretaria: ${selected.departmentName} · sem base`}
                     </p>
                   </div>
                   <Button

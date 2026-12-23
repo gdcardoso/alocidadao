@@ -105,6 +105,8 @@ describe('map page', () => {
     expect(
       await screen.findByText('2 ocorrências na triagem e em atendimento · todo o período'),
     ).toBeInTheDocument();
+    // Sem filtro fora do padrão, nada a limpar.
+    expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument();
     expect(panelOccurrences).toHaveBeenCalledWith(tenantId, {
       status: 'open_and_in_progress',
       days: null,

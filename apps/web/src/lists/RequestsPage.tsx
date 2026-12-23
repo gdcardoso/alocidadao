@@ -16,7 +16,7 @@ import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatDate } from '../format/date';
 import { knownNeighborhood, neighborhoodOrNull, periodLabel } from '../map/map-query';
-import { FilterSelect, NeighborhoodFilter } from '../map/MapFilters';
+import { ClearFiltersButton, FilterSelect, NeighborhoodFilter } from '../map/MapFilters';
 import { useNeighborhoods } from '../map/use-neighborhoods';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
@@ -200,6 +200,13 @@ export function RequestsPage() {
       : NETWORK_ERROR_MESSAGE
     : null;
 
+  const activeFilters = [
+    status !== null,
+    categoryId !== null,
+    neighborhood !== null,
+    days !== DEFAULT_DAYS,
+  ].filter(Boolean).length;
+
   return (
     <div className={styles.page}>
       <TopBar
@@ -221,14 +228,7 @@ export function RequestsPage() {
           </div>
         }
         // No celular, os filtros recolhem num botão "Filtros (n)", como no Mapa.
-        activeFilters={
-          [
-            status !== null,
-            categoryId !== null,
-            neighborhood !== null,
-            days !== DEFAULT_DAYS,
-          ].filter(Boolean).length
-        }
+        activeFilters={activeFilters}
         activeSummary={filterSummary([
           status && REQUEST_STATUS_LABELS[status],
           categoryId && categoryName,
@@ -280,6 +280,14 @@ export function RequestsPage() {
               }))}
               onChange={(value) => update({ days: PERIOD_PARAM[value] ?? DEFAULT_DAYS })}
             />
+            {activeFilters > 0 ? (
+              // A busca tem o próprio campo: limpar filtros não apaga o termo digitado.
+              <ClearFiltersButton
+                onClick={() =>
+                  update({ status: null, categoryId: null, neighborhood: null, days: DEFAULT_DAYS })
+                }
+              />
+            ) : null}
           </>
         }
       />

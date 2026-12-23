@@ -9,12 +9,14 @@ import type { OccurrenceActionResult } from '../occurrence/use-occurrence-action
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { TopBar } from '../ui/TopBar';
+import { filterSummary, neighborhoodLabel } from '../ui/filter-summary';
 import { MapFilters } from './MapFilters';
 import { MapList } from './MapList';
 import {
   activeSummaryKey,
   applySummaryClick,
   categoriesOf,
+  DEADLINE_FILTER_LABELS,
   DEFAULT_MAP_QUERY,
   knownNeighborhood,
   mapOccurrencesKey,
@@ -22,6 +24,8 @@ import {
   mapSummaryKey,
   mergeMapPatch,
   parseMapQuery,
+  periodLabel,
+  STATUS_FILTER_LABELS,
   toSearchParams,
   type MapQueryState,
 } from './map-query';
@@ -119,21 +123,29 @@ export function MapPage() {
     }
   }
 
+  const activeFilters = [
+    state.status !== DEFAULT_MAP_QUERY.status,
+    state.deadline !== null,
+    state.categoryId !== null,
+    state.neighborhood !== null,
+    state.days !== DEFAULT_MAP_QUERY.days,
+  ].filter(Boolean).length;
+  const categoryName = categories.find((item) => item.id === state.categoryId)?.name;
+
   return (
     <div className={styles.page}>
       <TopBar
         title="Mapa de ocorrências"
         subtitle={mapQuery.data ? mapSubtitle(mapQuery.data.total, state) : undefined}
         actions={<SearchBox onSelect={onSearchSelect} />}
-        activeFilters={
-          [
-            state.status !== DEFAULT_MAP_QUERY.status,
-            state.deadline !== null,
-            state.categoryId !== null,
-            state.neighborhood !== null,
-            state.days !== DEFAULT_MAP_QUERY.days,
-          ].filter(Boolean).length
-        }
+        activeFilters={activeFilters}
+        activeSummary={filterSummary([
+          state.status !== DEFAULT_MAP_QUERY.status && STATUS_FILTER_LABELS[state.status],
+          state.deadline && DEADLINE_FILTER_LABELS[state.deadline],
+          state.categoryId && categoryName,
+          state.neighborhood && neighborhoodLabel(state.neighborhood),
+          state.days !== DEFAULT_MAP_QUERY.days && periodLabel(state.days),
+        ])}
         filters={
           <MapFilters
             state={state}
@@ -141,6 +153,7 @@ export function MapPage() {
             neighborhoods={neighborhoods.items}
             onChange={update}
             onClear={() => update({ ...DEFAULT_MAP_QUERY, occurrenceId: state.occurrenceId })}
+            active={activeFilters > 0}
           />
         }
       />

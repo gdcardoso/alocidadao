@@ -29,6 +29,8 @@ export interface MapFiltersProps {
   neighborhoods: readonly string[];
   onChange: (patch: Partial<MapQueryState>) => void;
   onClear: () => void;
+  /** Algum filtro fora do padrão: só então aparece "Limpar filtros". */
+  active: boolean;
 }
 
 interface FilterSelectProps {
@@ -94,12 +96,25 @@ export function NeighborhoodFilter({ neighborhoods, value, onChange }: Neighborh
   );
 }
 
+/**
+ * "Limpar filtros" na ponta da linha de filtros, só com algum filtro ativo: o mesmo botão no
+ * Mapa, em Minha fila, em Em atendimento e em Todos os relatos.
+ */
+export function ClearFiltersButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className={styles.clear} onClick={onClick}>
+      Limpar filtros
+    </button>
+  );
+}
+
 export function MapFilters({
   state,
   categories,
   neighborhoods,
   onChange,
   onClear,
+  active,
 }: MapFiltersProps) {
   const categoryName = categories.find((item) => item.id === state.categoryId)?.name;
   return (
@@ -159,9 +174,7 @@ export function MapFilters({
           if (index >= 0) onChange({ days: MAP_PERIODS[index] });
         }}
       />
-      <button type="button" className={styles.clear} onClick={onClear}>
-        Limpar filtros
-      </button>
+      {active ? <ClearFiltersButton onClick={onClear} /> : null}
     </>
   );
 }

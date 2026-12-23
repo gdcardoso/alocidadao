@@ -12,7 +12,7 @@ import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
-import { FilterSelect, NeighborhoodFilter } from '../map/MapFilters';
+import { ClearFiltersButton, FilterSelect, NeighborhoodFilter } from '../map/MapFilters';
 import { knownNeighborhood, neighborhoodOrNull } from '../map/map-query';
 import { useNeighborhoods } from '../map/use-neighborhoods';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
@@ -187,16 +187,19 @@ export function InProgressPage() {
     },
   ];
 
+  const activeFilters = [
+    categoryId !== null,
+    neighborhood !== null,
+    workOrderStatus !== null,
+  ].filter(Boolean).length;
+
   return (
     <div className={styles.page}>
       <TopBar
         title="Em atendimento"
         subtitle={data ? subtitle(data.total) : undefined}
         // No celular, os filtros recolhem num botão "Filtros (n)", como no Mapa.
-        activeFilters={
-          [categoryId !== null, neighborhood !== null, workOrderStatus !== null].filter(Boolean)
-            .length
-        }
+        activeFilters={activeFilters}
         activeSummary={filterSummary([
           categoryId && categoryName,
           neighborhood && neighborhoodLabel(neighborhood),
@@ -240,6 +243,13 @@ export function InProgressPage() {
                 })
               }
             />
+            {activeFilters > 0 ? (
+              <ClearFiltersButton
+                onClick={() =>
+                  update({ categoryId: null, neighborhood: null, workOrderStatus: null })
+                }
+              />
+            ) : null}
           </>
         }
       />

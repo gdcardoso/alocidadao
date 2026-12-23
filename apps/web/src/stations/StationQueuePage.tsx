@@ -8,7 +8,7 @@ import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
-import { FilterSelect } from '../map/MapFilters';
+import { ClearFiltersButton, FilterSelect } from '../map/MapFilters';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
 import { QueueTabs } from '../shell/QueueTabs';
@@ -215,6 +215,8 @@ export function StationQueuePage() {
       : NETWORK_ERROR_MESSAGE
     : null;
 
+  const activeFilters = [stepType !== null, categoryId !== null].filter(Boolean).length;
+
   return (
     <div className={styles.page}>
       <TopBar
@@ -222,7 +224,7 @@ export function StationQueuePage() {
         tabs={<QueueTabs />}
         // No celular, os filtros recolhem num botão: abertos, o cabeçalho fixo tomava metade da
         // tela. A secretaria já aparece no subtítulo; só "Onde está" e Categoria contam.
-        activeFilters={[stepType !== null, categoryId !== null].filter(Boolean).length}
+        activeFilters={activeFilters}
         activeSummary={filterSummary([
           stepType && STEP_WHERE_LABELS[stepType],
           categoryId && categoryName,
@@ -308,6 +310,10 @@ export function StationQueuePage() {
                 ]}
                 onChange={(value) => update({ categoryId: value === ALL ? null : value })}
               />
+              {activeFilters > 0 ? (
+                // A secretaria é o recorte da fila, não um filtro: fica como está.
+                <ClearFiltersButton onClick={() => update({ stepType: null, categoryId: null })} />
+              ) : null}
             </>
           ) : undefined
         }

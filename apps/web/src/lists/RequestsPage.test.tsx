@@ -121,6 +121,17 @@ describe('requests page', () => {
     expect(location).toContain('periodo=7');
   });
 
+  it('clear filters keeps the search term and shows only with an active filter', async () => {
+    const user = renderListPage(
+      <RequestsPage />,
+      `/solicitacoes?status=open&categoria=${holesCategory}&periodo=7&q=flores`,
+    );
+    await screen.findByText('2026-000123');
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/solicitacoes\?q=flores$/);
+    expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument();
+  });
+
   it('requests footer shows the range and disables the ends', async () => {
     // Uma página cheia tem 50 linhas; a última, o que sobra.
     panelRequests.mockImplementation(async (_tenant, params) => {

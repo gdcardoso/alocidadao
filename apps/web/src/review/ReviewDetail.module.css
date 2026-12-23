@@ -289,4 +289,30 @@
   .footer > .publish {
     flex-basis: 100%;
   }
+
+  /* Devolver divide a linha com Recusar mesmo no celular mais estreito (360): encolhe e, se
+     preciso, quebra o rótulo em vez de descer para uma linha só dele. */
+  .footer > .rework {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 12px;
+    white-space: normal;
+  }
+}
+
+/*
+ * Celular baixo (até 700 de altura): o rodapé grudado mais a barra inferior tomavam um terço da
+ * tela e escondiam o campo de texto. O rodapé fica mais justo: menos respiro e botões de 44 (o
+ * mínimo de toque), sem mudar a ordem nem o que fica à vista.
+ */
+@media (max-width: 767px) and (max-height: 700px) {
+  .footer {
+    gap: 6px 12px;
+    padding-block: 8px;
+  }
+
+  .footer > :not(.footerHint) {
+    min-height: 44px;
+    padding-block: 4px;
+  }
 }

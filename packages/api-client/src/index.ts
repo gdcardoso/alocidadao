@@ -36,7 +36,7 @@ import {
   type StaffUpdateBody,
   type MunicipalitySearchResponse,
   type NeighborhoodsSummary,
-  type TenantCreateBody,
+  type TenantCreateInput,
   type TenantCreateResponse,
   type TenantDetail,
   type TenantListResponse,
@@ -61,6 +61,8 @@ import {
   staffManagersResponseSchema,
   stationQueueResponseSchema,
   stationRowSchema,
+  catalogEntrySchema,
+  departmentCatalogResponseSchema,
   stationsResponseSchema,
   versionActiveStepsResponseSchema,
   workflowDetailSchema,
@@ -134,6 +136,10 @@ import {
   type ReclassifyResponse,
   type StaffManagersResponse,
   type StationCreateBody,
+  type CatalogEntry,
+  type CatalogEntryCreateBody,
+  type CatalogEntryUpdateBody,
+  type DepartmentCatalogResponse,
   type StationQueueQuery,
   type StationQueueResponse,
   type StationRow,
@@ -669,7 +675,7 @@ export function createApiClient({
       ),
 
     backofficeCreateTenant: async (
-      body: TenantCreateBody,
+      body: TenantCreateInput,
       options?: RequestOptions,
     ): Promise<TenantCreateResponse> =>
       tenantCreateResponseSchema.parse(await send('POST', '/backoffice/tenants', body, options)),
@@ -801,12 +807,44 @@ export function createApiClient({
         await send('GET', tenantPath(tenantId, 'stations'), undefined, options),
       ),
 
+    /** Liga secretarias do catálogo (ou cria uma nova); devolve as que foram ligadas agora. */
     backofficeCreateStation: async (
       tenantId: string,
       body: StationCreateBody,
       options?: RequestOptions,
-    ): Promise<StationRow> =>
-      stationRowSchema.parse(await send('POST', tenantPath(tenantId, 'stations'), body, options)),
+    ): Promise<StationsResponse> =>
+      stationsResponseSchema.parse(
+        await send('POST', tenantPath(tenantId, 'stations'), body, options),
+      ),
+
+    // Backoffice: catálogo geral de secretarias
+
+    backofficeDepartmentCatalog: async (
+      options?: RequestOptions,
+    ): Promise<DepartmentCatalogResponse> =>
+      departmentCatalogResponseSchema.parse(
+        await send('GET', '/backoffice/department-catalog', undefined, options),
+      ),
+
+    backofficeCreateCatalogEntry: async (
+      body: CatalogEntryCreateBody,
+      options?: RequestOptions,
+    ): Promise<CatalogEntry> =>
+      catalogEntrySchema.parse(await send('POST', '/backoffice/department-catalog', body, options)),
+
+    backofficeUpdateCatalogEntry: async (
+      entryId: string,
+      body: CatalogEntryUpdateBody,
+      options?: RequestOptions,
+    ): Promise<CatalogEntry> =>
+      catalogEntrySchema.parse(
+        await send(
+          'PATCH',
+          `/backoffice/department-catalog/${encodeURIComponent(entryId)}`,
+          body,
+          options,
+        ),
+      ),
 
     backofficeUpdateStation: async (
       tenantId: string,

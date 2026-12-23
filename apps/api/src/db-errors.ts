@@ -36,6 +36,10 @@ export const USER_EMAIL_CONSTRAINT = 'users_email_lower_idx';
 export const USER_CPF_CONSTRAINT = 'users_cpf_unique';
 export const CATEGORY_NAME_CONSTRAINT = 'categories_tenant_id_name_unique';
 export const DEPARTMENT_NAME_CONSTRAINT = 'departments_tenant_id_name_unique';
+/** Nome já existe no catálogo de secretarias (sem diferenciar maiúsculas, acentos e espaços). */
+export const DEPARTMENT_CATALOG_NAME_CONSTRAINT = 'department_catalog_name_key_key';
+/** A secretaria do catálogo já está ligada nesta prefeitura. */
+export const DEPARTMENT_TENANT_CATALOG_CONSTRAINT = 'departments_tenant_catalog_key';
 
 /** Um município só tem uma prefeitura (`tenants.ibge_code`). */
 export const TENANT_IBGE_CONSTRAINT = 'tenants_ibge_code_unique';

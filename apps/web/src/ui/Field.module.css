@@ -22,6 +22,12 @@
   line-height: 1.4;
 }
 
+/* Ajuda sob o campo (o que escrever, de onde vem o valor): o texto da dica, como parágrafo. */
+.help {
+  composes: hint;
+  margin: 0;
+}
+
 .input {
   height: 44px;
   padding: 0 12px;

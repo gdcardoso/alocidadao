@@ -1,0 +1,17 @@
+/* O que impede desligar: lista lida em ordem, com a quantidade em destaque e o que fazer. */
+.inUse {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.inUseNote {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}

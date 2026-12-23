@@ -161,7 +161,10 @@ export async function createTeam(
   try {
     return await runTeams(db, identity, async (tx) => {
       const departments = await tx.execute<{ id: string }>(
-        sql`SELECT id FROM departments WHERE tenant_id = ${identity.tenantId} AND id = ${body.departmentId}`,
+        // Só secretaria ligada (RF-13); a corrida com o desligamento fica com o gatilho
+        // department_link_guard (0058).
+        sql`SELECT id FROM departments
+            WHERE tenant_id = ${identity.tenantId} AND id = ${body.departmentId} AND active`,
       );
       if (departments.rows.length === 0) throw new Refusal(DEPARTMENT_NOT_ELIGIBLE);
       const [team] = await tx
@@ -180,6 +183,7 @@ export async function createTeam(
     if (isUniqueViolation(error) && violatedConstraint(error) === TEAM_NAME_CONSTRAINT) {
       return fail({ status: 409, code: 'team_name_taken' });
     }
+    if (isPgError(error, '23514', 'department_inactive')) return fail(DEPARTMENT_NOT_ELIGIBLE);
     throw error;
   }
 }

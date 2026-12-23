@@ -8,6 +8,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { api } from '../api';
+import { selectableDepartments } from '../categories/selectable-departments';
+import { departmentsKey } from '../managers/managers-keys';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
@@ -42,7 +44,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
   const [generalError, setGeneralError] = useState<string | null>(null);
 
   const departments = useQuery({
-    queryKey: ['departments', tenantId],
+    queryKey: departmentsKey(tenantId),
     queryFn: () => session.withAuth(() => api.panelDepartments(tenantId)),
     enabled: !editing,
     staleTime: 60_000,
@@ -71,7 +73,8 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
       if (code === 'team_name_taken') {
         setNameError('Já existe uma equipe com este nome.');
       } else if (code === 'department_not_eligible') {
-        setGeneralError('Esta secretaria não está disponível para você.');
+        setGeneralError('Esta secretaria não está mais disponível para você. Escolha outra.');
+        void queryClient.invalidateQueries({ queryKey: departmentsKey(tenantId) });
       } else {
         setGeneralError(generalErrorMessage(error));
       }
@@ -147,7 +150,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
             onChange={(event) => setDepartmentId(event.target.value)}
           >
             <option value="">Selecione</option>
-            {departments.data?.items.map((department) => (
+            {selectableDepartments(departments.data?.items).map((department) => (
               <option key={department.id} value={department.id}>
                 {department.name}
               </option>

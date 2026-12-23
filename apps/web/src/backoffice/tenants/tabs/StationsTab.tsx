@@ -1,7 +1,8 @@
-import type { StationRow } from '@alocidadao/shared';
+import { ApiError } from '@alocidadao/api-client';
+import type { StationInUse, StationRow } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../../../api';
 import { errorCode } from '../../../occurrence/use-occurrence-actions';
 import { useSession } from '../../../session/SessionProvider';
@@ -9,15 +10,66 @@ import { generalErrorMessage } from '../../../teams/team-errors';
 import { Badge } from '../../../ui/Badge';
 import { Button } from '../../../ui/Button';
 import { DataTable, type DataTableColumn } from '../../../ui/DataTable';
+import { Dialog } from '../../../ui/Dialog';
 import { RowMenu } from '../../../ui/RowMenu';
 import { useToast } from '../../../ui/Toast';
+import { DEPARTMENT_CATALOG_KEY } from '../../department-catalog/catalog-queries';
 import type { TenantTabProps } from '../tenant-tabs';
+import { AddStationsDialog } from './AddStationsDialog';
 import styles from './ReadOnlyTab.module.css';
 import { StationDialog } from './StationDialog';
+import { inUseLines } from './station-in-use';
+import tabStyles from './StationsTab.module.css';
 
-type DialogState = { kind: 'create' } | { kind: 'edit'; station: StationRow };
+type DialogState =
+  | { kind: 'add' }
+  | { kind: 'edit'; station: StationRow }
+  | { kind: 'in-use'; station: StationRow; inUse: StationInUse };
 
-/** Aba Postos da P3: gestão dos postos da prefeitura (somente platform_admin edita). */
+/** As contagens da recusa `station_in_use`. */
+function inUseOf(error: unknown): StationInUse | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  return (error.body as { inUse?: StationInUse } | null)?.inUse;
+}
+
+/** O que ainda usa a secretaria: lista lida em ordem, cada item com o que fazer. */
+function InUseDialog({
+  station,
+  inUse,
+  onClose,
+}: {
+  station: StationRow;
+  inUse: StationInUse;
+  onClose: () => void;
+}) {
+  const lines = inUseLines(inUse);
+  return (
+    <Dialog
+      title={`Não dá para desligar ${station.name}`}
+      subtitle="Nesta prefeitura, a secretaria ainda está em uso. Resolva o que está abaixo e tente de novo."
+      onClose={onClose}
+      footer={
+        <Button size="sm" onClick={onClose}>
+          Entendi
+        </Button>
+      }
+    >
+      <ul className={tabStyles.inUse}>
+        {lines.map((line) => (
+          <li key={line.key}>
+            <strong>{line.count}</strong>: {line.fix}.
+          </li>
+        ))}
+      </ul>
+      <p className={tabStyles.inUseNote}>Nada foi desligado.</p>
+    </Dialog>
+  );
+}
+
+/**
+ * Aba Secretarias: as secretarias do catálogo ligadas à prefeitura, mais a central. Só o Admin da
+ * equipe liga (várias de uma vez ou uma nova), desliga e liga de novo; o suporte só vê.
+ */
 export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
   const { session } = useSession();
   const queryClient = useQueryClient();
@@ -29,29 +81,27 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
     queryFn: () => session.withAuth(() => api.backofficeTenantStations(tenant.id)),
   });
 
-  const mutateStation = useMutation({
-    mutationFn: ({
-      stationId,
-      body,
-    }: {
-      stationId: string;
-      body: Parameters<typeof api.backofficeUpdateStation>[2];
-      message: string;
-    }) => session.withAuth(() => api.backofficeUpdateStation(tenant.id, stationId, body)),
-    onSuccess: async (_data, variables) => {
-      await queryClient.invalidateQueries({ queryKey: ['backoffice', 'stations', tenant.id] });
-      toast.show(variables.message);
+  const setLinked = useMutation({
+    mutationFn: ({ station, active }: { station: StationRow; active: boolean }) =>
+      session.withAuth(() => api.backofficeUpdateStation(tenant.id, station.id, { active })),
+    onSuccess: async (_data, { station, active }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['backoffice', 'stations', tenant.id] }),
+        queryClient.invalidateQueries({ queryKey: DEPARTMENT_CATALOG_KEY }),
+      ]);
+      toast.show(active ? `${station.name} ligada de novo.` : `${station.name} desligada.`);
     },
-    onError: (error) => {
+    onError: (error, { station }) => {
       const code = errorCode(error);
-      if (code === 'station_in_use') {
+      const inUse = inUseOf(error);
+      if (code === 'station_in_use' && inUse) {
+        setDialog({ kind: 'in-use', station, inUse });
+      } else if (code === 'catalog_entry_inactive') {
         toast.show(
-          'Secretaria em uso em um workflow publicado. Remova-a do workflow antes de desativar.',
+          `${station.name} está desativada no catálogo. Reative-a na página Secretarias do menu antes de ligar de novo.`,
         );
       } else if (code === 'cannot_deactivate_central') {
-        toast.show(
-          'Não é possível desativar a secretaria central. Promova outra secretaria primeiro.',
-        );
+        toast.show('A secretaria central não sai da prefeitura.');
       } else {
         toast.show(generalErrorMessage(error));
       }
@@ -59,6 +109,20 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
   });
 
   const rows = query.data?.items ?? [];
+  const linkedCatalogIds = useMemo(
+    () =>
+      new Set(
+        (query.data?.items ?? []).flatMap((row) =>
+          row.active && row.catalogId ? [row.catalogId] : [],
+        ),
+      ),
+    [query.data],
+  );
+
+  function changeLink(station: StationRow, active: boolean) {
+    // Um clique por vez: o segundo, com a chamada correndo, não manda outra.
+    if (!setLinked.isPending) setLinked.mutate({ station, active });
+  }
 
   const columns: DataTableColumn<StationRow>[] = [
     {
@@ -70,7 +134,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <strong className={row.active ? '' : styles.off}>{row.name}</strong>
             {row.kind === 'central' ? <Badge tone="primary">Central</Badge> : null}
-            {!row.active ? <Badge tone="muted">Inativo</Badge> : null}
+            {!row.active ? <Badge tone="muted">Desligada</Badge> : null}
           </div>
           {row.description ? (
             <span className={styles.muted} style={{ fontSize: 13 }}>
@@ -100,50 +164,21 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
               <RowMenu
                 label={row.name}
                 items={[
-                  {
-                    label: 'Editar',
-                    onSelect: () => setDialog({ kind: 'edit', station: row }),
-                  },
-                  ...(row.kind !== 'central' && row.active
-                    ? [
-                        {
-                          label: 'Definir como central',
-                          onSelect: () =>
-                            mutateStation.mutate({
-                              stationId: row.id,
-                              body: { kind: 'central' },
-                              message: `Secretaria central: ${row.name}.`,
-                            }),
-                        },
-                      ]
-                    : []),
-                  ...(row.active && row.kind !== 'central'
-                    ? [
-                        {
-                          label: 'Desativar',
-                          tone: 'danger' as const,
-                          onSelect: () =>
-                            mutateStation.mutate({
-                              stationId: row.id,
-                              body: { active: false },
-                              message: `${row.name} desativado.`,
-                            }),
-                        },
-                      ]
-                    : []),
-                  ...(!row.active
-                    ? [
-                        {
-                          label: 'Reativar',
-                          onSelect: () =>
-                            mutateStation.mutate({
-                              stationId: row.id,
-                              body: { active: true },
-                              message: `${row.name} reativado.`,
-                            }),
-                        },
-                      ]
-                    : []),
+                  { label: 'Editar', onSelect: () => setDialog({ kind: 'edit', station: row }) },
+                  ...(row.kind === 'central'
+                    ? []
+                    : [
+                        row.active
+                          ? {
+                              label: 'Desligar',
+                              tone: 'danger' as const,
+                              onSelect: () => changeLink(row, false),
+                            }
+                          : {
+                              label: 'Ligar de novo',
+                              onSelect: () => changeLink(row, true),
+                            },
+                      ]),
                 ]}
               />
             ),
@@ -156,16 +191,17 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
     <div className={styles.column}>
       <div className={styles.header}>
         <p className={styles.hint}>
-          Secretarias da prefeitura usadas nas etapas de workflows. A prefeitura consulta a lista em
-          modo somente leitura.
+          Secretarias do catálogo que esta prefeitura usa nas categorias, equipes e workflows, mais
+          a central. A prefeitura consulta a lista em modo somente leitura.
         </p>
         {isAdmin ? (
           <Button
             size="sm"
             icon={<Plus size={16} aria-hidden="true" />}
-            onClick={() => setDialog({ kind: 'create' })}
+            disabled={!query.data}
+            onClick={() => setDialog({ kind: 'add' })}
           >
-            Nova secretaria
+            Adicionar secretarias
           </Button>
         ) : null}
       </div>
@@ -179,7 +215,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
         </div>
       ) : query.data ? (
         rows.length === 0 ? (
-          <p className={styles.state}>Nenhuma secretaria cadastrada.</p>
+          <p className={styles.state}>Nenhuma secretaria ligada.</p>
         ) : (
           <DataTable
             columns={columns}
@@ -190,13 +226,24 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
         )
       ) : null}
 
-      {dialog?.kind === 'create' ? (
-        <StationDialog tenantId={tenant.id} onClose={() => setDialog(null)} />
+      {dialog?.kind === 'add' ? (
+        <AddStationsDialog
+          tenantId={tenant.id}
+          linkedCatalogIds={linkedCatalogIds}
+          onClose={() => setDialog(null)}
+        />
       ) : null}
       {dialog?.kind === 'edit' ? (
         <StationDialog
           tenantId={tenant.id}
           station={dialog.station}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.kind === 'in-use' ? (
+        <InUseDialog
+          station={dialog.station}
+          inUse={dialog.inUse}
           onClose={() => setDialog(null)}
         />
       ) : null}

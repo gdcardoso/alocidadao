@@ -1,7 +1,12 @@
-import { PLANS, tenantCreateBodySchema, type MunicipalityOption } from '@alocidadao/shared';
+import {
+  DEFAULT_DEPARTMENT_SYSTEM_KEYS,
+  PLANS,
+  tenantCreateBodySchema,
+  type MunicipalityOption,
+} from '@alocidadao/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { FilePenLine, Map as MapIcon, Tags, UserCog } from 'lucide-react';
-import { useId, useState } from 'react';
+import { FilePenLine, Landmark, Map as MapIcon, Tags, UserCog } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { api } from '../../api';
 import { maskCpfInput } from '../../format/cpf';
@@ -12,6 +17,8 @@ import { Button } from '../../ui/Button';
 import fields from '../../ui/Field.module.css';
 import { TopBar } from '../../ui/TopBar';
 import { useToast } from '../../ui/Toast';
+import { useDepartmentCatalog } from '../department-catalog/catalog-queries';
+import { CatalogPicker } from '../department-catalog/CatalogPicker';
 import { FrozenAccountPanel } from '../frozen/FrozenAccountPanel';
 import { useBackofficeContext } from '../use-backoffice-context';
 import { contractIssueError, DISPLAY_NAME_TEXT, REQUIRED_TEXT } from './contract-form';
@@ -20,6 +27,9 @@ import { MunicipalitySearch } from './MunicipalitySearch';
 import styles from './NewTenantPage.module.css';
 
 const LIST_PATH = '/backoffice/prefeituras';
+const DEFAULT_LOCK_REASON = 'Usada pelas categorias padrão';
+/** Achadas pela referência fixa do catálogo: renomear a entrada não as solta. */
+const DEFAULT_DEPARTMENT_KEYS = new Set<string>(Object.values(DEFAULT_DEPARTMENT_SYSTEM_KEYS));
 
 type FieldKey =
   | 'displayName'
@@ -51,6 +61,23 @@ export function NewTenantPage() {
   const [startsOn, setStartsOn] = useState('');
   const [endsOn, setEndsOn] = useState('');
   const [copyCatalog, setCopyCatalog] = useState(true);
+  const [chosenDepartments, setChosenDepartments] = useState<Set<string>>(new Set());
+  const catalog = useDepartmentCatalog();
+  // Com as categorias padrão, as secretarias que elas usam vão junto e não se desmarcam.
+  const lockedDepartments = useMemo(() => {
+    const locked = new Map<string, string>();
+    if (!copyCatalog) return locked;
+    for (const entry of catalog.data?.items ?? []) {
+      if (
+        entry.active &&
+        entry.systemKey !== null &&
+        DEFAULT_DEPARTMENT_KEYS.has(entry.systemKey)
+      ) {
+        locked.set(entry.id, DEFAULT_LOCK_REASON);
+      }
+    }
+    return locked;
+  }, [catalog.data, copyCatalog]);
   const [errors, setErrors] = useState<Errors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   /** CPF e e-mail do admin quando o CPF está preso numa conta congelada. */
@@ -81,6 +108,20 @@ export function NewTenantPage() {
         setErrors({ cpf: 'Esta pessoa é da equipe Alô Cidadão. Use outro CPF.' });
       } else if (code === 'cpf_unavailable') {
         setFrozen({ cpf: body.admin.cpf, email: body.admin.email });
+      } else if (code === 'default_department_missing') {
+        const department = apiErrorField(error, 'department');
+        setGeneralError(
+          `${department ? `A secretaria ${department}` : 'Uma secretaria'} das categorias padrão não está ativa no catálogo. Reative-a na página Secretarias ou desmarque as categorias padrão.`,
+        );
+      } else if (code === 'department_name_taken') {
+        setGeneralError(
+          'Uma das secretarias marcadas tem o nome da secretaria central e não pode ser ligada. Desmarque-a.',
+        );
+      } else if (code === 'catalog_entry_inactive' || code === 'catalog_entry_not_found') {
+        setGeneralError(
+          'Uma das secretarias marcadas foi desativada ou saiu do catálogo. A lista foi atualizada; confira as marcadas.',
+        );
+        void catalog.refetch();
       } else {
         setGeneralError(generalErrorMessage(error));
       }
@@ -121,6 +162,12 @@ export function NewTenantPage() {
         endsOn: endsOn === '' ? null : endsOn,
       },
       copyDefaultCatalog: copyCatalog,
+      // As travadas vão pelas categorias padrão; aqui só as escolhidas que ainda estão no catálogo.
+      departmentCatalogIds: [...chosenDepartments].filter(
+        (entryId) =>
+          !lockedDepartments.has(entryId) &&
+          catalog.data?.items.some((entry) => entry.id === entryId && entry.active),
+      ),
     });
     let unmapped = false;
     if (!parsed.success) {
@@ -349,6 +396,35 @@ export function NewTenantPage() {
 
           <section className={styles.card}>
             <h2 className={styles.cardTitle}>
+              <Landmark size={18} aria-hidden />
+              Secretarias
+            </h2>
+            <p className={styles.help}>
+              A central (Prefeitura) já vem com toda prefeitura e fica fora da lista. Marque as
+              outras que esta prefeitura vai usar; dá para ligar mais depois, na aba Secretarias.
+            </p>
+            {catalog.isError ? (
+              <div role="alert" className={styles.catalogError}>
+                <span>Não foi possível carregar o catálogo de secretarias.</span>
+                <Button variant="secondary" size="sm" onClick={() => void catalog.refetch()}>
+                  Tentar de novo
+                </Button>
+              </div>
+            ) : catalog.data ? (
+              <CatalogPicker
+                label="Secretarias do catálogo"
+                entries={catalog.data.items}
+                selected={chosenDepartments}
+                locked={lockedDepartments}
+                onChange={setChosenDepartments}
+              />
+            ) : (
+              <p className={styles.help}>Carregando o catálogo…</p>
+            )}
+          </section>
+
+          <section className={styles.card}>
+            <h2 className={styles.cardTitle}>
               <Tags size={18} aria-hidden />
               Categorias iniciais
             </h2>
@@ -360,7 +436,10 @@ export function NewTenantPage() {
               />
               Copiar o catálogo padrão (9 categorias, prazos e raios sugeridos)
             </label>
-            <p className={styles.help}>O admin da prefeitura pode ajustar depois em Categorias.</p>
+            <p className={styles.help}>
+              Leva junto as secretarias que essas categorias usam. O admin da prefeitura pode
+              ajustar as categorias depois em Categorias.
+            </p>
           </section>
         </div>
       </main>

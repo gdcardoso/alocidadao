@@ -13,7 +13,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { Switch } from '../ui/Switch';
 import { Tabs } from '../ui/Tabs';
-import { UNDO_WINDOW_MS } from '../occurrence/use-occurrence-actions';
+import { errorCode, UNDO_WINDOW_MS } from '../occurrence/use-occurrence-actions';
 import { useToast } from '../ui/Toast';
 import { TopBar } from '../ui/TopBar';
 import { CategoryEditor } from './CategoryEditor';
@@ -75,7 +75,12 @@ export function CategoriesPage() {
           : `${input.category.name} não aparece mais no app.`,
       );
     },
-    onError: (error) => setActionError(generalErrorMessage(error)),
+    onError: (error, input) =>
+      setActionError(
+        errorCode(error) === 'department_not_found'
+          ? `${input.category.name} é de uma secretaria desligada pela equipe Alô Cidadão. Mude a secretaria dela em Editar antes de ativar.`
+          : generalErrorMessage(error),
+      ),
   });
 
   const columns: DataTableColumn<CategoryRow>[] = [

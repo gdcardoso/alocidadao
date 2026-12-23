@@ -1,0 +1,194 @@
+import { ApiError } from '@alocidadao/api-client';
+import { screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../../api';
+import { DepartmentCatalogPage } from './DepartmentCatalogPage';
+import { catalogEntry, renderWithBackoffice } from './test-helpers';
+
+vi.mock('../../api', () => ({
+  api: {
+    backofficeContext: vi.fn(),
+    backofficeDepartmentCatalog: vi.fn(),
+    backofficeCreateCatalogEntry: vi.fn(),
+    backofficeUpdateCatalogEntry: vi.fn(),
+  },
+}));
+
+const context = vi.mocked(api.backofficeContext);
+const listCatalog = vi.mocked(api.backofficeDepartmentCatalog);
+const createEntry = vi.mocked(api.backofficeCreateCatalogEntry);
+const updateEntry = vi.mocked(api.backofficeUpdateCatalogEntry);
+
+const obras = catalogEntry('Obras', { tenantCount: 3, description: 'Pavimentação' });
+const saude = catalogEntry('Saúde', { tenantCount: 1 });
+const zeladoria = catalogEntry('Zeladoria', { origin: 'migration' });
+const turismo = catalogEntry('Turismo', { active: false, origin: 'created' });
+
+function asRole(platformRole: 'admin' | 'support') {
+  context.mockResolvedValue({ user: { id: 'u', name: 'Lucas' }, platformRole });
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  asRole('admin');
+  listCatalog.mockResolvedValue({ items: [obras, saude, zeladoria, turismo] });
+});
+
+describe('DepartmentCatalogPage', () => {
+  it('suporte vê a lista com prefeituras e origem, sem nenhuma ação', async () => {
+    asRole('support');
+    renderWithBackoffice(<DepartmentCatalogPage />);
+    expect(await screen.findByText('Obras')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Secretarias' })).toBeVisible();
+    expect(screen.getByText('3 prefeituras')).toBeVisible();
+    expect(screen.getByText('1 prefeitura')).toBeVisible();
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('Migração')).toBeVisible();
+    expect(within(table).getAllByText('Lista base')).toHaveLength(2);
+    expect(within(table).getByText('Inativa')).toBeVisible();
+    expect(screen.getByText(/Só o Admin da equipe altera o catálogo/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Nova secretaria' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ações de/ })).not.toBeInTheDocument();
+  });
+
+  it('o filtro por origem mostra só as que vieram da migração', async () => {
+    const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
+    await screen.findByText('Obras');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Origem' }), 'migration');
+    expect(screen.getByText('Zeladoria')).toBeVisible();
+    expect(screen.queryByText('Obras')).not.toBeInTheDocument();
+  });
+
+  it('Admin cria uma secretaria no catálogo', async () => {
+    createEntry.mockResolvedValue(catalogEntry('Cultura', { origin: 'created' }));
+    const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
+    await user.click(await screen.findByRole('button', { name: 'Nova secretaria' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nova secretaria no catálogo' });
+    const save = within(dialog).getByRole('button', { name: 'Salvar' });
+    expect(save).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Nome da secretaria'), '  Cultura ');
+    await user.click(save);
+    expect(createEntry).toHaveBeenCalledWith({ name: 'Cultura', description: null });
+    expect(await screen.findByText('Secretaria criada no catálogo.')).toBeVisible();
+    expect(listCatalog).toHaveBeenCalledTimes(2);
+  });
+
+  it('renomear avisa quantas prefeituras mudam e envia só o que mudou', async () => {
+    updateEntry.mockResolvedValue({ ...obras, name: 'Obras Públicas' });
+    const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
+    await user.click(await screen.findByRole('button', { name: 'Ações de Obras' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Editar secretaria do catálogo' });
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    const name = within(dialog).getByLabelText('Nome da secretaria');
+    await user.clear(name);
+    await user.type(name, 'Obras Públicas');
+    expect(
+      within(dialog).getByText('O novo nome vale para as 3 prefeituras que usam esta secretaria.'),
+    ).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(updateEntry).toHaveBeenCalledWith(obras.id, { name: 'Obras Públicas' });
+  });
+
+  it.each([
+    ['catalog_name_taken', 'Já existe uma secretaria com este nome no catálogo.'],
+    [
+      'department_name_taken',
+      'Uma prefeitura que usa esta secretaria já tem outra com este nome (a central). Escolha outro nome.',
+    ],
+    [
+      'reserved_name',
+      '“Prefeitura” é o nome da secretaria central, que cada prefeitura já tem e fica fora do catálogo.',
+    ],
+  ])('a recusa %s aparece sob o nome', async (code, message) => {
+    updateEntry.mockRejectedValue(new ApiError(409, { code }));
+    const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
+    await user.click(await screen.findByRole('button', { name: 'Ações de Saúde' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByLabelText('Nome da secretaria');
+    await user.type(name, ' Pública');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(await within(dialog).findByText(message)).toBeVisible();
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription(expect.stringContaining(message));
+  });
+
+  it('desativar em uso diz quantas prefeituras ainda usam; reativar a inativa', async () => {
+    updateEntry.mockRejectedValueOnce(new ApiError(409, { code: 'catalog_in_use' }));
+    updateEntry.mockResolvedValueOnce({ ...turismo, active: true });
+    const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
+    await user.click(await screen.findByRole('button', { name: 'Ações de Obras' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Desativar' }));
+    expect(updateEntry).toHaveBeenCalledWith(obras.id, { active: false });
+    expect(
+      await screen.findByText(
+        'Não dá para desativar: 3 prefeituras ainda usam esta secretaria. Desligue-a dessas prefeituras antes.',
+      ),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Ações de Turismo' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Reativar' }));
+    expect(updateEntry).toHaveBeenLastCalledWith(turismo.id, { active: true });
+    expect(await screen.findByText('Turismo reativada no catálogo.')).toBeVisible();
+  });
+
+  it('mudar só a descrição avisa que vale só no catálogo', async () => {
+    updateEntry.mockResolvedValue({ ...obras, description: 'Ruas' });
+    const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
+    await user.click(await screen.findByRole('button', { name: 'Ações de Obras' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const dialog = await screen.findByRole('dialog');
+    const description = within(dialog).getByLabelText('Descrição geral');
+    await user.clear(description);
+    await user.type(description, 'Ruas');
+    const effect = within(dialog).getByText(
+      'A descrição geral muda só no catálogo; cada prefeitura mantém a sua.',
+    );
+    expect(effect).toHaveAttribute('aria-live', 'polite');
+    const save = within(dialog).getByRole('button', { name: 'Salvar' });
+    expect(save).toHaveAccessibleDescription(effect.textContent!);
+    await user.click(save);
+    expect(updateEntry).toHaveBeenCalledWith(obras.id, { description: 'Ruas' });
+  });
+
+  it('nome curto diz o que falta; sair com texto pergunta antes de descartar', async () => {
+    const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
+    await user.click(await screen.findByRole('button', { name: 'Nova secretaria' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nova secretaria no catálogo' });
+    const missing = 'Falta o nome da secretaria (pelo menos 2 letras).';
+    expect(within(dialog).getByText(missing)).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toHaveAccessibleDescription(
+      expect.stringContaining(missing),
+    );
+    await user.type(within(dialog).getByLabelText('Nome da secretaria'), 'C');
+    expect(within(dialog).getByText(missing)).toBeVisible();
+    await user.type(within(dialog).getByLabelText('Nome da secretaria'), 'u');
+    expect(within(dialog).queryByText(missing)).not.toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(await screen.findByText('Descartar o que você escreveu?')).toBeVisible();
+    expect(createEntry).not.toHaveBeenCalled();
+  });
+
+  it('entrada que sumiu: avisa e recarrega a lista', async () => {
+    updateEntry.mockRejectedValue(new ApiError(409, { code: 'catalog_entry_not_found' }));
+    const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
+    await user.click(await screen.findByRole('button', { name: 'Ações de Saúde' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Desativar' }));
+    expect(
+      await screen.findByText('Esta secretaria não está mais no catálogo. Recarregue a página.'),
+    ).toBeVisible();
+    await vi.waitFor(() => expect(listCatalog).toHaveBeenCalledTimes(2));
+  });
+
+  it('erro ao carregar oferece tentar de novo', async () => {
+    listCatalog.mockRejectedValueOnce(new ApiError(500, {}));
+    const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar o catálogo de secretarias.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('Obras')).toBeVisible();
+  });
+});

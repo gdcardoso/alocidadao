@@ -15,6 +15,7 @@ vi.mock('../../api', () => ({
     backofficeContext: vi.fn(),
     backofficeMunicipalities: vi.fn(),
     backofficeCreateTenant: vi.fn(),
+    backofficeDepartmentCatalog: vi.fn(),
     backofficeFrozenAccountCode: vi.fn(),
     backofficeRecoverFrozenAccount: vi.fn(),
     backofficeReleaseFrozenCpf: vi.fn(),
@@ -24,6 +25,22 @@ vi.mock('../../api', () => ({
 const context = vi.mocked(api.backofficeContext);
 const search = vi.mocked(api.backofficeMunicipalities);
 const create = vi.mocked(api.backofficeCreateTenant);
+const listCatalog = vi.mocked(api.backofficeDepartmentCatalog);
+
+const entry = (id: string, name: string, active = true, systemKey: string | null = null) => ({
+  id,
+  name,
+  description: null,
+  active,
+  origin: 'base' as const,
+  systemKey,
+  tenantCount: 0,
+});
+const OBRAS = '00000000-0000-4000-8000-0000000000a1';
+const MEIO = '00000000-0000-4000-8000-0000000000a2';
+const SERVICOS = '00000000-0000-4000-8000-0000000000a3';
+const SAUDE = '00000000-0000-4000-8000-0000000000a4';
+const CULTURA = '00000000-0000-4000-8000-0000000000a5';
 const sendCode = vi.mocked(api.backofficeFrozenAccountCode);
 const recover = vi.mocked(api.backofficeRecoverFrozenAccount);
 
@@ -68,6 +85,16 @@ async function fillRest(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  listCatalog.mockResolvedValue({
+    items: [
+      entry(OBRAS, 'Obras', true, 'obras'),
+      entry(MEIO, 'Meio Ambiente', true, 'meio_ambiente'),
+      entry(SERVICOS, 'Serviços Públicos', true, 'servicos_publicos'),
+      entry(SAUDE, 'Saúde'),
+      entry(CULTURA, 'Cultura'),
+      entry('00000000-0000-4000-8000-0000000000a6', 'Turismo', false),
+    ],
+  });
   search.mockResolvedValue({
     items: [
       { ibgeCode: '3552205', name: 'Sorocaba', state: 'SP', taken: false },
@@ -77,6 +104,91 @@ beforeEach(() => {
 });
 
 describe('NewTenantPage', () => {
+  it('as secretarias das categorias padrão ficam marcadas e travadas enquanto a opção está ligada', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const group = await screen.findByRole('group', { name: 'Secretarias do catálogo' });
+    for (const name of ['Obras', 'Meio Ambiente', 'Serviços Públicos']) {
+      const box = within(group).getByRole('checkbox', { name });
+      expect(box).toBeChecked();
+      expect(box).toHaveAttribute('aria-disabled', 'true');
+      expect(box).toHaveAccessibleDescription('Usada pelas categorias padrão');
+    }
+    expect(within(group).getByRole('checkbox', { name: 'Saúde' })).not.toBeChecked();
+    expect(within(group).queryByRole('checkbox', { name: 'Turismo' })).not.toBeInTheDocument();
+    expect(within(group).getByText('3 secretarias marcadas')).toBeVisible();
+    expect(screen.getByText(/A central \(Prefeitura\) já vem com toda prefeitura/)).toBeVisible();
+
+    await user.click(screen.getByRole('checkbox', { name: /Copiar o catálogo padrão/ }));
+    const obras = within(group).getByRole('checkbox', { name: 'Obras' });
+    expect(obras).not.toBeChecked();
+    expect(obras).not.toHaveAttribute('aria-disabled');
+    expect(within(group).getByText('Nenhuma secretaria marcada')).toBeVisible();
+  });
+
+  it('trava a secretaria padrão pela referência fixa, mesmo renomeada no catálogo', async () => {
+    listCatalog.mockResolvedValue({
+      items: [
+        entry(OBRAS, 'Obras', true, 'obras'),
+        entry(MEIO, 'Meio Ambiente', true, 'meio_ambiente'),
+        entry(SERVICOS, 'Zeladoria Urbana', true, 'servicos_publicos'),
+        entry(SAUDE, 'Serviços Públicos'),
+      ],
+    });
+    renderPage();
+    const group = await screen.findByRole('group', { name: 'Secretarias do catálogo' });
+    const renamed = within(group).getByRole('checkbox', { name: 'Zeladoria Urbana' });
+    expect(renamed).toBeChecked();
+    expect(renamed).toHaveAttribute('aria-disabled', 'true');
+    // Uma entrada qualquer com o nome antigo não é a padrão.
+    expect(within(group).getByRole('checkbox', { name: 'Serviços Públicos' })).not.toBeChecked();
+  });
+
+  it('envia as secretarias escolhidas, sem repetir as das categorias padrão', async () => {
+    const user = userEvent.setup();
+    create.mockResolvedValue({ id: '11111111-1111-4111-8111-111111111111' });
+    renderPage();
+    await pickMunicipality(user);
+    await fillRest(user);
+    const group = await screen.findByRole('group', { name: 'Secretarias do catálogo' });
+    await user.click(within(group).getByRole('checkbox', { name: 'Saúde' }));
+    await user.click(within(group).getByRole('checkbox', { name: 'Cultura' }));
+    await user.click(screen.getByRole('button', { name: 'Criar prefeitura' }));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ copyDefaultCatalog: true, departmentCatalogIds: [SAUDE, CULTURA] }),
+    );
+  });
+
+  it('sem categorias padrão, uma secretaria antes travada só vai se marcada', async () => {
+    const user = userEvent.setup();
+    create.mockResolvedValue({ id: '11111111-1111-4111-8111-111111111111' });
+    renderPage();
+    await pickMunicipality(user);
+    await fillRest(user);
+    const group = await screen.findByRole('group', { name: 'Secretarias do catálogo' });
+    await user.click(screen.getByRole('checkbox', { name: /Copiar o catálogo padrão/ }));
+    await user.click(within(group).getByRole('checkbox', { name: 'Obras' }));
+    await user.click(screen.getByRole('button', { name: 'Criar prefeitura' }));
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ copyDefaultCatalog: false, departmentCatalogIds: [OBRAS] }),
+    );
+  });
+
+  it('recusa por secretaria padrão fora do catálogo diz qual', async () => {
+    const user = userEvent.setup();
+    create.mockRejectedValue(
+      new ApiError(409, { code: 'default_department_missing', department: 'Obras' }),
+    );
+    renderPage();
+    await pickMunicipality(user);
+    await fillRest(user);
+    await screen.findByRole('group', { name: 'Secretarias do catálogo' });
+    await user.click(screen.getByRole('button', { name: 'Criar prefeitura' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A secretaria Obras das categorias padrão não está ativa no catálogo.',
+    );
+  });
+
   it('choosing a municipality fills the display name and shows the IBGE notice', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -119,6 +231,7 @@ describe('NewTenantPage', () => {
       admin: { name: 'Maria Souza', cpf: '52998224725', email: 'maria@sorocaba.sp.gov.br' },
       contract: { plan: 'essential', includedPanelUsers: 50, startsOn: '2026-11-01', endsOn: null },
       copyDefaultCatalog: true,
+      departmentCatalogIds: [],
     });
   });
 

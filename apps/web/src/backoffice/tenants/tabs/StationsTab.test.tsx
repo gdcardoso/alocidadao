@@ -15,12 +15,13 @@ vi.mock('../../../api', () => ({
     backofficeTenantStations: vi.fn(),
     backofficeCreateStation: vi.fn(),
     backofficeUpdateStation: vi.fn(),
+    backofficeDepartmentCatalog: vi.fn(),
   },
 }));
 
 const listStations = vi.mocked(api.backofficeTenantStations);
-const createStation = vi.mocked(api.backofficeCreateStation);
 const updateStation = vi.mocked(api.backofficeUpdateStation);
+const listCatalog = vi.mocked(api.backofficeDepartmentCatalog);
 
 const tenant = { id: '11111111-1111-4111-8111-111111111111' } as TenantDetail;
 
@@ -29,7 +30,8 @@ const central: StationRow = {
   name: 'Prefeitura',
   kind: 'central',
   active: true,
-  description: 'Posto central da prefeitura',
+  description: 'Central de atendimento',
+  catalogId: null,
   categoryCount: 0,
   teamCount: 0,
   managerCount: 1,
@@ -42,6 +44,7 @@ const obras: StationRow = {
   kind: 'regular',
   active: true,
   description: null,
+  catalogId: '9b1f4c2d-0000-4000-8000-000000000001',
   categoryCount: 3,
   teamCount: 2,
   managerCount: 1,
@@ -80,34 +83,150 @@ describe('StationsTab', () => {
     expect(await screen.findByText('Prefeitura')).toBeVisible();
     expect(screen.getByText('Central')).toBeVisible();
     expect(screen.getByText('Secretaria de Obras')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Nova secretaria' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Adicionar secretarias' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ações de/ })).not.toBeInTheDocument();
   });
 
-  it('allows admin to create a station and shows station_in_use message on deactivate refusal', async () => {
-    createStation.mockResolvedValue({
-      ...obras,
-      id: '44444444-4444-4444-8444-444444444444',
-      name: 'Vistoria',
-    });
-    updateStation.mockRejectedValue(new ApiError(409, { code: 'station_in_use' }));
-
+  it('desligar em uso mostra o que impede, em ordem e com o que fazer; nada é desligado', async () => {
+    updateStation.mockRejectedValue(
+      new ApiError(409, {
+        code: 'station_in_use',
+        inUse: { categories: 3, teams: 1, managers: 2, publishedWorkflows: 2 },
+      }),
+    );
     const user = renderTab(true);
-    await user.click(await screen.findByRole('button', { name: 'Nova secretaria' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Nova secretaria' });
-    await user.type(within(dialog).getByLabelText('Nome da secretaria'), 'Vistoria');
-    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
-    expect(createStation).toHaveBeenCalledWith(tenant.id, {
-      name: 'Vistoria',
-      description: null,
-      kind: 'regular',
+    await user.click(await screen.findByRole('button', { name: 'Ações de Secretaria de Obras' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Desligar' }));
+    expect(updateStation).toHaveBeenCalledWith(tenant.id, obras.id, { active: false });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Não dá para desligar Secretaria de Obras',
     });
+    const items = within(dialog)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+    expect(items).toEqual([
+      '3 categorias ativas: o admin da prefeitura muda a secretaria delas ou as desativa no painel, em Categorias.',
+      '1 equipe: equipes ainda não mudam de secretaria nem saem do sistema; enquanto existirem, a secretaria fica ligada.',
+      '2 gestores: o admin da prefeitura tira esta secretaria deles no painel, em Equipes e agentes › Gestores.',
+      '2 workflows publicados: publique uma versão sem esta secretaria nas etapas, na aba Workflows.',
+    ]);
+    expect(within(dialog).getByText('Nada foi desligado.')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Entendi' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 
+  it('liga de novo uma desligada; a central não tem desligar', async () => {
+    listStations.mockResolvedValue({ items: [central, { ...obras, active: false }] });
+    updateStation.mockResolvedValue({ ...obras, active: true });
+    const user = renderTab(true);
+    expect(await screen.findByText('Desligada')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Ações de Secretaria de Obras' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Desativar' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Ligar de novo' }));
+    expect(updateStation).toHaveBeenCalledWith(tenant.id, obras.id, { active: true });
+    expect(await screen.findByText('Secretaria de Obras ligada de novo.')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Ações de Prefeitura' }));
+    expect(screen.getByRole('menuitem', { name: 'Editar' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Desligar' })).not.toBeInTheDocument();
+  });
+
+  it('editar uma do catálogo: nome só leitura, sem opção de central, só a descrição vai', async () => {
+    updateStation.mockResolvedValue(obras);
+    const user = renderTab(true);
+    await user.click(await screen.findByRole('button', { name: 'Ações de Secretaria de Obras' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Editar Secretaria de Obras' });
+    // Nome do catálogo é texto, não campo: o foco vai direto para a descrição.
+    expect(
+      within(dialog).queryByRole('textbox', { name: 'Nome da secretaria' }),
+    ).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Secretaria de Obras', { selector: 'p' })).toBeVisible();
+    expect(within(dialog).getByLabelText('Descrição nesta prefeitura')).toHaveFocus();
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Descrição nesta prefeitura'), 'Ruas e calçadas');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(updateStation).toHaveBeenCalledWith(tenant.id, obras.id, {
+      description: 'Ruas e calçadas',
+    });
+  });
+
+  it('ligar de novo uma desativada no catálogo explica o que fazer', async () => {
+    listStations.mockResolvedValue({ items: [central, { ...obras, active: false }] });
+    updateStation.mockRejectedValue(new ApiError(409, { code: 'catalog_entry_inactive' }));
+    const user = renderTab(true);
+    await user.click(await screen.findByRole('button', { name: 'Ações de Secretaria de Obras' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Ligar de novo' }));
     expect(
       await screen.findByText(
-        'Secretaria em uso em um workflow publicado. Remova-a do workflow antes de desativar.',
+        'Secretaria de Obras está desativada no catálogo. Reative-a na página Secretarias do menu antes de ligar de novo.',
       ),
-    ).toBeInTheDocument();
+    ).toBeVisible();
+  });
+
+  it('Adicionar secretarias abre o catálogo sem as ligadas, mas com as desligadas', async () => {
+    const saude = '9b1f4c2d-0000-4000-8000-000000000002';
+    listStations.mockResolvedValue({
+      items: [
+        central,
+        obras,
+        {
+          ...obras,
+          id: '55555555-5555-4555-8555-555555555555',
+          name: 'Saúde',
+          active: false,
+          catalogId: saude,
+        },
+      ],
+    });
+    listCatalog.mockResolvedValue({
+      items: [
+        {
+          id: obras.catalogId!,
+          name: 'Secretaria de Obras',
+          description: null,
+          active: true,
+          origin: 'base',
+          systemKey: null,
+          tenantCount: 1,
+        },
+        {
+          id: saude,
+          name: 'Saúde',
+          description: null,
+          active: true,
+          origin: 'base',
+          systemKey: null,
+          tenantCount: 1,
+        },
+      ],
+    });
+    const user = renderTab(true);
+    await user.click(await screen.findByRole('button', { name: 'Adicionar secretarias' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar secretarias' });
+    expect(await within(dialog).findByRole('checkbox', { name: 'Saúde' })).toBeVisible();
+    expect(
+      within(dialog).queryByRole('checkbox', { name: 'Secretaria de Obras' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('editar a central permite trocar o nome', async () => {
+    updateStation.mockResolvedValue(central);
+    const user = renderTab(true);
+    await user.click(await screen.findByRole('button', { name: 'Ações de Prefeitura' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Editar Prefeitura' });
+    const name = within(dialog).getByLabelText('Nome da secretaria');
+    await user.clear(name);
+    expect(
+      within(dialog).getByText('Falta o nome da secretaria (pelo menos 2 letras).'),
+    ).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    await user.type(name, 'Central 156');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(updateStation).toHaveBeenCalledWith(tenant.id, central.id, {
+      name: 'Central 156',
+      description: 'Central de atendimento',
+    });
   });
 });

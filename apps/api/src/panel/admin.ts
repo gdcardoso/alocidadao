@@ -103,6 +103,8 @@ async function guard<T>(block: () => Promise<AdminResult<T>>): Promise<AdminResu
       return fail({ status: 409, code: 'staff_account_not_allowed' });
     }
     if (isPgError(error, 'P0002')) return fail(MANAGER_NOT_FOUND);
+    // A secretaria foi desligada entre a conferência e o vínculo (gatilho department_link_guard).
+    if (isPgError(error, '23514', 'department_inactive')) return fail(DEPARTMENT_NOT_ELIGIBLE);
     throw error;
   }
 }
@@ -174,37 +176,58 @@ export function loadManagers(db: Database, identity: PanelIdentity) {
   return run(db, identity, async (tx) => ({ items: await queryManagers(tx, identity) }));
 }
 
-/** Todos os setores existem na prefeitura; senão, a recusa 422. */
-async function requireDepartments(tx: Transaction, identity: PanelIdentity, ids: string[]) {
+/**
+ * Todas as secretarias existem na prefeitura e estão ligadas; senão, a recusa 422. As de `keep`
+ * (vínculos que o item já tem) passam mesmo desligadas: editar não obriga a trocar a secretaria.
+ * A corrida com o desligamento no backoffice fica com o gatilho `department_link_guard` (0058).
+ */
+async function requireDepartments(
+  tx: Transaction,
+  identity: PanelIdentity,
+  ids: string[],
+  keep: readonly string[] = [],
+) {
   const unique = [...new Set(ids)];
   const found = await tx
-    .select({ id: departments.id })
+    .select({ id: departments.id, active: departments.active })
     .from(departments)
     .where(and(eq(departments.tenantId, identity.tenantId), inArray(departments.id, unique)));
-  if (found.length !== unique.length) throw new Refusal(DEPARTMENT_NOT_ELIGIBLE);
+  const usable = found.filter((row) => row.active || keep.includes(row.id));
+  if (usable.length !== unique.length) throw new Refusal(DEPARTMENT_NOT_ELIGIBLE);
   return unique;
 }
 
-/** Troca os setores do gestor pelos informados. */
+/**
+ * Troca as secretarias do gestor pelas informadas. Só apaga as que saíram e só inclui as novas: a
+ * que ele já tinha não é regravada, e assim continua valendo mesmo desligada.
+ */
 async function replaceDepartments(
   tx: Transaction,
   identity: PanelIdentity,
   userId: string,
   departmentIds: string[],
 ) {
-  await tx
-    .delete(departmentManagers)
-    .where(
-      and(
-        eq(departmentManagers.tenantId, identity.tenantId),
-        eq(departmentManagers.userId, userId),
-      ),
-    );
-  await tx
-    .insert(departmentManagers)
-    .values(
-      departmentIds.map((departmentId) => ({ tenantId: identity.tenantId, departmentId, userId })),
-    );
+  const ofUser = and(
+    eq(departmentManagers.tenantId, identity.tenantId),
+    eq(departmentManagers.userId, userId),
+  );
+  const current = await tx
+    .select({ departmentId: departmentManagers.departmentId })
+    .from(departmentManagers)
+    .where(ofUser);
+  const currentIds = new Set(current.map((row) => row.departmentId));
+  const removed = [...currentIds].filter((id) => !departmentIds.includes(id));
+  const added = departmentIds.filter((id) => !currentIds.has(id));
+  if (removed.length > 0) {
+    await tx
+      .delete(departmentManagers)
+      .where(and(ofUser, inArray(departmentManagers.departmentId, removed)));
+  }
+  if (added.length > 0) {
+    await tx
+      .insert(departmentManagers)
+      .values(added.map((departmentId) => ({ tenantId: identity.tenantId, departmentId, userId })));
+  }
 }
 
 /** Cadastra o gestor e devolve também o convite de gestão, a enviar depois do commit. */
@@ -338,7 +361,12 @@ export function updateManager(
 
       switch (body.action) {
         case 'update': {
-          const departmentIds = await requireDepartments(tx, identity, body.departmentIds);
+          const departmentIds = await requireDepartments(
+            tx,
+            identity,
+            body.departmentIds,
+            manager.departments.map((department) => department.id),
+          );
           if (manager.email?.toLowerCase() !== body.email) {
             await tx.execute(sql`SELECT panel_change_manager_email(${userId}, ${body.email})`);
             onEmailChange?.();
@@ -350,6 +378,14 @@ export function updateManager(
           await setManagerStatus(tx, identity, userId, 'inactive');
           break;
         case 'reactivate':
+          // Com secretaria desligada (RF-13), primeiro tira-se a secretaria dele em Editar.
+          if (manager.departments.length > 0) {
+            await requireDepartments(
+              tx,
+              identity,
+              manager.departments.map((department) => department.id),
+            );
+          }
           await setManagerStatus(tx, identity, userId, 'active');
           break;
       }
@@ -434,10 +470,11 @@ export function updateCategory(
 ): Promise<AdminResult<CategoryRow>> {
   return guard(() =>
     runAdmin(db, identity, async (tx) => {
-      if ((await queryCategories(tx, identity, categoryId)).length === 0) {
-        throw new Refusal(CATEGORY_NOT_FOUND);
+      const [current] = await queryCategories(tx, identity, categoryId);
+      if (!current) throw new Refusal(CATEGORY_NOT_FOUND);
+      if (body.departmentId) {
+        await requireDepartments(tx, identity, [body.departmentId], [current.departmentId]);
       }
-      if (body.departmentId) await requireDepartments(tx, identity, [body.departmentId]);
       await tx
         .update(categories)
         .set(body)

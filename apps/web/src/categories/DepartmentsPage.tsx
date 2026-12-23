@@ -13,7 +13,7 @@ import { TopBar } from '../ui/TopBar';
 import { CATEGORY_TABS } from './category-tabs';
 import styles from './Categories.module.css';
 
-/** W7 · aba Setores / Postos (somente leitura: postos são configurados pela equipe Alô Cidadão). */
+/** W7 · aba Secretarias (somente leitura: as secretarias são escolhidas pela equipe Alô Cidadão). */
 export function DepartmentsPage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
@@ -37,10 +37,13 @@ export function DepartmentsPage() {
   }
   const noActiveAgent = (row: DepartmentRow) =>
     teamsQuery.data !== undefined && row.teamCount > 0 && !activeByDepartment.get(row.id);
-  const rows = (query.data?.items ?? []).toSorted((a, b) => {
-    if (a.kind !== b.kind) return a.kind === 'central' ? -1 : 1;
-    return a.name.localeCompare(b.name, 'pt-BR');
-  });
+  // Só as ligadas (RF-14): a desligada não tem mais uso na prefeitura.
+  const rows = (query.data?.items ?? [])
+    .filter((row) => row.active)
+    .toSorted((a, b) => {
+      if (a.kind !== b.kind) return a.kind === 'central' ? -1 : 1;
+      return a.name.localeCompare(b.name, 'pt-BR');
+    });
 
   const columns: DataTableColumn<DepartmentRow>[] = [
     {
@@ -50,12 +53,9 @@ export function DepartmentsPage() {
       render: (row) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <strong className={row.active ? '' : styles.off}>{row.name}</strong>
+            <strong>{row.name}</strong>
             {row.kind === 'central' ? <Badge tone="primary">Central</Badge> : null}
-            {!row.active ? <Badge tone="muted">Inativo</Badge> : null}
-            {row.active && noActiveAgent(row) ? (
-              <Badge tone="warning">Sem agente ativo</Badge>
-            ) : null}
+            {noActiveAgent(row) ? <Badge tone="warning">Sem agente ativo</Badge> : null}
           </div>
           {row.description ? (
             <span className={styles.state} style={{ fontSize: 13 }}>
@@ -80,8 +80,8 @@ export function DepartmentsPage() {
       <div className={styles.area}>
         <div className={styles.list}>
           <p className={styles.state}>
-            As secretarias são gerenciadas pela equipe Alô Cidadão para manter a integridade dos
-            fluxos.
+            As secretarias desta prefeitura são escolhidas pela equipe Alô Cidadão, num catálogo
+            comum a todas as prefeituras. Para incluir ou tirar uma, fale com a equipe.
           </p>
           {query.isError ? (
             <p className={styles.state} role="alert">

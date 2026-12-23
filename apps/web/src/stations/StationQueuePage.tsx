@@ -20,6 +20,7 @@ import { lateSummary, queueBands } from '../ui/late-band';
 import { deadlineFor } from '../format/owned-deadline';
 import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
+import { LoadError } from '../ui/LoadError';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import own from './StationQueuePage.module.css';
 import { STEP_WHERE_LABELS } from '../format/step-where';
@@ -326,7 +327,7 @@ export function StationQueuePage() {
               Você não tem secretarias vinculadas. Fale com o administrador da prefeitura.
             </p>
           ) : null}
-          {error ? <p className={styles.state}>{error}</p> : null}
+          {error ? <LoadError message={error} onRetry={() => void queue.refetch()} /> : null}
           {data && rows.length === 0 ? (
             <EmptyQueue
               current="stationQueue"

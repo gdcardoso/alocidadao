@@ -27,6 +27,7 @@ import { statusTone } from '../ui/status-tone';
 import { CategorySquare } from '../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { TopBar } from '../ui/TopBar';
+import { LoadError } from '../ui/LoadError';
 import styles from './Lists.module.css';
 import { filterSummary, neighborhoodLabel } from '../ui/filter-summary';
 
@@ -324,7 +325,7 @@ export function RequestsPage() {
       />
       <div className={styles.area}>
         <div className={styles.content}>
-          {error ? <p className={styles.state}>{error}</p> : null}
+          {error ? <LoadError message={error} onRetry={() => void list.refetch()} /> : null}
           {data && rows.length === 0 && !beyondLast ? (
             <div className={styles.emptyResult}>
               <p className={styles.state}>{emptyText(term, activeFilters > 0)}</p>

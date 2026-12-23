@@ -132,6 +132,14 @@ describe('requests page', () => {
     expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument();
   });
 
+  it('a failed load offers to try again and the retry brings the rows', async () => {
+    panelRequests.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const user = renderListPage(<RequestsPage />, '/solicitacoes');
+    await user.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('2026-000123')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
+  });
+
   it('requests footer shows the range and disables the ends', async () => {
     // Uma página cheia tem 50 linhas; a última, o que sobra.
     panelRequests.mockImplementation(async (_tenant, params) => {

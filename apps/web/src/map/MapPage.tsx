@@ -24,7 +24,7 @@ import {
   mapSummaryKey,
   mergeMapPatch,
   parseMapQuery,
-  periodLabel,
+  periodPhrase,
   STATUS_FILTER_LABELS,
   toSearchParams,
   type MapQueryState,
@@ -144,7 +144,7 @@ export function MapPage() {
           state.deadline && DEADLINE_FILTER_LABELS[state.deadline],
           state.categoryId && categoryName,
           state.neighborhood && neighborhoodLabel(state.neighborhood),
-          state.days !== DEFAULT_MAP_QUERY.days && periodLabel(state.days),
+          state.days !== DEFAULT_MAP_QUERY.days && periodPhrase(state.days),
         ])}
         filters={
           <MapFilters

@@ -15,7 +15,7 @@ import { useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatDate } from '../format/date';
-import { knownNeighborhood, neighborhoodOrNull, periodLabel } from '../map/map-query';
+import { knownNeighborhood, neighborhoodOrNull, periodLabel, periodPhrase } from '../map/map-query';
 import { ClearFiltersButton, FilterSelect, NeighborhoodFilter } from '../map/MapFilters';
 import { useNeighborhoods } from '../map/use-neighborhoods';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
@@ -45,7 +45,7 @@ function periodParam(days: MapPeriod): string {
 
 function subtitle(total: number, days: MapPeriod): string {
   const count = total === 1 ? '1 relato' : `${total} relatos`;
-  return `${count} · ${days === null ? 'todo o período' : `últimos ${days} dias`}`;
+  return `${count} · ${periodPhrase(days)}`;
 }
 
 const columns: DataTableColumn<RequestRow>[] = [
@@ -248,7 +248,7 @@ export function RequestsPage() {
           status && REQUEST_STATUS_LABELS[status],
           categoryId && categoryName,
           neighborhood && neighborhoodLabel(neighborhood),
-          days !== DEFAULT_DAYS && periodLabel(days),
+          days !== DEFAULT_DAYS && periodPhrase(days),
         ])}
         filters={
           <>

@@ -122,6 +122,14 @@ export function periodLabel(days: MapPeriod): string {
   return days === null ? 'todo o período' : `${days} dias`;
 }
 
+/**
+ * O período por extenso, fora da pílula "Período:": `últimos 30 dias`. No subtítulo e no resumo
+ * dos filtros, "30 dias" solto não diz se é a janela ou um prazo.
+ */
+export function periodPhrase(days: MapPeriod): string {
+  return days === null ? 'todo o período' : `últimos ${days} dias`;
+}
+
 /** Apoio do título: `148 ocorrências abertas e em atendimento · últimos 30 dias`. */
 export function mapSubtitle(total: number, state: Pick<MapQueryState, 'status' | 'days'>): string {
   const words = STATUS_WORDS[state.status];
@@ -129,7 +137,7 @@ export function mapSubtitle(total: number, state: Pick<MapQueryState, 'status' |
     total === 1
       ? `1 ocorrência ${words.one}`
       : `${total.toLocaleString('pt-BR')} ocorrências ${words.many}`;
-  const period = state.days === null ? 'todo o período' : `últimos ${state.days} dias`;
+  const period = periodPhrase(state.days);
   return `${count} · ${period}`;
 }
 

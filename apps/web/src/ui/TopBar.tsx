@@ -19,6 +19,11 @@ export interface TopBarProps {
    * "Filtros (n)" para o conteúdo (o mapa) caber na primeira tela.
    */
   activeFilters?: number;
+  /**
+   * O que está ativo, ao lado do botão recolhido ("Com a equipe · Iluminação"): só o número não
+   * diz qual recorte a lista mostra.
+   */
+  activeSummary?: string;
 }
 
 /**
@@ -35,9 +40,11 @@ export function TopBar({
   onBack,
   tabs,
   activeFilters,
+  activeSummary,
 }: TopBarProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
+  const summaryId = useId();
   const collapsible = activeFilters !== undefined;
   const titles = (
     <div className={styles.titles}>
@@ -66,16 +73,24 @@ export function TopBar({
         </div>
         {tabs}
         {collapsible ? (
-          <button
-            type="button"
-            className={styles.filtersToggle}
-            aria-expanded={filtersOpen}
-            aria-controls={filtersId}
-            onClick={() => setFiltersOpen((open) => !open)}
-          >
-            <SlidersHorizontal size={16} aria-hidden="true" />
-            {activeFilters ? `Filtros (${activeFilters})` : 'Filtros'}
-          </button>
+          <div className={styles.filtersBar}>
+            <button
+              type="button"
+              className={styles.filtersToggle}
+              aria-expanded={filtersOpen}
+              aria-controls={filtersId}
+              aria-describedby={activeSummary && !filtersOpen ? summaryId : undefined}
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              {activeFilters ? `Filtros (${activeFilters})` : 'Filtros'}
+            </button>
+            {activeSummary && !filtersOpen ? (
+              <span id={summaryId} className={styles.filtersSummary}>
+                {activeSummary}
+              </span>
+            ) : null}
+          </div>
         ) : null}
         {filters ? (
           <div

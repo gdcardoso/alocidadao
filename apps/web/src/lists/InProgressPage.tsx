@@ -27,6 +27,7 @@ import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { workOrderTone } from '../ui/status-tone';
 import { TopBar } from '../ui/TopBar';
 import styles from './Lists.module.css';
+import { filterSummary, neighborhoodLabel } from '../ui/filter-summary';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALL = 'todas';
@@ -196,6 +197,11 @@ export function InProgressPage() {
           [categoryId !== null, neighborhood !== null, workOrderStatus !== null].filter(Boolean)
             .length
         }
+        activeSummary={filterSummary([
+          categoryId && categoryName,
+          neighborhood && neighborhoodLabel(neighborhood),
+          workOrderStatus && WORK_ORDER_STATUS_LABELS[workOrderStatus],
+        ])}
         filters={
           <>
             <FilterSelect

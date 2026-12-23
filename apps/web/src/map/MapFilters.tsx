@@ -7,6 +7,7 @@ import {
   type MapStatusFilter,
 } from '@alocidadao/shared';
 import { ChevronDown } from 'lucide-react';
+import { NO_NEIGHBORHOOD_LABEL, neighborhoodLabel } from '../ui/filter-summary';
 import {
   DEADLINE_FILTER_LABELS,
   periodLabel,
@@ -69,7 +70,6 @@ const ALL = 'todas';
 const ALL_DEADLINES = 'todos';
 // Vazio não colide com nenhum nome de bairro.
 const ALL_NEIGHBORHOODS = '';
-const NO_NEIGHBORHOOD_LABEL = 'Sem bairro';
 
 interface NeighborhoodFilterProps {
   neighborhoods: readonly string[];
@@ -82,9 +82,7 @@ export function NeighborhoodFilter({ neighborhoods, value, onChange }: Neighborh
   return (
     <FilterSelect
       name="Bairro"
-      valueLabel={
-        value === null ? 'todos' : value === NO_NEIGHBORHOOD ? NO_NEIGHBORHOOD_LABEL : value
-      }
+      valueLabel={value === null ? 'todos' : neighborhoodLabel(value)}
       value={value ?? ALL_NEIGHBORHOODS}
       options={[
         { value: ALL_NEIGHBORHOODS, label: 'todos' },

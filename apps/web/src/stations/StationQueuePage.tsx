@@ -23,6 +23,7 @@ import { TopBar } from '../ui/TopBar';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import own from './StationQueuePage.module.css';
 import { STEP_WHERE_LABELS } from '../format/step-where';
+import { filterSummary } from '../ui/filter-summary';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALL = 'todas';
@@ -221,6 +222,10 @@ export function StationQueuePage() {
         // No celular, os filtros recolhem num botão: abertos, o cabeçalho fixo tomava metade da
         // tela. A secretaria já aparece no subtítulo; só "Onde está" e Categoria contam.
         activeFilters={[stepType !== null, categoryId !== null].filter(Boolean).length}
+        activeSummary={filterSummary([
+          stepType && STEP_WHERE_LABELS[stepType],
+          categoryId && categoryName,
+        ])}
         subtitle={
           data
             ? subtitle(

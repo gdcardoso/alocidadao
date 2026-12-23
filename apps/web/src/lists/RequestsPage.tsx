@@ -27,6 +27,7 @@ import { CategorySquare } from '../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { TopBar } from '../ui/TopBar';
 import styles from './Lists.module.css';
+import { filterSummary, neighborhoodLabel } from '../ui/filter-summary';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALL = 'todas';
@@ -228,6 +229,12 @@ export function RequestsPage() {
             days !== DEFAULT_DAYS,
           ].filter(Boolean).length
         }
+        activeSummary={filterSummary([
+          status && REQUEST_STATUS_LABELS[status],
+          categoryId && categoryName,
+          neighborhood && neighborhoodLabel(neighborhood),
+          days !== DEFAULT_DAYS && periodLabel(days),
+        ])}
         filters={
           <>
             <FilterSelect

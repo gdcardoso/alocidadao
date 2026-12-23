@@ -74,19 +74,37 @@
   cursor: pointer;
 }
 
-.filtersToggle {
+.filtersToggle,
+.filtersBar {
   display: none;
 }
 
 @media (max-width: 767px) {
+  /* O botão e, recolhido, o que está ativo ao lado dele (uma linha, com reticências). */
+  .filtersBar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .filtersSummary {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-primary);
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* Filtros recolhíveis: um botão "Filtros (n)" abre a linha de filtros. */
   .filtersToggle {
     display: inline-flex;
+    flex: none;
     min-height: 44px;
     align-items: center;
     align-self: flex-start;
     gap: 6px;
-    height: 36px;
     padding: 0 14px;
     border: 1px solid var(--border-input);
     border-radius: 18px;

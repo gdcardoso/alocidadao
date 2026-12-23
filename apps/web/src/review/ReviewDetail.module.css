@@ -255,9 +255,19 @@
     text-wrap: balance;
   }
 
-  /* Empilhado, a exceção fica numa linha só dela, acima das ações (a mesma ordem do Tab). */
+  /*
+   * Recusar (só texto) e Devolver dividem a linha; Publicar entra nela quando cabe (1024) e, se
+   * não, desce sozinho na largura toda (820, celular). Os rótulos não quebram: antes, Recusar
+   * ganhava a linha inteira e "Devolver / ao agente" partia em duas, com 190 px de rodapé.
+   */
   .footer > .refuse {
-    flex-basis: 100%;
+    flex: none;
+  }
+
+  .footer > .rework,
+  .footer > .publish {
+    flex: 1 0 auto;
+    white-space: nowrap;
   }
 
   /* O ícone não encolhe quando o texto quebra. */
@@ -267,21 +277,13 @@
 }
 
 /*
- * Celular: Recusar (só texto) e Devolver dividem uma linha; só Publicar, a ação principal, ocupa a
- * largura toda. Cada ação na linha dela deixava o rodapé grudado com 227 px, um terço da tela.
- * Depois da regra do detalhe estreito, para vencê-la.
+ * Celular: Publicar, a ação principal, sempre na linha dela, na largura toda (o detalhe estreito
+ * acima já põe Recusar e Devolver lado a lado). Cada ação numa linha deixava o rodapé grudado com
+ * 227 px, um terço da tela.
  */
 @media (max-width: 767px) {
   .footer {
     gap: 8px 12px;
-  }
-
-  .footer > .refuse {
-    flex: none;
-  }
-
-  .footer > .rework {
-    flex: 1 1 0;
   }
 
   .footer > .publish {

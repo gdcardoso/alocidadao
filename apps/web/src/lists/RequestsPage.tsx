@@ -203,6 +203,16 @@ export function RequestsPage() {
       <TopBar
         title="Todos os relatos"
         subtitle={data ? subtitle(data.total, days) : undefined}
+        // No celular, os filtros (e a busca) recolhem num botão "Filtros (n)", como no Mapa.
+        activeFilters={
+          [
+            status !== null,
+            categoryId !== null,
+            neighborhood !== null,
+            days !== DEFAULT_DAYS,
+            term.trim() !== '',
+          ].filter(Boolean).length
+        }
         filters={
           <>
             <FilterSelect

@@ -218,6 +218,9 @@ export function StationQueuePage() {
       <TopBar
         title="Minha fila"
         tabs={<QueueTabs />}
+        // No celular, os filtros recolhem num botão: abertos, o cabeçalho fixo tomava metade da
+        // tela. A secretaria já aparece no subtítulo; só "Onde está" e Categoria contam.
+        activeFilters={[stepType !== null, categoryId !== null].filter(Boolean).length}
         subtitle={
           data
             ? subtitle(

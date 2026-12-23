@@ -190,6 +190,11 @@ export function InProgressPage() {
       <TopBar
         title="Em atendimento"
         subtitle={data ? subtitle(data.total) : undefined}
+        // No celular, os filtros recolhem num botão "Filtros (n)", como no Mapa.
+        activeFilters={
+          [categoryId !== null, neighborhood !== null, workOrderStatus !== null].filter(Boolean)
+            .length
+        }
         filters={
           <>
             <FilterSelect

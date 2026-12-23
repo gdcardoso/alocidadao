@@ -113,3 +113,15 @@
     flex-basis: 100%;
   }
 }
+
+/*
+ * Celular baixo (até 700 de altura): o subtítulo fica numa linha só, com reticências. O começo
+ * (a secretaria, o total) segue à vista; o cabeçalho fixo deixa de tomar meia tela.
+ */
+@media (max-width: 767px) and (max-height: 700px) {
+  .subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

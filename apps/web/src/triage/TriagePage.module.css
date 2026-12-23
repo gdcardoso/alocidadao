@@ -416,3 +416,11 @@
     border-radius: 22px;
   }
 }
+
+/* Celular: o Mapa já está na barra inferior; no cabeçalho fixo, "Ver no mapa" tomava uma linha só
+   dele (56 px). */
+@media (max-width: 767px) {
+  .mapLink {
+    display: none;
+  }
+}

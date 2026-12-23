@@ -30,9 +30,13 @@
   color: var(--text-secondary);
 }
 
-/* Celular: o menu vira barra inferior fixa (64); o conteúdo reserva o espaço dela. */
+/*
+ * Celular: no painel, o menu vira barra inferior fixa (64) e o conteúdo reserva o espaço dela. O
+ * backoffice mantém o trilho lateral (sem barra inferior), então não reserva: sobrava uma faixa
+ * vazia de 64 px embaixo de toda página.
+ */
 @media (max-width: 767px) {
-  .main {
+  .bottomNav {
     padding-bottom: 64px;
   }
 }

@@ -177,7 +177,7 @@ export function PanelLayout() {
             onSignOut={() => void signOut()}
             support={support !== null}
           />
-          <main id={CONTENT_ID} tabIndex={-1} className={styles.main}>
+          <main id={CONTENT_ID} tabIndex={-1} className={`${styles.main} ${styles.bottomNav}`}>
             <Outlet />
           </main>
         </div>

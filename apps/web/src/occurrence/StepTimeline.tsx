@@ -2,10 +2,19 @@ import type { OccurrenceStepEventRow } from '@alocidadao/shared';
 import { formatDayMonth } from '../format/date';
 import styles from './WorkflowSection.module.css';
 
+const OPENING_LABELS = {
+  citizen: 'Aberta pelo cidadão',
+  split: 'Separada de outra ocorrência',
+} as const;
+
 function eventHeadline(event: OccurrenceStepEventRow): string {
   switch (event.eventKind) {
-    case 'enter':
-      return `Iniciada em ${event.toStepName ?? 'etapa inicial'}`;
+    case 'enter': {
+      // Entrada gravada depois (ocorrência anterior ao workflow): a etapa não é a de entrada.
+      if (event.opening !== 'citizen' && event.opening !== 'split') return 'Aberta';
+      const step = event.toStepName ?? 'etapa inicial';
+      return `${OPENING_LABELS[event.opening]} → ${step}`;
+    }
     case 'reclassify':
       return `Reclassificada → ${event.toStepName ?? 'nova etapa'}`;
     case 'version_migrate':

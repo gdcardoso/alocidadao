@@ -130,6 +130,7 @@ const customWorkflow: OccurrenceWorkflow = {
       actorName: null,
       comment: null,
       visibleToCitizen: false,
+      opening: 'citizen',
       createdAt: new Date().toISOString(),
     },
   ],

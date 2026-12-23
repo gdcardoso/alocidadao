@@ -22,6 +22,7 @@ import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
 import { statusTone } from '../ui/status-tone';
 import { CategorySquare } from '../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
@@ -85,6 +86,14 @@ const columns: DataTableColumn<RequestRow>[] = [
 ];
 
 /** W · Todas as solicitações: lista paginada com filtros na URL e a gaveta do ponto. */
+/** O vazio diz o que o deixou vazio: a busca, os filtros ou os dois. */
+function emptyText(term: string, filtered: boolean): string {
+  if (term && filtered) return `Nenhum relato para “${term}” com estes filtros.`;
+  if (term) return `Nenhum relato para “${term}”.`;
+  if (filtered) return 'Nenhum relato com estes filtros.';
+  return 'Nenhum relato registrado ainda.';
+}
+
 export function RequestsPage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
@@ -200,6 +209,12 @@ export function RequestsPage() {
       : NETWORK_ERROR_MESSAGE
     : null;
 
+  /** Saída do vazio: volta à lista inteira, sem busca nem filtros. */
+  function clearAll() {
+    setText('');
+    update({ status: null, categoryId: null, neighborhood: null, days: DEFAULT_DAYS, q: '' });
+  }
+
   const activeFilters = [
     status !== null,
     categoryId !== null,
@@ -295,7 +310,18 @@ export function RequestsPage() {
         <div className={styles.content}>
           {error ? <p className={styles.state}>{error}</p> : null}
           {data && rows.length === 0 && !beyondLast ? (
-            <p className={styles.state}>Nenhum relato com estes filtros.</p>
+            <div className={styles.emptyResult}>
+              <p className={styles.state}>{emptyText(term, activeFilters > 0)}</p>
+              {term || activeFilters > 0 ? (
+                <Button variant="secondary" size="sm" onClick={clearAll}>
+                  {term && activeFilters > 0
+                    ? 'Limpar busca e filtros'
+                    : term
+                      ? 'Limpar busca'
+                      : 'Limpar filtros'}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
           {rows.length > 0 ? (
             <>

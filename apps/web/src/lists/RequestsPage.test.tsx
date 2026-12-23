@@ -190,11 +190,39 @@ describe('requests page', () => {
     ]);
   });
 
-  it('empty result shows the empty text', async () => {
+  it('empty result says nothing was registered, without a way out to offer', async () => {
     panelRequests.mockResolvedValue({ total: 0, page: 1, pageSize: 50, items: [] });
     renderListPage(<RequestsPage />, '/solicitacoes?periodo=todo');
-    expect(await screen.findByText('Nenhum relato com estes filtros.')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum relato registrado ainda.')).toBeInTheDocument();
     expect(screen.getByText('0 relatos · todo o período')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Limpar/ })).not.toBeInTheDocument();
+  });
+
+  it('empty search names the term and clears only what is set', async () => {
+    panelRequests.mockResolvedValue({ total: 0, page: 1, pageSize: 50, items: [] });
+    const user = renderListPage(<RequestsPage />, '/solicitacoes?q=zzzz');
+    expect(await screen.findByText('Nenhum relato para “zzzz”.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Limpar busca' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/solicitacoes$/);
+    expect(screen.getByLabelText('Buscar endereço ou protocolo')).toHaveValue('');
+  });
+
+  it('empty search with filters names both and clears both', async () => {
+    panelRequests.mockResolvedValue({ total: 0, page: 1, pageSize: 50, items: [] });
+    const user = renderListPage(<RequestsPage />, '/solicitacoes?q=zzzz&status=open');
+    expect(
+      await screen.findByText('Nenhum relato para “zzzz” com estes filtros.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Limpar busca e filtros' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/solicitacoes$/);
+  });
+
+  it('empty filters keep their sentence and offer to clear them', async () => {
+    panelRequests.mockResolvedValue({ total: 0, page: 1, pageSize: 50, items: [] });
+    renderListPage(<RequestsPage />, '/solicitacoes?status=open');
+    expect(await screen.findByText('Nenhum relato com estes filtros.')).toBeInTheDocument();
+    // O da linha de filtros e o do vazio fazem a mesma coisa.
+    expect(screen.getAllByRole('button', { name: 'Limpar filtros' })).toHaveLength(2);
   });
 
   it('sends neighborhood to the API', async () => {

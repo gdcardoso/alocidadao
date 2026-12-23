@@ -27,6 +27,14 @@
   font-size: 15px;
 }
 
+/* Vazio com saída: a frase e, embaixo, o botão que volta à lista inteira. */
+.emptyResult {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
 .cell {
   display: flex;
   align-items: center;

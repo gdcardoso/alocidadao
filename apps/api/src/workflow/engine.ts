@@ -715,6 +715,7 @@ export async function loadOccurrenceWorkflow(
       actor_name: string | null;
       comment: string | null;
       visible_to_citizen: boolean;
+      opening: OccurrenceStepEventRow['opening'];
       created_at_ms: number;
     }>(sql`
       SELECT
@@ -731,6 +732,12 @@ export async function loadOccurrenceWorkflow(
         u.name AS actor_name,
         e.comment,
         e.visible_to_citizen,
+        CASE
+          WHEN e.event_kind <> 'enter' THEN NULL
+          WHEN coalesce(e.details ? 'splitFrom', false) THEN 'split'
+          WHEN e.actor_user_id IS NULL THEN 'backfill'
+          ELSE 'citizen'
+        END AS opening,
         (extract(epoch FROM e.created_at) * 1000)::float8 AS created_at_ms
       FROM occurrence_step_events e
       LEFT JOIN workflow_steps fs ON fs.id = e.from_step_id
@@ -758,6 +765,7 @@ export async function loadOccurrenceWorkflow(
       actorName: r.actor_name,
       comment: r.comment,
       visibleToCitizen: r.visible_to_citizen,
+      opening: r.opening,
       createdAt: new Date(r.created_at_ms).toISOString(),
     }));
 

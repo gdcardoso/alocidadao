@@ -1353,6 +1353,13 @@ export const occurrenceStepEventRowSchema = z.object({
   actorName: z.string().nullable(),
   comment: z.string().nullable(),
   visibleToCitizen: z.boolean(),
+  /**
+   * Só no evento `enter`, de onde veio a ocorrência: `citizen` (aberta pelo cidadão, na etapa
+   * inicial), `split` (separada de outra no painel) ou `backfill` (entrada gravada depois, para
+   * ocorrência anterior ao workflow: sem autor, e a etapa é a do momento do preenchimento).
+   * `null` nos demais eventos.
+   */
+  opening: z.enum(['citizen', 'split', 'backfill']).nullable().default(null),
   createdAt: z.iso.datetime(),
 });
 export type OccurrenceStepEventRow = z.infer<typeof occurrenceStepEventRowSchema>;

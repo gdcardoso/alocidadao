@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { createStorage, newRequestPhotoKey } from '../storage/s3.js';
 import { testStorageConfig } from '../storage/test-fixtures.js';
+import { panelAuthHeader } from '../test/panel.js';
 import { appAuthHeader, TEST_AUTH_SECRET, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 
@@ -45,6 +46,7 @@ const connection: ConnectionContext = {
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 let demoTenantId: string;
+let managerId: string;
 let categoryId: string;
 let citizenId: string;
 let headers: Record<string, string>;
@@ -109,6 +111,7 @@ async function createOccurrence(status: OccurrenceStatus, point = randomDemoPoin
 beforeAll(async () => {
   const seeded = await seedDev(owner.db);
   demoTenantId = seeded.tenantId;
+  managerId = seeded.managerId;
   const [category] = await owner.db
     .select({ id: categories.id })
     .from(categories)
@@ -198,6 +201,32 @@ describe('POST /citizen/requests', () => {
       kind: 'create_request',
       targetId: created.requestId,
     });
+  });
+
+  it('the panel history opens with the citizen opening (opening citizen)', async () => {
+    const res = await post(await body());
+    expect(res.statusCode).toBe(201);
+    const [request] = await owner.db
+      .select({ occurrenceId: requests.occurrenceId })
+      .from(requests)
+      .where(eq(requests.id, res.json<CreateRequestResponse>().requestId));
+    const workflow = await app.inject({
+      method: 'GET',
+      url: `/panel/occurrences/${request!.occurrenceId}/workflow`,
+      headers: await panelAuthHeader(appDb.db, managerId, demoTenantId),
+    });
+    expect(workflow.statusCode).toBe(200);
+    const { history } = workflow.json<{
+      history: { eventKind: string; opening: string | null; actorName: string | null }[];
+    }>();
+    expect(history).toEqual([
+      expect.objectContaining({
+        eventKind: 'enter',
+        opening: 'citizen',
+        // O nome do cidadão não chega ao painel (RLS); a abertura vem de quem relatou.
+        actorName: null,
+      }),
+    ]);
   });
 
   describe('device of the submission', () => {

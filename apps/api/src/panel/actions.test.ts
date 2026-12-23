@@ -618,6 +618,24 @@ describe('POST /panel/occurrences/:id/split', () => {
     );
     const [low, high] = [occ.id, newOccurrenceId].toSorted();
     expect(separations.rows).toEqual([{ a: low, b: high, created_by: managerId }]);
+
+    // A nova começa por "separada de outra"; a original (da fixture, sem workflow) ganha a
+    // entrada preenchida depois.
+    const history = async (occurrenceId: string) => {
+      const loaded = await app.inject({
+        method: 'GET',
+        url: `/panel/occurrences/${occurrenceId}/workflow`,
+        headers: await panelAuthHeader(appDb.db, managerId, tenantId),
+      });
+      expect(loaded.statusCode).toBe(200);
+      return (loaded.json() as { history: { eventKind: string; opening: string | null }[] })
+        .history;
+    };
+    expect((await history(newOccurrenceId))[0]).toMatchObject({
+      eventKind: 'enter',
+      opening: 'split',
+    });
+    expect((await history(occ.id))[0]).toMatchObject({ eventKind: 'enter', opening: 'backfill' });
   });
 
   it('split rejects moving every request', async () => {

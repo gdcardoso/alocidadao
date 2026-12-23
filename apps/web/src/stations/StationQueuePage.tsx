@@ -222,7 +222,15 @@ export function StationQueuePage() {
     <div className={styles.page}>
       <TopBar
         title="Minha fila"
-        tabs={<QueueTabs />}
+        tabs={
+          <QueueTabs
+            countsOverride={
+              stations.length > 1 && !showAll && stationId && totals.has(stationId)
+                ? { stationQueue: totals.get(stationId) }
+                : undefined
+            }
+          />
+        }
         // No celular, os filtros recolhem num botão: abertos, o cabeçalho fixo tomava metade da
         // tela. A secretaria já aparece no subtítulo; só "Onde está" e Categoria contam.
         activeFilters={activeFilters}

@@ -39,4 +39,28 @@ describe('queue tabs', () => {
     ]);
     expect(tabs[2]).toHaveAttribute('aria-current', 'page');
   });
+
+  it('a chosen station puts its own number on Todas and keeps the others', () => {
+    render(
+      <PanelValueContext.Provider
+        value={{
+          tenantId,
+          context,
+          counts: { stationQueue: 15, triage: 8, awaitingReview: 2, impeded: 0 },
+          support: null,
+        }}
+      >
+        <MemoryRouter initialEntries={['/fila']}>
+          <QueueTabs countsOverride={{ stationQueue: 2 }} />
+        </MemoryRouter>
+      </PanelValueContext.Provider>,
+    );
+    const tabs = within(screen.getByRole('navigation', { name: 'Filas' })).getAllByRole('link');
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Todas2',
+      'Triagem8',
+      'Revisão2',
+      'Impedimentos',
+    ]);
+  });
 });

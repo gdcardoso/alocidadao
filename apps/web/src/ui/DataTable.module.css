@@ -195,6 +195,11 @@
     column-gap: 6px;
   }
 
+  /* Valor de várias linhas: o rótulo na altura da primeira (pela linha de base). */
+  .table td.stacked:not(:first-child):not(.stickyEnd) {
+    align-items: baseline;
+  }
+
   .table td:not(:first-child):not(.stickyEnd)[data-label]:not([data-label=''])::before {
     content: attr(data-label) ':';
     color: var(--text-secondary);
@@ -266,6 +271,11 @@
     flex-wrap: wrap;
     align-items: center;
     column-gap: 6px;
+  }
+
+  /* Valor de várias linhas: o rótulo na altura da primeira (pela linha de base). */
+  .table td.stacked:not(:first-child):not(.stickyEnd) {
+    align-items: baseline;
   }
 
   .table td:not(:first-child):not(.stickyEnd)[data-label]:not([data-label=''])::before {

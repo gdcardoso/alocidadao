@@ -164,6 +164,7 @@ export function InProgressPage() {
     {
       key: 'due',
       header: 'Prazo',
+      stacked: true,
       // O prazo em cima e, embaixo, desde quando está em atendimento, em todas as larguras (como a
       // Fila faz com "na etapa há"): uma coluna a menos, e Local e Equipe deixam de quebrar.
       width: 240,

@@ -17,6 +17,11 @@ export interface DataTableColumn<T> {
    * todas; no celular volta como linha do cartão.
    */
   secondary?: boolean;
+  /**
+   * Valor de várias linhas (prazo, atraso, desde quando): no cartão do celular, o rótulo fica na
+   * altura da primeira linha, não no meio, onde parecia ser de outra linha.
+   */
+  stacked?: boolean;
 }
 
 export interface DataTableProps<T> {
@@ -36,7 +41,11 @@ export interface DataTableProps<T> {
 }
 
 function cellClass<T>(column: DataTableColumn<T>): string | undefined {
-  const classes = [column.stickyEnd && styles.stickyEnd, column.secondary && styles.secondary];
+  const classes = [
+    column.stickyEnd && styles.stickyEnd,
+    column.secondary && styles.secondary,
+    column.stacked && styles.stacked,
+  ];
   return classes.filter(Boolean).join(' ') || undefined;
 }
 

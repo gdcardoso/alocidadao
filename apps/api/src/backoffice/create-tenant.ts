@@ -3,17 +3,20 @@ import { schema, withContext, type Database } from '@alocidadao/db';
 import {
   apiErrorSchema,
   DEFAULT_CATALOG,
+  DEFAULT_CATALOG_DEPARTMENTS,
+  DEFAULT_DEPARTMENT_SYSTEM_KEYS,
   maskEmail,
   municipalitySearchResponseSchema,
   tenantCreateBodySchema,
   tenantCreateResponseSchema,
   type TenantCreateBody,
 } from '@alocidadao/shared';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
+  DEPARTMENT_NAME_CONSTRAINT,
   isPgError,
   isUniqueViolation,
   TENANT_IBGE_CONSTRAINT,
@@ -28,7 +31,8 @@ import { Refusal } from '../panel/actions.js';
 import { insertStaffAudit } from '../panel/audit.js';
 import { requirePlatformStaff } from './staff.js';
 
-const { tenants, tenantContracts, memberships, departments, categories, users } = schema;
+const { tenants, tenantContracts, memberships, departments, departmentCatalog, categories, users } =
+  schema;
 
 const staffErrors = {
   400: apiErrorSchema,
@@ -39,9 +43,17 @@ const staffErrors = {
 type CreateRefusal =
   | {
       status: 409;
-      code: 'tenant_exists' | 'email_in_use' | 'cpf_unavailable' | 'staff_account_not_allowed';
+      code:
+        | 'tenant_exists'
+        | 'email_in_use'
+        | 'cpf_unavailable'
+        | 'staff_account_not_allowed'
+        | 'catalog_entry_inactive'
+        | 'catalog_entry_not_found'
+        | 'department_name_taken';
     }
   | { status: 409; code: 'email_mismatch'; maskedEmail: string }
+  | { status: 409; code: 'default_department_missing'; department: string }
   | { status: 422; code: 'municipality_not_found' };
 
 const REFUSE_TENANT_EXISTS = { status: 409, code: 'tenant_exists' } as const;
@@ -61,6 +73,12 @@ const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** Erros do banco que viram recusa: índices únicos e a conta da equipe interna no CPF. */
 function translateDbError(error: unknown): CreateRefusal | undefined {
+  if (isPgError(error, '23514', 'catalog_entry_inactive')) {
+    return { status: 409, code: 'catalog_entry_inactive' };
+  }
+  if (isPgError(error, '23503', 'catalog_entry_not_found')) {
+    return { status: 409, code: 'catalog_entry_not_found' };
+  }
   if (isPgError(error, '23514', 'staff_account_not_allowed')) {
     return { status: 409, code: 'staff_account_not_allowed' };
   }
@@ -72,6 +90,9 @@ function translateDbError(error: unknown): CreateRefusal | undefined {
       return { status: 409, code: 'email_in_use' };
     case USER_CPF_CONSTRAINT:
       return { status: 409, code: 'cpf_unavailable' };
+    // Secretaria escolhida com o nome da central (ex.: entrada antiga chamada "Prefeitura").
+    case DEPARTMENT_NAME_CONSTRAINT:
+      return { status: 409, code: 'department_name_taken' };
     default:
       return undefined;
   }
@@ -148,7 +169,11 @@ export function registerCreateTenantRoutes(
         response: {
           201: tenantCreateResponseSchema,
           ...staffErrors,
-          409: z.object({ code: z.string(), maskedEmail: z.string().optional() }),
+          409: z.object({
+            code: z.string(),
+            maskedEmail: z.string().optional(),
+            department: z.string().optional(),
+          }),
           422: apiErrorSchema,
         },
       },
@@ -239,17 +264,62 @@ async function createTenant(
     description: 'Secretaria central da prefeitura',
   });
 
+  // Secretarias escolhidas do catálogo, mais as das categorias padrão quando copiadas. As padrão
+  // são achadas pela referência fixa (system_key), e uma entrada renomeada continua valendo; o
+  // nome vem do catálogo (gatilho).
+  const catalogIds = new Set(body.departmentCatalogIds);
+  const defaultEntry = new Map<string, string>();
   if (body.copyDefaultCatalog) {
-    const names = [...new Set(DEFAULT_CATALOG.map((c) => c.department))];
-    const created = await tx
-      .insert(departments)
-      .values(names.map((name) => ({ tenantId, name })))
-      .returning({ id: departments.id, name: departments.name });
-    const deptId = new Map(created.map((d) => [d.name, d.id]));
+    const entries = await tx
+      .select({
+        id: departmentCatalog.id,
+        name: departmentCatalog.name,
+        active: departmentCatalog.active,
+        systemKey: departmentCatalog.systemKey,
+      })
+      .from(departmentCatalog)
+      .where(
+        inArray(
+          departmentCatalog.systemKey,
+          DEFAULT_CATALOG_DEPARTMENTS.map((name) => DEFAULT_DEPARTMENT_SYSTEM_KEYS[name]),
+        ),
+      );
+    for (const name of DEFAULT_CATALOG_DEPARTMENTS) {
+      const entry = entries.find((e) => e.systemKey === DEFAULT_DEPARTMENT_SYSTEM_KEYS[name]);
+      if (!entry?.active) {
+        // O nome atual da entrada (pode ter sido renomeada), para a tela dizer qual reativar.
+        throw new Refusal<CreateRefusal>({
+          status: 409,
+          code: 'default_department_missing',
+          department: entry?.name ?? name,
+        });
+      }
+      defaultEntry.set(name, entry.id);
+      catalogIds.add(entry.id);
+    }
+  }
+
+  const linked =
+    catalogIds.size === 0
+      ? []
+      : await tx
+          .insert(departments)
+          .values([...catalogIds].map((catalogId) => ({ tenantId, catalogId, name: catalogId })))
+          .returning({ id: departments.id, catalogId: departments.catalogId });
+  for (const row of linked) {
+    await insertStaffAudit(
+      tx,
+      { ...staff, tenantId },
+      { action: 'station.link', targetType: 'department', targetId: row.id },
+    );
+  }
+
+  if (body.copyDefaultCatalog) {
+    const departmentOf = new Map(linked.map((row) => [row.catalogId, row.id]));
     await tx.insert(categories).values(
       DEFAULT_CATALOG.map((c) => ({
         tenantId,
-        departmentId: deptId.get(c.department)!,
+        departmentId: departmentOf.get(defaultEntry.get(c.department)!)!,
         name: c.name,
         icon: c.icon,
         iconGroup: c.iconGroup,

@@ -86,12 +86,15 @@ export function ManagersPage() {
       );
       setDialog(null);
     },
-    onError: (error) => {
+    onError: (error, input) => {
       // Reativar gestor que entrou na equipe Alô Cidadão: o banco recusa.
+      const code = errorCode(error);
       setActionError(
-        errorCode(error) === 'staff_account_not_allowed'
+        code === 'staff_account_not_allowed'
           ? 'Esta pessoa é da equipe Alô Cidadão. Use outro CPF.'
-          : generalErrorMessage(error),
+          : code === 'department_not_found'
+            ? `Uma secretaria de ${input.manager.name} foi desligada pela equipe Alô Cidadão. Tire-a em Editar e reative de novo.`
+            : generalErrorMessage(error),
       );
       setDialog(null);
     },

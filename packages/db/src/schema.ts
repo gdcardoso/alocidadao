@@ -386,21 +386,50 @@ export const memberships = pgTable(
   (t) => [unique().on(t.tenantId, t.userId, t.role), index().on(t.userId)],
 );
 
+/**
+ * Catálogo global de secretarias (#20): igual para todas as prefeituras; a equipe Alô Cidadão lê,
+ * só o Admin da plataforma escreve. `name_key` (gerada) compara nomes sem maiúsculas, acentos e
+ * espaços extras. Renomear propaga para `departments.name` por gatilho (migração 0058).
+ */
+export const departmentCatalog = pgTable('department_catalog', {
+  id: id(),
+  name: text('name').notNull(),
+  nameKey: text('name_key')
+    .notNull()
+    .generatedAlwaysAs(sql`department_name_key(name)`),
+  description: text('description'),
+  active: boolean('active').notNull().default(true),
+  /** `base` (lista inicial), `migration` (secretaria que já existia) ou `created` (pela equipe). */
+  origin: text('origin').$type<'base' | 'migration' | 'created'>().notNull(),
+  /** Referência fixa das entradas usadas pelas categorias padrão (`obras`, …); o nome pode mudar. */
+  systemKey: text('system_key'),
+  createdAt: createdAt(),
+});
+
 export const departments = pgTable(
   'departments',
   {
     id: id(),
     tenantId: tenantId(),
+    /** Cópia do nome do catálogo nas regulares (gatilho); só a central tem nome próprio. */
     name: text('name').notNull(),
-    /** `central` identifica o posto central da prefeitura (gabinete/ouvidoria). */
+    /** `central` identifica a secretaria central da prefeitura (gabinete/ouvidoria). */
     kind: departmentKind('kind').notNull().default('regular'),
+    /** Ligada na prefeitura. Desligar = `false`; o que já aponta para ela continua. */
     active: boolean('active').notNull().default(true),
     description: text('description'),
+    /**
+     * Entrada do catálogo; obrigatória nas regulares, nula na central. Inserir uma regular sem ela
+     * acha ou cria a entrada pelo nome (gatilho `departments_sync_catalog`).
+     */
+    catalogId: uuid('catalog_id').references(() => departmentCatalog.id),
     createdAt: createdAt(),
   },
   (t) => [
     unique().on(t.tenantId, t.id),
     unique().on(t.tenantId, t.name),
+    unique('departments_tenant_catalog_key').on(t.tenantId, t.catalogId),
+    index('departments_catalog_id_idx').on(t.catalogId),
     uniqueIndex('departments_one_central_per_tenant_idx')
       .on(t.tenantId)
       .where(sql`${t.kind} = 'central'`),

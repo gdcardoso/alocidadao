@@ -2,22 +2,32 @@ import { schema, withContext, type Database, type Transaction } from '@alocidada
 import {
   apiErrorSchema,
   stationCreateBodySchema,
+  stationRefusalSchema,
   stationRowSchema,
   stationUpdateBodySchema,
   stationsResponseSchema,
   type StaffAuditAction,
+  type StationInUse,
   type StationRow,
 } from '@alocidadao/shared';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { DEPARTMENT_NAME_CONSTRAINT, isUniqueViolation, violatedConstraint } from '../db-errors.js';
+import {
+  DEPARTMENT_CATALOG_NAME_CONSTRAINT,
+  DEPARTMENT_NAME_CONSTRAINT,
+  DEPARTMENT_TENANT_CATALOG_CONSTRAINT,
+  isPgError,
+  isUniqueViolation,
+  violatedConstraint,
+} from '../db-errors.js';
 import { Refusal } from '../panel/actions.js';
 import { insertStaffAudit } from '../panel/audit.js';
+import { entryWithName, isReservedDepartmentName } from './department-catalog.js';
 import { requirePlatformStaff } from './staff.js';
 
-const { departments, tenants, workflowSteps, workflowVersions } = schema;
+const { departments, departmentCatalog, tenants } = schema;
 
 const tenantParamsSchema = z.object({ id: z.uuid() });
 const stationParamsSchema = z.object({ id: z.uuid(), stationId: z.uuid() });
@@ -31,14 +41,18 @@ const staffErrors = {
 
 type StationRefusal =
   | { status: 404; code: 'tenant_not_found' | 'station_not_found' }
+  | { status: 409; code: 'station_in_use'; inUse: StationInUse }
+  | { status: 409; code: 'catalog_name_taken'; catalogId: string; catalogActive: boolean }
   | {
       status: 409;
       code:
         | 'department_name_taken'
-        | 'station_in_use'
         | 'cannot_deactivate_central'
-        | 'cannot_promote_inactive_station'
-        | 'last_central_station';
+        | 'name_from_catalog'
+        | 'catalog_entry_inactive'
+        | 'catalog_entry_not_found'
+        | 'already_linked'
+        | 'reserved_name';
     };
 
 async function ensureTenant(tx: Transaction, tenantId: string): Promise<void> {
@@ -56,6 +70,7 @@ type StationQueryRow = {
   kind: StationRow['kind'];
   active: boolean;
   description: string | null;
+  catalog_id: string | null;
   category_count: number;
   team_count: number;
   manager_count: number;
@@ -65,10 +80,10 @@ type StationQueryRow = {
 async function queryStations(
   tx: Transaction,
   tenantId: string,
-  stationId?: string,
+  stationIds?: string[],
 ): Promise<StationRow[]> {
   const result = await tx.execute<StationQueryRow>(sql`
-    SELECT d.id, d.name, d.kind, d.active, d.description,
+    SELECT d.id, d.name, d.kind, d.active, d.description, d.catalog_id,
       (SELECT count(*)::int FROM categories c
         WHERE c.tenant_id = d.tenant_id AND c.department_id = d.id) AS category_count,
       (SELECT count(*)::int FROM teams t
@@ -87,7 +102,7 @@ async function queryStations(
           AND wv.status = 'published') AS published_workflow_count
     FROM departments d
     WHERE d.tenant_id = ${tenantId}
-      AND ${stationId ? sql`d.id = ${stationId}` : sql`true`}
+      AND ${stationIds ? sql`d.id IN ${stationIds}` : sql`true`}
     ORDER BY (d.kind = 'central') DESC, d.active DESC, d.name ASC, d.id ASC
   `);
   return result.rows.map((row) => ({
@@ -96,6 +111,7 @@ async function queryStations(
     kind: row.kind,
     active: row.active,
     description: row.description,
+    catalogId: row.catalog_id,
     categoryCount: Number(row.category_count),
     teamCount: Number(row.team_count),
     managerCount: Number(row.manager_count),
@@ -103,7 +119,82 @@ async function queryStations(
   }));
 }
 
-/** Rotas de gestão de postos (departments) da prefeitura no Backoffice. */
+/**
+ * O que impede desligar a secretaria na prefeitura: categorias ativas, equipes (não se desativam:
+ * é preciso mudar a secretaria delas), gestores com vínculo não inativo e workflows publicados.
+ */
+async function queryInUse(tx: Transaction, tenantId: string, stationId: string) {
+  const result = await tx.execute<{
+    categories: number;
+    teams: number;
+    managers: number;
+    published_workflows: number;
+  }>(sql`
+    SELECT
+      (SELECT count(*)::int FROM categories c
+        WHERE c.tenant_id = ${tenantId} AND c.department_id = ${stationId} AND c.active)
+        AS categories,
+      (SELECT count(*)::int FROM teams t
+        WHERE t.tenant_id = ${tenantId} AND t.department_id = ${stationId}) AS teams,
+      (SELECT count(*)::int FROM department_managers dm
+        JOIN memberships m ON m.tenant_id = dm.tenant_id AND m.user_id = dm.user_id
+        WHERE dm.tenant_id = ${tenantId} AND dm.department_id = ${stationId}
+          AND m.role = 'manager' AND m.status != 'inactive') AS managers,
+      (SELECT count(distinct wv.workflow_id)::int
+        FROM workflow_steps ws
+        JOIN workflow_versions wv ON wv.id = ws.version_id
+        WHERE ws.tenant_id = ${tenantId} AND ws.department_id = ${stationId}
+          AND wv.status = 'published') AS published_workflows
+  `);
+  const row = result.rows[0]!;
+  const inUse: StationInUse = {
+    categories: Number(row.categories),
+    teams: Number(row.teams),
+    managers: Number(row.managers),
+    publishedWorkflows: Number(row.published_workflows),
+  };
+  return Object.values(inUse).some((count) => count > 0) ? inUse : null;
+}
+
+/** Erros do banco das secretarias que viram recusa da API. */
+async function translateStationError(
+  db: Database,
+  staff: { userId: string; platformRole: 'admin' | 'support' },
+  error: unknown,
+  name?: string,
+): Promise<StationRefusal | undefined> {
+  if (error instanceof Refusal) return error.refusal as StationRefusal;
+  if (isPgError(error, '23514', 'catalog_entry_inactive')) {
+    return { status: 409, code: 'catalog_entry_inactive' };
+  }
+  if (isPgError(error, '23503', 'catalog_entry_not_found')) {
+    return { status: 409, code: 'catalog_entry_not_found' };
+  }
+  if (!isUniqueViolation(error)) return undefined;
+  switch (violatedConstraint(error)) {
+    case DEPARTMENT_CATALOG_NAME_CONSTRAINT: {
+      const entry = name
+        ? await withContext(db, staff, (tx) => entryWithName(tx, name))
+        : undefined;
+      return entry
+        ? {
+            status: 409,
+            code: 'catalog_name_taken',
+            catalogId: entry.id,
+            catalogActive: entry.active,
+          }
+        : undefined;
+    }
+    case DEPARTMENT_NAME_CONSTRAINT:
+      return { status: 409, code: 'department_name_taken' };
+    case DEPARTMENT_TENANT_CATALOG_CONSTRAINT:
+      return { status: 409, code: 'already_linked' };
+    default:
+      return undefined;
+  }
+}
+
+/** Rotas das secretarias (departments) da prefeitura no Backoffice: ligar, desligar e editar. */
 export function registerBackofficeStationRoutes(
   instance: FastifyInstance,
   { db, preHandler }: { db: Database; preHandler: preHandlerHookHandler },
@@ -146,9 +237,9 @@ export function registerBackofficeStationRoutes(
         params: tenantParamsSchema,
         body: stationCreateBodySchema,
         response: {
-          201: stationRowSchema,
+          201: stationsResponseSchema,
           ...staffErrors,
-          409: apiErrorSchema,
+          409: stationRefusalSchema,
         },
       },
     },
@@ -157,52 +248,94 @@ export function registerBackofficeStationRoutes(
       if (!staff) return reply;
       const tenantId = request.params.id;
       const body = request.body;
+      if ('name' in body && isReservedDepartmentName(body.name)) {
+        return reply.code(409).send({ code: 'reserved_name' });
+      }
 
       try {
-        const created = await withContext(db, { ...staff, tenantId }, async (tx) => {
+        const items = await withContext(db, { ...staff, tenantId }, async (tx) => {
           await ensureTenant(tx, tenantId);
+          const audit = { ...staff, tenantId };
+          const linked: string[] = [];
 
-          if (body.kind === 'central') {
-            await tx
-              .update(departments)
-              .set({ kind: 'regular' })
-              .where(and(eq(departments.tenantId, tenantId), eq(departments.kind, 'central')));
+          if ('catalogIds' in body) {
+            const ids = [...new Set(body.catalogIds)];
+            const existing = await tx
+              .select({
+                id: departments.id,
+                catalogId: departments.catalogId,
+                active: departments.active,
+              })
+              .from(departments)
+              .where(and(eq(departments.tenantId, tenantId), inArray(departments.catalogId, ids)));
+            const byCatalog = new Map(existing.map((row) => [row.catalogId, row]));
+            for (const catalogId of ids) {
+              const current = byCatalog.get(catalogId);
+              if (current?.active) continue; // já ligada: nada a fazer
+              if (current) {
+                // Desligada: volta com o que já tinha.
+                await tx
+                  .update(departments)
+                  .set({ active: true })
+                  .where(and(eq(departments.tenantId, tenantId), eq(departments.id, current.id)));
+                linked.push(current.id);
+              } else {
+                // O nome vem do catálogo (gatilho); o valor aqui só satisfaz o NOT NULL.
+                const [inserted] = await tx
+                  .insert(departments)
+                  .values({ tenantId, catalogId, name: catalogId, active: true })
+                  .returning({ id: departments.id });
+                linked.push(inserted!.id);
+              }
+            }
+          } else {
+            // Secretaria nova: entra no catálogo geral e já fica ligada nesta prefeitura.
+            const [entry] = await tx
+              .insert(departmentCatalog)
+              .values({ name: body.name, description: body.description, origin: 'created' })
+              .returning({ id: departmentCatalog.id });
+            await insertStaffAudit(
+              tx,
+              { ...staff, tenantId: null },
+              {
+                action: 'department_catalog.create',
+                targetType: 'department_catalog',
+                targetId: entry!.id,
+              },
+            );
+            const [inserted] = await tx
+              .insert(departments)
+              .values({
+                tenantId,
+                catalogId: entry!.id,
+                name: body.name,
+                description: body.description,
+                active: true,
+              })
+              .returning({ id: departments.id });
+            linked.push(inserted!.id);
           }
 
-          const [inserted] = await tx
-            .insert(departments)
-            .values({
-              tenantId,
-              name: body.name,
-              description: body.description,
-              kind: body.kind,
-              active: true,
-            })
-            .returning({ id: departments.id });
-
-          await insertStaffAudit(
-            tx,
-            { ...staff, tenantId },
-            {
-              action: 'station.create',
+          for (const id of linked) {
+            await insertStaffAudit(tx, audit, {
+              action: 'station.link',
               targetType: 'department',
-              targetId: inserted!.id,
-            },
-          );
-
-          const [row] = await queryStations(tx, tenantId, inserted!.id);
-          return row!;
+              targetId: id,
+            });
+          }
+          return linked.length > 0 ? queryStations(tx, tenantId, linked) : [];
         });
-        return reply.code(201).send(created);
+        return reply.code(201).send({ items });
       } catch (error) {
-        if (error instanceof Refusal) {
-          const { status, code } = error.refusal as StationRefusal;
-          return reply.code(status).send({ code });
-        }
-        if (isUniqueViolation(error) && violatedConstraint(error) === DEPARTMENT_NAME_CONSTRAINT) {
-          return reply.code(409).send({ code: 'department_name_taken' });
-        }
-        throw error;
+        const refusal = await translateStationError(
+          db,
+          staff,
+          error,
+          'name' in body ? body.name : undefined,
+        );
+        if (!refusal) throw error;
+        const { status, ...payload } = refusal;
+        return reply.code(status).send(payload);
       }
     },
   );
@@ -217,7 +350,7 @@ export function registerBackofficeStationRoutes(
         response: {
           200: stationRowSchema,
           ...staffErrors,
-          409: apiErrorSchema,
+          409: stationRefusalSchema,
         },
       },
     },
@@ -239,101 +372,54 @@ export function registerBackofficeStationRoutes(
           if (!current) {
             throw new Refusal<StationRefusal>({ status: 404, code: 'station_not_found' });
           }
-
-          const nextActive = body.active ?? current.active;
-          const nextKind = body.kind ?? current.kind;
-
-          if (body.kind === 'regular' && current.kind === 'central') {
-            throw new Refusal<StationRefusal>({ status: 409, code: 'last_central_station' });
+          if (body.name !== undefined && current.kind !== 'central' && body.name !== current.name) {
+            throw new Refusal<StationRefusal>({ status: 409, code: 'name_from_catalog' });
           }
-          if (nextKind === 'central' && !nextActive) {
-            throw new Refusal<StationRefusal>({
-              status: 409,
-              code:
-                body.active === false
-                  ? 'cannot_deactivate_central'
-                  : 'cannot_promote_inactive_station',
-            });
+          if (body.active === false && current.kind === 'central') {
+            throw new Refusal<StationRefusal>({ status: 409, code: 'cannot_deactivate_central' });
           }
-
           if (body.active === false && current.active) {
-            const [used] = await tx
-              .select({ id: workflowSteps.id })
-              .from(workflowSteps)
-              .innerJoin(workflowVersions, eq(workflowVersions.id, workflowSteps.versionId))
-              .where(
-                and(
-                  eq(workflowSteps.tenantId, tenantId),
-                  eq(workflowSteps.departmentId, stationId),
-                  eq(workflowVersions.status, 'published'),
-                ),
-              )
-              .limit(1);
-            if (used) {
-              throw new Refusal<StationRefusal>({ status: 409, code: 'station_in_use' });
+            const inUse = await queryInUse(tx, tenantId, stationId);
+            if (inUse) {
+              throw new Refusal<StationRefusal>({ status: 409, code: 'station_in_use', inUse });
             }
-          }
-
-          if (body.kind === 'central' && current.kind !== 'central') {
-            await tx
-              .update(departments)
-              .set({ kind: 'regular' })
-              .where(
-                and(
-                  eq(departments.tenantId, tenantId),
-                  eq(departments.kind, 'central'),
-                  ne(departments.id, stationId),
-                ),
-              );
           }
 
           await tx
             .update(departments)
             .set({
-              ...(body.name !== undefined ? { name: body.name } : {}),
+              ...(body.name !== undefined && current.kind === 'central' ? { name: body.name } : {}),
               ...(body.description !== undefined ? { description: body.description } : {}),
-              ...(body.kind !== undefined ? { kind: body.kind } : {}),
               ...(body.active !== undefined ? { active: body.active } : {}),
             })
             .where(and(eq(departments.tenantId, tenantId), eq(departments.id, stationId)));
 
           const actions: StaffAuditAction[] = [];
-          if (body.active === false && current.active) actions.push('station.deactivate');
-          else if (body.active === true && !current.active) actions.push('station.reactivate');
+          if (body.active === false && current.active) actions.push('station.unlink');
+          else if (body.active === true && !current.active) actions.push('station.link');
           if (
-            actions.length === 0 ||
-            (body.kind !== undefined && body.kind !== current.kind) ||
             (body.name !== undefined && body.name !== current.name) ||
             (body.description !== undefined && body.description !== current.description)
           ) {
             actions.push('station.update');
           }
-
           for (const action of actions) {
             await insertStaffAudit(
               tx,
               { ...staff, tenantId },
-              {
-                action,
-                targetType: 'department',
-                targetId: stationId,
-              },
+              { action, targetType: 'department', targetId: stationId },
             );
           }
 
-          const [row] = await queryStations(tx, tenantId, stationId);
+          const [row] = await queryStations(tx, tenantId, [stationId]);
           return row!;
         });
         return updated;
       } catch (error) {
-        if (error instanceof Refusal) {
-          const { status, code } = error.refusal as StationRefusal;
-          return reply.code(status).send({ code });
-        }
-        if (isUniqueViolation(error) && violatedConstraint(error) === DEPARTMENT_NAME_CONSTRAINT) {
-          return reply.code(409).send({ code: 'department_name_taken' });
-        }
-        throw error;
+        const refusal = await translateStationError(db, staff, error);
+        if (!refusal) throw error;
+        const { status, ...payload } = refusal;
+        return reply.code(status).send(payload);
       }
     },
   );

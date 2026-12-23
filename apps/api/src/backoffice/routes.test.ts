@@ -312,7 +312,7 @@ const SCENARIOS: Record<string, (staffId: string) => Promise<Scenario>> = {
       call: {
         method: 'POST',
         url: `/backoffice/tenants/${tenantId}/stations`,
-        payload: { name: 'Posto Auditado', kind: 'regular', description: null },
+        payload: { name: `Secretaria Auditada ${randomUUID().slice(0, 8)}`, description: null },
       },
       personal: [],
     };
@@ -323,7 +323,29 @@ const SCENARIOS: Record<string, (staffId: string) => Promise<Scenario>> = {
       call: {
         method: 'PATCH',
         url: `/backoffice/tenants/${seed.tenantId}/stations/${seed.worksId}`,
-        payload: { name: 'Obras Auditada' },
+        payload: { description: 'Obras auditada' },
+      },
+      personal: [],
+    };
+  },
+  'POST /backoffice/department-catalog': async () => ({
+    call: {
+      method: 'POST',
+      url: '/backoffice/department-catalog',
+      payload: { name: `Catálogo Auditado ${randomUUID().slice(0, 8)}` },
+    },
+    personal: [],
+  }),
+  'PATCH /backoffice/department-catalog/:id': async () => {
+    const [entry] = await owner.db
+      .insert(schema.departmentCatalog)
+      .values({ name: `Catálogo Editado ${randomUUID().slice(0, 8)}`, origin: 'created' })
+      .returning();
+    return {
+      call: {
+        method: 'PATCH',
+        url: `/backoffice/department-catalog/${entry!.id}`,
+        payload: { description: 'Revisada' },
       },
       personal: [],
     };

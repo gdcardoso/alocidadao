@@ -1,0 +1,51 @@
+/* Conteúdo do diálogo, com o mesmo espaço entre campos do corpo do Dialog. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Nome já no catálogo: a explicação e a oferta de ligar a existente, juntas sob o campo. */
+.taken {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--warning-soft);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.taken p {
+  margin: 0;
+}
+
+.loadError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+/* Ação em texto, com área de toque de 24 px e foco visível. */
+.linkButton {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linkButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

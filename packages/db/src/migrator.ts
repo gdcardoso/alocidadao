@@ -14,6 +14,15 @@ export async function runMigrations(
   migrationsFolder = MIGRATIONS_FOLDER,
 ): Promise<void> {
   const { db, pool } = createDatabase(ownerConnectionString);
+  // Migrações de dados avisam o que fizeram com RAISE NOTICE (ex.: 0058); vai para o log da
+  // publicação.
+  pool.on('connect', (client) => {
+    client.on('notice', (notice) => {
+      // Só RAISE NOTICE das migrações (código 00000); avisos do próprio Postgres, como nome de
+      // restrição truncado, ficam de fora.
+      if (notice.code === '00000') console.info(`[migração] ${notice.message}`);
+    });
+  });
   try {
     await migrate(db, { migrationsFolder });
   } finally {

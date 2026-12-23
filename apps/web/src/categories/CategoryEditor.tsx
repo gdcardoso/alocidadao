@@ -26,6 +26,7 @@ import { CategorySquare } from '../ui/CategorySquare';
 import fields from '../ui/Field.module.css';
 import { useToast } from '../ui/Toast';
 import { categoriesKey } from './category-keys';
+import { DEPARTMENT_UNAVAILABLE_MESSAGE, selectableDepartments } from './selectable-departments';
 import styles from './Categories.module.css';
 
 export interface CategoryEditorProps {
@@ -124,8 +125,12 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
       onClose();
     },
     onError: (error) => {
-      if (errorCode(error) === 'category_name_taken') {
+      const code = errorCode(error);
+      if (code === 'category_name_taken') {
         setNameError('Já existe uma categoria com este nome.');
+      } else if (code === 'department_not_found') {
+        setGeneralError(DEPARTMENT_UNAVAILABLE_MESSAGE);
+        void queryClient.invalidateQueries({ queryKey: departmentsKey(tenantId) });
       } else {
         setGeneralError(generalErrorMessage(error));
       }
@@ -219,7 +224,10 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
             onChange={(event) => setDepartmentId(event.target.value)}
           >
             <option value="">Selecione</option>
-            {departments.data?.items.map((department) => (
+            {selectableDepartments(
+              departments.data?.items,
+              category ? [category.departmentId] : [],
+            ).map((department) => (
               <option key={department.id} value={department.id}>
                 {department.name}
               </option>

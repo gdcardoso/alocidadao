@@ -597,7 +597,7 @@ describe('gestores, categorias e setores na API', () => {
     const base = await seedBase();
     const body = {
       name: 'Buraco',
-      icon: 'construction',
+      icon: 'trees',
       iconGroup: 'infrastructure',
       departmentId: base.worksId,
       defaultDeadlineDays: 7,
@@ -643,5 +643,164 @@ describe('gestores, categorias e setores na API', () => {
       { name: 'Obras e Vias' },
     );
     expect(updated.statusCode).toBe(404);
+  });
+});
+
+describe('secretaria desligada pela equipe Alô Cidadão (RF-13)', () => {
+  /** Prefeitura base com uma categoria e um gestor em Iluminação, que é desligada em seguida. */
+  async function seedUnlinked() {
+    const base = await seedBase();
+    const lightsManagerId = await fx.newManager(base.tenantId, [base.worksId, base.lightsId]);
+    const created = await call('POST', '/panel/categories', base.adminId, base.tenantId, {
+      name: `Poste sem luz ${randomUUID().slice(0, 6)}`,
+      icon: 'trees',
+      iconGroup: 'infrastructure',
+      departmentId: base.lightsId,
+      defaultDeadlineDays: 5,
+      clusterRadiusM: 20,
+      active: true,
+    });
+    expect(created.statusCode).toBe(201);
+    await withContext(owner.db, { tenantId: base.tenantId }, (tx) =>
+      tx
+        .update(schema.departments)
+        .set({ active: false })
+        .where(eq(schema.departments.id, base.lightsId)),
+    );
+    return { ...base, lightsManagerId, categoryId: categoryRowSchema.parse(created.json()).id };
+  }
+
+  it('não aceita vínculo novo com ela: categoria, gestor e equipe', async () => {
+    const base = await seedUnlinked();
+    const category = await call('POST', '/panel/categories', base.adminId, base.tenantId, {
+      name: `Fio solto ${randomUUID().slice(0, 6)}`,
+      icon: 'trees',
+      iconGroup: 'infrastructure',
+      departmentId: base.lightsId,
+      defaultDeadlineDays: 5,
+      clusterRadiusM: 20,
+      active: true,
+    });
+    expect(category.statusCode).toBe(422);
+    expect(category.json()).toEqual({ code: 'department_not_found' });
+
+    const cpf = newCpf();
+    const manager = await call('POST', '/panel/managers', base.adminId, base.tenantId, {
+      name: 'Fulano',
+      cpf,
+      email: newEmail(),
+      departmentIds: [base.lightsId],
+    });
+    expect(manager.statusCode).toBe(422);
+    expect(manager.json()).toEqual({ code: 'department_not_found' });
+    expect(await userByCpf(cpf)).toBeUndefined();
+
+    const addToManager = await call(
+      'PATCH',
+      `/panel/managers/${base.managerId}`,
+      base.adminId,
+      base.tenantId,
+      { action: 'update', email: newEmail(), departmentIds: [base.worksId, base.lightsId] },
+    );
+    expect(addToManager.statusCode).toBe(422);
+    expect(await departmentsOf(base.tenantId, base.managerId)).toEqual([base.worksId]);
+
+    const team = await call('POST', '/panel/teams', base.adminId, base.tenantId, {
+      name: 'Turma da Luz',
+      departmentId: base.lightsId,
+      baseAddress: null,
+      baseLocation: null,
+    });
+    expect(team.statusCode).toBe(422);
+    expect(team.json()).toEqual({ code: 'department_not_eligible' });
+  });
+
+  it('o vínculo que já existe continua valendo ao editar', async () => {
+    const base = await seedUnlinked();
+    const edited = await call(
+      'PATCH',
+      `/panel/categories/${base.categoryId}`,
+      base.adminId,
+      base.tenantId,
+      { departmentId: base.lightsId, defaultDeadlineDays: 3 },
+    );
+    expect(edited.statusCode).toBe(200);
+    expect(categoryRowSchema.parse(edited.json()).defaultDeadlineDays).toBe(3);
+
+    // Desativar passa; reativar na secretaria desligada é vínculo novo e é recusado.
+    const off = await call(
+      'PATCH',
+      `/panel/categories/${base.categoryId}`,
+      base.adminId,
+      base.tenantId,
+      {
+        active: false,
+      },
+    );
+    expect(off.statusCode).toBe(200);
+    const on = await call(
+      'PATCH',
+      `/panel/categories/${base.categoryId}`,
+      base.adminId,
+      base.tenantId,
+      {
+        active: true,
+      },
+    );
+    expect(on.statusCode).toBe(422);
+    expect(on.json()).toEqual({ code: 'department_not_found' });
+
+    const moveIn = await call('POST', '/panel/categories', base.adminId, base.tenantId, {
+      name: `Calçada torta ${randomUUID().slice(0, 6)}`,
+      icon: 'trees',
+      iconGroup: 'infrastructure',
+      departmentId: base.worksId,
+      defaultDeadlineDays: 5,
+      clusterRadiusM: 20,
+      active: true,
+    });
+    const movedId = categoryRowSchema.parse(moveIn.json()).id;
+    const move = await call('PATCH', `/panel/categories/${movedId}`, base.adminId, base.tenantId, {
+      departmentId: base.lightsId,
+    });
+    expect(move.statusCode).toBe(422);
+    expect(move.json()).toEqual({ code: 'department_not_found' });
+
+    const managerUrl = `/panel/managers/${base.lightsManagerId}`;
+    const deactivate = await call('PATCH', managerUrl, base.adminId, base.tenantId, {
+      action: 'deactivate',
+    });
+    expect(deactivate.statusCode).toBe(200);
+    const blocked = await call('PATCH', managerUrl, base.adminId, base.tenantId, {
+      action: 'reactivate',
+    });
+    expect(blocked.statusCode).toBe(422);
+    expect(blocked.json()).toEqual({ code: 'department_not_found' });
+
+    const keep = await call(
+      'PATCH',
+      `/panel/managers/${base.lightsManagerId}`,
+      base.adminId,
+      base.tenantId,
+      { action: 'update', email: newEmail(), departmentIds: [base.worksId, base.lightsId] },
+    );
+    expect(keep.statusCode).toBe(200);
+    expect((await departmentsOf(base.tenantId, base.lightsManagerId)).toSorted()).toEqual(
+      [base.worksId, base.lightsId].toSorted(),
+    );
+
+    const drop = await call(
+      'PATCH',
+      `/panel/managers/${base.lightsManagerId}`,
+      base.adminId,
+      base.tenantId,
+      { action: 'update', email: newEmail(), departmentIds: [base.worksId] },
+    );
+    expect(drop.statusCode).toBe(200);
+    expect(await departmentsOf(base.tenantId, base.lightsManagerId)).toEqual([base.worksId]);
+    const reactivated = await call('PATCH', managerUrl, base.adminId, base.tenantId, {
+      action: 'reactivate',
+    });
+    expect(reactivated.statusCode).toBe(200);
   });
 });

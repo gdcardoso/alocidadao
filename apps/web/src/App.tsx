@@ -5,6 +5,7 @@ import { TenantDetailPage } from './backoffice/tenants/TenantDetailPage';
 import { CityInterestPage } from './backoffice/interest/CityInterestPage';
 import { SitePage } from './backoffice/site/SitePage';
 import { StaffPage } from './backoffice/staff/StaffPage';
+import { DepartmentCatalogPage } from './backoffice/department-catalog/DepartmentCatalogPage';
 import { WorkflowTemplateEditorPage } from './backoffice/templates/WorkflowTemplateEditorPage';
 import { WorkflowTemplatesPage } from './backoffice/templates/WorkflowTemplatesPage';
 import { NewTenantPage } from './backoffice/tenants/NewTenantPage';
@@ -69,6 +70,7 @@ export default function App() {
             <Route path="prefeituras/nova" element={<NewTenantPage />} />
             <Route path="prefeituras/:id" element={<TenantDetailPage />} />
             <Route path="prefeituras/:id/workflows/:workflowId" element={<WorkflowEditorPage />} />
+            <Route path="secretarias" element={<DepartmentCatalogPage />} />
             <Route path="templates" element={<WorkflowTemplatesPage />} />
             <Route path="templates/:templateId" element={<WorkflowTemplateEditorPage />} />
             <Route path="interesse" element={<CityInterestPage />} />

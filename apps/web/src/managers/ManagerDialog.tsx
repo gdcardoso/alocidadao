@@ -9,6 +9,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { api } from '../api';
+import {
+  DEPARTMENT_UNAVAILABLE_MESSAGE,
+  selectableDepartments,
+} from '../categories/selectable-departments';
 import { maskCpfInput } from '../format/cpf';
 import { FrozenAccountPanel } from '../backoffice/frozen/FrozenAccountPanel';
 import { useSession } from '../session/SessionProvider';
@@ -108,6 +112,9 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
         setCpfError('Esta pessoa é da equipe Alô Cidadão. Use outro CPF.');
       } else if (code === 'cpf_unavailable' && support) {
         setFrozen(true);
+      } else if (code === 'department_not_found') {
+        setGeneralError(DEPARTMENT_UNAVAILABLE_MESSAGE);
+        void queryClient.invalidateQueries({ queryKey: departmentsKey(tenantId) });
       } else if (code === 'cpf_unavailable') {
         setCpfError('Este CPF está numa conta bloqueada. Fale com o suporte do Alô Cidadão.');
       } else {
@@ -122,7 +129,10 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
     );
   }
 
-  const orderedDepartments = departments.data?.items ?? [];
+  const orderedDepartments = selectableDepartments(
+    departments.data?.items,
+    manager?.departments.map((department) => department.id),
+  );
 
   return (
     <Dialog

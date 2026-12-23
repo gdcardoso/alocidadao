@@ -132,6 +132,15 @@
   margin-right: auto;
 }
 
+.catalogError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--danger);
+  font-size: 14px;
+}
+
 /*
  * Celular e tablet em pé: uma coluna só, e as linhas de dois campos quebram. Lado a lado, em 390
  * os campos ficavam com uns 30 px e os rótulos se sobrepunham. A coluna estreita perde a largura

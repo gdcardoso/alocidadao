@@ -1048,14 +1048,88 @@ export const DEFAULT_WORKFLOW_DEFINITION: WorkflowDefinitionInput = {
   ],
 };
 
-// ── Schemas de API: Postos (Backoffice) ───────────────────────────────────
+// ── Schemas de API: Secretarias e catálogo de secretarias (Backoffice) ──
+
+export const DEPARTMENT_CATALOG_ORIGINS = ['base', 'migration', 'created'] as const;
+export type DepartmentCatalogOrigin = (typeof DEPARTMENT_CATALOG_ORIGINS)[number];
+
+/** Nome padrão da secretaria central (fora do catálogo: não pode virar entrada). */
+export const CENTRAL_DEPARTMENT_NAME = 'Prefeitura';
+
+// Mesma tabela do `translate` de `department_name_key` (migração 0058): só os acentos do português.
+const ACCENTED = 'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇáàâãäéèêëíìîïóòôõöúùûüç';
+const PLAIN = 'AAAAAEEEEIIIIOOOOOUUUUCaaaaaeeeeiiiiooooouuuuc';
+const UNACCENT = new Map([...ACCENTED].map((char, index) => [char, PLAIN[index]!]));
+
+/**
+ * Chave de comparação de nomes de secretaria, a mesma do banco (`department_name_key`): espaços
+ * ASCII colapsados e aparados, sem os acentos do português, minúsculas.
+ */
+export function departmentNameKey(name: string): string {
+  return [...name.replace(/[ \t\n\r\f\v]+/g, ' ').replace(/^ +| +$/g, '')]
+    .map((char) => UNACCENT.get(char) ?? char)
+    .join('')
+    .toLowerCase();
+}
+
+/** Nome de secretaria do catálogo: 2 a 60 caracteres, espaços colapsados. */
+const catalogNameSchema = trimmedText(2, 60).transform((value) => value.replace(/\s+/g, ' '));
+
+/** Uma secretaria do catálogo geral, com quantas prefeituras a têm ligada. */
+export const catalogEntrySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  active: z.boolean(),
+  origin: z.enum(DEPARTMENT_CATALOG_ORIGINS),
+  /** Referência fixa das entradas usadas pelas categorias padrão; `null` nas demais. */
+  systemKey: z.string().nullable().default(null),
+  tenantCount: z.number().int(),
+});
+export type CatalogEntry = z.infer<typeof catalogEntrySchema>;
+
+export const departmentCatalogResponseSchema = z.object({
+  items: z.array(catalogEntrySchema),
+});
+export type DepartmentCatalogResponse = z.infer<typeof departmentCatalogResponseSchema>;
+
+export const catalogEntryCreateBodySchema = z.strictObject({
+  name: catalogNameSchema,
+  description: optionalNullableText(STATION_DESCRIPTION_MAX),
+});
+export type CatalogEntryCreateBody = z.input<typeof catalogEntryCreateBodySchema>;
+
+export const catalogEntryUpdateBodySchema = z
+  .strictObject({
+    name: catalogNameSchema.optional(),
+    description: optionalPatchText(STATION_DESCRIPTION_MAX),
+    active: z.boolean().optional(),
+  })
+  .refine((body) => Object.values(body).some((v) => v !== undefined), {
+    message: 'Informe ao menos um campo.',
+  });
+export type CatalogEntryUpdateBody = z.input<typeof catalogEntryUpdateBodySchema>;
+
+/**
+ * Recusas do catálogo; `catalog_name_taken` traz a entrada que já tem o nome e se ela está ativa
+ * (desativada, a tela não oferece ligá-la).
+ */
+export const catalogRefusalSchema = z.object({
+  code: z.string(),
+  catalogId: z.uuid().optional(),
+  catalogActive: z.boolean().optional(),
+});
+export type CatalogRefusal = z.infer<typeof catalogRefusalSchema>;
 
 export const stationRowSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   kind: departmentKindSchema,
+  /** Ligada na prefeitura. */
   active: z.boolean(),
   description: z.string().nullable(),
+  /** Entrada do catálogo; nula só na secretaria central. */
+  catalogId: z.uuid().nullable(),
   categoryCount: z.number().int(),
   teamCount: z.number().int(),
   managerCount: z.number().int(),
@@ -1068,24 +1142,53 @@ export const stationsResponseSchema = z.object({
 });
 export type StationsResponse = z.infer<typeof stationsResponseSchema>;
 
-export const stationCreateBodySchema = z.object({
-  name: trimmedText(2, 60),
-  description: optionalNullableText(STATION_DESCRIPTION_MAX),
-  kind: departmentKindSchema.default('regular'),
-});
+/** Máximo de secretarias do catálogo ligadas numa chamada. */
+export const STATION_LINK_MAX = 100;
+
+/**
+ * Ligar secretarias numa prefeitura: várias do catálogo de uma vez (as desligadas voltam), ou uma
+ * nova, que entra no catálogo geral e já fica ligada.
+ */
+export const stationCreateBodySchema = z.union([
+  z.strictObject({
+    catalogIds: z.array(z.uuid()).min(1).max(STATION_LINK_MAX),
+  }),
+  z.strictObject({
+    name: catalogNameSchema,
+    description: optionalNullableText(STATION_DESCRIPTION_MAX),
+  }),
+]);
 export type StationCreateBody = z.input<typeof stationCreateBodySchema>;
 
+/** Nome só na secretaria central (nas demais vem do catálogo). Sem promoção a central. */
 export const stationUpdateBodySchema = z
-  .object({
+  .strictObject({
     name: trimmedText(2, 60).optional(),
     description: optionalPatchText(STATION_DESCRIPTION_MAX),
-    kind: departmentKindSchema.optional(),
     active: z.boolean().optional(),
   })
   .refine((body) => Object.values(body).some((v) => v !== undefined), {
     message: 'Informe ao menos um campo.',
   });
 export type StationUpdateBody = z.input<typeof stationUpdateBodySchema>;
+
+/** O que ainda usa a secretaria e impede desligá-la. */
+export const stationInUseSchema = z.object({
+  categories: z.number().int(),
+  teams: z.number().int(),
+  managers: z.number().int(),
+  publishedWorkflows: z.number().int(),
+});
+export type StationInUse = z.infer<typeof stationInUseSchema>;
+
+/** Recusas das secretarias da prefeitura, com o detalhe que cada uma precisa. */
+export const stationRefusalSchema = z.object({
+  code: z.string(),
+  inUse: stationInUseSchema.optional(),
+  catalogId: z.uuid().optional(),
+  catalogActive: z.boolean().optional(),
+});
+export type StationRefusalBody = z.infer<typeof stationRefusalSchema>;
 
 // ── Schemas de API: Workflows (Backoffice + Leitura no Painel) ────────────
 

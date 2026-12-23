@@ -88,6 +88,12 @@ export const STAFF_AUDIT_ACTIONS = [
   'station.update',
   'station.deactivate',
   'station.reactivate',
+  'station.link',
+  'station.unlink',
+  'department_catalog.create',
+  'department_catalog.update',
+  'department_catalog.deactivate',
+  'department_catalog.reactivate',
   'workflow.create',
   'workflow.draft_save',
   'workflow.draft_discard',
@@ -150,6 +156,12 @@ export const STAFF_AUDIT_ACTION_LABELS: Record<StaffAuditAction, string> = {
   'station.update': 'Alterou uma secretaria',
   'station.deactivate': 'Desativou uma secretaria',
   'station.reactivate': 'Reativou uma secretaria',
+  'station.link': 'Ligou uma secretaria',
+  'station.unlink': 'Desligou uma secretaria',
+  'department_catalog.create': 'Criou uma secretaria no catálogo',
+  'department_catalog.update': 'Alterou uma secretaria do catálogo',
+  'department_catalog.deactivate': 'Desativou uma secretaria do catálogo',
+  'department_catalog.reactivate': 'Reativou uma secretaria do catálogo',
   'workflow.create': 'Criou um workflow',
   'workflow.draft_save': 'Salvou rascunho de workflow',
   'workflow.draft_discard': 'Descartou rascunho de workflow',
@@ -172,7 +184,7 @@ export const DEFAULT_CATALOG: readonly {
   iconGroup: IconGroup;
   clusterRadiusM: number;
   defaultDeadlineDays: number;
-  department: 'Obras' | 'Meio ambiente' | 'Serviços';
+  department: 'Obras' | 'Meio Ambiente' | 'Serviços Públicos';
 }[] = [
   {
     name: 'Buraco na via',
@@ -212,7 +224,7 @@ export const DEFAULT_CATALOG: readonly {
     iconGroup: 'environment',
     clusterRadiusM: 30,
     defaultDeadlineDays: 7,
-    department: 'Meio ambiente',
+    department: 'Meio Ambiente',
   },
   {
     name: 'Poda de árvore',
@@ -220,7 +232,7 @@ export const DEFAULT_CATALOG: readonly {
     iconGroup: 'environment',
     clusterRadiusM: 20,
     defaultDeadlineDays: 7,
-    department: 'Meio ambiente',
+    department: 'Meio Ambiente',
   },
   {
     name: 'Esgoto',
@@ -228,7 +240,7 @@ export const DEFAULT_CATALOG: readonly {
     iconGroup: 'environment',
     clusterRadiusM: 20,
     defaultDeadlineDays: 7,
-    department: 'Meio ambiente',
+    department: 'Meio Ambiente',
   },
   {
     name: 'Animal',
@@ -236,7 +248,7 @@ export const DEFAULT_CATALOG: readonly {
     iconGroup: 'public_services',
     clusterRadiusM: 50,
     defaultDeadlineDays: 7,
-    department: 'Serviços',
+    department: 'Serviços Públicos',
   },
   {
     name: 'Outro',
@@ -244,9 +256,28 @@ export const DEFAULT_CATALOG: readonly {
     iconGroup: 'public_services',
     clusterRadiusM: 20,
     defaultDeadlineDays: 7,
-    department: 'Serviços',
+    department: 'Serviços Públicos',
   },
 ];
+
+/**
+ * Secretarias do catálogo que as categorias padrão usam: ligadas sempre que a prefeitura nova
+ * copia o catálogo de categorias.
+ */
+export const DEFAULT_CATALOG_DEPARTMENTS: readonly (typeof DEFAULT_CATALOG)[number]['department'][] =
+  [...new Set(DEFAULT_CATALOG.map((category) => category.department))];
+
+/**
+ * Referência fixa (`department_catalog.system_key`) de cada secretaria das categorias padrão: a
+ * entrada pode ser renomeada no catálogo e continua sendo achada.
+ */
+export const DEFAULT_DEPARTMENT_SYSTEM_KEYS: Readonly<
+  Record<(typeof DEFAULT_CATALOG_DEPARTMENTS)[number], string>
+> = {
+  Obras: 'obras',
+  'Meio Ambiente': 'meio_ambiente',
+  'Serviços Públicos': 'servicos_publicos',
+};
 
 /** Variação percentual arredondada; `null` sem base de comparação. */
 export function formatChange(current: number, previous: number): number | null {
@@ -344,8 +375,15 @@ export const tenantCreateBodySchema = z.object({
   }),
   contract: contractTermsSchema,
   copyDefaultCatalog: z.boolean(),
+  /**
+   * Secretarias do catálogo ligadas na prefeitura nova. Com `copyDefaultCatalog`, a API soma as de
+   * `DEFAULT_CATALOG_DEPARTMENTS`.
+   */
+  departmentCatalogIds: z.array(z.uuid()).max(100).default([]),
 });
 export type TenantCreateBody = z.infer<typeof tenantCreateBodySchema>;
+/** O que o cliente envia (os campos com padrão podem faltar). */
+export type TenantCreateInput = z.input<typeof tenantCreateBodySchema>;
 
 export const tenantCreateResponseSchema = z.object({ id: z.uuid() });
 export type TenantCreateResponse = z.infer<typeof tenantCreateResponseSchema>;

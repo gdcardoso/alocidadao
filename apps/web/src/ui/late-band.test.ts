@@ -105,4 +105,15 @@ describe('late band', () => {
       '1 atrasada, a mais atrasada venceu hoje',
     );
   });
+
+  it('has a compact form to share the line with the station name', () => {
+    expect(lateSummary(13, daysAgo(40).toISOString(), now, true)).toBe(
+      '13 atrasadas, até\u00a040\u00a0dias',
+    );
+    expect(lateSummary(1, '2026-12-14T02:00:00Z', now, true)).toBe(
+      '1 atrasada, há\u00a02\u00a0dias',
+    );
+    expect(lateSummary(1, '2026-12-15T11:00:00Z', now, true)).toBe('1 atrasada, venceu hoje');
+    expect(lateSummary(2, '2026-12-15T11:00:00Z', now, true)).toBe('2 atrasadas, venceram hoje');
+  });
 });

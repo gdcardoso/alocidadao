@@ -167,5 +167,7 @@ describe('StationQueuePage', () => {
     expect(
       await screen.findByText(/^Obras · 1 de 2 ocorrências das suas secretarias/),
     ).toBeVisible();
+    // Na versão curta do celular baixo, a secretaria escolhida segue junto das atrasadas.
+    expect(screen.getByText(/^Obras · 1 atrasada, há/)).toHaveAttribute('aria-hidden', 'true');
   });
 });

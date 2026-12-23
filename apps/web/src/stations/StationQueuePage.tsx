@@ -203,6 +203,7 @@ export function StationQueuePage() {
   );
   const lateRows = rows.filter((row) => bandOf(row) !== 'none');
   const late = lateSummary(lateRows.length, lateRows[0]?.stepDueAt ?? null, now);
+  const lateCompact = lateSummary(lateRows.length, lateRows[0]?.stepDueAt ?? null, now, true);
   useRowShortcuts(
     rows.map((row) => row.occurrenceId),
     occurrenceId,
@@ -226,7 +227,16 @@ export function StationQueuePage() {
           stepType && STEP_WHERE_LABELS[stepType],
           categoryId && categoryName,
         ])}
-        subtitleShort={data && late ? late : undefined}
+        // No celular baixo, a versão curta: as atrasadas e, com uma secretaria escolhida entre
+        // várias, o nome dela (o subtítulo inteiro, que o dizia, some ali), com as atrasadas na
+        // forma compacta para caber em 360.
+        subtitleShort={
+          data && late
+            ? stations.length > 1 && !showAll
+              ? `${data.stationName} · ${lateCompact}`
+              : late
+            : undefined
+        }
         subtitle={
           data
             ? subtitle(

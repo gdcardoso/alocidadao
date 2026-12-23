@@ -69,11 +69,21 @@ export function queueBands<T>(
  * Os dias vêm da mesma conta da etiqueta de cada linha (`lateDaysText`, calendário de
  * Brasília): o resumo nunca diz 41 quando a primeira linha diz 42.
  */
-export function lateSummary(lateCount: number, oldestDueAt: string | null, now: Date): string {
+export function lateSummary(
+  lateCount: number,
+  oldestDueAt: string | null,
+  now: Date,
+  /** Forma curta para dividir a linha com outro texto: `8 atrasadas, até 46 dias`. */
+  compact = false,
+): string {
   if (lateCount === 0) return '';
   const count = lateCount === 1 ? '1 atrasada' : `${lateCount} atrasadas`;
   if (!oldestDueAt) return count;
   const oldest = lateDaysText(oldestDueAt, now);
+  if (compact) {
+    if (oldest === 'hoje') return `${count}, ${lateCount === 1 ? 'venceu' : 'venceram'} hoje`;
+    return `${count}, ${lateCount === 1 ? 'há' : 'até'}\u00a0${oldest}`;
+  }
   return oldest === 'hoje'
     ? `${count}, a mais atrasada venceu hoje`
     : `${count}, a mais atrasada há\u00a0${oldest}`;

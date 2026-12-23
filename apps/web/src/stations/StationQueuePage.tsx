@@ -204,7 +204,15 @@ export function StationQueuePage() {
   );
   const lateRows = rows.filter((row) => bandOf(row) !== 'none');
   const late = lateSummary(lateRows.length, lateRows[0]?.stepDueAt ?? null, now);
-  const lateCompact = lateSummary(lateRows.length, lateRows[0]?.stepDueAt ?? null, now, true);
+  // Na versão curta, o tamanho da fila vem junto ("3 de 13 atrasadas"): só as atrasadas
+  // escondiam que havia outras 10 esperando.
+  const lateShort = lateSummary(lateRows.length, lateRows[0]?.stepDueAt ?? null, now, {
+    total: data?.total,
+  });
+  const lateCompact = lateSummary(lateRows.length, lateRows[0]?.stepDueAt ?? null, now, {
+    compact: true,
+    total: data?.total,
+  });
   useRowShortcuts(
     rows.map((row) => row.occurrenceId),
     occurrenceId,
@@ -245,7 +253,7 @@ export function StationQueuePage() {
           data && late
             ? stations.length > 1 && !showAll
               ? `${data.stationName} · ${lateCompact}`
-              : late
+              : lateShort
             : undefined
         }
         subtitle={

@@ -177,7 +177,11 @@ export function TriagePage() {
         title="Minha fila"
         tabs={<QueueTabs />}
         subtitle={data ? subtitle(data.total, late) : undefined}
-        subtitleShort={data && late ? late : undefined}
+        subtitleShort={
+          data && late
+            ? lateSummary(lateRows.length, lateRows[0]?.dueAt ?? null, now, { total: data.total })
+            : undefined
+        }
         actions={
           <Link to="/mapa" className={styles.mapLink}>
             <MapIcon size={16} aria-hidden="true" />

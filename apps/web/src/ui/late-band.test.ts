@@ -106,14 +106,29 @@ describe('late band', () => {
     );
   });
 
+  it('says the size of the queue when not everything is late', () => {
+    expect(lateSummary(3, daysAgo(40).toISOString(), now, { total: 13 })).toBe(
+      '3 de 13 atrasadas, a mais atrasada há\u00a040\u00a0dias',
+    );
+    expect(lateSummary(1, daysAgo(40).toISOString(), now, { compact: true, total: 13 })).toBe(
+      '1 de 13 atrasada, há\u00a040\u00a0dias',
+    );
+    // Tudo atrasado: o total não acrescenta nada.
+    expect(lateSummary(13, null, now, { total: 13 })).toBe('13 atrasadas');
+  });
+
   it('has a compact form to share the line with the station name', () => {
-    expect(lateSummary(13, daysAgo(40).toISOString(), now, true)).toBe(
+    expect(lateSummary(13, daysAgo(40).toISOString(), now, { compact: true })).toBe(
       '13 atrasadas, até\u00a040\u00a0dias',
     );
-    expect(lateSummary(1, '2026-12-14T02:00:00Z', now, true)).toBe(
+    expect(lateSummary(1, '2026-12-14T02:00:00Z', now, { compact: true })).toBe(
       '1 atrasada, há\u00a02\u00a0dias',
     );
-    expect(lateSummary(1, '2026-12-15T11:00:00Z', now, true)).toBe('1 atrasada, venceu hoje');
-    expect(lateSummary(2, '2026-12-15T11:00:00Z', now, true)).toBe('2 atrasadas, venceram hoje');
+    expect(lateSummary(1, '2026-12-15T11:00:00Z', now, { compact: true })).toBe(
+      '1 atrasada, venceu hoje',
+    );
+    expect(lateSummary(2, '2026-12-15T11:00:00Z', now, { compact: true })).toBe(
+      '2 atrasadas, venceram hoje',
+    );
   });
 });

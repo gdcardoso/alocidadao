@@ -73,11 +73,21 @@ export function lateSummary(
   lateCount: number,
   oldestDueAt: string | null,
   now: Date,
-  /** Forma curta para dividir a linha com outro texto: `8 atrasadas, até 46 dias`. */
-  compact = false,
+  options: {
+    /** Forma curta para dividir a linha com outro texto: `8 atrasadas, até 46 dias`. */
+    compact?: boolean;
+    /** Tamanho da fila: com menos atrasadas que o total, `3 de 13 atrasadas`. */
+    total?: number;
+  } = {},
 ): string {
+  const { compact = false, total } = options;
   if (lateCount === 0) return '';
-  const count = lateCount === 1 ? '1 atrasada' : `${lateCount} atrasadas`;
+  const count =
+    total !== undefined && total > lateCount
+      ? `${lateCount} de ${total} ${lateCount === 1 ? 'atrasada' : 'atrasadas'}`
+      : lateCount === 1
+        ? '1 atrasada'
+        : `${lateCount} atrasadas`;
   if (!oldestDueAt) return count;
   const oldest = lateDaysText(oldestDueAt, now);
   if (compact) {

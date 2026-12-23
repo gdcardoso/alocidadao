@@ -148,6 +148,8 @@ describe('requests page', () => {
     await user.click(screen.getByRole('button', { name: 'Próxima' }));
     expect(screen.getByTestId('location')).toHaveTextContent('?pagina=2');
     expect(await screen.findByText('51–100 de 120')).toBeInTheDocument();
+    // O foco volta ao começo da lista, que diz a página ao leitor de tela.
+    expect(screen.getByRole('region', { name: 'Relatos, página 2 de 3' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Próxima' }));
     expect(await screen.findByText('101–120 de 120')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled();

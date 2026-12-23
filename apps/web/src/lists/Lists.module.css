@@ -27,6 +27,19 @@
   font-size: 15px;
 }
 
+/* Tabela e rodapé de páginas; recebe o foco ao trocar de página (sem contorno: o foco é só o
+   ponto de partida do teclado e do leitor de tela). */
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-margin-top: 24px;
+}
+
+.results:focus {
+  outline: none;
+}
+
 /* Vazio com saída: a frase e, embaixo, o botão que volta à lista inteira. */
 .emptyResult {
   display: flex;

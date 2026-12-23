@@ -10,7 +10,7 @@ import {
   type RequestStatus,
 } from '@alocidadao/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -200,6 +200,22 @@ export function RequestsPage() {
   // `?pagina=` além da última: volta para a última página.
   const lastPage = Math.max(1, Math.ceil(total / REQUESTS_PAGE_SIZE));
   const beyondLast = Boolean(data) && !list.isPlaceholderData && total > 0 && page > lastPage;
+  // Trocar de página pelos botões leva ao começo da lista nova: sem isso, quem clicou em
+  // "Próxima" seguia vendo o fim da página e só o "51–100 de 180" mudava. O foco vai junto,
+  // e o leitor de tela anuncia a página.
+  const resultsRef = useRef<HTMLElement>(null);
+  const pagedTo = useRef<number | null>(null);
+  useEffect(() => {
+    if (pagedTo.current !== page) return;
+    pagedTo.current = null;
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView?.({ block: 'start' });
+  });
+  function goToPage(next: number) {
+    pagedTo.current = next;
+    update({ page: next });
+  }
+
   useEffect(() => {
     if (beyondLast) update({ page: lastPage });
   });
@@ -324,7 +340,12 @@ export function RequestsPage() {
             </div>
           ) : null}
           {rows.length > 0 ? (
-            <>
+            <section
+              ref={resultsRef}
+              tabIndex={-1}
+              aria-label={`Relatos, página ${page} de ${lastPage}`}
+              className={styles.results}
+            >
               <DataTable
                 columns={columns}
                 rows={rows}
@@ -342,7 +363,7 @@ export function RequestsPage() {
                     type="button"
                     className={styles.pagerButton}
                     disabled={page <= 1}
-                    onClick={() => update({ page: page - 1 })}
+                    onClick={() => goToPage(page - 1)}
                   >
                     Anterior
                   </button>
@@ -350,13 +371,13 @@ export function RequestsPage() {
                     type="button"
                     className={styles.pagerButton}
                     disabled={to >= total}
-                    onClick={() => update({ page: page + 1 })}
+                    onClick={() => goToPage(page + 1)}
                   >
                     Próxima
                   </button>
                 </div>
               </div>
-            </>
+            </section>
           ) : null}
         </div>
         <OccurrenceDrawer tenantId={tenantId} />

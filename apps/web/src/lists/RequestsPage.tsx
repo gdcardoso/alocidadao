@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react';
 import { ApiError } from '@alocidadao/api-client';
 import {
   MAP_PERIODS,
@@ -203,14 +204,28 @@ export function RequestsPage() {
       <TopBar
         title="Todos os relatos"
         subtitle={data ? subtitle(data.total, days) : undefined}
-        // No celular, os filtros (e a busca) recolhem num botão "Filtros (n)", como no Mapa.
+        // A busca fica à vista, na linha do título, como no Mapa: no celular, quem atende uma
+        // ligação procura o protocolo sem abrir os filtros.
+        actions={
+          <div className={styles.search}>
+            <Search size={16} aria-hidden="true" className={styles.searchIcon} />
+            <input
+              type="search"
+              aria-label="Buscar endereço ou protocolo"
+              placeholder="Buscar endereço ou protocolo"
+              className={styles.searchInput}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </div>
+        }
+        // No celular, os filtros recolhem num botão "Filtros (n)", como no Mapa.
         activeFilters={
           [
             status !== null,
             categoryId !== null,
             neighborhood !== null,
             days !== DEFAULT_DAYS,
-            term.trim() !== '',
           ].filter(Boolean).length
         }
         filters={
@@ -257,14 +272,6 @@ export function RequestsPage() {
                 label: periodLabel(item),
               }))}
               onChange={(value) => update({ days: PERIOD_PARAM[value] ?? DEFAULT_DAYS })}
-            />
-            <input
-              type="search"
-              aria-label="Buscar endereço ou protocolo"
-              placeholder="Buscar endereço ou protocolo"
-              className={styles.searchInput}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
             />
           </>
         }

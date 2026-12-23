@@ -91,21 +91,40 @@
 }
 
 .pagerButton:focus-visible,
-.searchInput:focus-visible {
+/* Busca na linha do título (300x40), como a do Mapa; no celular, a linha toda e alvo de 44. */
+.search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 300px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border-input);
+  border-radius: 20px;
+  background: var(--bg);
+}
+
+.search:focus-within {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
+.searchIcon {
+  flex: none;
+  color: var(--text-secondary);
+}
+
 .searchInput {
-  width: 260px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--border-input);
-  border-radius: 8px;
-  background: var(--surface);
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  border: 0;
+  background: transparent;
   color: var(--text-primary);
   font: inherit;
   font-size: 14px;
+  outline: none;
 }
 
 .searchInput::placeholder {
@@ -115,6 +134,17 @@
 @media (max-width: 767px) {
   .content {
     padding: 16px;
+  }
+
+  .search {
+    flex: 1 1 100%;
+    width: auto;
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .search {
+    height: 44px;
   }
 }
 

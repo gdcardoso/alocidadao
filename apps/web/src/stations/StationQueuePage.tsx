@@ -226,6 +226,7 @@ export function StationQueuePage() {
           stepType && STEP_WHERE_LABELS[stepType],
           categoryId && categoryName,
         ])}
+        subtitleShort={data && late ? late : undefined}
         subtitle={
           data
             ? subtitle(

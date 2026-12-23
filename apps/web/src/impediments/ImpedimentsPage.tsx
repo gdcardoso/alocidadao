@@ -80,6 +80,7 @@ export function ImpedimentsPage() {
       <TopBar
         title="Minha fila"
         subtitle={data ? subtitle(data.total) : undefined}
+        subtitleShort={data ? 'Decida o próximo passo.' : undefined}
         tabs={<QueueTabs />}
       />
       {error ? <p className={styles.state}>{error}</p> : null}

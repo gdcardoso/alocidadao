@@ -132,14 +132,33 @@
   }
 }
 
+/* A versão curta só aparece no celular baixo. */
+.subtitleShort {
+  display: none;
+}
+
 /*
- * Celular baixo (até 700 de altura): o subtítulo fica numa linha só, com reticências. O começo
- * (a secretaria, o total) segue à vista; o cabeçalho fixo deixa de tomar meia tela.
+ * Celular baixo (até 700 de altura): o subtítulo fica numa linha só, para o cabeçalho fixo não
+ * tomar meia tela. Com versão curta, ela entra no lugar (as reticências cortariam o fim, onde
+ * ficam as atrasadas e a instrução); o subtítulo inteiro fica só para o leitor de tela.
  */
 @media (max-width: 767px) and (max-height: 700px) {
   .subtitle {
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .subtitleShort {
+    display: inline;
+  }
+
+  .subtitleFull {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 }

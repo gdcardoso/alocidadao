@@ -6,6 +6,11 @@ import styles from './TopBar.module.css';
 export interface TopBarProps {
   title: string;
   subtitle?: string;
+  /**
+   * Versão curta do subtítulo para o celular baixo (até 700 de altura), com o que importa (as
+   * atrasadas, a instrução da aba). O leitor de tela segue lendo o subtítulo inteiro.
+   */
+  subtitleShort?: string;
   /** Botão à direita do título. */
   actions?: ReactNode;
   /** Linha de filtros (W1/W2/W5). Com ela, a barra fica na variante "com filtros". */
@@ -35,6 +40,7 @@ export interface TopBarProps {
 export function TopBar({
   title,
   subtitle,
+  subtitleShort,
   actions,
   filters,
   onBack,
@@ -49,7 +55,20 @@ export function TopBar({
   const titles = (
     <div className={styles.titles}>
       <h1 className={styles.title}>{title}</h1>
-      {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
+      {subtitle ? (
+        <p className={styles.subtitle}>
+          {subtitleShort ? (
+            <>
+              <span className={styles.subtitleFull}>{subtitle}</span>
+              <span className={styles.subtitleShort} aria-hidden="true">
+                {subtitleShort}
+              </span>
+            </>
+          ) : (
+            subtitle
+          )}
+        </p>
+      ) : null}
     </div>
   );
 

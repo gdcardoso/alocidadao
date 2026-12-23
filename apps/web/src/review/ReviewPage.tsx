@@ -75,6 +75,7 @@ export function ReviewPage() {
       <TopBar
         title="Minha fila"
         subtitle={data ? subtitle(data.total) : undefined}
+        subtitleShort={data ? 'O cidadão só recebe depois que você publicar.' : undefined}
         tabs={<QueueTabs />}
       />
       {error ? <p className={styles.state}>{error}</p> : null}

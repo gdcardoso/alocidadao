@@ -13,6 +13,7 @@ import {
   CircleAlert,
   CircleCheck,
   CirclePause,
+  CircleHelp,
   CircleX,
   HardHat,
   Hourglass,
@@ -369,6 +370,10 @@ export function toDetailModel(
   const facts: DetailFact[] = [{ icon: MapPin, label: 'Local', value: place }];
   if (detail.description.trim()) {
     facts.push({ icon: MessageSquare, label: 'Sua observação', value: detail.description });
+  }
+  // Respostas da abertura (#11), com o texto da pergunta como era quando o cidadão respondeu.
+  for (const answer of detail.answers ?? []) {
+    facts.push({ icon: CircleHelp, label: answer.text, value: answer.answer ? 'Sim' : 'Não' });
   }
   facts.push({ icon: Calendar, label: 'Aberta em', value: formatDateTime(detail.createdAt) });
 

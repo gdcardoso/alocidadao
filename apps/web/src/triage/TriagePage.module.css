@@ -209,6 +209,14 @@
   font-weight: 600;
 }
 
+/* Categoria e, quando há, o selo "Risco" (#11) na mesma linha. */
+.titleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
 .protocol {
   color: var(--text-secondary);
   font-size: 12px;

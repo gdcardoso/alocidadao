@@ -34,6 +34,7 @@ const pothole = {
   defaultDeadlineDays: 7,
   clusterRadiusM: 30,
   active: true,
+  questions: [],
 };
 
 const lamp = {

@@ -153,6 +153,7 @@ describe('GET /panel/occurrences', () => {
       iconGroup: 'infrastructure',
       status: 'triage',
       requestCount: 2,
+      hasRisk: false,
       // Endereço do primeiro relato (o seed do teste pode não ter endereço).
       address: expect.toSatisfy((value: unknown) => value === null || typeof value === 'string'),
       statusSince: expect.any(String),

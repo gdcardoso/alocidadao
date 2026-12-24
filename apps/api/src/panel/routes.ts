@@ -109,6 +109,7 @@ import {
   rescheduleWorkOrder,
 } from './work-order-actions.js';
 import { loadImpedimentDetail, loadReviewDetail, loadWorkQueue } from './work-orders.js';
+import { registerPanelUploadRoutes } from './uploads.js';
 import { registerPanelWorkflowRoutes } from './workflow-routes.js';
 
 export interface PanelDeps {
@@ -913,5 +914,6 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
 
   registerAdminRoutes(instance, { db, email, invites });
   registerPanelInviteRoutes(instance, { db, email, invites });
-  registerPanelWorkflowRoutes(instance, { db });
+  registerPanelWorkflowRoutes(instance, { db, storage });
+  registerPanelUploadRoutes(instance, { db, storage });
 }

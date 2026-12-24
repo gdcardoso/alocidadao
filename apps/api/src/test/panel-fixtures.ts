@@ -1,6 +1,12 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { geoPoint, schema, withContext, type Database } from '@alocidadao/db';
-import type { GeoPoint, PlatformRole, TENANT_ROLES, TenantStatus } from '@alocidadao/shared';
+import type {
+  AnswerSnapshot,
+  GeoPoint,
+  PlatformRole,
+  TENANT_ROLES,
+  TenantStatus,
+} from '@alocidadao/shared';
 import { and, eq, sql } from 'drizzle-orm';
 
 const {
@@ -198,6 +204,8 @@ export function panelFixtures(owner: Database) {
       address?: string | null;
       status?: RequestStatus;
       createdAt?: Date;
+      /** Respostas da abertura (#11), gravadas como o snapshot de `requests.extra.answers`. */
+      answers?: AnswerSnapshot[] | null;
     },
   ) {
     const [row] = await withContext(owner, { tenantId }, (tx) =>
@@ -214,6 +222,7 @@ export function panelFixtures(owner: Database) {
           address: input.address ?? null,
           status: input.status ?? 'open',
           createdAt: input.createdAt,
+          ...(input.answers !== undefined ? { extra: { answers: input.answers } } : {}),
         })
         .returning({ id: requests.id, protocol: requests.protocol }),
     );

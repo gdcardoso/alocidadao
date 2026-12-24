@@ -124,6 +124,7 @@ import {
   type CategoryCreateBody,
   type CategoryRow,
   type CategoryUpdateBody,
+  type CategoryQuestionsBody,
   type CategoryWorkflowUpdateBody,
   type CategoryClusterRadiusUpdateBody,
   type DepartmentsResponse,
@@ -1023,6 +1024,21 @@ export function createApiClient({
         ),
       ),
 
+    backofficeSetCategoryQuestions: async (
+      tenantId: string,
+      categoryId: string,
+      body: CategoryQuestionsBody,
+      options?: RequestOptions,
+    ): Promise<CategoryRow> =>
+      categoryRowSchema.parse(
+        await send(
+          'PUT',
+          tenantPath(tenantId, `categories/${encodeURIComponent(categoryId)}/questions`),
+          body,
+          options,
+        ),
+      ),
+
     backofficeWorkflowTemplates: async (
       options?: RequestOptions,
     ): Promise<WorkflowTemplatesResponse> =>
@@ -1231,6 +1247,12 @@ export function createApiClient({
     ): Promise<OccurrenceWorkflow> =>
       occurrenceWorkflowSchema.parse(
         await send('GET', panelPath(id, 'workflow'), undefined, { ...options, tenantId }),
+      ),
+
+    /** PUT pré-assinado para uma foto de transição do painel (#11). */
+    panelUpload: async (tenantId: string, options?: RequestOptions): Promise<UploadResponse> =>
+      uploadResponseSchema.parse(
+        await send('POST', '/panel/uploads', undefined, { ...options, tenantId }),
       ),
 
     panelExecuteWorkflowTransition: async (

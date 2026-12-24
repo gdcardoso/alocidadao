@@ -29,6 +29,7 @@ import {
 } from '@alocidadao/shared';
 import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
+import { panelTransitionTarget } from '../workflow/panel-target.js';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
 import { parseImpedimentReason, workOrderStatusSinceSql } from './work-order-sql.js';
 import { otherOccurrenceStays } from './merge-rule.js';
@@ -159,6 +160,22 @@ export function requestCountSql(): SQL<number> {
   )`.mapWith(Number);
 }
 
+/**
+ * Risco da ocorrência (#11): algum relato não cancelado com `has_risk` (o OR dos relatos).
+ * `occurrence` é a tabela ou o apelido da ocorrência no SQL de quem chama; o índice parcial
+ * `requests_has_risk_index` atende a busca.
+ */
+export function occurrenceHasRiskSql(occurrence: SQL = sql.raw('occurrences')): SQL<boolean> {
+  return sql<boolean>`exists (
+    select 1
+    from requests rr
+    where rr.tenant_id = ${occurrence}.tenant_id
+      and rr.occurrence_id = ${occurrence}.id
+      and rr.status <> 'cancelled'
+      and rr.has_risk
+  )`;
+}
+
 /** Endereço do primeiro relato da ocorrência (o mesmo que a gaveta mostra no título). */
 export function firstAddressSql(): SQL<string | null> {
   return sql<string | null>`(
@@ -238,6 +255,7 @@ export async function loadOccurrenceMap(
         iconGroup: categories.iconGroup,
         status: occurrences.status,
         requestCount: requestCountSql(),
+        hasRisk: occurrenceHasRiskSql(),
         address: firstAddressSql(),
         statusSince: statusSinceSql(),
         deadlineStatus: deadlineStatusSql(),
@@ -456,6 +474,13 @@ export async function loadOccurrenceDetail(
     const occurrence = await findScopedOccurrence(tx, identity, occurrenceId);
     if (!occurrence) return undefined;
 
+    const [questions] = await tx
+      .select({ extraFields: categories.extraFields })
+      .from(categories)
+      .where(
+        and(eq(categories.tenantId, identity.tenantId), eq(categories.id, occurrence.categoryId)),
+      );
+
     const reports = await tx
       .select({
         id: requests.id,
@@ -463,6 +488,7 @@ export async function loadOccurrenceDetail(
         description: requests.description,
         address: requests.address,
         createdAt: requests.createdAt,
+        extra: requests.extra,
         distanceM: sql<number>`round(ST_Distance(
           ${requests.location}::geography,
           ${occurrences.location}::geography
@@ -548,6 +574,7 @@ export async function loadOccurrenceDetail(
 
     return {
       occurrence,
+      hasQuestions: (questions?.extraFields.length ?? 0) > 0,
       reports,
       cancelled,
       suggestions,
@@ -556,13 +583,14 @@ export async function loadOccurrenceDetail(
     };
   });
   if (!loaded) return undefined;
-  const { occurrence, reports, cancelled, suggestions, activeWorkOrder, statusNote } = loaded;
+  const { occurrence, hasQuestions, reports, cancelled, suggestions, activeWorkOrder, statusNote } =
+    loaded;
 
   return {
     id: occurrence.id,
     status: occurrence.status,
     statusSince: occurrence.statusSince.toISOString(),
-    category: occurrence.category,
+    category: { ...occurrence.category, hasQuestions },
     address: reports[0]?.address ?? cancelled[0]?.address ?? null,
     location: occurrence.location,
     requestCount: reports.length,
@@ -580,6 +608,7 @@ export async function loadOccurrenceDetail(
         description: report.description.trim() === '' ? null : report.description,
         createdAt: report.createdAt.toISOString(),
         distanceM: report.distanceM,
+        answers: report.extra.answers ?? null,
         photoUrl:
           storage && report.photoKey
             ? await storage.presignGet(report.photoKey, PHOTO_URL_SECONDS)
@@ -692,21 +721,25 @@ export async function loadTeamOptions(
         targetDepartmentName = dept.name;
       }
     } else {
-      const [inst] = await tx
-        .select({
-          departmentId: occurrenceWorkflows.currentDepartmentId,
-          departmentName: departments.name,
-        })
-        .from(occurrenceWorkflows)
-        .leftJoin(departments, eq(departments.id, occurrenceWorkflows.currentDepartmentId))
-        .where(
-          and(
-            eq(occurrenceWorkflows.tenantId, tenantId),
-            eq(occurrenceWorkflows.occurrenceId, occurrenceId),
-            isNull(occurrenceWorkflows.closedAt),
-          ),
-        )
-        .limit(1);
+      // Atribuir pela Triagem: as equipes são as da etapa para onde "atribuir" leva (BUG-01).
+      const target = await panelTransitionTarget(tx, tenantId, occurrenceId, 'atribuir');
+      const [inst] = target
+        ? [target]
+        : await tx
+            .select({
+              departmentId: occurrenceWorkflows.currentDepartmentId,
+              departmentName: departments.name,
+            })
+            .from(occurrenceWorkflows)
+            .leftJoin(departments, eq(departments.id, occurrenceWorkflows.currentDepartmentId))
+            .where(
+              and(
+                eq(occurrenceWorkflows.tenantId, tenantId),
+                eq(occurrenceWorkflows.occurrenceId, occurrenceId),
+                isNull(occurrenceWorkflows.closedAt),
+              ),
+            )
+            .limit(1);
       if (inst?.departmentId && inst.departmentName) {
         targetDepartmentId = inst.departmentId;
         targetDepartmentName = inst.departmentName;

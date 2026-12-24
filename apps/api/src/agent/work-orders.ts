@@ -154,6 +154,7 @@ async function loadDetail(
       status: requests.status,
       description: requests.description,
       createdAt: requests.createdAt,
+      extra: requests.extra,
     })
     .from(requests)
     .where(and(eq(requests.occurrenceId, row.occurrenceId), ne(requests.status, 'cancelled')))
@@ -206,6 +207,8 @@ async function loadDetail(
     reports: reports.map((report) => ({
       description: report.description,
       createdAt: report.createdAt.toISOString(),
+      // Respostas da abertura (#11): pergunta, resposta e risco, sem nada do cidadão.
+      answers: report.extra.answers ?? null,
     })),
     photos: await Promise.all(
       photoRows.map(async (photo) => ({

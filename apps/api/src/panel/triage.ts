@@ -9,7 +9,7 @@ import {
 } from '@alocidadao/shared';
 import { sql } from 'drizzle-orm';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
-import { currentDueAtSql, sqlList, statusSinceSql } from './occurrences.js';
+import { currentDueAtSql, occurrenceHasRiskSql, sqlList, statusSinceSql } from './occurrences.js';
 
 /**
  * Fila da triagem (W5): as ocorrências em triagem no alcance, da mais antiga para a mais nova
@@ -38,6 +38,7 @@ export async function loadTriage(
       department_id: string;
       department_name: string;
       request_count: number;
+      has_risk: boolean;
       suggestion_count: number;
       status_since_ms: number;
       due_at_ms: number | null;
@@ -55,6 +56,7 @@ export async function loadTriage(
           d.id AS department_id,
           d.name AS department_name,
           oldest.request_count,
+          ${occurrenceHasRiskSql()} AS has_risk,
           nearby.n AS suggestion_count,
           (extract(epoch FROM ${statusSinceSql()}) * 1000)::float8 AS status_since_ms,
           (extract(epoch FROM ${currentDueAtSql()}) * 1000)::float8 AS due_at_ms
@@ -124,6 +126,7 @@ export async function loadTriage(
       departmentId: row.department_id,
       departmentName: row.department_name,
       requestCount: row.request_count,
+      hasRisk: row.has_risk,
       suggestionCount: row.suggestion_count,
       statusSince: new Date(row.status_since_ms).toISOString(),
       dueAt: row.due_at_ms === null ? null : new Date(row.due_at_ms).toISOString(),

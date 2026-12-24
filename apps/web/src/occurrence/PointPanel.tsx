@@ -1,6 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import {
   deadlineTag,
+  hasRisk as hasRiskAnswer,
   IMPEDIMENT_REASON_LABELS,
   MAX_SUGGESTIONS,
   PANEL_OCCURRENCE_STATUS_LABELS,
@@ -43,6 +44,7 @@ import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
+import { RiskBadge } from '../ui/RiskBadge';
 import { statusTone } from '../ui/status-tone';
 import { Button } from '../ui/Button';
 import { CategorySquare } from '../ui/CategorySquare';
@@ -54,6 +56,7 @@ import { LoadError } from '../ui/LoadError';
 import styles from './PointPanel.module.css';
 import { ActivityCard } from './ActivityCard';
 import { AssignDialog } from './AssignDialog';
+import { CitizenAnswers } from './CitizenAnswers';
 import { ReclassifyDialog } from './ReclassifyDialog';
 import { RejectDialog } from './RejectDialog';
 import { RescheduleDialog } from './RescheduleDialog';
@@ -270,6 +273,8 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
   const hasUnchecked = inTriage && uncheckedIds.length > 0;
   const canSplit = hasUnchecked && uncheckedIds.length < detail.requests.length;
   const hiddenCount = detail.requests.length - VISIBLE_REPORTS;
+  // O mesmo OR das listas: algum relato ativo indicou risco (#11).
+  const hasRisk = detail.requests.some((request) => hasRiskAnswer(request.answers));
   const requests = expanded ? detail.requests : detail.requests.slice(0, VISIBLE_REPORTS);
   const suggestions =
     inTriage || inProgress
@@ -302,6 +307,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
           <Badge tone={statusTone(detail.status)} icon={<StatusIcon status={detail.status} />}>
             {statusLabel}
           </Badge>
+          {hasRisk ? <RiskBadge /> : null}
           {currentDueAt ? (
             <Badge
               tone={dueBand === 'late' ? 'warning' : 'subtle'}
@@ -363,6 +369,10 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
               <div className={styles.reportTexts}>
                 <p className={styles.reportText}>{request.description ?? 'Sem observação'}</p>
                 <p className={styles.reportMeta}>{reportMeta(request)}</p>
+                {/* Respostas da abertura (#11): só em categoria que pergunta, ou se vieram. */}
+                {detail.category.hasQuestions || request.answers ? (
+                  <CitizenAnswers answers={request.answers} />
+                ) : null}
               </div>
             </li>
           ))}

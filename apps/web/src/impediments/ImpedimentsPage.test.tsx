@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
+import type * as PhotoUpload from '../occurrence/photo-upload';
 import { createPanelSession } from '../session/panel-session';
 import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
@@ -27,7 +28,15 @@ vi.mock('../api', () => ({
     panelReject: vi.fn(),
     panelOccurrenceWorkflow: vi.fn(),
     panelExecuteWorkflowTransition: vi.fn(),
+    panelUpload: vi.fn(),
   },
+}));
+
+// O upload real (canvas e XHR) fica fora: a foto "comprimida" é o próprio arquivo e o PUT resolve.
+vi.mock('../occurrence/photo-upload', async (importOriginal) => ({
+  ...(await importOriginal<typeof PhotoUpload>()),
+  compressPhoto: vi.fn(async (file: Blob) => file),
+  putPhoto: vi.fn(async () => {}),
 }));
 
 const panelImpediments = vi.mocked(api.panelImpediments);
@@ -540,6 +549,56 @@ describe('ImpedimentsPage', () => {
     const radios = await screen.findAllByRole('radio');
     expect(radios[1]!.closest('label')?.textContent).toMatch(/^Pendente da concessionáriaLeva/);
     expect(screen.queryByText('Sugerido')).not.toBeInTheDocument();
+  });
+
+  it('a transição do fluxo que exige foto aparece e só confirma com a foto (#11, BUG-03)', async () => {
+    const photoKey = 'tenants/t/transitions/2026/12/foto.jpg';
+    vi.mocked(api.panelUpload).mockResolvedValue({
+      key: photoKey,
+      url: 'https://storage.test/put',
+      headers: {},
+    });
+    URL.createObjectURL = vi.fn(() => 'blob:foto');
+    URL.revokeObjectURL = vi.fn();
+    panelOccurrenceWorkflow.mockResolvedValue({
+      availableTransitions: [
+        transition('reagendar', 'Reagendar', { dueDate: true }),
+        transition(
+          'devolver_triagem',
+          'Devolver para triagem',
+          { comment: true, photo: true },
+          'Triagem',
+        ),
+      ],
+    } as unknown as Awaited<ReturnType<typeof api.panelOccurrenceWorkflow>>);
+    panelExecuteWorkflowTransition.mockResolvedValue(
+      {} as Awaited<ReturnType<typeof api.panelExecuteWorkflowTransition>>,
+    );
+    const { user } = renderPage();
+    await screen.findByText('Próximo passo');
+    await user.click(await screen.findByRole('radio', { name: /Devolver para triagem/ }));
+    await user.type(screen.getByLabelText('Comentário interno'), 'Carro saiu, dá para avaliar');
+
+    // Sem foto: não confirma, e o campo diz o que falta.
+    expect(confirm()).toBeDisabled();
+    expect(screen.getByLabelText('Anexar foto')).toHaveAccessibleDescription(
+      /Anexe ao menos uma foto\.$/,
+    );
+
+    await user.upload(
+      screen.getByLabelText('Anexar foto'),
+      new File([new Uint8Array([1, 2, 3])], 'local.jpg', { type: 'image/jpeg' }),
+    );
+    expect(await screen.findByText('Enviada')).toBeInTheDocument();
+    await waitFor(() => expect(confirm()).toBeEnabled());
+    await user.click(confirm());
+    await waitFor(() =>
+      expect(panelExecuteWorkflowTransition).toHaveBeenCalledWith(tenantId, hole.occurrenceId, {
+        transition: 'devolver_triagem',
+        comment: 'Carro saiu, dá para avaliar',
+        photoKeys: [photoKey],
+      }),
+    );
   });
 });
 

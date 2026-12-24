@@ -48,6 +48,18 @@ export function StepTimeline({ history }: { history: readonly OccurrenceStepEven
             <span className={styles.eventTitle}>{eventHeadline(event)}</span>
             <span className={styles.eventMeta}>{meta}</span>
             {event.comment ? <p className={styles.eventComment}>{event.comment}</p> : null}
+            {event.photoUrls.length > 0 ? (
+              // Fotos da transição (#11): links temporários; abrem em outra aba.
+              <ul className={styles.eventPhotos} aria-label="Fotos da transição">
+                {event.photoUrls.map((url, index) => (
+                  <li key={url}>
+                    <a href={url} target="_blank" rel="noreferrer">
+                      <img src={url} alt={`Foto ${index + 1} da transição (abre em nova aba)`} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </li>
         );
       })}

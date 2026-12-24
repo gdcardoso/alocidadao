@@ -7,13 +7,15 @@ import { buildApp } from '../app.js';
 import type { EmailMessage, EmailSender } from '../messaging/email.js';
 import { addDays, todayInSaoPaulo } from '../panel/occurrences.js';
 import type { PushMessage, PushResult, PushSender } from '../push/types.js';
+import { createStorage, newPhotoKey, type Storage } from '../storage/s3.js';
+import { testStorageConfig } from '../storage/test-fixtures.js';
 import { panelAuthHeader } from '../test/panel.js';
 import { daysAgo, panelFixtures } from '../test/panel-fixtures.js';
 import { testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 import { DISPATCH_CONCURRENCY, dispatchNotifications } from './dispatcher.js';
 
-const { devices, notificationOutbox, users, workOrders } = schema;
+const { devices, notificationOutbox, photos, users, workOrders } = schema;
 
 const owner = createDatabase(API_TEST_OWNER_URL);
 const appDb = createDatabase(API_TEST_APP_URL);
@@ -438,7 +440,10 @@ describe('dispatchNotifications', () => {
 
     await dispatchNotifications(deps({}, email));
 
-    expect(sent).toEqual([{ to: seed.citizen.email, ...completionEmail(request.protocol) }]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: seed.citizen.email, ...completionEmail(request.protocol) });
+    // Sem storage nas dependências: só o texto e o link, sem anexo.
+    expect(sent[0]).not.toHaveProperty('attachments');
     expect((await outboxRow(id)).status).toBe('sent');
 
     // Sem e-mail na conta: a linha é pulada.
@@ -525,5 +530,246 @@ describe('dispatchNotifications', () => {
         },
       },
     ]);
+  });
+});
+
+describe('foto do serviço no aviso de conclusão (#11)', () => {
+  const storage = createStorage(testStorageConfig);
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+
+  /** Solicitação com o serviço concluído e publicado; `photo` grava uma foto real no MinIO. */
+  async function completedRequest(photo: 'published' | 'pending' | 'discarded' | null) {
+    const { seed, occurrenceId, request } = await citizenRequest();
+    const teamId = await fx.addTeam(seed.tenantId, { departmentId: seed.worksId, name: 'Equipe' });
+    const [order] = await owner.db
+      .insert(workOrders)
+      .values({
+        tenantId: seed.tenantId,
+        occurrenceId,
+        teamId,
+        status: 'completed',
+        completedAt: new Date(),
+        publishedAt: new Date(),
+      })
+      .returning({ id: workOrders.id });
+    let key: string | null = null;
+    if (photo) {
+      key = newPhotoKey(seed.tenantId);
+      const { url, headers } = await storage.presignUpload(key);
+      expect((await fetch(url, { method: 'PUT', headers, body: JPEG })).ok).toBe(true);
+      await owner.db.insert(photos).values({
+        tenantId: seed.tenantId,
+        workOrderId: order!.id,
+        storageKey: key,
+        uploadedBy: seed.citizenId,
+        review: photo,
+        purpose: 'completion',
+      });
+    }
+    const pushToken = await addDevice(seed.citizenId, 'android');
+    const base = {
+      tenantId: seed.tenantId,
+      userId: seed.citizenId,
+      kind: 'request_awaiting_confirmation',
+      protocol: request.protocol,
+      requestId: request.id,
+    };
+    const pushId = await queue(base);
+    const emailId = await queue({ ...base, channel: 'email' });
+    return { seed, request, key, pushToken, pushId, emailId };
+  }
+
+  it('com foto publicada: a push leva o link de 1 hora e o e-mail leva a foto embutida', async () => {
+    const { key, pushId, emailId } = await completedRequest('published');
+    const android = fakeSender();
+    const { email, sent } = fakeEmail();
+    const log = fakeLog();
+
+    await dispatchNotifications({ ...deps({ android: android.sender }, email, log), storage });
+
+    const imageUrl = android.calls[0]!.message.imageUrl!;
+    expect(new URL(imageUrl).pathname).toContain(key!);
+    expect(new URL(imageUrl).searchParams.get('X-Amz-Expires')).toBe('3600');
+    expect(sent[0]!.attachments).toHaveLength(1);
+    expect([...sent[0]!.attachments![0]!.content]).toEqual([...JPEG]);
+    expect(sent[0]!.html).toContain('cid:foto-servico');
+    expect((await outboxRow(pushId)).status).toBe('sent');
+    expect((await outboxRow(emailId)).status).toBe('sent');
+    expect(log.warn).not.toHaveBeenCalled();
+    expect(log.info).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'push', withImage: true }),
+      expect.any(String),
+    );
+    expect(log.info).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'email', withAttachment: true }),
+      expect.any(String),
+    );
+  });
+
+  it('foto pendente (não publicada) nunca sai: só o texto, sem aviso de falha', async () => {
+    await completedRequest('pending');
+    const android = fakeSender();
+    const { email, sent } = fakeEmail();
+    const log = fakeLog();
+
+    await dispatchNotifications({ ...deps({ android: android.sender }, email, log), storage });
+
+    expect(android.calls[0]!.message).not.toHaveProperty('imageUrl');
+    expect(sent[0]).not.toHaveProperty('attachments');
+    expect(log.warn).not.toHaveBeenCalled();
+  });
+
+  it('outros avisos não buscam foto', async () => {
+    const { seed, request } = await completedRequest('published');
+    await owner.db.execute(
+      sql`update notification_outbox set status = 'skipped' where status = 'pending'`,
+    );
+    await queue({
+      tenantId: seed.tenantId,
+      userId: seed.citizenId,
+      kind: 'request_in_progress',
+      protocol: request.protocol,
+      requestId: request.id,
+    });
+    const android = fakeSender();
+    const spy: Storage = { ...storage, presignGet: vi.fn(storage.presignGet) };
+
+    await dispatchNotifications({ ...deps({ android: android.sender }), storage: spy });
+
+    expect(android.calls[0]!.message).not.toHaveProperty('imageUrl');
+    expect(spy.presignGet).not.toHaveBeenCalled();
+  });
+
+  it('erro no storage não segura o aviso: sai só com o texto e registra o motivo, sem a chave', async () => {
+    const { key, pushId, emailId } = await completedRequest('published');
+    const broken: Storage = {
+      ...storage,
+      presignGet: async () => {
+        throw new Error(`falhou ${key}`);
+      },
+      head: async () => {
+        throw new Error(`falhou ${key}`);
+      },
+    };
+    const android = fakeSender();
+    const { email, sent } = fakeEmail();
+    const log = fakeLog();
+
+    await dispatchNotifications({
+      ...deps({ android: android.sender }, email, log),
+      storage: broken,
+    });
+
+    expect(android.calls[0]!.message).not.toHaveProperty('imageUrl');
+    expect(sent[0]).not.toHaveProperty('attachments');
+    expect((await outboxRow(pushId)).status).toBe('sent');
+    expect((await outboxRow(emailId)).status).toBe('sent');
+    expect(log.warn.mock.calls.map(([obj]) => obj)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ channel: 'push', reason: 'photo_unavailable', cause: 'Error' }),
+        expect.objectContaining({ channel: 'email', reason: 'photo_unavailable', cause: 'Error' }),
+      ]),
+    );
+    expect(JSON.stringify(log.warn.mock.calls)).not.toContain(key!);
+  });
+
+  it('foto acima de 2 MB não é baixada', async () => {
+    await completedRequest('published');
+    const getObject = vi.fn(storage.getObject);
+    const big: Storage = {
+      ...storage,
+      head: async () => ({ bytes: 3 * 1024 * 1024, contentType: 'image/jpeg' }),
+      getObject,
+    };
+    const { email, sent } = fakeEmail();
+    const log = fakeLog();
+
+    await dispatchNotifications({ ...deps({}, email, log), storage: big });
+
+    expect(getObject).not.toHaveBeenCalled();
+    expect(sent[0]).not.toHaveProperty('attachments');
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'email', reason: 'photo_too_large' }),
+      expect.any(String),
+    );
+  });
+
+  it('head travado também respeita o prazo (download_timeout)', async () => {
+    const { emailId } = await completedRequest('published');
+    const getObject = vi.fn(storage.getObject);
+    const stuck: Storage = {
+      ...storage,
+      head: (_key, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason));
+        }),
+      getObject,
+    };
+    const { email, sent } = fakeEmail();
+    const log = fakeLog();
+
+    await dispatchNotifications({ ...deps({}, email, log), storage: stuck, photoTimeoutMs: 50 });
+
+    expect(getObject).not.toHaveBeenCalled();
+    expect(sent[0]).not.toHaveProperty('attachments');
+    expect((await outboxRow(emailId)).status).toBe('sent');
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'email', reason: 'download_timeout' }),
+      expect.any(String),
+    );
+  });
+
+  it('foto que cresceu entre o head e o download não vai (photo_too_large)', async () => {
+    await completedRequest('published');
+    const grown: Storage = {
+      ...storage,
+      getObject: async () => ({
+        bytes: new Uint8Array(2 * 1024 * 1024 + 1),
+        contentType: 'image/jpeg',
+      }),
+    };
+    const { email, sent } = fakeEmail();
+    const log = fakeLog();
+
+    await dispatchNotifications({ ...deps({}, email, log), storage: grown });
+
+    expect(sent[0]).not.toHaveProperty('attachments');
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'email', reason: 'photo_too_large' }),
+      expect.any(String),
+    );
+  });
+
+  it('foto descartada nunca sai', async () => {
+    await completedRequest('discarded');
+    const android = fakeSender();
+    const { email, sent } = fakeEmail();
+
+    await dispatchNotifications({ ...deps({ android: android.sender }, email), storage });
+
+    expect(android.calls[0]!.message).not.toHaveProperty('imageUrl');
+    expect(sent[0]).not.toHaveProperty('attachments');
+  });
+
+  it('download que passa do prazo sai sem a foto (download_timeout)', async () => {
+    const { emailId } = await completedRequest('published');
+    const slow: Storage = {
+      ...storage,
+      getObject: (_key, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason));
+        }),
+    };
+    const { email, sent } = fakeEmail();
+    const log = fakeLog();
+
+    await dispatchNotifications({ ...deps({}, email, log), storage: slow, photoTimeoutMs: 50 });
+
+    expect(sent[0]).not.toHaveProperty('attachments');
+    expect((await outboxRow(emailId)).status).toBe('sent');
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'email', reason: 'download_timeout' }),
+      expect.any(String),
+    );
   });
 });

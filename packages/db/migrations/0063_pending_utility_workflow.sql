@@ -1,7 +1,9 @@
--- Etapa "Pendente (concessionária)" no Fluxo padrão (#14). Usa o valor criado na 0061, que fecha
+-- Etapa "Pendente (concessionária)" no Fluxo padrão (#14). Usa o valor criado na 0062, que fecha
 -- um lote no executor de migrações. Ver tasks/prd-pendente-concessionaria/techspec.md.
 
--- Acrescenta a etapa e suas transições a uma versão que tenha as etapas de base do Fluxo padrão.
+-- Acrescenta a etapa e suas transições a uma versão que tenha as etapas de base do Fluxo padrão
+-- (o Fluxo padrão e os fluxos aplicados do modelo "Buraco na via", que tem as mesmas etapas). A
+-- etapa fica na secretaria do impedimento: a da categoria no Fluxo padrão, Obras no modelo.
 -- Devolve false se já tinha a etapa ou se faltam as de base. Sem SECURITY DEFINER: quem chama é o
 -- provisionamento (SECURITY DEFINER) ou a própria migração.
 CREATE FUNCTION workflow_add_pending_utility_step(p_version_id uuid)
@@ -46,13 +48,15 @@ CREATE FUNCTION workflow_add_pending_utility_step(p_version_id uuid)
     END IF;
 
     INSERT INTO workflow_steps
-      (tenant_id, version_id, key, name, step_type, use_category_department, public_status, sla_days, is_initial, visible_to_citizen, position, sort_order)
+      (tenant_id, version_id, key, name, step_type, department_id, use_category_department, public_status, sla_days, is_initial, visible_to_citizen, position, sort_order)
     SELECT
-      v_tenant_id, p_version_id, 'pendente_concessionaria', 'Pendente (concessionária)', 'review', true,
+      v_tenant_id, p_version_id, 'pendente_concessionaria', 'Pendente (concessionária)', 'review',
+      imp.department_id, imp.use_category_department,
       'pending_utility', NULL, false, false, '{"x":560,"y":300}'::jsonb,
-      coalesce(max(s.sort_order), -1) + 1
-    FROM workflow_steps s
-    WHERE s.tenant_id = v_tenant_id AND s.version_id = p_version_id
+      (SELECT coalesce(max(s.sort_order), -1) + 1 FROM workflow_steps s
+        WHERE s.tenant_id = v_tenant_id AND s.version_id = p_version_id)
+    FROM workflow_steps imp
+    WHERE imp.id = v_impedimento
     RETURNING id INTO v_pendente;
 
     -- Entradas (observação opcional e visível a quem relatou) e saídas da pendência. O sort_order
@@ -238,7 +242,15 @@ BEGIN
     SELECT v.id, v.tenant_id
     FROM workflow_versions v
     JOIN workflows w ON w.tenant_id = v.tenant_id AND w.id = v.workflow_id
-    WHERE w.is_default
+    WHERE (
+        w.is_default
+        -- Fluxos aplicados do modelo "Buraco na via" (0061): o caso do cartão, com as mesmas etapas.
+        OR w.source_template_version_id IN (
+          SELECT tv.id FROM workflow_template_versions tv
+          JOIN workflow_templates t ON t.id = tv.template_id
+          WHERE t.name = 'Buraco na via'
+        )
+      )
       AND (
         v.status IN ('published', 'draft')
         OR EXISTS (
@@ -260,11 +272,22 @@ BEGIN
       v_skipped := v_skipped + 1;
     END IF;
   END LOOP;
-  RAISE NOTICE 'etapa Pendente (concessionária): % versões do Fluxo padrão receberam, % já tinham, % sem as etapas de base ficaram como estavam', v_added, v_already, v_skipped;
+  RAISE NOTICE 'etapa Pendente (concessionária): % versões (Fluxo padrão e modelo Buraco na via) receberam, % já tinham, % sem as etapas de base ficaram como estavam', v_added, v_already, v_skipped;
 END
 $$;--> statement-breakpoint
 ALTER TABLE workflow_steps ENABLE TRIGGER workflow_steps_immutability_guard;--> statement-breakpoint
 ALTER TABLE workflow_transitions ENABLE TRIGGER workflow_transitions_immutability_guard;--> statement-breakpoint
+
+-- Modelo "Buraco na via" (0061), versão 2: a mesma definição com a pendência da concessionária
+-- em Obras (BURACO_TEMPLATE_DEFINITION no shared; o teste do banco compara). Quem aplicar o modelo
+-- daqui em diante já recebe a etapa.
+INSERT INTO workflow_template_versions (template_id, version_number, definition, published_by)
+SELECT t.id, 2, '{"steps":[{"key":"triagem","name":"Triagem","stepType":"review","stationRole":"Central","publicStatus":"open","slaDays":2,"isInitial":true,"visibleToCitizen":false,"position":{"x":0,"y":120},"sortOrder":0},{"key":"execucao","name":"Execução","stepType":"field","stationRole":"Obras","publicStatus":"in_progress","slaDays":7,"isInitial":false,"visibleToCitizen":false,"position":{"x":280,"y":120},"sortOrder":1},{"key":"impedimento","name":"Impedimento","stepType":"review","stationRole":"Obras","publicStatus":"in_progress","slaDays":2,"isInitial":false,"visibleToCitizen":false,"position":{"x":280,"y":300},"sortOrder":2},{"key":"revisao","name":"Revisão","stepType":"review","stationRole":"Central","publicStatus":"in_progress","slaDays":2,"isInitial":false,"visibleToCitizen":false,"position":{"x":560,"y":120},"sortOrder":3},{"key":"confirmacao","name":"Confirmação","stepType":"citizen","stationRole":null,"publicStatus":"awaiting_confirmation","slaDays":7,"isInitial":false,"visibleToCitizen":false,"position":{"x":840,"y":120},"sortOrder":4},{"key":"concluida","name":"Concluída","stepType":"final","stationRole":null,"publicStatus":"completed","slaDays":null,"isInitial":false,"visibleToCitizen":false,"position":{"x":1120,"y":60},"sortOrder":5},{"key":"recusada","name":"Recusada","stepType":"final","stationRole":null,"publicStatus":"rejected","slaDays":null,"isInitial":false,"visibleToCitizen":false,"position":{"x":1120,"y":240},"sortOrder":6},{"key":"cancelada","name":"Cancelada","stepType":"final","stationRole":null,"publicStatus":"cancelled","slaDays":null,"isInitial":false,"visibleToCitizen":false,"position":{"x":1120,"y":380},"sortOrder":7},{"key":"pendente_concessionaria","name":"Pendente (concessionária)","stepType":"review","stationRole":"Obras","publicStatus":"pending_utility","slaDays":null,"isInitial":false,"visibleToCitizen":false,"position":{"x":560,"y":300},"sortOrder":8}],"transitions":[{"key":"atribuir","label":"Atribuir a uma equipe","fromStepKey":"triagem","toStepKey":"execucao","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":false,"photo":false,"team":true,"dueDate":true},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":0},{"key":"recusar","label":"Recusar","fromStepKey":"triagem","toStepKey":"recusada","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":true,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":true,"autoAfterDays":null,"sortOrder":1},{"key":"cancelar","label":"Cancelar solicitação","fromStepKey":"triagem","toStepKey":"cancelada","trigger":"manual","allowedActors":["citizen"],"requirements":{"comment":false,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":2},{"key":"concluir","label":"Concluir atividade","fromStepKey":"execucao","toStepKey":"revisao","trigger":"field_complete","allowedActors":["field_agent"],"requirements":{"comment":false,"reason":false,"photo":true,"team":false,"dueDate":false},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":0},{"key":"impedimento","label":"Registrar impedimento","fromStepKey":"execucao","toStepKey":"impedimento","trigger":"field_impediment","allowedActors":["field_agent"],"requirements":{"comment":false,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":1},{"key":"recusar","label":"Recusar","fromStepKey":"execucao","toStepKey":"recusada","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":true,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":true,"autoAfterDays":null,"sortOrder":2},{"key":"reagendar","label":"Reagendar","fromStepKey":"impedimento","toStepKey":"execucao","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":false,"photo":false,"team":false,"dueDate":true},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":0},{"key":"reatribuir","label":"Reatribuir equipe","fromStepKey":"impedimento","toStepKey":"execucao","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":false,"photo":false,"team":true,"dueDate":true},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":1},{"key":"devolver_triagem","label":"Devolver para triagem","fromStepKey":"impedimento","toStepKey":"triagem","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":true,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":2},{"key":"recusar","label":"Recusar","fromStepKey":"impedimento","toStepKey":"recusada","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":true,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":true,"autoAfterDays":null,"sortOrder":3},{"key":"pedir_ajuste","label":"Pedir ajuste","fromStepKey":"revisao","toStepKey":"execucao","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":true,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":0},{"key":"publicar","label":"Publicar para o cidadão","fromStepKey":"revisao","toStepKey":"confirmacao","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":true,"autoAfterDays":null,"sortOrder":1},{"key":"recusar","label":"Recusar","fromStepKey":"revisao","toStepKey":"recusada","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":true,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":true,"autoAfterDays":null,"sortOrder":2},{"key":"confirmar","label":"Confirmar conclusão","fromStepKey":"confirmacao","toStepKey":"concluida","trigger":"citizen_confirm","allowedActors":["citizen"],"requirements":{"comment":false,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":0},{"key":"contestar","label":"Contestar atendimento","fromStepKey":"confirmacao","toStepKey":"triagem","trigger":"citizen_contest","allowedActors":["citizen"],"requirements":{"comment":true,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":1},{"key":"confirmacao_automatica","label":"Confirmação automática (7 dias)","fromStepKey":"confirmacao","toStepKey":"concluida","trigger":"auto_timeout","allowedActors":["system"],"requirements":{"comment":false,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":false,"autoAfterDays":7,"sortOrder":2},{"key":"pendente_concessionaria","label":"Pendente da concessionária","fromStepKey":"triagem","toStepKey":"pendente_concessionaria","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":true,"autoAfterDays":null,"sortOrder":3},{"key":"pendente_concessionaria","label":"Pendente da concessionária","fromStepKey":"execucao","toStepKey":"pendente_concessionaria","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":true,"autoAfterDays":null,"sortOrder":3},{"key":"pendente_concessionaria","label":"Pendente da concessionária","fromStepKey":"impedimento","toStepKey":"pendente_concessionaria","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":true,"autoAfterDays":null,"sortOrder":4},{"key":"retomar_execucao","label":"Retomar execução","fromStepKey":"pendente_concessionaria","toStepKey":"execucao","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":false,"photo":false,"team":true,"dueDate":true},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":0},{"key":"devolver_triagem","label":"Devolver para triagem","fromStepKey":"pendente_concessionaria","toStepKey":"triagem","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":false,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":false,"autoAfterDays":null,"sortOrder":1},{"key":"recusar","label":"Recusar","fromStepKey":"pendente_concessionaria","toStepKey":"recusada","trigger":"manual","allowedActors":["manager","tenant_admin"],"requirements":{"comment":false,"reason":true,"photo":false,"team":false,"dueDate":false},"visibleToCitizen":true,"autoAfterDays":null,"sortOrder":2}]}'::jsonb, NULL
+FROM workflow_templates t
+WHERE t.name = 'Buraco na via'
+  AND NOT EXISTS (
+    SELECT 1 FROM workflow_template_versions tv WHERE tv.template_id = t.id AND tv.version_number = 2
+  );--> statement-breakpoint
 
 -- Transições automáticas (0052): o status da ocorrência também pode ir para pending_utility.
 CREATE OR REPLACE FUNCTION process_workflow_auto_transitions()

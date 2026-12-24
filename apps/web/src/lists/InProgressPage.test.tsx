@@ -68,6 +68,7 @@ function detail(): OccurrenceDetail {
       defaultDeadlineDays: 5,
       departmentId: '55555555-5555-4555-8555-555555555555',
       departmentName: 'Obras',
+      hasQuestions: false,
     },
     address: 'Rua das Flores, 120',
     location: { lat: -23.55, lng: -46.63 },

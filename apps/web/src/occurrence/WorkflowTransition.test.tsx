@@ -5,7 +5,7 @@ import {
   type PanelContext,
 } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
@@ -14,6 +14,8 @@ import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
 import { MemoryRouter } from 'react-router';
+import type * as PhotoUpload from './photo-upload';
+import { putPhoto } from './photo-upload';
 import { PointPanel } from './PointPanel';
 
 vi.mock('../api', () => ({
@@ -24,7 +26,15 @@ vi.mock('../api', () => ({
     panelReclassifyOccurrence: vi.fn(),
     panelCategoryOptions: vi.fn(),
     panelTeams: vi.fn(),
+    panelUpload: vi.fn(),
   },
+}));
+
+// Compressão e PUT (canvas e XHR não existem no jsdom): o teste controla o envio.
+vi.mock('./photo-upload', async (importOriginal) => ({
+  ...(await importOriginal<typeof PhotoUpload>()),
+  compressPhoto: vi.fn(async (file: Blob) => file),
+  putPhoto: vi.fn(),
 }));
 
 const panelOccurrence = vi.mocked(api.panelOccurrence);
@@ -32,6 +42,8 @@ const panelOccurrenceWorkflow = vi.mocked(api.panelOccurrenceWorkflow);
 const panelExecuteTransition = vi.mocked(api.panelExecuteWorkflowTransition);
 const panelReclassify = vi.mocked(api.panelReclassifyOccurrence);
 const panelCategoryOptions = vi.mocked(api.panelCategoryOptions);
+const panelUpload = vi.mocked(api.panelUpload);
+const put = vi.mocked(putPhoto);
 
 const tenantId = '11111111-1111-4111-8111-111111111111';
 const occurrenceId = '22222222-2222-4222-8222-222222222222';
@@ -58,6 +70,7 @@ const detail: OccurrenceDetail = {
     defaultDeadlineDays: 5,
     departmentId: '66666666-6666-4666-8666-666666666666',
     departmentName: 'Obras',
+    hasQuestions: false,
   },
   address: 'Rua A, 10',
   location: { lat: -23.5, lng: -46.6 },
@@ -70,6 +83,7 @@ const detail: OccurrenceDetail = {
       createdAt: new Date().toISOString(),
       distanceM: 0,
       photoUrl: null,
+      answers: null,
     },
   ],
   cancelledRequests: [],
@@ -131,6 +145,7 @@ const customWorkflow: OccurrenceWorkflow = {
       comment: null,
       visibleToCitizen: false,
       opening: 'citizen',
+      photoUrls: [],
       createdAt: new Date().toISOString(),
     },
   ],
@@ -230,6 +245,105 @@ describe('PointPanel workflow integration', () => {
       comment: 'Encaminhado para vistoria',
     });
     expect(await screen.findByText('Movida para Parecer de Obras.')).toBeVisible();
+  });
+
+  describe('foto na transição (#11)', () => {
+    const photoKey = `tenants/${tenantId}/transitions/2026/12/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg`;
+    const photoWorkflow: OccurrenceWorkflow = {
+      ...customWorkflow,
+      availableTransitions: customWorkflow.availableTransitions.map((transition) => ({
+        ...transition,
+        requirements: { ...transition.requirements, photo: true },
+      })),
+    };
+    const file = new File([new Uint8Array([1, 2, 3])], 'buraco.jpg', { type: 'image/jpeg' });
+
+    beforeEach(() => {
+      panelOccurrenceWorkflow.mockResolvedValue(photoWorkflow);
+      panelUpload.mockResolvedValue({
+        key: photoKey,
+        url: 'https://storage.test/put',
+        headers: {},
+      });
+      panelExecuteTransition.mockResolvedValue({
+        occurrenceId,
+        instanceId: customWorkflow.instanceId,
+        currentStepId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+        currentStepKey: 'parecer_obras',
+        currentStepName: 'Parecer de Obras',
+        currentDepartmentId: '66666666-6666-4666-8666-666666666666',
+        stepDueAt: null,
+        workOrderId: null,
+      });
+      URL.createObjectURL = vi.fn(() => 'blob:foto');
+      URL.revokeObjectURL = vi.fn();
+    });
+
+    async function openDialog() {
+      const user = renderPanel();
+      await user.click(await screen.findByRole('button', { name: 'Encaminhar para Obras' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Encaminhar para Obras' });
+      await user.type(within(dialog).getByLabelText('Comentário interno'), 'Vistoria feita');
+      return { user, dialog };
+    }
+
+    it('com foto exigida, só envia depois do upload e manda a chave', async () => {
+      let finish: () => void = () => {};
+      put.mockImplementation(
+        (_target, _blob, onProgress) =>
+          new Promise<void>((resolve) => {
+            onProgress(0.5);
+            finish = resolve;
+          }),
+      );
+      const { user, dialog } = await openDialog();
+      const confirm = within(dialog).getByRole('button', { name: 'Encaminhar para Obras' });
+      expect(confirm).toBeDisabled();
+      expect(within(dialog).getByText('Anexe ao menos uma foto.')).toBeVisible();
+
+      await user.upload(within(dialog).getByLabelText('Anexar foto'), file);
+      expect(await within(dialog).findByLabelText('Enviando foto 1')).toBeVisible();
+      expect(within(dialog).getByText('Espere as fotos terminarem de enviar.')).toBeVisible();
+      expect(confirm).toBeDisabled();
+
+      await act(async () => finish());
+      expect(await within(dialog).findByText('Enviada')).toBeVisible();
+      expect(confirm).toBeEnabled();
+      await user.click(confirm);
+      expect(panelExecuteTransition).toHaveBeenCalledWith(tenantId, occurrenceId, {
+        transition: 'encaminhar_obras',
+        comment: 'Vistoria feita',
+        photoKeys: [photoKey],
+      });
+    });
+
+    it('erro no upload mostra a mensagem e "Tentar de novo" reenvia', async () => {
+      put.mockRejectedValueOnce(new Error('upload_network')).mockResolvedValueOnce(undefined);
+      const { user, dialog } = await openDialog();
+      await user.upload(within(dialog).getByLabelText('Anexar foto'), file);
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Não foi possível enviar a foto 1.',
+      );
+      const confirm = within(dialog).getByRole('button', { name: 'Encaminhar para Obras' });
+      expect(confirm).toBeDisabled();
+      expect(within(dialog).getByText('Envie de novo ou remova a foto que falhou.')).toBeVisible();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Tentar de novo' }));
+      expect(await within(dialog).findByText('Enviada')).toBeVisible();
+      expect(put).toHaveBeenCalledTimes(2);
+      expect(confirm).toBeEnabled();
+    });
+
+    it('remover a única foto volta a pedir a foto', async () => {
+      put.mockResolvedValue(undefined);
+      const { user, dialog } = await openDialog();
+      await user.upload(within(dialog).getByLabelText('Anexar foto'), file);
+      await within(dialog).findByText('Enviada');
+      await user.click(within(dialog).getByRole('button', { name: 'Remover foto 1' }));
+      expect(within(dialog).getByText('Anexe ao menos uma foto.')).toBeVisible();
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:foto');
+    });
   });
 
   it('a refusal transition opens the reject dialog and sends the reason as the transition', async () => {

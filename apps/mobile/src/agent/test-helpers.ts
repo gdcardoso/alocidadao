@@ -33,7 +33,9 @@ export function makeDetail(over: Partial<AgentWorkOrderDetail> = {}): AgentWorkO
     ...makeCard(over),
     managerInstructions: 'Sinalizar a área.',
     assignedBy: { name: 'Carlos', departmentName: 'Obras' },
-    reports: [{ description: 'Buraco grande', createdAt: '2026-10-23T10:00:00.000Z' }],
+    reports: [
+      { description: 'Buraco grande', createdAt: '2026-10-23T10:00:00.000Z', answers: null },
+    ],
     photos: [],
     citizenCount: 6,
     rework: null,

@@ -60,7 +60,13 @@ export function createFcmSender({
               token,
               notification: { title: message.title, body: message.body },
               data: message.data,
-              android: { priority: 'high', notification: { channel_id: 'status' } },
+              android: {
+                priority: 'high',
+                notification: {
+                  channel_id: 'status',
+                  ...(message.imageUrl ? { image: message.imageUrl } : {}),
+                },
+              },
             },
           }),
           signal: AbortSignal.timeout(10_000),

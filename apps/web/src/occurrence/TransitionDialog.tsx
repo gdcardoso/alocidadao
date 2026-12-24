@@ -14,6 +14,8 @@ import { Button } from '../ui/Button';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import { useNow } from '../format/use-now';
 import { DueDateField } from './DueDateField';
+import { photoMissing, photoState, type PhotoItem } from './photo-upload';
+import { PhotoPicker } from './PhotoPicker';
 import { defaultTeamId } from './team-meta';
 import { CopyInstructionsButton } from './CopyInstructionsButton';
 import { TeamOptions } from './TeamOptions';
@@ -79,6 +81,9 @@ export function TransitionDialog({
   );
   const [dueDate, setDueDate] = useState(suggestedDue);
   const [instructions, setInstructions] = useState('');
+  // Fotos da transição (#11): exigidas pela transição ou opcionais.
+  const [photoItems, setPhotoItems] = useState<PhotoItem[]>([]);
+  const photos = photoState(photoItems);
 
   const teamsQuery = useQuery({
     queryKey: ['occurrence-teams', tenantId, detail.id, transition.toDepartmentId],
@@ -98,7 +103,7 @@ export function TransitionDialog({
 
   // O que falta, na ordem dos campos, e o campo que resolve; `null` quando dá para confirmar.
   let missing: string | null = null;
-  let missingAt: 'team' | 'due' | 'reason' | 'citizen' | 'comment' | null = null;
+  let missingAt: 'team' | 'due' | 'reason' | 'citizen' | 'comment' | 'photo' | null = null;
   // Sem equipe para escolher (carregando, falhou, posto vazio): o rodapé diz por quê.
   const unavailable = needsTeam ? teamsUnavailable(teams, teamsQuery.error, 'seguir') : null;
   if (teamRequired && !teamId) {
@@ -112,6 +117,9 @@ export function TransitionDialog({
     if (textMissing) {
       missing = textMissing.text;
       missingAt = textMissing.key;
+    } else {
+      missing = photoMissing(req.photo, photos);
+      missingAt = missing ? 'photo' : null;
     }
   }
   const missingId = `${id}-missing`;
@@ -129,6 +137,7 @@ export function TransitionDialog({
       ...(needsTeam && teamId ? { teamId } : {}),
       ...(needsDueDate && dueDate ? { dueDate } : {}),
       ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
+      ...(photos.keys.length > 0 ? { photoKeys: photos.keys } : {}),
     });
   }
 
@@ -156,7 +165,10 @@ export function TransitionDialog({
       title={transition.label}
       subtitle={subtitle}
       onClose={onCancel}
-      dirty={[...Object.values(texts), instructions].some((text) => text.trim() !== '')}
+      dirty={
+        photoItems.length > 0 ||
+        [...Object.values(texts), instructions].some((text) => text.trim() !== '')
+      }
       footer={
         <>
           {/* O efeito desde a abertura, anunciado a cada troca; o que falta fica sob o campo. */}
@@ -231,9 +243,17 @@ export function TransitionDialog({
         onChange={setTexts}
         missing={{
           id: missingId,
-          key: missingAt === 'team' || missingAt === 'due' ? null : missingAt,
+          key:
+            missingAt === 'team' || missingAt === 'due' || missingAt === 'photo' ? null : missingAt,
           text: missing,
         }}
+      />
+
+      <PhotoPicker
+        items={photoItems}
+        onItemsChange={setPhotoItems}
+        required={req.photo}
+        missing={missingFor('photo')}
       />
     </Dialog>
   );

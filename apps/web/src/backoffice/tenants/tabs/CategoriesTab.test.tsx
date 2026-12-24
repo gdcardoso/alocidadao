@@ -14,12 +14,14 @@ vi.mock('../../../api', () => ({
     backofficeTenantCategories: vi.fn(),
     backofficeTenantWorkflows: vi.fn(),
     backofficeSetCategoryWorkflow: vi.fn(),
+    backofficeSetCategoryQuestions: vi.fn(),
   },
 }));
 
 const load = vi.mocked(api.backofficeTenantCategories);
 const loadWorkflows = vi.mocked(api.backofficeTenantWorkflows);
 const setCategoryWorkflow = vi.mocked(api.backofficeSetCategoryWorkflow);
+const setQuestions = vi.mocked(api.backofficeSetCategoryQuestions);
 
 const tenant = { id: '3f2b8c1e-5a4d-4e6f-8a7b-9c0d1e2f3a4b' } as unknown as TenantDetail;
 
@@ -56,6 +58,7 @@ const pothole = {
   defaultDeadlineDays: 5,
   clusterRadiusM: 50,
   active: true,
+  questions: [],
 };
 
 describe('CategoriesTab', () => {
@@ -135,5 +138,117 @@ describe('CategoriesTab', () => {
     load.mockRejectedValue(new Error('boom'));
     renderTab(false);
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar');
+  });
+
+  describe('perguntas da abertura', () => {
+    const pista = {
+      id: '22222222-2222-4222-8222-222222222222',
+      text: 'O buraco está no meio da pista?',
+      risk: true,
+    };
+    const acidente = {
+      id: '33333333-3333-4333-8333-333333333333',
+      text: 'Já causou acidente?',
+      risk: false,
+    };
+
+    async function openDialog(questions = [pista, acidente]) {
+      load.mockResolvedValue({ items: [{ ...pothole, questions }] });
+      renderTab(true);
+      const user = userEvent.setup();
+      const label =
+        questions.length === 0
+          ? 'Nenhuma'
+          : questions.length === 1
+            ? '1 pergunta'
+            : `${questions.length} perguntas`;
+      await user.click(
+        await screen.findByRole('button', { name: `Perguntas de Buraco: ${label}. Editar` }),
+      );
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Perguntas na abertura · Buraco',
+      });
+      return { user, dialog };
+    }
+
+    it('o suporte vê a contagem sem botão de editar', async () => {
+      load.mockResolvedValue({ items: [{ ...pothole, questions: [pista] }] });
+      renderTab(false);
+      expect(await screen.findByText('1 pergunta')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Perguntas de Buraco/ })).toBeNull();
+    });
+
+    it('o Admin edita texto e risco, reordena, remove e salva a lista inteira', async () => {
+      const { user, dialog } = await openDialog();
+      const first = within(dialog).getByLabelText('Pergunta 1');
+      expect(first).toHaveValue(pista.text);
+
+      await user.click(within(dialog).getByRole('button', { name: 'Descer pergunta 1' }));
+      // O foco segue a pergunta movida, agora na última posição (o "Subir" ainda funciona).
+      expect(within(dialog).getByLabelText('Pergunta 1')).toHaveValue(acidente.text);
+      expect(within(dialog).getByRole('button', { name: 'Subir pergunta 2' })).toHaveFocus();
+
+      await user.click(
+        within(dialog).getByRole('checkbox', {
+          name: 'Indica risco quando a resposta é Sim, pergunta 1',
+        }),
+      );
+      await user.clear(within(dialog).getByLabelText('Pergunta 1'));
+      await user.type(within(dialog).getByLabelText('Pergunta 1'), '  Já houve acidente?  ');
+
+      setQuestions.mockResolvedValue({ ...pothole, questions: [] });
+      await user.click(within(dialog).getByRole('button', { name: 'Salvar perguntas' }));
+      expect(setQuestions).toHaveBeenCalledWith(tenant.id, pothole.id, {
+        questions: [{ id: acidente.id, text: 'Já houve acidente?', risk: true }, { ...pista }],
+      });
+      expect(await screen.findByText('Perguntas de Buraco salvas.')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('remover leva o foco para a pergunta vizinha e, sem nenhuma, para "Adicionar pergunta"', async () => {
+      const { user, dialog } = await openDialog([pista]);
+      await user.click(within(dialog).getByRole('button', { name: 'Remover pergunta 1' }));
+      expect(within(dialog).getByText(/Sem perguntas/)).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Adicionar pergunta' })).toHaveFocus();
+    });
+
+    it('nova pergunta recebe o foco; com 5, o botão desativa e diz o limite', async () => {
+      const { user, dialog } = await openDialog([]);
+      const add = within(dialog).getByRole('button', { name: 'Adicionar pergunta' });
+      // Sem perguntas, não há o que corrigir: a ajuda de mudar o sentido só vem com a lista.
+      expect(within(dialog).queryByText(/Corrigir o texto mantém a pergunta/)).toBeNull();
+      for (let i = 1; i <= 5; i += 1) {
+        await user.click(add);
+        expect(within(dialog).getByLabelText(`Pergunta ${i}`)).toHaveFocus();
+        await user.keyboard(`Pergunta número ${i}?`);
+      }
+      expect(within(dialog).getByText(/Corrigir o texto mantém a pergunta/)).toBeVisible();
+      expect(add).toBeDisabled();
+      expect(within(dialog).getByText('Limite de 5 perguntas.')).toBeInTheDocument();
+    });
+
+    it('mostra o erro ao lado do campo e não salva texto vazio ou repetido', async () => {
+      const { user, dialog } = await openDialog([pista]);
+      await user.click(within(dialog).getByRole('button', { name: 'Adicionar pergunta' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Salvar perguntas' }));
+      const empty = within(dialog).getByLabelText('Pergunta 2');
+      expect(empty).toHaveAttribute('aria-invalid', 'true');
+      expect(empty).toHaveAccessibleDescription('Escreva a pergunta.');
+      expect(empty).toHaveFocus();
+
+      await user.type(empty, 'o buraco esta no meio da PISTA?');
+      await user.click(within(dialog).getByRole('button', { name: 'Salvar perguntas' }));
+      expect(empty).toHaveAccessibleDescription('Esta pergunta já está na lista.');
+      expect(setQuestions).not.toHaveBeenCalled();
+    });
+
+    it('a falha ao salvar aparece no rodapé e mantém o diálogo aberto', async () => {
+      const { user, dialog } = await openDialog([pista]);
+      await user.click(within(dialog).getByRole('checkbox'));
+      setQuestions.mockRejectedValue(new Error('boom'));
+      await user.click(within(dialog).getByRole('button', { name: 'Salvar perguntas' }));
+      expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
   });
 });

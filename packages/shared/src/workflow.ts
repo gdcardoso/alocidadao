@@ -133,6 +133,14 @@ export function isPanelTransitionKey(key: string): key is PanelTransitionKey {
   return (PANEL_TRANSITION_KEYS as readonly string[]).includes(key);
 }
 
+/**
+ * A transição pode exigir foto? As manuais com chave de botão próprio do painel (atribuir,
+ * recusar, publicar…) abrem telas que não pedem foto: a exigência seria ignorada (#11, BUG-02).
+ */
+export function transitionAllowsPhoto(transition: { key: string; trigger: string }): boolean {
+  return !(transition.trigger === 'manual' && isPanelTransitionKey(transition.key));
+}
+
 export const WORKFLOW_NAME_MAX = 80;
 export const WORKFLOW_DESCRIPTION_MAX = 500;
 export const STATION_DESCRIPTION_MAX = 300;
@@ -349,6 +357,7 @@ export const WORKFLOW_VALIDATION_CODES = [
   'auto_timeout_requires_days',
   'auto_days_requires_trigger',
   'auto_timeout_requires_system_actor',
+  'panel_action_photo',
 ] as const;
 export type WorkflowValidationCode = (typeof WORKFLOW_VALIDATION_CODES)[number];
 
@@ -514,6 +523,14 @@ function validateGraphCore(
   const outgoingByStep = new Map<string, WorkflowTransitionInput[]>();
 
   for (const transition of transitions) {
+    if (transition.requirements.photo && !transitionAllowsPhoto(transition)) {
+      issues.push({
+        code: 'panel_action_photo',
+        stepKey: transition.fromStepKey,
+        transitionKey: transition.key,
+        message: `A transição "${transition.label}" usa o botão próprio do painel (${PANEL_TRANSITION_LABELS[transition.key as PanelTransitionKey]}), que não pede foto. Desmarque "Foto".`,
+      });
+    }
     if (transition.trigger === 'auto_timeout') {
       if (transition.autoAfterDays === null || transition.autoAfterDays < 1) {
         issues.push({
@@ -1141,6 +1158,47 @@ export const DEFAULT_WORKFLOW_DEFINITION: WorkflowDefinitionInput = {
   ],
 };
 
+// ── Modelo de catálogo "Buraco na via" (#11) ──────────────────────────────
+
+/** Nome do modelo gravado no catálogo pela migração 0061. */
+export const BURACO_TEMPLATE_NAME = 'Buraco na via';
+
+/** Papel de secretaria de cada etapa do modelo: a análise fica na central, o serviço em Obras. */
+const BURACO_STATION_ROLES: Record<string, string | null> = {
+  triagem: 'Central',
+  revisao: 'Central',
+  execucao: 'Obras',
+  impedimento: 'Obras',
+  // #14: a espera pela concessionária fica com Obras, como o impedimento que a origina.
+  [PENDING_UTILITY_STEP_KEY]: 'Obras',
+};
+
+/**
+ * Definição do modelo "Buraco na via": as etapas e transições do Fluxo padrão, com a análise na
+ * central, o serviço em Obras e a conclusão em campo exigindo foto do serviço. A migração 0061
+ * gravou a versão 1 (sem a pendência da concessionária); a 0063 publica a versão 2, com ela (#14).
+ * O teste do banco compara a última versão com este conteúdo.
+ */
+export const BURACO_TEMPLATE_DEFINITION: WorkflowTemplateDefinition = {
+  steps: DEFAULT_WORKFLOW_DEFINITION.steps.map((step) => ({
+    key: step.key,
+    name: step.name,
+    stepType: step.stepType,
+    stationRole: BURACO_STATION_ROLES[step.key] ?? null,
+    publicStatus: step.publicStatus,
+    slaDays: step.slaDays,
+    isInitial: step.isInitial,
+    visibleToCitizen: step.visibleToCitizen,
+    position: step.position,
+    sortOrder: step.sortOrder,
+  })),
+  transitions: DEFAULT_WORKFLOW_DEFINITION.transitions.map((transition) =>
+    transition.trigger === 'field_complete'
+      ? { ...transition, requirements: { ...transition.requirements, photo: true } }
+      : transition,
+  ),
+};
+
 // ── Schemas de API: Secretarias e catálogo de secretarias (Backoffice) ──
 
 export const DEPARTMENT_CATALOG_ORIGINS = ['base', 'migration', 'created'] as const;
@@ -1459,6 +1517,8 @@ export const occurrenceStepEventRowSchema = z.object({
    * `null` nos demais eventos.
    */
   opening: z.enum(['citizen', 'split', 'backfill']).nullable().default(null),
+  /** Fotos anexadas na transição (#11): links temporários de leitura, na ordem do envio. */
+  photoUrls: z.array(z.string()).default([]),
   createdAt: z.iso.datetime(),
 });
 export type OccurrenceStepEventRow = z.infer<typeof occurrenceStepEventRowSchema>;
@@ -1552,6 +1612,8 @@ export const stationQueueItemSchema = z.object({
   stepDueAt: z.iso.datetime().nullable(),
   enteredAt: z.iso.datetime(),
   requestCount: z.number().int(),
+  /** Algum relato não cancelado indicou risco nas perguntas da abertura (#11). */
+  hasRisk: z.boolean().default(false),
   activeWorkOrder: z
     .object({
       id: z.uuid(),

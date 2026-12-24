@@ -517,6 +517,19 @@ const SCENARIOS: Record<string, (staffId: string) => Promise<Scenario>> = {
       personal: [],
     };
   },
+  'PUT /backoffice/tenants/:id/categories/:categoryId/questions': async () => {
+    const seed = await fx.seedPanelTenant();
+    const text = 'O buraco está no meio da pista?';
+    return {
+      call: {
+        method: 'PUT',
+        url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/questions`,
+        payload: { questions: [{ id: randomUUID(), text, risk: true }] },
+      },
+      // Não é dado pessoal, mas também não vai para a auditoria: só a ação e a categoria.
+      personal: [text],
+    };
+  },
   'POST /backoffice/tenants/:id/workflows/:workflowId/migrate-instances': async (staffId) => {
     const seed = await fx.seedPanelTenant();
     const headers = await staffAuthHeader(appDb.db, staffId);
@@ -741,44 +754,49 @@ const ALLOWED_DETAIL_KEYS = [
 ];
 
 describe('auditoria das rotas do backoffice', () => {
-  it('every backoffice write route records an audit event without personal data', async () => {
-    const routes = await backofficeWriteRoutes();
-    expect(routes.length).toBeGreaterThan(0);
-    // Cada rota de escrita tem cenário (ou está na lista das que não gravam), e nada sobra.
-    expect(routes.filter((r) => !(r in SCENARIOS) && !NOT_AUDITED.includes(r))).toEqual([]);
-    expect([...Object.keys(SCENARIOS), ...NOT_AUDITED].toSorted()).toEqual(routes.toSorted());
+  // Percorre todas as rotas de escrita do backoffice numa chamada só: passa dos 5 s padrão sob carga.
+  it(
+    'every backoffice write route records an audit event without personal data',
+    { timeout: 20_000 },
+    async () => {
+      const routes = await backofficeWriteRoutes();
+      expect(routes.length).toBeGreaterThan(0);
+      // Cada rota de escrita tem cenário (ou está na lista das que não gravam), e nada sobra.
+      expect(routes.filter((r) => !(r in SCENARIOS) && !NOT_AUDITED.includes(r))).toEqual([]);
+      expect([...Object.keys(SCENARIOS), ...NOT_AUDITED].toSorted()).toEqual(routes.toSorted());
 
-    for (const [route, scenario] of Object.entries(SCENARIOS)) {
-      // Uma pessoa da equipe por rota: as linhas dela são só desta chamada.
-      const staffId = await fx.newStaff('admin', 'Admin da Auditoria');
-      const { call, personal } = await scenario(staffId);
-      const before = await owner.db
-        .select()
-        .from(staffAuditEvents)
-        .where(eq(staffAuditEvents.staffUserId, staffId));
-      const response = await app.inject({
-        ...call,
-        headers: await staffAuthHeader(appDb.db, staffId),
-      });
-      expect(response.statusCode, `${route}: ${response.body}`).toBeLessThan(300);
+      for (const [route, scenario] of Object.entries(SCENARIOS)) {
+        // Uma pessoa da equipe por rota: as linhas dela são só desta chamada.
+        const staffId = await fx.newStaff('admin', 'Admin da Auditoria');
+        const { call, personal } = await scenario(staffId);
+        const before = await owner.db
+          .select()
+          .from(staffAuditEvents)
+          .where(eq(staffAuditEvents.staffUserId, staffId));
+        const response = await app.inject({
+          ...call,
+          headers: await staffAuthHeader(appDb.db, staffId),
+        });
+        expect(response.statusCode, `${route}: ${response.body}`).toBeLessThan(300);
 
-      const after = await owner.db
-        .select()
-        .from(staffAuditEvents)
-        .where(eq(staffAuditEvents.staffUserId, staffId));
-      const written = after.filter((row) => !before.some((b) => b.id === row.id));
-      expect(written.length, route).toBeGreaterThan(0);
-      for (const row of written) {
-        const details = (row.details ?? {}) as Record<string, unknown>;
-        expect(
-          Object.keys(details).filter((key) => !ALLOWED_DETAIL_KEYS.includes(key)),
-          route,
-        ).toEqual([]);
-        const serialized = JSON.stringify(row.details).toLowerCase();
-        for (const value of [...personal, 'Admin da Auditoria']) {
-          expect(serialized, route).not.toContain(value.toLowerCase());
+        const after = await owner.db
+          .select()
+          .from(staffAuditEvents)
+          .where(eq(staffAuditEvents.staffUserId, staffId));
+        const written = after.filter((row) => !before.some((b) => b.id === row.id));
+        expect(written.length, route).toBeGreaterThan(0);
+        for (const row of written) {
+          const details = (row.details ?? {}) as Record<string, unknown>;
+          expect(
+            Object.keys(details).filter((key) => !ALLOWED_DETAIL_KEYS.includes(key)),
+            route,
+          ).toEqual([]);
+          const serialized = JSON.stringify(row.details).toLowerCase();
+          for (const value of [...personal, 'Admin da Auditoria']) {
+            expect(serialized, route).not.toContain(value.toLowerCase());
+          }
         }
       }
-    }
-  });
+    },
+  );
 });

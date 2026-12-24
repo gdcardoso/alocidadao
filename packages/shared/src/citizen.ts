@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { answerSnapshotSchema, citizenCategoryQuestionSchema } from './category-questions.js';
 import { ICON_GROUPS } from './enums.js';
 import { geoPointSchema } from './geo.js';
 import { REQUEST_STATUSES, requestStatusSchema, type RequestStatus } from './request-status.js';
@@ -42,6 +43,11 @@ export const categoryOptionSchema = z.object({
   name: z.string(),
   icon: z.string().nullable(),
   iconGroup: iconGroupSchema,
+  /**
+   * Perguntas de sim/não da abertura (#11), sem a marca de risco. Falta no cache de app antigo:
+   * o padrão é lista vazia.
+   */
+  questions: z.array(citizenCategoryQuestionSchema).default([]),
 });
 export type CategoryOption = z.infer<typeof categoryOptionSchema>;
 
@@ -151,6 +157,14 @@ export const requestDetailSchema = z.object({
   iconGroup: iconGroupSchema,
   address: z.string().nullable(),
   description: z.string(),
+  /**
+   * As respostas que o cidadão deu na abertura (#11), com o texto da pergunta da época; sem a
+   * marca de risco. Nulo sem respostas; falta no cache antigo do app.
+   */
+  answers: z
+    .array(answerSnapshotSchema.omit({ risk: true }))
+    .nullable()
+    .default(null),
   location: geoPointSchema,
   photos: z.array(photoViewSchema),
   team: z.object({ name: z.string() }).nullable(),

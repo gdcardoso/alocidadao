@@ -31,6 +31,7 @@ const rows: RequestRow[] = [
     address: 'Rua das Flores, 120',
     status: 'in_progress',
     createdAt: '2026-10-20T15:00:00.000Z',
+    hasRisk: true,
   },
   {
     requestId: 'aaaaaaa2-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -43,6 +44,7 @@ const rows: RequestRow[] = [
     address: null,
     status: 'open',
     createdAt: '2026-10-19T15:00:00.000Z',
+    hasRisk: false,
   },
 ];
 
@@ -183,6 +185,26 @@ describe('requests page', () => {
     expect(within(row).getByText('20 out 2026')).toBeInTheDocument();
     expect(panelRequests).toHaveBeenCalledWith(tenantId, { days: null, q: '', page: 1 });
     expect(screen.getByText('120 relatos · todo o período')).toBeInTheDocument();
+  });
+
+  it('o relato que indicou risco mostra o selo "Risco"; o outro, não', async () => {
+    renderListPage(<RequestsPage />, '/solicitacoes');
+    const risky = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
+    expect(within(risky).getByText('Risco')).toBeInTheDocument();
+    const calm = screen.getByText('2026-000088').closest('tr') as HTMLElement;
+    expect(within(calm).queryByText('Risco')).toBeNull();
+  });
+
+  it('relato cancelado não leva o selo "Risco", como no risco da ocorrência', async () => {
+    panelRequests.mockResolvedValue({
+      total: 1,
+      page: 1,
+      pageSize: 50,
+      items: [{ ...rows[0]!, status: 'cancelled', hasRisk: true }],
+    });
+    renderListPage(<RequestsPage />, '/solicitacoes');
+    const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
+    expect(within(row).queryByText('Risco')).toBeNull();
   });
 
   it('requests table never shows citizen data', async () => {

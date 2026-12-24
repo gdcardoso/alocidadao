@@ -22,8 +22,22 @@ export interface Storage {
   presignUpload(key: string): Promise<{ url: string; headers: Record<string, string> }>;
   /** URL assinada de leitura (GET) do objeto, válida por `seconds` segundos. */
   presignGet(key: string, seconds: number): Promise<string>;
-  head(key: string): Promise<{ bytes: number; contentType: string } | null>;
+  /** Tamanho e tipo do objeto; `signal` corta a espera. Sem o objeto: `null`. */
+  head(key: string, signal?: AbortSignal): Promise<{ bytes: number; contentType: string } | null>;
+  /**
+   * Baixa o objeto inteiro (para anexar ao e-mail). `signal` corta a espera, com cabeçalhos e
+   * corpo. Sem o objeto: `null`.
+   */
+  getObject(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<{ bytes: Uint8Array; contentType: string } | null>;
 }
+
+const isNotFound = (error: unknown) => {
+  const e = error as { name?: string; $metadata?: { httpStatusCode?: number } };
+  return e.name === 'NotFound' || e.name === 'NoSuchKey' || e.$metadata?.httpStatusCode === 404;
+};
 
 const UPLOAD_CONTENT_TYPE = 'image/jpeg';
 const UPLOAD_EXPIRES_SECONDS = 600;
@@ -60,13 +74,28 @@ export function createStorage(config: StorageConfig): Storage {
       });
     },
 
-    async head(key) {
+    async head(key, signal) {
       try {
-        const out = await server.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }));
+        const out = await server.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }), {
+          abortSignal: signal,
+        });
         return { bytes: out.ContentLength ?? 0, contentType: out.ContentType ?? '' };
       } catch (error) {
-        const e = error as { name?: string; $metadata?: { httpStatusCode?: number } };
-        if (e.name === 'NotFound' || e.$metadata?.httpStatusCode === 404) return null;
+        if (isNotFound(error)) return null;
+        throw error;
+      }
+    },
+
+    async getObject(key, signal) {
+      try {
+        const out = await server.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }), {
+          abortSignal: signal,
+        });
+        if (!out.Body) return null;
+        const bytes = await out.Body.transformToByteArray();
+        return { bytes, contentType: out.ContentType ?? '' };
+      } catch (error) {
+        if (isNotFound(error)) return null;
         throw error;
       }
     },
@@ -77,6 +106,23 @@ export function newPhotoKey(tenantId: string, now: Date = new Date()): string {
   const yyyy = now.getUTCFullYear();
   const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
   return `${tenantId}/uploads/${yyyy}/${mm}/${randomUUID()}.jpg`;
+}
+
+/**
+ * Chave da foto de uma transição do painel (#11): `tenants/<tenantId>/transitions/<yyyy>/<mm>/<uuid>.jpg`.
+ */
+export function newTransitionPhotoKey(tenantId: string, now: Date = new Date()): string {
+  const yyyy = now.getUTCFullYear();
+  const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
+  return `tenants/${tenantId}/transitions/${yyyy}/${mm}/${randomUUID()}.jpg`;
+}
+
+const TRANSITION_PHOTO_KEY =
+  /^tenants\/([0-9a-f-]{36})\/transitions\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.jpg$/;
+
+/** Diz se a chave é de foto de transição desta prefeitura (gerada por newTransitionPhotoKey). */
+export function isTransitionPhotoKey(tenantId: string, key: string): boolean {
+  return TRANSITION_PHOTO_KEY.exec(key)?.[1] === tenantId;
 }
 
 /** Selo da chave: HMAC de `userId|uuid` com o segredo da API, em 16 dígitos hexadecimais. */

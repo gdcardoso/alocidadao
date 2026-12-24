@@ -232,6 +232,31 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
             define o raio é a equipe Alô Cidadão.
           </p>
         </div>
+
+        {category ? (
+          <div className={fields.field}>
+            <h3 id={`${ids}-questions`} className={`${fields.label} ${styles.questionsTitle}`}>
+              Perguntas na abertura
+            </h3>
+            {category.questions.length === 0 ? (
+              <p className={fields.help}>Nenhuma pergunta nesta categoria.</p>
+            ) : (
+              <ol aria-labelledby={`${ids}-questions`} className={styles.questions}>
+                {category.questions.map((question) => (
+                  <li key={question.id}>
+                    {question.text}
+                    {question.risk ? (
+                      <span className={styles.riskNote}> · Sim indica risco</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className={fields.help}>
+              O cidadão responde Sim ou Não. Para mudar as perguntas, fale com a equipe Alô Cidadão.
+            </p>
+          </div>
+        ) : null}
       </div>
       <footer className={styles.editorFooter}>
         {generalError ? (

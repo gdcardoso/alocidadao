@@ -40,6 +40,7 @@ function detail(status: OccurrenceDetail['status']): OccurrenceDetail {
       defaultDeadlineDays: 5,
       departmentId: '44444444-4444-4444-8444-444444444444',
       departmentName: 'Obras',
+      hasQuestions: false,
     },
     address: 'Rua 1137, 85',
     location: { lat: -23.55, lng: -46.63 },

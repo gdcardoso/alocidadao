@@ -14,6 +14,18 @@ describe('storage (MinIO local)', () => {
     expect(await storage.head(key)).toEqual({ bytes: 1234, contentType: 'image/jpeg' });
   });
 
+  it('getObject baixa os bytes e devolve null sem o objeto (#11)', async () => {
+    const storage = createStorage(testStorageConfig);
+    const key = newPhotoKey(TENANT_ID);
+    const { url, headers } = await storage.presignUpload(key);
+    const body = new Uint8Array([1, 2, 3, 4, 5]);
+    expect((await fetch(url, { method: 'PUT', headers, body })).ok).toBe(true);
+    const object = await storage.getObject(key);
+    expect(object?.contentType).toBe('image/jpeg');
+    expect([...object!.bytes]).toEqual([1, 2, 3, 4, 5]);
+    expect(await storage.getObject(`${TENANT_ID}/uploads/nada.jpg`)).toBeNull();
+  });
+
   it('returns null for a missing key', async () =>
     expect(
       await createStorage(testStorageConfig).head(`${TENANT_ID}/uploads/nada.jpg`),

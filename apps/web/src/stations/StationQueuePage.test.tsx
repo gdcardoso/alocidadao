@@ -57,6 +57,7 @@ const sampleQueue: StationQueueResponse = {
       stepDueAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
       enteredAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
       requestCount: 2,
+      hasRisk: false,
       activeWorkOrder: null,
     },
   ],
@@ -114,6 +115,15 @@ describe('StationQueuePage', () => {
     // A etapa "Revisão" já diz a situação: embaixo, só a equipe.
     expect(await screen.findByText('Equipe Obras – Centro')).toBeVisible();
     expect(screen.queryByText(/Análise|Aguardando revisão/)).not.toBeInTheDocument();
+  });
+
+  it('a ocorrência com risco mostra o selo "Risco" na fila', async () => {
+    stationQueue.mockResolvedValue({
+      ...sampleQueue,
+      items: [{ ...sampleQueue.items[0]!, hasRisk: true }],
+    });
+    renderQueue();
+    expect(await screen.findByText('Risco')).toBeVisible();
   });
 
   it('loads the default station queue and allows switching station', async () => {

@@ -8,11 +8,11 @@ import { MIGRATIONS_FOLDER, runMigrations } from './migrator.js';
 import { TEST_OWNER_URL } from './test/urls.js';
 import { resetTestDatabase } from './testing.js';
 
-// Banco próprio: aplica as migrações até a 0060, monta prefeituras com o Fluxo padrão publicado e
-// rascunhos, e só então aplica o resto (0061 e 0062), como acontece num banco que já tinha
+// Banco próprio: aplica as migrações até a 0061, monta prefeituras com o Fluxo padrão publicado e
+// rascunhos, e só então aplica o resto (0062 e 0063), como acontece num banco que já tinha
 // prefeituras (#14).
 
-const LAST_BEFORE_PENDING = '0060_team_active_and_events';
+const LAST_BEFORE_PENDING = '0061_category_questions';
 
 function databaseUrl(name: string): string {
   const url = new URL(TEST_OWNER_URL);
@@ -237,7 +237,7 @@ describe('migração da etapa Pendente (concessionária)', () => {
     }
 
     await runMigrations(url);
-    // Rodar de novo não muda nada (o journal já registra a 0062).
+    // Rodar de novo não muda nada (o journal já registra a 0063).
     await runMigrations(url);
 
     const after = new pg.Client({ connectionString: url });
@@ -358,4 +358,79 @@ describe('migração da etapa Pendente (concessionária)', () => {
       await client.end();
     }
   }, 30_000);
+  it('soma a etapa ao fluxo aplicado do modelo Buraco na via, em Obras como o impedimento', async () => {
+    folder ??= await migrationsUpTo(LAST_BEFORE_PENDING);
+    await resetTestDatabase(url, folder);
+
+    const client = new pg.Client({ connectionString: url });
+    await client.connect();
+    let buracoVersion: string;
+    let worksId: string;
+    try {
+      const tenantId = await insertTenant(client, '0000145');
+      worksId = (
+        await client.query<{ id: string }>(
+          `insert into departments (tenant_id, name) values ($1, 'Obras') returning id`,
+          [tenantId],
+        )
+      ).rows[0]!.id;
+      // Fluxo aplicado da versão 1 do modelo (0061): as etapas de base, com Obras no impedimento.
+      const workflow = await client.query<{ id: string }>(
+        `insert into workflows (tenant_id, name, is_default, source_template_version_id)
+         select $1, 'Buraco na via', false, tv.id
+         from workflow_template_versions tv
+         join workflow_templates t on t.id = tv.template_id
+         where t.name = 'Buraco na via' and tv.version_number = 1
+         returning id`,
+        [tenantId],
+      );
+      buracoVersion = (
+        await client.query<{ id: string }>(
+          `insert into workflow_versions (tenant_id, workflow_id, version_number, status)
+           values ($1, $2, 1, 'draft') returning id`,
+          [tenantId, workflow.rows[0]!.id],
+        )
+      ).rows[0]!.id;
+      await client.query(
+        `insert into workflow_steps
+           (tenant_id, version_id, key, name, step_type, department_id, use_category_department,
+            public_status, sla_days, is_initial, visible_to_citizen, position, sort_order)
+         select s.tenant_id, $2, s.key, s.name, s.step_type,
+            case when s.key = 'impedimento' then $3::uuid end,
+            s.use_category_department and s.key <> 'impedimento',
+            s.public_status, s.sla_days, s.is_initial, s.visible_to_citizen, s.position, s.sort_order
+         from workflow_steps s
+         join workflow_versions v on v.id = s.version_id
+         join workflows w on w.id = v.workflow_id
+         where s.tenant_id = $1 and w.is_default and v.status = 'published'`,
+        [tenantId, buracoVersion, worksId],
+      );
+    } finally {
+      await client.end();
+    }
+
+    await runMigrations(url);
+
+    const after = new pg.Client({ connectionString: url });
+    await after.connect();
+    try {
+      const pending = await after.query<{
+        department_id: string | null;
+        use_category_department: boolean;
+      }>(
+        `select department_id, use_category_department from workflow_steps
+         where version_id = $1 and key = $2`,
+        [buracoVersion, PENDING_UTILITY_STEP_KEY],
+      );
+      expect(pending.rows).toEqual([{ department_id: worksId, use_category_department: false }]);
+      const transitions = await transitionsOf(after, buracoVersion);
+      expect(
+        transitions.filter(
+          (t) => t.from_key === PENDING_UTILITY_STEP_KEY || t.to_key === PENDING_UTILITY_STEP_KEY,
+        ),
+      ).toHaveLength(6);
+    } finally {
+      await after.end();
+    }
+  }, 60_000);
 });

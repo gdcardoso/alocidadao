@@ -48,6 +48,7 @@ function point(id: string, categoryId: string, categoryName: string): Occurrence
     iconGroup: 'infrastructure',
     status: 'triage',
     requestCount: 1,
+    hasRisk: false,
     address: 'Rua das Flores, 120',
     statusSince: '2026-10-20T12:00:00.000Z',
     deadlineStatus: 'none',

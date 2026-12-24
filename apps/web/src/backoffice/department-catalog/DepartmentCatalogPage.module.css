@@ -59,6 +59,14 @@
   color: var(--text-placeholder);
 }
 
+/* Vazio da busca ou do filtro: o que aconteceu e o botão que desfaz. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
 /* Linha de apoio do cartão do celular: texto e selos na mesma linha. */
 .cardMeta {
   display: inline-flex;
@@ -72,10 +80,16 @@
     padding: 16px;
   }
 
-  .actions,
-  .search {
+  /* Busca e Origem dividem a linha embaixo do título. */
+  .actions {
     flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+
+  .search {
+    flex: 1;
     width: auto;
+    min-width: 0;
   }
 }
 

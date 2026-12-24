@@ -4,6 +4,13 @@
   font-size: 15px;
 }
 
+/* No celular, a margem de 16 do corpo do detalhe. */
+@media (max-width: 767px) {
+  .state {
+    padding: 16px;
+  }
+}
+
 .body {
   display: flex;
   flex: 1;

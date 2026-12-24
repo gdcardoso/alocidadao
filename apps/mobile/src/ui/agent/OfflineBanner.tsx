@@ -1,14 +1,23 @@
-import { WifiOff } from 'lucide-react-native';
+import { WifiOff, type LucideIcon } from 'lucide-react-native';
 import { Text, View } from 'react-native';
 import { fonts, space, makeStyles, useColors } from '../theme';
 
-/** Faixa offline da A1 (largura total, `warning-soft`): `wifi-off` 18 + texto 15/600. */
-export function OfflineBanner({ text }: { text: string }) {
+/**
+ * Faixa offline da A1 (largura total, `warning-soft`): `wifi-off` 18 + texto 15/600. `icon`
+ * troca o ícone (ex.: envios parados).
+ */
+export function OfflineBanner({ text, icon: Icon = WifiOff }: { text: string; icon?: LucideIcon }) {
   const styles = useStyles();
   const colors = useColors();
   return (
-    <View style={styles.banner} accessible accessibilityRole="alert" accessibilityLabel={text}>
-      <WifiOff size={18} color={colors.warning} />
+    <View
+      style={styles.banner}
+      accessible
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={text}
+    >
+      <Icon size={18} color={colors.warning} />
       <Text style={styles.text}>{text}</Text>
     </View>
   );

@@ -40,6 +40,7 @@ export const PANEL_AUDIT_ACTIONS: Record<string, StaffAuditAction> = {
   'POST /panel/work-orders/:id/rework': 'work_order.rework',
   'POST /panel/work-orders/:id/reassign': 'work_order.reassign',
   'POST /panel/work-orders/:id/reschedule': 'work_order.reschedule',
+  'POST /panel/field-reports/:id/dismiss': 'field_report.dismiss',
   'POST /panel/teams': 'team.create',
   'PATCH /panel/teams/:id': 'team.update',
   'POST /panel/teams/:id/deactivate': 'team.deactivate',
@@ -69,6 +70,7 @@ export const PANEL_UNAUDITED_ROUTES: readonly string[] = [
 const TARGET_TYPES: Record<string, string> = {
   occurrences: 'occurrence',
   'work-orders': 'work_order',
+  'field-reports': 'field_report',
   teams: 'team',
   agents: 'agent',
   managers: 'manager',

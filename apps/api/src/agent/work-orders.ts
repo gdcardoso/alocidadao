@@ -15,6 +15,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireAuth } from '../auth/plugin.js';
 import { requireTenantMember } from '../auth/tenant-context.js';
+import { statusEventAtSql } from '../status-event-time.js';
 import type { Storage } from '../storage/s3.js';
 import type { AgentDeps } from './routes.js';
 
@@ -43,12 +44,12 @@ async function lastEventTo(tx: Transaction, workOrderId: string, status: string)
       actorName: users.name,
       comment: statusEvents.comment,
       details: statusEvents.details,
-      at: statusEvents.createdAt,
+      at: statusEventAtSql(),
     })
     .from(statusEvents)
     .leftJoin(users, eq(users.id, statusEvents.actorUserId))
     .where(and(eq(statusEvents.workOrderId, workOrderId), eq(statusEvents.toStatus, status)))
-    .orderBy(desc(statusEvents.createdAt), desc(statusEvents.id))
+    .orderBy(desc(statusEventAtSql()), desc(statusEvents.id))
     .limit(1);
   return event;
 }
@@ -89,13 +90,14 @@ function selectCards(tx: Transaction, userId: string, extra?: SQL) {
         select count(*)::int from requests r
         where r.occurrence_id = ${workOrders.occurrenceId} and r.status <> 'cancelled'
       )`,
-      // Reagendar grava outra atribuição: vale a mais recente.
+      // Reagendar grava outra atribuição: vale a mais recente. O coalesce segue
+      // statusEventAtSql() (status-event-time.ts), com o apelido da subconsulta.
       assignedAt: sql<Date>`coalesce((
-        select max(e.created_at) from status_events e
+        select max(coalesce(e.occurred_at, e.created_at)) from status_events e
         where e.work_order_id = ${workOrders.id} and e.to_status = 'assigned'
       ), ${workOrders.createdAt})`.mapWith(workOrders.createdAt),
       statusChangedAt: sql<Date>`coalesce((
-        select max(e.created_at) from status_events e
+        select max(coalesce(e.occurred_at, e.created_at)) from status_events e
         where e.work_order_id = ${workOrders.id}
       ), ${workOrders.createdAt})`.mapWith(workOrders.createdAt),
     })
@@ -165,6 +167,7 @@ async function loadDetail(
       ? []
       : await tx
           .select({
+            id: photos.id,
             storageKey: photos.storageKey,
             createdAt: photos.createdAt,
             purpose: photos.purpose,
@@ -212,6 +215,8 @@ async function loadDetail(
     })),
     photos: await Promise.all(
       photoRows.map(async (photo) => ({
+        // Id estável: o app guarda a foto por ele para abrir sem internet (#22).
+        id: photo.id,
         url: await storage.presignGet(photo.storageKey, PHOTO_URL_SECONDS),
         takenAt: photo.createdAt.toISOString(),
         purpose: photo.purpose === 'contest' ? ('contest' as const) : ('report' as const),

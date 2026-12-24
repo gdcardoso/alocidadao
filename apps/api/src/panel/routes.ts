@@ -49,6 +49,7 @@ import {
   triageResponseSchema,
   workOrderResultSchema,
   workQueueResponseSchema,
+  fieldReportDismissResultSchema,
 } from '@alocidadao/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -69,6 +70,7 @@ import {
 } from './actions.js';
 import { registerAdminRoutes } from './admin.js';
 import { loadPanelContext, loadPanelCounts } from './context.js';
+import { dismissFieldReport } from './field-reports.js';
 import { loadCategoryOptions, loadInProgress, loadRequestList } from './lists.js';
 import { panelDbContext, requirePanelMember } from './member.js';
 import {
@@ -649,6 +651,27 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
       if (!identity) return reply;
       const result = await reassignWorkOrder(db, identity, request.params.id, request.body);
       if ('error' in result) return sendActionError(reply, result);
+      return result.ok;
+    },
+  );
+
+  // Registro de campo que chegou depois de a atividade mudar (#22): o gestor viu e dispensa.
+  app.post(
+    '/panel/field-reports/:id/dismiss',
+    {
+      preHandler: panelAuth,
+      schema: {
+        params: idParamsSchema,
+        response: { 200: fieldReportDismissResultSchema, ...panelErrors, 404: apiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const identity = await requirePanelMember(db, request, reply);
+      if (!identity) return reply;
+      const result = await dismissFieldReport(db, identity, request.params.id);
+      if ('error' in result) return reply.code(404).send({ code: result.error });
+      // Já dispensado: nada mudou, então o modo suporte não audita.
+      if (!result.changed) request.auditSkip = true;
       return result.ok;
     },
   );

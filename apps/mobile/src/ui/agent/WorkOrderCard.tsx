@@ -62,6 +62,7 @@ export function WorkOrderCard({ view, onPress }: WorkOrderCardProps) {
         </View>
         <Text style={styles.time}>{view.timeLabel}</Text>
       </View>
+      {view.offlineNote ? <Text style={styles.offlineNote}>{view.offlineNote}</Text> : null}
     </Pressable>
   );
 }
@@ -102,4 +103,6 @@ const useStyles = makeStyles((colors) => ({
   },
   reportsText: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
   time: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary, flexShrink: 1 },
+  // Discreto: informa, sem disputar com o status.
+  offlineNote: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
 }));

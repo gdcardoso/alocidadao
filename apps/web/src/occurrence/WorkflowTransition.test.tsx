@@ -87,6 +87,7 @@ const detail: OccurrenceDetail = {
     },
   ],
   cancelledRequests: [],
+  fieldReports: [],
   suggestions: [],
   activeWorkOrder: null,
 };

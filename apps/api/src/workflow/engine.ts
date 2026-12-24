@@ -26,7 +26,7 @@ import {
   type WorkflowTransitionTrigger,
   type PanelTransitionKey,
 } from '@alocidadao/shared';
-import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { panelDbContext, type PanelIdentity } from '../panel/member.js';
 import { occurrenceHasRiskSql } from '../panel/occurrences.js';
 import { isTransitionPhotoKey, type Storage } from '../storage/s3.js';
@@ -1019,6 +1019,8 @@ export async function executeWorkflowTransitionInTx(
             eq(photos.workOrderId, activeWo.id),
             eq(photos.purpose, 'completion'),
             eq(photos.review, 'pending'),
+            // Foto de registro de campo (#22) não se publica pela revisão.
+            isNull(photos.fieldReportId),
           ),
         );
       if (foundPhotos.length !== pubIds.length) {
@@ -1034,6 +1036,7 @@ export async function executeWorkflowTransitionInTx(
           eq(photos.workOrderId, activeWo.id),
           eq(photos.purpose, 'completion'),
           eq(photos.review, 'pending'),
+          isNull(photos.fieldReportId),
         ),
       );
     await tx

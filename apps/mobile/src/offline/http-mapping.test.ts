@@ -26,12 +26,28 @@ describe('mapActionResponse', () => {
         409,
         JSON.stringify({ code: 'work_order_unavailable', status: 'cancelled' }),
       ),
-    ).toEqual({ kind: 'conflict', status: 'cancelled' });
+    ).toEqual({ kind: 'conflict', status: 'cancelled', fieldReportId: null });
+    // #22: o servidor guardou o registro de campo para o gestor.
+    expect(
+      mapActionResponse(
+        409,
+        JSON.stringify({
+          code: 'work_order_unavailable',
+          status: 'completed',
+          fieldReportId: 'fr',
+        }),
+      ),
+    ).toEqual({ kind: 'conflict', status: 'completed', fieldReportId: 'fr' });
     expect(mapActionResponse(409, JSON.stringify({ code: 'client_action_conflict' }))).toEqual({
       kind: 'rejected',
       code: 'client_action_conflict',
     });
     expect(mapActionResponse(422, JSON.stringify({ code: 'photo_invalid', key: 'k' }))).toEqual({
+      kind: 'rejected',
+      code: 'photo_invalid',
+      key: 'k',
+    });
+    expect(mapActionResponse(422, JSON.stringify({ code: 'photo_invalid' }))).toEqual({
       kind: 'rejected',
       code: 'photo_invalid',
     });

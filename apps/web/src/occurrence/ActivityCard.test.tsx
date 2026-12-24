@@ -81,4 +81,55 @@ describe('ActivityCard', () => {
       screen.getByText('Impedimento: Falta material ou equipamento · Ana, há 2 dias'),
     ).toBeInTheDocument();
   });
+
+  it('ação registrada sem internet: selo em texto com a hora da chegada', () => {
+    render(
+      <ActivityCard
+        now={now}
+        workOrder={{
+          ...base,
+          status: 'awaiting_review',
+          managerInstructions: null,
+          statusNote: null,
+          offline: { receivedAt: '2026-12-14T21:05:00Z', fieldTimeAdjusted: false },
+        }}
+      />,
+    );
+    expect(screen.getByText('Registrado sem internet')).toBeInTheDocument();
+    expect(screen.getByText('chegou 14 dez, 18:05')).toBeInTheDocument();
+  });
+
+  it('hora do celular desconsiderada: o texto diz que vale a chegada', () => {
+    render(
+      <ActivityCard
+        now={now}
+        workOrder={{
+          ...base,
+          status: 'impeded',
+          managerInstructions: null,
+          statusNote: null,
+          offline: { receivedAt: '2026-12-14T21:05:00Z', fieldTimeAdjusted: true },
+        }}
+      />,
+    );
+    expect(
+      screen.getByText('chegou 14 dez, 18:05 · hora do celular desconsiderada, vale a chegada'),
+    ).toBeInTheDocument();
+  });
+
+  it('ação com internet: sem selo', () => {
+    render(
+      <ActivityCard
+        now={now}
+        workOrder={{
+          ...base,
+          status: 'in_execution',
+          managerInstructions: null,
+          statusNote: null,
+          offline: null,
+        }}
+      />,
+    );
+    expect(screen.queryByText('Registrado sem internet')).not.toBeInTheDocument();
+  });
 });

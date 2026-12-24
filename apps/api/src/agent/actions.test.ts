@@ -386,7 +386,12 @@ describe('work order actions', () => {
     const id = await freshWorkOrder();
     const res = await act(id, complete({ photoKeys: [await uploadPhoto()] }));
     expect(res.statusCode).toBe(409);
-    expect(res.json()).toEqual({ code: 'work_order_unavailable', status: 'assigned' });
+    // A atividade ainda é da equipe: o trabalho vira registro de campo para o gestor (#22).
+    expect(res.json()).toEqual({
+      code: 'work_order_unavailable',
+      status: 'assigned',
+      fieldReportId: expect.any(String),
+    });
   });
 
   it('replays a duplicate clientActionId', async () => {
@@ -436,13 +441,22 @@ describe('work order actions', () => {
     const action = complete({ photoKeys: [await uploadPhoto()] });
     const res = await act(wo[2]!, action);
     expect(res.statusCode).toBe(409);
-    expect(res.json()).toEqual({ code: 'work_order_unavailable', status: 'cancelled' });
-    // O conflito não é gravado: a mesma ação continua sendo avaliada de novo.
+    const answer = res.json();
+    expect(answer).toEqual({
+      code: 'work_order_unavailable',
+      status: 'cancelled',
+      fieldReportId: expect.any(String),
+    });
+    // O conflito com registro de campo é gravado (#22): a repetição devolve o mesmo 409.
     const [stored] = await owner.db
       .select()
       .from(schema.clientActions)
       .where(eq(schema.clientActions.id, action.clientActionId));
-    expect(stored).toBeUndefined();
+    expect(stored?.response).toEqual({
+      outcome: 'unavailable',
+      status: 'cancelled',
+      fieldReportId: answer.fieldReportId,
+    });
   });
 
   it('rejects photo keys that are missing, foreign or too large', async () => {

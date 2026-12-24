@@ -13,8 +13,10 @@
 /*
  * Desativado é um estado próprio, não o botão esmaecido: texto legível (7:1) sobre fundo
  * neutro, sem a cor da variante, para não parecer clicável nem sumir.
+ * `aria-disabled` tem a mesma aparência: o botão espera sem perder o foco do teclado.
  */
-.button:disabled {
+.button:disabled,
+.button[aria-disabled='true'] {
   border-color: var(--border);
   background: var(--bg);
   color: var(--text-secondary);

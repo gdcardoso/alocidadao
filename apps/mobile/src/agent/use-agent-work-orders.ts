@@ -6,12 +6,9 @@ import { sessionApi } from '../auth/native-session';
 import { useSession } from '../auth/use-session';
 import { getCurrentPoint } from '../lib/location';
 import { isOnline } from '../lib/net-info';
-import {
-  onOutboxSynced,
-  removeOutboxItem,
-  removeSentAgentActions,
-} from '../offline/outbox-service';
+import { onOutboxSynced, removeSentAgentActions } from '../offline/outbox-service';
 import { openAppDatabase, openOutboxStore } from '../offline/sqlite-outbox-store';
+import { stalledSendsWarning } from '../offline/storage-health';
 import { useOutbox } from '../offline/use-outbox-sync';
 import {
   offlineBanner,
@@ -21,13 +18,21 @@ import {
   type AgentList,
 } from './agent-view';
 import { refreshAgentWorkOrders } from './agent-refresh';
+import { nativePhotoFiles } from './native-photo-files';
+import { SqliteAgentPhotoCache } from './photo-cache';
 import { AgentWorkOrderStore } from './work-order-store';
 
 // Lista do agente (A1): cache no SQLite, atualizado de todas as prefeituras do agente.
 
-/** Cache das atividades no banco do app. */
+/** Fotos do cidadão guardadas no aparelho (#22). */
+export async function openPhotoCache(): Promise<SqliteAgentPhotoCache> {
+  return new SqliteAgentPhotoCache(await openAppDatabase(), nativePhotoFiles);
+}
+
+/** Cache das atividades no banco do app, com as fotos guardadas de cada uma. */
 export async function openAgentStore(): Promise<AgentWorkOrderStore> {
-  return new AgentWorkOrderStore(await openAppDatabase());
+  const db = await openAppDatabase();
+  return new AgentWorkOrderStore(db, Date.now, new SqliteAgentPhotoCache(db, nativePhotoFiles));
 }
 
 /** O agente abriu o detalhe: a atividade deixa de ser "Nova" (até ser reagendada). */
@@ -60,8 +65,8 @@ export interface AgentWorkOrdersState {
   banner: string | null;
   /** Nome da equipe ou `{n} equipes`; `null` sem atividades. */
   team: string | null;
-  /** "Remover envio" do aviso: tira o item da fila e as fotos dele. */
-  removeSend(itemId: string): Promise<void>;
+  /** Envios parados há muito tempo (ou muitos): procurar internet (#22). */
+  stalled: string | null;
 }
 
 /**
@@ -74,6 +79,7 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
   const { items: queue } = useOutbox();
   const [cards, setCards] = useState<AgentWorkOrderCard[] | null>(null);
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
+  const [ready, setReady] = useState<ReadonlySet<string> | undefined>(undefined);
   const [here, setHere] = useState<GeoPoint | null>(null);
   const [online, setOnline] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -92,9 +98,14 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
 
   const reloadCache = useCallback(async () => {
     const store = await openAgentStore();
-    const [list, keys] = await Promise.all([store.list(), store.seenKeys()]);
+    const [list, keys, offlineReady] = await Promise.all([
+      store.list(),
+      store.seenKeys(),
+      store.offlineReadyIds(),
+    ]);
     setCards(list);
     setSeen(keys);
+    setReady(offlineReady);
     setNow(new Date());
   }, []);
 
@@ -142,6 +153,7 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
         removeSent: removeSentAgentActions,
         refreshMe: () => refreshMeRef.current(),
         onListsSaved: reloadCache,
+        syncPhotos: async (detail) => (await openPhotoCache()).sync(detail),
       });
       await reloadCache();
       setError(failed);
@@ -220,13 +232,9 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
   );
 
   const list = useMemo(
-    () => toAgentList({ cards: cards ?? [], queue, seen, here, now }),
-    [cards, queue, seen, here, now],
+    () => toAgentList({ cards: cards ?? [], queue, seen, here, now, ready }),
+    [cards, queue, seen, here, now, ready],
   );
-
-  const removeSend = useCallback(async (itemId: string) => {
-    await removeOutboxItem(itemId);
-  }, []);
 
   let phase: AgentListPhase;
   if (cards === null) phase = 'loading';
@@ -245,6 +253,6 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
     here,
     banner: offlineBanner(online, pendingSendCount(queue)),
     team: teamHeader(cards ?? []),
-    removeSend,
+    stalled: stalledSendsWarning(queue, now.getTime()),
   };
 }

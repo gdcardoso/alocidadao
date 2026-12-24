@@ -53,6 +53,7 @@ import { useToast } from '../ui/Toast';
 import { LoadError } from '../ui/LoadError';
 import styles from './PointPanel.module.css';
 import { ActivityCard } from './ActivityCard';
+import { FieldReports } from './FieldReports';
 import { AssignDialog } from './AssignDialog';
 import { CitizenAnswers } from './CitizenAnswers';
 import { ReclassifyDialog } from './ReclassifyDialog';
@@ -456,6 +457,9 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
         {detail.activeWorkOrder ? (
           <ActivityCard workOrder={detail.activeWorkOrder} now={now} />
         ) : null}
+
+        {/* Trabalho de campo que chegou depois de uma mudança na atividade (#22). */}
+        <FieldReports occurrenceId={occurrenceId} reports={detail.fieldReports} />
 
         {/* O andamento vem depois: os relatos são o que o gestor lê para decidir. */}
         {workflow ? (

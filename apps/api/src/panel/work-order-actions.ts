@@ -87,6 +87,8 @@ async function countCompletionPhotos(
         inArray(photos.id, ids),
         eq(photos.workOrderId, workOrderId),
         eq(photos.purpose, 'completion'),
+        // Foto de registro de campo (#22) não se publica nem se descarta pela revisão.
+        isNull(photos.fieldReportId),
         pendingOnly ? eq(photos.review, 'pending') : undefined,
       ),
     );
@@ -130,6 +132,7 @@ export function publishWorkOrder(
           eq(photos.workOrderId, order.id),
           eq(photos.purpose, 'completion'),
           eq(photos.review, 'pending'),
+          isNull(photos.fieldReportId),
         ),
       );
 

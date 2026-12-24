@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
-import type { OccurrenceDetail, PanelContext } from '@alocidadao/shared';
+import type { FieldReportView, OccurrenceDetail, PanelContext } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
@@ -23,6 +23,7 @@ vi.mock('../api', () => ({
     panelTeams: vi.fn(),
     panelReassign: vi.fn(),
     panelReschedule: vi.fn(),
+    panelDismissFieldReport: vi.fn(),
   },
 }));
 
@@ -34,6 +35,7 @@ const panelReject = vi.mocked(api.panelReject);
 const panelTeams = vi.mocked(api.panelTeams);
 const panelReassign = vi.mocked(api.panelReassign);
 const panelReschedule = vi.mocked(api.panelReschedule);
+const panelDismissFieldReport = vi.mocked(api.panelDismissFieldReport);
 const teamA = '77777777-7777-4777-8777-777777777777';
 const teamB = '88888888-8888-4888-8888-888888888888';
 const workOrderId = '55555555-5555-4555-8555-555555555555';
@@ -100,6 +102,7 @@ function detail(overrides: Partial<OccurrenceDetail> = {}): OccurrenceDetail {
       answers: null,
     })),
     cancelledRequests: [],
+    fieldReports: [],
     suggestions: [
       {
         occurrenceId: otherId,
@@ -806,5 +809,162 @@ describe('point panel', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Esta ocorrência mudou. Atualizamos o painel.',
     );
+  });
+});
+
+describe('registro de campo na gaveta (#22)', () => {
+  const reportA = {
+    id: '9a9a9a9a-0000-4000-8000-00000000000a',
+    workOrderId,
+    action: 'complete' as const,
+    note: 'Tapado com massa fria',
+    impedimentReason: null,
+    occurredAt: '2026-12-14T12:00:00Z',
+    receivedAt: '2026-12-14T21:00:00Z',
+    fieldTimeAdjusted: false,
+    agentName: 'Ana Souza',
+    teamName: 'Equipe Asfalto',
+    workOrderStatus: 'cancelled' as const,
+    photos: [
+      {
+        id: '9a9a9a9a-0000-4000-8000-0000000000f1',
+        url: 'https://fotos/a.jpg',
+        takenAt: '2026-12-14T12:00:00Z',
+      },
+    ],
+  };
+  const reportB = {
+    ...reportA,
+    id: '9a9a9a9a-0000-4000-8000-00000000000b',
+    action: 'report_impediment' as const,
+    note: 'Rua bloqueada',
+    impedimentReason: 'inaccessible' as const,
+    agentName: 'Bruno Lima',
+    photos: [],
+  };
+
+  it('mostra o trabalho de campo: ação, agente, horas, status encontrado, observação e fotos', async () => {
+    panelOccurrence.mockResolvedValue(detail({ fieldReports: [reportA, reportB] }));
+    renderPanel();
+    const block = await screen.findByRole('region', {
+      name: 'Registro de campo depois de uma mudança',
+    });
+    const first = within(block).getByRole('article', {
+      name: 'Concluiu a atividade · Ana Souza, Equipe Asfalto',
+    });
+    expect(within(first).getByText('14 dez, 09:00')).toBeInTheDocument();
+    expect(within(first).getByText('14 dez, 18:00')).toBeInTheDocument();
+    expect(within(first).getByText('Cancelada')).toBeInTheDocument();
+    expect(within(first).getByText('Tapado com massa fria')).toBeInTheDocument();
+    const photo = within(first).getByRole('link', {
+      name: 'Foto 1 do registro, abre em nova aba',
+    });
+    expect(photo).toHaveAttribute('href', 'https://fotos/a.jpg');
+    expect(within(block).getByText('Motivo: Local inacessível')).toBeInTheDocument();
+  });
+
+  it('hora do celular que não servia: o registro avisa que vale a chegada', async () => {
+    panelOccurrence.mockResolvedValue(
+      detail({
+        fieldReports: [
+          { ...reportA, occurredAt: reportA.receivedAt, fieldTimeAdjusted: true, photos: [] },
+        ],
+      }),
+    );
+    renderPanel();
+    const block = await screen.findByRole('region', {
+      name: 'Registro de campo depois de uma mudança',
+    });
+    expect(
+      within(block).getByText('14 dez, 18:00 · hora do celular desconsiderada, vale a chegada'),
+    ).toBeInTheDocument();
+  });
+
+  it('sem registros, o bloco não aparece', async () => {
+    renderPanel();
+    await screen.findByRole('heading', { name: 'Buraco na via' });
+    expect(screen.queryByText('Registro de campo depois de uma mudança')).not.toBeInTheDocument();
+  });
+
+  /** A API de mentira: a ocorrência traz os registros que ainda não foram dispensados. */
+  function serveReports(reports: FieldReportView[]) {
+    const dismissed = new Set<string>();
+    panelOccurrence.mockImplementation(async () =>
+      detail({ fieldReports: reports.filter((report) => !dismissed.has(report.id)) }),
+    );
+    panelDismissFieldReport.mockImplementation(async (_tenant, id) => {
+      dismissed.add(id);
+      return { id, dismissedAt: hoursAgo(0) };
+    });
+  }
+
+  it('dispensar: some da lista e o foco vai ao próximo registro; no último, ao título', async () => {
+    serveReports([reportA, reportB]);
+    const { user } = renderPanel();
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Dispensar registro: Concluiu a atividade por Ana Souza',
+      }),
+    );
+    const next = await screen.findByRole('heading', {
+      name: 'Relatou impedimento · Bruno Lima, Equipe Asfalto',
+    });
+    await waitFor(() => expect(next).toHaveFocus());
+    expect(panelDismissFieldReport).toHaveBeenCalledWith(tenantId, reportA.id);
+    expect(screen.queryByText('Tapado com massa fria')).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Dispensar registro: Relatou impedimento por Bruno Lima',
+      }),
+    );
+    const title = screen.getByRole('heading', { name: 'Registro de campo depois de uma mudança' });
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(screen.getByText('Todos os registros foram dispensados.')).toBeInTheDocument();
+  });
+
+  it('falha ao dispensar: o registro fica e o aviso diz para tentar de novo', async () => {
+    panelOccurrence.mockResolvedValue(detail({ fieldReports: [reportA] }));
+    panelDismissFieldReport.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: /^Dispensar registro/ }));
+    expect(
+      await screen.findByText(
+        'O registro não foi dispensado. Confira sua internet e tente de novo.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Tapado com massa fria')).toBeInTheDocument();
+  });
+
+  it('fora do alcance (404): avisa, recarrega e o foco vai ao título do bloco', async () => {
+    let gone = false;
+    panelOccurrence.mockImplementation(async () => detail({ fieldReports: gone ? [] : [reportA] }));
+    panelDismissFieldReport.mockImplementation(async () => {
+      gone = true;
+      throw new ApiError(404, { code: 'field_report_not_found' });
+    });
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: /^Dispensar registro/ }));
+    expect(
+      await screen.findByText(
+        'Este registro não está mais ao seu alcance. A ocorrência foi atualizada.',
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText('Tapado com massa fria')).not.toBeInTheDocument(),
+    );
+    const title = screen.getByRole('heading', { name: 'Registro de campo depois de uma mudança' });
+    await waitFor(() => expect(title).toHaveFocus());
+  });
+
+  it('falha ao dispensar: o foco continua no botão', async () => {
+    panelOccurrence.mockResolvedValue(detail({ fieldReports: [reportA] }));
+    panelDismissFieldReport.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user } = renderPanel();
+    const button = await screen.findByRole('button', { name: /^Dispensar registro/ });
+    await user.click(button);
+    await screen.findByText('O registro não foi dispensado. Confira sua internet e tente de novo.');
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('aria-disabled');
   });
 });

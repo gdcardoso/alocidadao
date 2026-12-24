@@ -506,6 +506,23 @@
   font-size: 12px;
 }
 
+/* O mesmo no cartão do celular. */
+@media (max-width: 767px) {
+  .table td.wideOnly {
+    display: none;
+  }
+
+  .inlineMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+}
+
 /*
  * O cartão já aberto não oferece "Abrir" (a gaveta ao lado é ele). O botão some só da vista: é
  * para ele que o foco volta quando a gaveta fecha com Esc, e aí ele reaparece.

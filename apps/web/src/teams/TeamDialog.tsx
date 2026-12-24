@@ -6,7 +6,7 @@ import {
   type TeamSummary,
 } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../api';
 import { selectableDepartments } from '../categories/selectable-departments';
 import { departmentsKey } from '../managers/managers-keys';
@@ -15,20 +15,32 @@ import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
+import { ActiveWorkRefusal } from './ActiveWorkRefusal';
 import { BasePicker } from './BasePicker';
 import { teamsKey } from './team-keys';
 import { errorCode } from '../occurrence/use-occurrence-actions';
-import { generalErrorMessage } from './team-errors';
+import {
+  activeWorkFromError,
+  generalErrorMessage,
+  inactiveTeamIdFromError,
+  TEAM_INACTIVE_MESSAGE,
+  TEAM_NAME_TAKEN_INACTIVE_MESSAGE,
+  TEAM_NAME_TAKEN_MESSAGE,
+  type TeamActiveWork,
+} from './team-errors';
 import styles from './Teams.module.css';
 
 export interface TeamDialogProps {
-  /** Sem `team`, cria; com `team`, edita (o setor não muda). */
+  /** Sem `team`, cria; com `team`, edita (e pode mudar a secretaria, se a equipe estiver ativa). */
   team?: TeamSummary;
   onClose: () => void;
   onSaved: (team: TeamSummary) => void;
 }
 
-/** Nova equipe e Editar equipe (diálogo de 560). */
+/**
+ * Nova equipe e Editar equipe (diálogo de 560). Na edição, trocar a secretaria passa por uma
+ * confirmação que diz o efeito: agentes vão junto, o alcance dos gestores segue a secretaria (#23).
+ */
 export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
   const { tenantId, context } = usePanel();
   const { session } = useSession();
@@ -37,18 +49,34 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
   const ids = useId();
   const editing = team !== undefined;
   const [name, setName] = useState(team?.name ?? '');
-  const [departmentId, setDepartmentId] = useState('');
+  const [departmentId, setDepartmentId] = useState(team?.departmentId ?? '');
   const [address, setAddress] = useState(team?.baseAddress ?? '');
   const [point, setPoint] = useState<GeoPoint | null>(team?.baseLocation ?? null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [activeWork, setActiveWork] = useState<TeamActiveWork | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  // As duas etapas usam o mesmo `Dialog` (ele guarda quem o abriu, para devolver o foco ao
+  // fechar); a troca de etapa pede o foco no lugar certo.
+  // Um objeto novo a cada pedido: pedir o mesmo alvo duas vezes ainda move o foco.
+  const [focusRequest, setFocusRequest] = useState<{ to: 'confirm' | 'back' | 'refused' } | null>(
+    null,
+  );
+  const summaryRef = useRef<HTMLUListElement>(null);
+  const departmentRef = useRef<HTMLSelectElement>(null);
+  const refusalRef = useRef<HTMLDivElement>(null);
 
+  // Equipe desativada não muda de secretaria (só ao reativar): o campo fica só leitura.
+  const canMove = !editing || team.active;
   const departments = useQuery({
     queryKey: departmentsKey(tenantId),
     queryFn: () => session.withAuth(() => api.panelDepartments(tenantId)),
-    enabled: !editing,
+    enabled: canMove,
     staleTime: 60_000,
   });
+  const options = selectableDepartments(departments.data?.items, team ? [team.departmentId] : []);
+  const moving = editing && departmentId !== team.departmentId;
+  const targetName = options.find((option) => option.id === departmentId)?.name ?? '';
 
   const save = useMutation({
     mutationFn: () => {
@@ -59,19 +87,45 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
       };
       return session.withAuth(() =>
         team
-          ? api.panelUpdateTeam(tenantId, team.id, base)
+          ? api.panelUpdateTeam(tenantId, team.id, moving ? { ...base, departmentId } : base)
           : api.panelCreateTeam(tenantId, { ...base, departmentId }),
       );
     },
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: teamsKey(tenantId) });
-      toast.show(editing ? 'Equipe salva.' : 'Equipe criada.');
+      if (moving) {
+        // As contagens de equipes por secretaria mudaram.
+        void queryClient.invalidateQueries({ queryKey: departmentsKey(tenantId) });
+      }
+      toast.show(
+        moving
+          ? `Equipe movida para ${saved.departmentName}.`
+          : editing
+            ? 'Equipe salva.'
+            : 'Equipe criada.',
+      );
       onSaved(saved);
     },
     onError: (error) => {
+      setFocusRequest({ to: 'back' });
+      setConfirming(false);
       const code = errorCode(error);
-      if (code === 'team_name_taken') {
-        setNameError('Já existe uma equipe com este nome.');
+      const work = activeWorkFromError(error);
+      if (work) {
+        setFocusRequest({ to: 'refused' });
+        setActiveWork(work);
+      } else if (code === 'team_name_taken') {
+        setNameError(
+          inactiveTeamIdFromError(error)
+            ? TEAM_NAME_TAKEN_INACTIVE_MESSAGE
+            : TEAM_NAME_TAKEN_MESSAGE,
+        );
+      } else if (code === 'team_inactive' || code === 'team_not_found') {
+        // A lista está velha (outra pessoa desativou ou a equipe saiu do alcance).
+        setGeneralError(
+          code === 'team_inactive' ? TEAM_INACTIVE_MESSAGE : generalErrorMessage(error),
+        );
+        void queryClient.invalidateQueries({ queryKey: teamsKey(tenantId) });
       } else if (code === 'department_not_eligible') {
         setGeneralError('Esta secretaria não está mais disponível para você. Escolha outra.');
         void queryClient.invalidateQueries({ queryKey: departmentsKey(tenantId) });
@@ -81,8 +135,70 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
     },
   });
 
+  useEffect(() => {
+    const target =
+      focusRequest?.to === 'confirm'
+        ? summaryRef.current
+        : focusRequest?.to === 'refused'
+          ? refusalRef.current
+          : focusRequest?.to === 'back'
+            ? departmentRef.current
+            : null;
+    target?.focus();
+  }, [focusRequest]);
+
   const nameValid = name.trim().length >= NAME_MIN;
-  const canSave = nameValid && (editing || departmentId !== '') && !save.isPending;
+  const canSave = nameValid && departmentId !== '' && !save.isPending;
+
+  function submit() {
+    setGeneralError(null);
+    setActiveWork(null);
+    if (moving && !confirming) {
+      setFocusRequest({ to: 'confirm' });
+      setConfirming(true);
+    } else save.mutate();
+  }
+
+  if (confirming && team) {
+    return (
+      <Dialog
+        title={`Mudar ${team.name} de secretaria?`}
+        onClose={onClose}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={save.isPending}
+              onClick={() => {
+                setFocusRequest({ to: 'back' });
+                setConfirming(false);
+              }}
+            >
+              Voltar
+            </Button>
+            <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>
+              Mudar secretaria
+            </Button>
+          </>
+        }
+      >
+        {/* Foco no resumo, não no botão: um Enter reflexo não confirma a troca. */}
+        <ul ref={summaryRef} tabIndex={-1} className={styles.effects} aria-label="Efeitos da troca">
+          <li>
+            A equipe passa de <strong>{team.departmentName}</strong> para{' '}
+            <strong>{targetName}</strong>.
+          </li>
+          <li>Os agentes vão junto, sem novo convite.</li>
+          <li>
+            Gestores só de {team.departmentName} deixam de ver esta equipe; gestores de {targetName}{' '}
+            passam a ver.
+          </li>
+          <li>As atividades já encerradas continuam no histórico.</li>
+        </ul>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
@@ -98,12 +214,14 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cancelar
           </Button>
-          <Button size="sm" disabled={!canSave} onClick={() => save.mutate()}>
-            Salvar
+          <Button size="sm" disabled={!canSave} onClick={submit}>
+            {moving ? 'Continuar' : 'Salvar'}
           </Button>
         </>
       }
     >
+      {activeWork ? <ActiveWorkRefusal ref={refusalRef} work={activeWork} action="mover" /> : null}
+
       <div className={styles.field}>
         <div className={styles.labelRow}>
           <label htmlFor={`${ids}-name`} className={styles.label}>
@@ -130,12 +248,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
         ) : null}
       </div>
 
-      {editing ? (
-        <div className={styles.field}>
-          <span className={styles.label}>Secretaria</span>
-          <span className={styles.readonly}>{team.departmentName}</span>
-        </div>
-      ) : (
+      {canMove ? (
         <div className={styles.field}>
           <div className={styles.labelRow}>
             <label htmlFor={`${ids}-department`} className={styles.label}>
@@ -145,17 +258,33 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
           </div>
           <select
             id={`${ids}-department`}
+            ref={departmentRef}
             className={styles.input}
             value={departmentId}
-            onChange={(event) => setDepartmentId(event.target.value)}
+            aria-describedby={editing ? `${ids}-department-hint` : undefined}
+            onChange={(event) => {
+              setDepartmentId(event.target.value);
+              setActiveWork(null);
+            }}
           >
-            <option value="">Selecione</option>
-            {selectableDepartments(departments.data?.items).map((department) => (
+            {editing ? null : <option value="">Selecione</option>}
+            {options.map((department) => (
               <option key={department.id} value={department.id}>
                 {department.name}
               </option>
             ))}
           </select>
+          {editing ? (
+            <p id={`${ids}-department-hint`} className={styles.hint}>
+              Ao mudar, os agentes vão junto. Só dá para mudar sem atividade em andamento.
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <div className={styles.field}>
+          <span className={styles.label}>Secretaria</span>
+          <span className={styles.readonly}>{team.departmentName}</span>
+          <p className={styles.hint}>Equipe desativada: a secretaria muda ao reativar.</p>
         </div>
       )}
 

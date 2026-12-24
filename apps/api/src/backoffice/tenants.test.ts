@@ -190,6 +190,23 @@ describe('prefeituras do backoffice', () => {
     expect(await auditOf(tenantId)).toEqual([]);
   });
 
+  it('a deactivated team does not count in the stats nor to activate (#23)', async () => {
+    const adminId = await fx.newStaff('admin');
+    const tenantId = await readyTenant('onboarding', false);
+    const [dept] = await withContext(owner.db, { tenantId }, (tx) =>
+      tx.select().from(departments).where(eq(departments.tenantId, tenantId)),
+    );
+    const teamId = await fx.addTeam(tenantId, { departmentId: dept!.id, name: 'Equipe Antiga' });
+    await fx.deactivateTeam(tenantId, teamId);
+
+    const detail = await backoffice('GET', `/backoffice/tenants/${tenantId}`, adminId);
+    expect(tenantDetailSchema.parse(detail.json()).stats.teamCount).toBe(0);
+
+    const response = await setStatus(tenantId, adminId, 'activate');
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toEqual({ code: 'tenant_not_ready' });
+  });
+
   it('activation needs an active category and a team', async () => {
     const adminId = await fx.newStaff('admin');
     const noCategory = await fx.createTenant('onboarding');

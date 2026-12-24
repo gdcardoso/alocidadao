@@ -60,6 +60,10 @@ const sqlList = (values: readonly string[]): SQL =>
     sql`, `,
   );
 
+/**
+ * Equipe ativa da secretaria; FOR SHARE pelo mesmo motivo de `findEligibleTeam` (a troca de
+ * secretaria e a desativação travam a equipe com FOR UPDATE antes de contar as OS ativas).
+ */
 async function findStationTeam(
   tx: Transaction,
   tenantId: string,
@@ -70,9 +74,15 @@ async function findStationTeam(
     .select({ id: teams.id, name: teams.name })
     .from(teams)
     .where(
-      and(eq(teams.tenantId, tenantId), eq(teams.id, teamId), eq(teams.departmentId, departmentId)),
+      and(
+        eq(teams.tenantId, tenantId),
+        eq(teams.id, teamId),
+        eq(teams.departmentId, departmentId),
+        eq(teams.active, true),
+      ),
     )
-    .limit(1);
+    .limit(1)
+    .for('share');
   return team;
 }
 

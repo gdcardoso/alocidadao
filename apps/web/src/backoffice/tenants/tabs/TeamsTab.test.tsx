@@ -1,6 +1,6 @@
 import type { TenantDetail } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../../api';
@@ -49,6 +49,8 @@ describe('TeamsTab', () => {
           agentCount: 3,
           activeAgentCount: 2,
           openWorkOrderCount: 4,
+          active: true,
+          deactivatedAt: null,
         },
       ],
       activeAgentCount: 2,
@@ -63,6 +65,44 @@ describe('TeamsTab', () => {
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Abrir no painel' }));
     expect(onOpenPanel).toHaveBeenCalledWith('/equipes');
+  });
+
+  it('Situação em texto, com as desativadas no fim (#23)', async () => {
+    const base = {
+      departmentId: '11111111-1111-4111-8111-111111111111',
+      departmentName: 'Obras',
+      baseAddress: null,
+      baseLocation: null,
+      agentCount: 1,
+      activeAgentCount: 1,
+      openWorkOrderCount: 0,
+    };
+    load.mockResolvedValue({
+      items: [
+        {
+          ...base,
+          id: '22222222-2222-4222-8222-222222222222',
+          name: 'Antiga',
+          active: false,
+          deactivatedAt: '2026-12-20T12:00:00.000Z',
+        },
+        {
+          ...base,
+          id: '33333333-3333-4333-8333-333333333333',
+          name: 'Nova',
+          active: true,
+          deactivatedAt: null,
+        },
+      ],
+      activeAgentCount: 1,
+    });
+    renderTab();
+    expect(await screen.findByRole('columnheader', { name: 'Situação' })).toBeInTheDocument();
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(within(rows[0]!).getByText('Nova')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText('Ativa')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Antiga')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Desativada')).toBeInTheDocument();
   });
 
   it('shows an alert when loading fails', async () => {
@@ -84,6 +124,8 @@ describe('TeamsTab', () => {
           agentCount: 0,
           activeAgentCount: 0,
           openWorkOrderCount: 0,
+          active: true,
+          deactivatedAt: null,
         },
       ],
       activeAgentCount: 0,

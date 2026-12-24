@@ -106,7 +106,7 @@ describe('StationsTab', () => {
       .map((item) => item.textContent);
     expect(items).toEqual([
       '3 categorias ativas: o admin da prefeitura muda a secretaria delas ou as desativa no painel, em Categorias.',
-      '1 equipe: equipes ainda não mudam de secretaria nem saem do sistema; enquanto existirem, a secretaria fica ligada.',
+      '1 equipe ativa: mova a equipe para outra secretaria ou desative-a no painel da prefeitura, em Equipes e agentes (pelo modo suporte).',
       '2 gestores: o admin da prefeitura tira esta secretaria deles no painel, em Equipes e agentes › Gestores.',
       '2 workflows publicados: publique uma versão sem esta secretaria nas etapas, na aba Workflows.',
     ]);

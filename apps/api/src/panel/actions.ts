@@ -191,7 +191,11 @@ export async function moveRequests(
   }
 }
 
-/** Equipe da prefeitura que pertence ao setor da categoria; undefined se não for elegível. */
+/**
+ * Equipe ativa da prefeitura que pertence à secretaria dada; undefined se não for elegível.
+ * FOR SHARE: a troca de secretaria e a desativação da equipe (FOR UPDATE, depois contam as OS
+ * ativas) esperam esta atribuição e a contam, ou esta espera e não acha mais a equipe (#23).
+ */
 export async function findEligibleTeam(
   tx: Transaction,
   identity: PanelIdentity,
@@ -206,8 +210,10 @@ export async function findEligibleTeam(
         eq(teams.tenantId, identity.tenantId),
         eq(teams.id, teamId),
         eq(teams.departmentId, departmentId),
+        eq(teams.active, true),
       ),
-    );
+    )
+    .for('share');
   return team;
 }
 

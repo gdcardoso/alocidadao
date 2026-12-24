@@ -31,6 +31,98 @@ afterAll(async () => {
 });
 
 describe('workflows no backoffice', () => {
+  it('etapa de campo numa secretaria só com equipe desativada acusa falta de equipe (#23)', async () => {
+    const seed = await fx.seedPanelTenant();
+    const teamId = await fx.addTeam(seed.tenantId, { departmentId: seed.lightsId, name: 'Luz' });
+    const adminId = await fx.newStaff('admin');
+    const headers = await staffAuthHeader(appDb.db, adminId);
+    const created = workflowDetailSchema.parse(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/backoffice/tenants/${seed.tenantId}/workflows`,
+          headers,
+          payload: { name: 'Fluxo com campo', description: null },
+        })
+      ).json(),
+    );
+    const saved = await app.inject({
+      method: 'PUT',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/draft`,
+      headers,
+      payload: {
+        steps: [
+          {
+            key: 'triagem',
+            name: 'Triagem',
+            stepType: 'review',
+            departmentId: seed.worksId,
+            publicStatus: 'open',
+            isInitial: true,
+            sortOrder: 0,
+          },
+          {
+            key: 'campo',
+            name: 'Execução',
+            stepType: 'field',
+            departmentId: seed.lightsId,
+            publicStatus: 'in_progress',
+            isInitial: false,
+            sortOrder: 1,
+          },
+          {
+            key: 'concluida',
+            name: 'Concluída',
+            stepType: 'final',
+            departmentId: null,
+            publicStatus: 'completed',
+            isInitial: false,
+            sortOrder: 2,
+          },
+        ],
+        transitions: [
+          {
+            key: 'enviar_campo',
+            label: 'Enviar para o campo',
+            fromStepKey: 'triagem',
+            toStepKey: 'campo',
+            trigger: 'manual',
+            allowedActors: ['manager'],
+            requirements: EMPTY_TRANSITION_REQUIREMENTS,
+            sortOrder: 0,
+          },
+          {
+            key: 'concluir',
+            label: 'Concluir',
+            fromStepKey: 'campo',
+            toStepKey: 'concluida',
+            trigger: 'manual',
+            allowedActors: ['manager'],
+            requirements: EMPTY_TRANSITION_REQUIREMENTS,
+            sortOrder: 1,
+          },
+        ],
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+    const issueCodes = async () =>
+      workflowValidationResultSchema
+        .parse(
+          (
+            await app.inject({
+              method: 'POST',
+              url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/validate`,
+              headers,
+            })
+          ).json(),
+        )
+        .issues.map((issue) => issue.code);
+
+    expect(await issueCodes()).not.toContain('field_station_without_team');
+    await fx.deactivateTeam(seed.tenantId, teamId);
+    expect(await issueCodes()).toContain('field_station_without_team');
+  });
+
   it('creates draft, validates, blocks invalid publish, publishes valid v1, versions v2 and assigns category', async () => {
     const seed = await fx.seedPanelTenant();
     await fx.addTeam(seed.tenantId, { departmentId: seed.worksId, name: 'Equipe Obras' });

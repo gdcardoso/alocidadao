@@ -54,6 +54,9 @@ export const teamSummarySchema = z.object({
   agentCount: z.number().int(),
   activeAgentCount: z.number().int(),
   openWorkOrderCount: z.number().int(),
+  /** Desativada: sai da atribuição e não conta para desligar a secretaria; o histórico fica. */
+  active: z.boolean(),
+  deactivatedAt: z.iso.datetime().nullable(),
 });
 export type TeamSummary = z.infer<typeof teamSummarySchema>;
 
@@ -77,8 +80,63 @@ export const teamCreateBodySchema = z.object({
 });
 export type TeamCreateBody = z.infer<typeof teamCreateBodySchema>;
 
-export const teamUpdateBodySchema = teamCreateBodySchema.omit({ departmentId: true });
+/** `departmentId` diferente do atual move a equipe para outra secretaria (#23). */
+export const teamUpdateBodySchema = teamCreateBodySchema.extend({
+  departmentId: z.uuid().optional(),
+});
 export type TeamUpdateBody = z.infer<typeof teamUpdateBodySchema>;
+
+/** Reativar: secretaria nova obrigatória só quando a atual foi desligada. */
+export const teamReactivateBodySchema = z.object({ departmentId: z.uuid().optional() });
+export type TeamReactivateBody = z.infer<typeof teamReactivateBodySchema>;
+
+export const TEAM_EVENT_KINDS = ['moved', 'deactivated', 'reactivated'] as const;
+export type TeamEventKind = (typeof TEAM_EVENT_KINDS)[number];
+/** Quem fez: admin ou gestor da prefeitura, ou a equipe Alô Cidadão no modo suporte. */
+export const TEAM_EVENT_ACTOR_ROLES = ['tenant_admin', 'manager', 'staff'] as const;
+export type TeamEventActorRole = (typeof TEAM_EVENT_ACTOR_ROLES)[number];
+
+export const teamEventSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(TEAM_EVENT_KINDS),
+  fromDepartmentName: z.string().nullable(),
+  toDepartmentName: z.string().nullable(),
+  actorName: z.string(),
+  actorRole: z.enum(TEAM_EVENT_ACTOR_ROLES),
+  createdAt: z.iso.datetime(),
+});
+export type TeamEvent = z.infer<typeof teamEventSchema>;
+
+export const teamEventsResponseSchema = z.object({ items: z.array(teamEventSchema) });
+export type TeamEventsResponse = z.infer<typeof teamEventsResponseSchema>;
+
+/** Quantas atividades em andamento a recusa lista; `count` traz o total. */
+export const TEAM_ACTIVE_WORK_LIST_MAX = 10;
+
+export const teamActiveWorkItemSchema = z.object({
+  occurrenceId: z.uuid(),
+  protocol: z.string(),
+  title: z.string(),
+});
+export type TeamActiveWorkItem = z.infer<typeof teamActiveWorkItemSchema>;
+
+/**
+ * Corpo dos erros de equipe (409/422). Campos extras por código: `items`/`count` em
+ * `team_has_active_work_orders`, `inactiveTeamId` em `team_name_taken` quando o nome é de uma equipe
+ * desativada, `departmentInactive` em `department_not_eligible` na reativação, `maskedEmail` em
+ * `email_mismatch`. Os códigos ficam na união de erros da API (`TeamsError`), entre eles
+ * `team_inactive` (mover equipe desativada) e `team_already_active` (reativar trocando a secretaria
+ * de uma equipe que outra pessoa já reativou).
+ */
+export const teamErrorBodySchema = z.object({
+  code: z.string(),
+  maskedEmail: z.string().optional(),
+  count: z.number().int().optional(),
+  items: z.array(teamActiveWorkItemSchema).max(TEAM_ACTIVE_WORK_LIST_MAX).optional(),
+  inactiveTeamId: z.uuid().optional(),
+  departmentInactive: z.boolean().optional(),
+});
+export type TeamErrorBody = z.infer<typeof teamErrorBodySchema>;
 
 // Agentes
 

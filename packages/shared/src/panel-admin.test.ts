@@ -7,7 +7,13 @@ import {
   categoryUpdateBodySchema,
   managerCreateBodySchema,
   managerUpdateBodySchema,
+  TEAM_ACTIVE_WORK_LIST_MAX,
   teamCreateBodySchema,
+  teamErrorBodySchema,
+  teamEventSchema,
+  teamReactivateBodySchema,
+  teamSummarySchema,
+  teamUpdateBodySchema,
 } from './panel-admin.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -37,6 +43,99 @@ describe('teamCreateBodySchema', () => {
         baseLocation: null,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('teamUpdateBodySchema', () => {
+  const base = { name: 'Equipe Sul', baseAddress: null, baseLocation: null };
+
+  it('aceita a edição sem trocar a secretaria e com a troca (#23)', () => {
+    expect(teamUpdateBodySchema.parse(base).departmentId).toBeUndefined();
+    expect(teamUpdateBodySchema.parse({ ...base, departmentId: ID }).departmentId).toBe(ID);
+    expect(teamUpdateBodySchema.safeParse({ ...base, departmentId: 'obras' }).success).toBe(false);
+  });
+});
+
+describe('teamReactivateBodySchema', () => {
+  it('secretaria nova é opcional e precisa ser um id', () => {
+    expect(teamReactivateBodySchema.parse({})).toEqual({});
+    expect(teamReactivateBodySchema.parse({ departmentId: ID })).toEqual({ departmentId: ID });
+    expect(teamReactivateBodySchema.safeParse({ departmentId: '' }).success).toBe(false);
+  });
+});
+
+describe('teamSummarySchema', () => {
+  const summary = {
+    id: ID,
+    name: 'Equipe Sul',
+    departmentId: ID,
+    departmentName: 'Obras',
+    baseAddress: null,
+    baseLocation: null,
+    agentCount: 0,
+    activeAgentCount: 0,
+    openWorkOrderCount: 0,
+  };
+
+  it('exige a situação da equipe', () => {
+    expect(teamSummarySchema.safeParse(summary).success).toBe(false);
+    expect(
+      teamSummarySchema.safeParse({ ...summary, active: true, deactivatedAt: null }).success,
+    ).toBe(true);
+    expect(
+      teamSummarySchema.safeParse({
+        ...summary,
+        active: false,
+        deactivatedAt: '2026-12-24T15:00:00.000Z',
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe('teamEventSchema', () => {
+  it('aceita só os tipos e papéis conhecidos', () => {
+    const event = {
+      id: ID,
+      kind: 'moved',
+      fromDepartmentName: 'Obras',
+      toDepartmentName: 'Infraestrutura',
+      actorName: 'Ana',
+      actorRole: 'manager',
+      createdAt: '2026-12-24T15:00:00.000Z',
+    };
+    expect(teamEventSchema.safeParse(event).success).toBe(true);
+    expect(teamEventSchema.safeParse({ ...event, kind: 'deleted' }).success).toBe(false);
+    expect(teamEventSchema.safeParse({ ...event, actorRole: 'field_agent' }).success).toBe(false);
+  });
+});
+
+describe('teamErrorBodySchema', () => {
+  const item = { occurrenceId: ID, protocol: 'GO-2026-000123', title: 'Buraco na via' };
+
+  it('leva a lista de atividades em andamento, até o limite', () => {
+    const body = teamErrorBodySchema.parse({
+      code: 'team_has_active_work_orders',
+      count: 12,
+      items: [item],
+    });
+    expect(body.items).toHaveLength(1);
+    expect(
+      teamErrorBodySchema.safeParse({
+        code: 'team_has_active_work_orders',
+        count: 12,
+        items: Array.from({ length: TEAM_ACTIVE_WORK_LIST_MAX + 1 }, () => item),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('leva a equipe desativada que ocupa o nome e o aviso de secretaria desligada', () => {
+    expect(
+      teamErrorBodySchema.parse({ code: 'team_name_taken', inactiveTeamId: ID }).inactiveTeamId,
+    ).toBe(ID);
+    expect(
+      teamErrorBodySchema.parse({ code: 'department_not_eligible', departmentInactive: true })
+        .departmentInactive,
+    ).toBe(true);
   });
 });
 

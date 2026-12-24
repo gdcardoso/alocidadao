@@ -421,6 +421,13 @@
       "when": 1796150000011,
       "tag": "0059_pothole_cluster_radius",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796150000012,
+      "tag": "0060_team_active_and_events",
+      "breakpoints": true
     }
   ]
 }

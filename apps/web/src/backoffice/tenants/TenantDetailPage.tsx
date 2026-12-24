@@ -120,7 +120,11 @@ export function TenantDetailPage() {
 
   const { stats, contract } = tenant;
   const people: SummaryRow[] = [
-    { label: 'Equipes', value: formatCount(stats.teamCount), manage: { tab: 'teams' } },
+    {
+      label: 'Equipes',
+      value: countLabel(stats.teamCount, 'ativa', 'ativas'),
+      manage: { tab: 'teams' },
+    },
     {
       label: 'Agentes',
       value:

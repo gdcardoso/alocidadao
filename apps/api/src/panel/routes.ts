@@ -37,6 +37,9 @@ import {
   splitBodySchema,
   splitResponseSchema,
   teamCreateBodySchema,
+  teamErrorBodySchema,
+  teamEventsResponseSchema,
+  teamReactivateBodySchema,
   teamSummarySchema,
   teamUpdateBodySchema,
   teamsResponseSchema,
@@ -46,7 +49,7 @@ import {
   workOrderResultSchema,
   workQueueResponseSchema,
 } from '@alocidadao/shared';
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireAuth } from '../auth/plugin.js';
@@ -84,9 +87,12 @@ import {
 import {
   addAgent,
   createTeam,
+  deactivateTeam,
   loadDepartments,
   loadTeamAgents,
+  loadTeamEvents,
   loadTeams,
+  reactivateTeam,
   updateAgent,
   updateTeam,
   type TeamsResult,
@@ -134,20 +140,29 @@ const actionErrors = {
 const sendActionError = (reply: FastifyReply, { error }: ActionError) =>
   reply.code(error.status).send({ code: error.code });
 
-const teamsErrorSchema = apiErrorSchema.extend({ maskedEmail: z.string().optional() });
 const userParamsSchema = z.object({ userId: z.uuid() });
 
+/** Erro de equipe: o código e os campos extras de cada um (`teamErrorBodySchema`), sem o status. */
 const sendTeamsError = (
   reply: FastifyReply,
   { error }: Extract<TeamsResult<unknown>, { error: unknown }>,
-) =>
-  reply
-    .code(error.status)
-    .send(
-      'maskedEmail' in error
-        ? { code: error.code, maskedEmail: error.maskedEmail }
-        : { code: error.code },
+) => {
+  const { status, ...body } = error;
+  return reply.code(status).send(body);
+};
+
+/** Quantas vezes mover/desativar esbarra em atividade em andamento (#23). */
+const logTeamRefusal = (
+  request: FastifyRequest<{ Params: { id: string } }>,
+  error: Extract<TeamsResult<unknown>, { error: unknown }>['error'],
+) => {
+  if (error.code === 'team_has_active_work_orders') {
+    request.log.warn(
+      { teamId: request.params.id, count: error.count },
+      'equipe com atividade em andamento',
     );
+  }
+};
 
 /**
  * Rotas do painel da prefeitura (/panel/*). Todas exigem token do painel e vínculo ativo de
@@ -657,8 +672,8 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
   const teamErrors = {
     ...panelErrors,
     404: apiErrorSchema,
-    409: teamsErrorSchema,
-    422: apiErrorSchema,
+    409: teamErrorBodySchema,
+    422: teamErrorBodySchema,
   } as const;
 
   app.get(
@@ -700,6 +715,78 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
       const identity = await requirePanelMember(db, request, reply);
       if (!identity) return reply;
       const result = await updateTeam(db, identity, request.params.id, request.body);
+      if ('error' in result) {
+        logTeamRefusal(request, result.error);
+        return sendTeamsError(reply, result);
+      }
+      if (result.ok.moved) {
+        // A mesma rota edita e move: a troca de secretaria tem ação própria na auditoria.
+        request.auditAction = 'team.move';
+        request.log.info(
+          { teamId: request.params.id, to: result.ok.team.departmentId },
+          'equipe mudou de secretaria',
+        );
+      }
+      return result.ok.team;
+    },
+  );
+
+  app.post(
+    '/panel/teams/:id/deactivate',
+    {
+      preHandler: panelAuth,
+      schema: { params: idParamsSchema, response: { 200: teamSummarySchema, ...teamErrors } },
+    },
+    async (request, reply) => {
+      const identity = await requirePanelMember(db, request, reply);
+      if (!identity) return reply;
+      const result = await deactivateTeam(db, identity, request.params.id);
+      if ('error' in result) {
+        logTeamRefusal(request, result.error);
+        return sendTeamsError(reply, result);
+      }
+      // Já desativada: nada mudou, então o modo suporte não audita.
+      if (!result.ok.changed) request.auditSkip = true;
+      else
+        request.log.info({ teamId: request.params.id, kind: 'deactivated' }, 'equipe desativada');
+      return result.ok.team;
+    },
+  );
+
+  app.post(
+    '/panel/teams/:id/reactivate',
+    {
+      preHandler: panelAuth,
+      schema: {
+        params: idParamsSchema,
+        body: teamReactivateBodySchema,
+        response: { 200: teamSummarySchema, ...teamErrors },
+      },
+    },
+    async (request, reply) => {
+      const identity = await requirePanelMember(db, request, reply);
+      if (!identity) return reply;
+      const result = await reactivateTeam(db, identity, request.params.id, request.body);
+      if ('error' in result) return sendTeamsError(reply, result);
+      if (!result.ok.changed) request.auditSkip = true;
+      else request.log.info({ teamId: request.params.id, kind: 'reactivated' }, 'equipe reativada');
+      return result.ok.team;
+    },
+  );
+
+  app.get(
+    '/panel/teams/:id/events',
+    {
+      preHandler: panelAuth,
+      schema: {
+        params: idParamsSchema,
+        response: { 200: teamEventsResponseSchema, ...panelErrors, 404: apiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const identity = await requirePanelMember(db, request, reply);
+      if (!identity) return reply;
+      const result = await loadTeamEvents(db, identity, request.params.id);
       if ('error' in result) return sendTeamsError(reply, result);
       return result.ok;
     },

@@ -733,7 +733,14 @@ export async function loadTeamOptions(
         baseDistanceM: distance,
       })
       .from(teams)
-      .where(and(eq(teams.tenantId, tenantId), eq(teams.departmentId, targetDepartmentId)))
+      .where(
+        and(
+          eq(teams.tenantId, tenantId),
+          eq(teams.departmentId, targetDepartmentId),
+          // Desativada não recebe atividade nem é sugerida (#23).
+          eq(teams.active, true),
+        ),
+      )
       .orderBy(sql`${distance} asc nulls last`, asc(teams.name), asc(teams.id));
 
     const items = rows.map((row) => ({

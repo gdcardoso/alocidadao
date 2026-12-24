@@ -530,6 +530,50 @@ describe('create_request', () => {
     expect((await store.list()).map((i) => i.id)).toEqual(['a', 'b', 'c']);
   });
 
+  it('o item da fila leva as respostas às perguntas no envio', async () => {
+    const answers = [{ questionId: '88888888-8888-4888-8888-888888888888', answer: true }];
+    await store.add(makeRequestItem({ id: 'a' }, { answers }));
+    await processOutbox(deps());
+    expect(transport.created[0]?.answers).toEqual(answers);
+  });
+
+  it('respostas recusadas (perguntas mudaram) reenviam uma vez sem as respostas', async () => {
+    const answers = [{ questionId: '88888888-8888-4888-8888-888888888888', answer: true }];
+    await store.add(makeRequestItem({ id: 'a' }, { answers }));
+    transport.createResultNext({ kind: 'rejected', code: 'invalid_answers' });
+    const result = await processOutbox(deps());
+    expect(result).toMatchObject({ sent: 1, failed: 0 });
+    expect(transport.created.map((c) => c.answers)).toEqual([answers, undefined]);
+    expect((await store.get('a'))?.status).toBe('done');
+    // O item guardado também perde as respostas: uma nova tentativa não as manda de novo.
+    expect((await store.get('a'))?.payload).not.toHaveProperty('answers');
+  });
+
+  it('no envio imediato pela tela, a recusa invalid_answers volta para a tela, sem reenvio', async () => {
+    const answers = [{ questionId: '88888888-8888-4888-8888-888888888888', answer: true }];
+    await store.add(makeRequestItem({ id: 'a' }, { answers }));
+    transport.createResultNext({ kind: 'rejected', code: 'invalid_answers' });
+    const outcome = await processOutboxItem(
+      { ...deps(), interactive: true },
+      (await store.get('a'))!,
+    );
+    expect(outcome).toMatchObject({ kind: 'rejected', rejection: { code: 'invalid_answers' } });
+    expect(transport.created).toHaveLength(1);
+    // As respostas continuam no item: a tela decide o que fazer.
+    expect((await store.get('a'))?.payload).toHaveProperty('answers', answers);
+  });
+
+  it('sem respostas para tirar, a recusa invalid_answers fica na fila como recusa', async () => {
+    await store.add(makeRequestItem({ id: 'a' }));
+    transport.createResultNext({ kind: 'rejected', code: 'invalid_answers' });
+    await processOutbox(deps());
+    expect(await store.get('a')).toMatchObject({
+      status: 'rejected',
+      rejection: { code: 'invalid_answers' },
+    });
+    expect(transport.created).toHaveLength(1);
+  });
+
   it('other refusals fail the item with the code', async () => {
     await store.add(makeRequestItem({ id: 'a' }));
     transport.createResultNext({ kind: 'rejected', code: 'photo_already_used' });

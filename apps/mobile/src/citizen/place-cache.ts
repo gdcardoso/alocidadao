@@ -1,5 +1,6 @@
 import type { CategoryOption, LocateResponse } from '@alocidadao/shared';
 import type { AppDb } from '../offline/outbox-schema';
+import { withQuestions } from './questions';
 
 /** Última prefeitura que atendeu o cidadão, com os tipos dela (a tela 5 sem rede usa estes). */
 export interface CachedPlace {
@@ -50,7 +51,9 @@ export class PlaceCache {
     );
     if (!row) return null;
     try {
-      return JSON.parse(row.value) as CachedPlace;
+      const place = JSON.parse(row.value) as CachedPlace;
+      // Guardado por um app antigo: os tipos vêm sem as perguntas.
+      return { ...place, categories: withQuestions(place.categories) };
     } catch {
       return null;
     }

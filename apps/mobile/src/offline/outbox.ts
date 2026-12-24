@@ -156,6 +156,8 @@ export class UploadRejectedError extends Error {
 export const REJECTION_CODES: readonly string[] = [
   'municipality_not_served',
   'category_unavailable',
+  // Só se a reenviada sem respostas também for recusada assim (não deveria: ver abaixo).
+  'invalid_answers',
 ];
 
 /**
@@ -192,6 +194,12 @@ export interface ProcessOutboxDeps {
    * ficam de fora da passada; itens sem dono (`''`) seguem.
    */
   ownerId?: string | null;
+  /**
+   * Envio imediato pela tela (`submitCreateRequest`): a recusa `invalid_answers` volta para a
+   * tela, que recarrega as perguntas e pede as respostas de novo. Na fila de fundo (padrão), o
+   * relato é reenviado uma vez sem as respostas (#11).
+   */
+  interactive?: boolean;
 }
 
 /** Solicitação que a passada criou: o item da fila e o id que ela ganhou no servidor. */
@@ -304,6 +312,21 @@ async function sendCreateRequest(deps: ProcessOutboxDeps, item: OutboxItem): Pro
     const { occurrenceId: _stored, ...storedPayload } = item.payload as CreateRequestPayload;
     await deps.store.update(item.id, { payload: storedPayload });
     input = withoutOccurrence;
+    outcome = await deps.transport.sendCreateRequest(input);
+  }
+
+  if (
+    outcome.kind === 'rejected' &&
+    outcome.code === 'invalid_answers' &&
+    input.answers &&
+    !deps.interactive
+  ) {
+    // As perguntas do tipo mudaram depois do relato (#11): a API aceita sem respostas, então o
+    // relato sai sem elas (e sem o selo de risco) em vez de se perder. Uma vez só.
+    const { answers: _answers, ...withoutAnswers } = input;
+    const { answers: _stored, ...storedPayload } = item.payload as CreateRequestPayload;
+    await deps.store.update(item.id, { payload: storedPayload });
+    input = withoutAnswers;
     outcome = await deps.transport.sendCreateRequest(input);
   }
 

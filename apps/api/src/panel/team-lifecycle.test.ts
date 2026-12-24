@@ -1,6 +1,7 @@
 import { createDatabase, schema, withContext } from '@alocidadao/db';
 import {
   ACTIVE_WORK_ORDER_STATUSES,
+  teamActiveWorkResponseSchema,
   teamErrorBodySchema,
   teamEventsResponseSchema,
   teamSummarySchema,
@@ -269,6 +270,42 @@ describe('mover equipe para outra secretaria (#23)', () => {
     expect(body.count).toBe(12);
     expect(body.items).toHaveLength(10);
     expect((await teamRow(s)).active).toBe(true);
+  });
+
+  it('lista as atividades em andamento antes da ação (as mesmas da recusa); fora do alcance é 404', async () => {
+    const s = await seed();
+    const free = await call('GET', `/panel/teams/${s.teamId}/active-work`, s.adminId, s.tenantId);
+    expect(free.statusCode).toBe(200);
+    expect(teamActiveWorkResponseSchema.parse(free.json())).toEqual({ count: 0, items: [] });
+
+    await activeWorkOrder(s, 'completed');
+    for (let i = 0; i < 12; i += 1) await activeWorkOrder(s, 'assigned', `Rua ${i}`);
+    const res = await call(
+      'GET',
+      `/panel/teams/${s.teamId}/active-work`,
+      s.worksManagerId,
+      s.tenantId,
+    );
+    expect(res.statusCode).toBe(200);
+    const work = teamActiveWorkResponseSchema.parse(res.json());
+    expect(work.count).toBe(12);
+    expect(work.items).toHaveLength(10);
+    expect(work.items[0]!.title).toBe('Buraco · Rua 0');
+    const refused = await call(
+      'POST',
+      `/panel/teams/${s.teamId}/deactivate`,
+      s.adminId,
+      s.tenantId,
+    );
+    expect(teamErrorBodySchema.parse(refused.json()).items).toEqual(work.items);
+
+    const outside = await call(
+      'GET',
+      `/panel/teams/${s.teamId}/active-work`,
+      s.infraManagerId,
+      s.tenantId,
+    );
+    expect(outside.statusCode).toBe(404);
   });
 
   it('equipe desativada não muda de secretaria (409 team_inactive), mas pode ser renomeada', async () => {

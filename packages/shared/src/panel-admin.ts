@@ -121,6 +121,17 @@ export const teamActiveWorkItemSchema = z.object({
 export type TeamActiveWorkItem = z.infer<typeof teamActiveWorkItemSchema>;
 
 /**
+ * Atividades em andamento da equipe (as mais antigas primeiro, até `TEAM_ACTIVE_WORK_LIST_MAX`, e o
+ * total): o painel mostra a recusa antes de desativar ou mudar a secretaria, em vez de oferecer a
+ * confirmação e só então recusar. A mesma lista vem na recusa (`team_has_active_work_orders`).
+ */
+export const teamActiveWorkResponseSchema = z.object({
+  count: z.number().int(),
+  items: z.array(teamActiveWorkItemSchema).max(TEAM_ACTIVE_WORK_LIST_MAX),
+});
+export type TeamActiveWorkResponse = z.infer<typeof teamActiveWorkResponseSchema>;
+
+/**
  * Corpo dos erros de equipe (409/422). Campos extras por código: `items`/`count` em
  * `team_has_active_work_orders`, `inactiveTeamId` em `team_name_taken` quando o nome é de uma equipe
  * desativada, `departmentInactive` em `department_not_eligible` na reativação, `maskedEmail` em

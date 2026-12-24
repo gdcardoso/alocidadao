@@ -76,6 +76,7 @@ import {
   tenantProfileSchema,
   requestListResponseSchema,
   reviewDetailSchema,
+  teamActiveWorkResponseSchema,
   teamEventsResponseSchema,
   teamSummarySchema,
   teamsResponseSchema,
@@ -173,6 +174,7 @@ import {
   type ReworkBody,
   type TeamCreateBody,
   type TeamSummary,
+  type TeamActiveWorkResponse,
   type TeamEventsResponse,
   type TeamReactivateBody,
   type TeamUpdateBody,
@@ -1496,6 +1498,18 @@ export function createApiClient({
     ): Promise<TeamSummary> =>
       teamSummarySchema.parse(
         await send('POST', `/panel/teams/${encodeURIComponent(id)}/reactivate`, body, {
+          ...options,
+          tenantId,
+        }),
+      ),
+
+    panelTeamActiveWork: async (
+      tenantId: string,
+      id: string,
+      options?: RequestOptions,
+    ): Promise<TeamActiveWorkResponse> =>
+      teamActiveWorkResponseSchema.parse(
+        await send('GET', `/panel/teams/${encodeURIComponent(id)}/active-work`, undefined, {
           ...options,
           tenantId,
         }),

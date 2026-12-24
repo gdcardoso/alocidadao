@@ -37,6 +37,7 @@ import {
   splitBodySchema,
   splitResponseSchema,
   teamCreateBodySchema,
+  teamActiveWorkResponseSchema,
   teamErrorBodySchema,
   teamEventsResponseSchema,
   teamReactivateBodySchema,
@@ -89,6 +90,7 @@ import {
   createTeam,
   deactivateTeam,
   loadDepartments,
+  loadTeamActiveWork,
   loadTeamAgents,
   loadTeamEvents,
   loadTeams,
@@ -787,6 +789,25 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
       const identity = await requirePanelMember(db, request, reply);
       if (!identity) return reply;
       const result = await loadTeamEvents(db, identity, request.params.id);
+      if ('error' in result) return sendTeamsError(reply, result);
+      return result.ok;
+    },
+  );
+
+  // Só leitura: o painel mostra a recusa antes de desativar ou mudar a secretaria.
+  app.get(
+    '/panel/teams/:id/active-work',
+    {
+      preHandler: panelAuth,
+      schema: {
+        params: idParamsSchema,
+        response: { 200: teamActiveWorkResponseSchema, ...panelErrors, 404: apiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const identity = await requirePanelMember(db, request, reply);
+      if (!identity) return reply;
+      const result = await loadTeamActiveWork(db, identity, request.params.id);
       if ('error' in result) return sendTeamsError(reply, result);
       return result.ok;
     },

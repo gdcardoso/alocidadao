@@ -7,6 +7,7 @@ import type {
   DepartmentsResponse,
   GeoPoint,
   TeamActiveWorkItem,
+  TeamActiveWorkResponse,
   TeamCreateBody,
   AgentTeam,
   TeamEventActorRole,
@@ -289,7 +290,11 @@ async function shareTeam(
  * Recusa se a equipe (já travada) tem atividade em andamento, listando as mais antigas: protocolo
  * do relato mais antigo e "Categoria · endereço", como nas listas do painel.
  */
-async function refuseIfActiveWork(tx: Transaction, identity: PanelIdentity, teamId: string) {
+async function queryActiveWork(
+  tx: Transaction,
+  identity: PanelIdentity,
+  teamId: string,
+): Promise<TeamActiveWorkResponse> {
   const result = await tx.execute<{
     occurrence_id: string;
     protocol: string | null;
@@ -314,16 +319,36 @@ async function refuseIfActiveWork(tx: Transaction, identity: PanelIdentity, team
     ORDER BY w.created_at, w.id
     LIMIT ${TEAM_ACTIVE_WORK_LIST_MAX}
   `);
-  if (result.rows.length === 0) return;
-  throw new Refusal<TeamsError>({
-    status: 409,
-    code: 'team_has_active_work_orders',
-    count: Number(result.rows[0]!.total),
+  return {
+    count: result.rows.length === 0 ? 0 : Number(result.rows[0]!.total),
     items: result.rows.map((row) => ({
       occurrenceId: row.occurrence_id,
       protocol: row.protocol ?? '',
       title: row.address ? `${row.category_name} · ${row.address}` : row.category_name,
     })),
+  };
+}
+
+async function refuseIfActiveWork(tx: Transaction, identity: PanelIdentity, teamId: string) {
+  const work = await queryActiveWork(tx, identity, teamId);
+  if (work.count === 0) return;
+  throw new Refusal<TeamsError>({
+    status: 409,
+    code: 'team_has_active_work_orders',
+    count: work.count,
+    items: work.items,
+  });
+}
+
+/** Atividades em andamento da equipe, para o painel recusar antes de oferecer a confirmação. */
+export function loadTeamActiveWork(
+  db: Database,
+  identity: PanelIdentity,
+  teamId: string,
+): Promise<TeamsResult<TeamActiveWorkResponse>> {
+  return runTeams(db, identity, async (tx) => {
+    if ((await queryTeams(tx, identity, teamId)).length === 0) throw new Refusal(TEAM_NOT_FOUND);
+    return queryActiveWork(tx, identity, teamId);
   });
 }
 

@@ -24,6 +24,7 @@ import {
   type DraftFormState,
   type TemplateGraphState,
 } from './editor-form';
+import { generalProblem, type GraphProblem } from '../../workflow/builder/problems';
 
 const DEPARTMENT_ID = '0b9f5a52-7c1e-4b8e-9d55-2f4f3b7a1c01';
 
@@ -90,6 +91,8 @@ function validForm(): DraftFormState {
     transitions: [savedTransition('concluir', 'Concluir', { from: 'triagem', to: 'concluida' })],
   };
 }
+
+const messages = (problems: readonly GraphProblem[] | null) => problems?.map((p) => p.message);
 
 describe('chave de item novo', () => {
   it('gera a chave da etapa nova a partir do nome, sem repetir as existentes', () => {
@@ -278,7 +281,7 @@ describe('findDraftProblems', () => {
       autoAfterDays: 400,
     });
 
-    const problems = findDraftProblems(form);
+    const problems = messages(findDraftProblems(form));
 
     expect(problems).toEqual(
       expect.arrayContaining([
@@ -301,7 +304,7 @@ describe('findDraftProblems', () => {
       savedTransition('vistoriar', 'Vistoriar', { from: 'vistoria', to: 'execucao' }),
     );
 
-    expect(findDraftProblems(form)).toEqual([
+    expect(messages(findDraftProblems(form))).toEqual([
       'Etapa 3 ("Triagem de novo"): tem a mesma chave interna da Etapa 1 ("Triagem"). Remova uma das duas.',
       'Transição 2 ("Encerrar"): tem a mesma chave da Transição 1 ("Concluir"), que sai da mesma etapa. Troque a etapa de origem, a ação do painel ou remova uma das duas.',
       'Transição 3 ("Vistoriar"): a etapa de origem não existe mais. Escolha outra.',
@@ -309,10 +312,36 @@ describe('findDraftProblems', () => {
     ]);
   });
 
+  it('cada problema aponta o cartão (e o campo, quando é um só)', () => {
+    const form = validForm();
+    form.steps.push({ ...savedStep('triagem', 'Triagem de novo'), uid: 'uid-repetida' });
+    form.transitions.push(
+      savedTransition('vistoriar', 'Vistoriar', { from: 'vistoria', to: 'execucao' }),
+    );
+    form.steps[0] = { ...form.steps[0]!, slaDays: 0 };
+
+    const targets = findDraftProblems(form).map((p) => p.target);
+
+    expect(targets).toEqual([
+      { kind: 'step', uid: form.steps[0]!.uid, field: 'slaDays' },
+      { kind: 'step', uid: form.steps[2]!.uid },
+      { kind: 'transition', uid: form.transitions[1]!.uid, field: 'fromStepKey' },
+      { kind: 'transition', uid: form.transitions[1]!.uid, field: 'toStepKey' },
+    ]);
+  });
+
+  it('problema do formulário todo fica sem alvo', () => {
+    const form = { ...validForm(), name: 'B' };
+
+    expect(findDraftProblems(form)).toEqual([
+      { message: 'Nome do workflow: use de 2 a 80 caracteres.', target: null },
+    ]);
+  });
+
   it('rascunho sem etapas pede ao menos uma', () => {
     const form = { ...validForm(), steps: [], transitions: [] };
 
-    expect(findDraftProblems(form)).toEqual(['Inclua ao menos uma etapa.']);
+    expect(messages(findDraftProblems(form))).toEqual(['Inclua ao menos uma etapa.']);
   });
 
   it('nenhuma mensagem expõe nome de campo do código', () => {
@@ -320,7 +349,9 @@ describe('findDraftProblems', () => {
     form.steps[0] = { ...form.steps[0]!, name: '', slaDays: 999, departmentId: 'x' };
     form.transitions[0] = { ...form.transitions[0]!, label: '', fromStepKey: 'X' };
 
-    const text = findDraftProblems(form).join('\n');
+    const text = findDraftProblems(form)
+      .map((p) => p.message)
+      .join('\n');
 
     expect(text).not.toMatch(/fromStepKey|toStepKey|slaDays|departmentId|allowedActors|Invalid/);
   });
@@ -376,7 +407,7 @@ describe('findTemplateProblems', () => {
       }),
     );
 
-    const problems = findTemplateProblems(template);
+    const problems = messages(findTemplateProblems(template));
 
     expect(problems).toEqual([
       'Etapa 1 ("Triagem"): papel da secretaria: use de 2 a 60 caracteres.',
@@ -387,9 +418,11 @@ describe('findTemplateProblems', () => {
 
 describe('draftSaveProblems', () => {
   it('lê os problemas achados antes de enviar', () => {
-    expect(draftSaveProblems(new DraftProblemsError(['Etapa 1: nome.']), validForm())).toEqual([
-      'Etapa 1: nome.',
-    ]);
+    expect(
+      messages(
+        draftSaveProblems(new DraftProblemsError([generalProblem('Etapa 1: nome.')]), validForm()),
+      ),
+    ).toEqual(['Etapa 1: nome.']);
   });
 
   it('o 422 da API cita o cartão com a mesma frase da conferência local', () => {
@@ -405,7 +438,9 @@ describe('draftSaveProblems', () => {
     });
 
     expect(draftSaveProblems(error, form)).toEqual(local);
-    expect(local[0]).toMatch(/^Transição 2 \("Encerrar"\): tem a mesma chave da Transição 1/);
+    expect(local[0]!.message).toMatch(
+      /^Transição 2 \("Encerrar"\): tem a mesma chave da Transição 1/,
+    );
   });
 
   it('issue da API sem a posição do item fica com a frase dela', () => {
@@ -414,13 +449,13 @@ describe('draftSaveProblems', () => {
       issues: [{ code: 'duplicate_transition_key', message: 'Chave "acao_1" repetida.' }],
     });
 
-    expect(draftSaveProblems(error, validForm())).toEqual(['Chave "acao_1" repetida.']);
+    expect(messages(draftSaveProblems(error, validForm()))).toEqual(['Chave "acao_1" repetida.']);
   });
 
   it('nome de workflow repetido (409) vira problema do nome', () => {
     const error = new ApiError(409, { code: 'workflow_name_taken' });
 
-    expect(draftSaveProblems(error, validForm())).toEqual([
+    expect(messages(draftSaveProblems(error, validForm()))).toEqual([
       'Nome do workflow: já existe outro workflow com este nome nesta prefeitura. Escolha outro nome.',
     ]);
   });
@@ -428,7 +463,9 @@ describe('draftSaveProblems', () => {
   it('422 sem issues ainda explica o motivo', () => {
     const error = new ApiError(422, { code: 'invalid_step_reference' });
 
-    expect(draftSaveProblems(error, validForm())?.[0]).toMatch(/chaves de etapa repetidas/);
+    expect(draftSaveProblems(error, validForm())?.[0]?.message).toMatch(
+      /chaves de etapa repetidas/,
+    );
   });
 
   it.each([
@@ -497,7 +534,7 @@ describe('ação do painel', () => {
       'recusar',
     );
 
-    expect(findDraftProblems(form)).toEqual([
+    expect(messages(findDraftProblems(form))).toEqual([
       'Transição 3 ("Negar"): tem a mesma chave da Transição 2 ("Recusar"), que sai da mesma etapa. Troque a etapa de origem, a ação do painel ou remova uma das duas.',
     ]);
   });

@@ -1,23 +1,33 @@
 import { useEffect, useRef } from 'react';
+import {
+  uniqueProblems,
+  type BuilderTarget,
+  type GraphProblem,
+} from '../../workflow/builder/problems';
+import { ProblemItems } from './ProblemItems';
 import styles from './WorkflowEditorPage.module.css';
 
 interface SaveProblemsAlertProps {
-  problems: readonly string[] | null;
+  problems: readonly GraphProblem[] | null;
   title?: string;
+  /** Abre o item do problema no painel do montador. */
+  onOpen?: (target: BuilderTarget) => void;
 }
 
 /**
  * Quadro com o que impediu salvar. A região de alerta fica sempre montada e só o conteúdo muda:
  * leitores de tela nem sempre anunciam um `role="alert"` que aparece junto com o texto (ARIA19).
- * A cada nova lista, o quadro rola para a tela e recebe o foco: quem salvou editando um cartão do
- * fim da página veria só o aviso rápido, com a lista lá no topo.
+ * A cada nova lista, o quadro rola para a tela e recebe o foco: quem salvou editando um item no
+ * painel, mais abaixo, veria só o aviso rápido, com a lista lá no topo. O problema com item é um
+ * botão que abre o item no painel.
  */
 export function SaveProblemsAlert({
   problems,
   title = 'O rascunho não foi salvo. Corrija:',
+  onOpen,
 }: SaveProblemsAlertProps) {
   // A API pode repetir a mesma frase; repetida, ela também quebraria a `key` da lista.
-  const unique = [...new Set(problems ?? [])];
+  const unique = uniqueProblems(problems ?? []);
   const hasProblems = unique.length > 0;
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -44,9 +54,7 @@ export function SaveProblemsAlert({
         <>
           <strong>{title}</strong>
           <ul className={styles.issueList}>
-            {unique.map((problem) => (
-              <li key={problem}>{problem}</li>
-            ))}
+            <ProblemItems problems={unique} onOpen={onOpen} />
           </ul>
         </>
       ) : null}

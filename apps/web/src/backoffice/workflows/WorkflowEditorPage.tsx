@@ -1,32 +1,18 @@
 import { ApiError } from '@alocidadao/api-client';
 import {
   EMPTY_TRANSITION_REQUIREMENTS,
-  REQUEST_STATUSES,
-  REQUEST_STATUS_LABELS,
   WORKFLOW_DESCRIPTION_MAX,
   WORKFLOW_NAME_MAX,
-  WORKFLOW_STEP_TYPES,
-  WORKFLOW_STEP_TYPE_LABELS,
-  WORKFLOW_TRANSITION_ACTORS,
-  WORKFLOW_TRANSITION_ACTOR_LABELS,
-  WORKFLOW_TRANSITION_TRIGGERS,
-  WORKFLOW_TRANSITION_TRIGGER_LABELS,
   WORKFLOW_VERSION_STATUS_LABELS,
-  type PanelTransitionKey,
-  type RequestStatus,
-  type TransitionRequirements,
   type WorkflowDetail,
   type WorkflowStepInput,
-  type WorkflowStepType,
-  type WorkflowTransitionActor,
   type WorkflowTransitionInput,
-  type WorkflowTransitionTrigger,
   type WorkflowValidationIssue,
   type WorkflowVersionDetail,
 } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRightLeft, CheckCircle2, Plus, Save, Send, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../../api';
 import { useSession } from '../../session/SessionProvider';
@@ -36,8 +22,15 @@ import { Button } from '../../ui/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import fields from '../../ui/Field.module.css';
 import { useToast } from '../../ui/Toast';
-import { WorkflowDiagram } from '../../workflow/WorkflowDiagram';
-import type { DiagramStepNode, DiagramTransitionEdge } from '../../workflow/layout';
+import { FlowBuilder, type FlowBuilderHandle } from '../../workflow/builder/FlowBuilder';
+import type { FormGraph } from '../../workflow/builder/form-graph';
+import {
+  targetForIssue,
+  uniqueProblems,
+  type BuilderTarget,
+  type GraphProblem,
+} from '../../workflow/builder/problems';
+import type { DiagramStepNode } from '../../workflow/layout';
 import { useBackofficeContext } from '../use-backoffice-context';
 import {
   DraftProblemsError,
@@ -52,10 +45,17 @@ import {
   type DraftFormState,
   type FormItem,
 } from './editor-form';
-import { KeyInfo } from './KeyInfo';
+import {
+  withStepTypeRules,
+  withTriggerRules,
+  type StepFieldsPatch,
+  type TransitionFieldsPatch,
+} from './field-rules';
 import { MigrateInstancesDialog } from './MigrateInstancesDialog';
-import { PanelActionField } from './PanelActionField';
 import { SaveProblemsAlert } from './SaveProblemsAlert';
+import { StepFields } from './StepFields';
+import { TransitionFields } from './TransitionFields';
+import { ValidationResult } from './ValidationResult';
 import styles from './WorkflowEditorPage.module.css';
 
 function toFormState(detail: WorkflowDetail, version: WorkflowVersionDetail): DraftFormState {
@@ -94,58 +94,6 @@ function toFormState(detail: WorkflowDetail, version: WorkflowVersionDetail): Dr
   };
 }
 
-type StepFieldsPatch = Partial<Omit<WorkflowStepInput, 'key' | 'name'>>;
-type TransitionFieldsPatch = Partial<Omit<WorkflowTransitionInput, 'key'>>;
-
-/** Aplica a mudança na etapa com as regras do tipo (cidadão e final não têm posto; final não tem prazo). */
-function withStepTypeRules(
-  step: FormItem<WorkflowStepInput>,
-  patch: StepFieldsPatch,
-): FormItem<WorkflowStepInput> {
-  const next = { ...step, ...patch };
-  if (next.stepType === 'citizen' || next.stepType === 'final') {
-    next.departmentId = null;
-    next.useCategoryDepartment = false;
-  }
-  if (next.stepType === 'final') {
-    next.slaDays = null;
-    if (!['completed', 'rejected', 'cancelled'].includes(next.publicStatus)) {
-      next.publicStatus = 'completed';
-    }
-  }
-  return next;
-}
-
-/** Ao trocar o gatilho, ajusta quem pode executar e os dias da ação automática. */
-function withTriggerRules(
-  transition: FormItem<WorkflowTransitionInput>,
-  trigger: WorkflowTransitionTrigger | undefined,
-): FormItem<WorkflowTransitionInput> {
-  if (!trigger) return transition;
-  if (trigger === 'auto_timeout') {
-    return {
-      ...transition,
-      allowedActors: ['system'],
-      autoAfterDays: transition.autoAfterDays ?? 7,
-    };
-  }
-  const next = { ...transition, autoAfterDays: null };
-  if (trigger === 'field_complete' || trigger === 'field_impediment') {
-    next.allowedActors = ['field_agent'];
-  } else if (trigger === 'citizen_confirm' || trigger === 'citizen_contest') {
-    next.allowedActors = ['citizen'];
-  }
-  return next;
-}
-
-const REQUIREMENT_LABELS: { key: keyof TransitionRequirements; label: string }[] = [
-  { key: 'comment', label: 'Comentário' },
-  { key: 'reason', label: 'Motivo' },
-  { key: 'photo', label: 'Foto' },
-  { key: 'team', label: 'Equipe' },
-  { key: 'dueDate', label: 'Prazo' },
-];
-
 /** Texto da confirmação de publicar: o que muda para as ocorrências novas e as em andamento. */
 function publishConfirmText(
   draftNumber: number,
@@ -162,7 +110,7 @@ function publishConfirmText(
   return `As novas ocorrências das categorias ligadas a este workflow passam a seguir a v${draftNumber}. ${ongoing}`;
 }
 
-/** Editor estruturado de workflow de uma prefeitura com preview em React Flow. */
+/** Editor do workflow de uma prefeitura: dados, versões e o montador do fluxo (diagrama, painel e índice). */
 export function WorkflowEditorPage() {
   const { id: tenantId = '', workflowId = '' } = useParams();
   const { session } = useSession();
@@ -191,7 +139,6 @@ export function WorkflowEditorPage() {
   const [draftEdit, setDraftEdit] = useState<{ versionId: string; state: DraftFormState } | null>(
     null,
   );
-  const [selectedStepKey, setSelectedStepKey] = useState<string | null>(null);
   const [migratingFromVersionId, setMigratingFromVersionId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<'publish' | 'discard' | null>(null);
   const [validation, setValidation] = useState<{
@@ -201,7 +148,7 @@ export function WorkflowEditorPage() {
   } | null>(null);
   const [saveProblems, setSaveProblems] = useState<{
     versionId: string;
-    problems: string[];
+    problems: GraphProblem[];
   } | null>(null);
 
   const activeVersion = useMemo(() => {
@@ -383,12 +330,15 @@ export function WorkflowEditorPage() {
     setSaveProblems(null);
   };
 
-  const diagramSteps: DiagramStepNode[] = useMemo(() => {
-    if (!form) return [];
-    return form.steps.map((step) => ({
+  const builderRef = useRef<FlowBuilderHandle>(null);
+  const openProblem = useCallback((target: BuilderTarget) => builderRef.current?.open(target), []);
+
+  const toDiagramStep = useCallback(
+    (step: FormItem<WorkflowStepInput>): DiagramStepNode => ({
       id: step.key,
+      uid: step.uid,
       key: step.key,
-      name: step.name || step.key,
+      name: step.name,
       stepType: step.stepType,
       stationLabel: step.useCategoryDepartment
         ? 'Secretaria da categoria'
@@ -400,21 +350,27 @@ export function WorkflowEditorPage() {
       isInitial: step.isInitial,
       visibleToCitizen: step.visibleToCitizen,
       position: step.position,
-    }));
-  }, [form, stationNameById]);
+    }),
+    [stationNameById],
+  );
 
-  const diagramTransitions: DiagramTransitionEdge[] = useMemo(() => {
-    if (!form) return [];
-    return form.transitions.map((t) => ({
-      id: t.uid,
-      key: t.key,
-      label: t.label || t.key,
-      fromStepKey: t.fromStepKey,
-      toStepKey: t.toStepKey,
-      trigger: t.trigger,
-      autoAfterDays: t.autoAfterDays,
-    }));
-  }, [form]);
+  // Problemas do Validar ou do publicar, que vêm com a chave do item: o alvo é achado no formulário.
+  const validationProblems = useMemo<GraphProblem[]>(
+    () =>
+      form
+        ? (activeValidation?.issues ?? []).map((issue) => ({
+            message: issue.message,
+            target: targetForIssue(form, issue),
+          }))
+        : [],
+    [form, activeValidation],
+  );
+  // Marcados no diagrama, no índice e no painel: os do salvar (conferência local e 422) e os acima.
+  const builderProblems = useMemo(
+    // A mesma frase pode vir do salvar e do Validar: uma vez só no painel.
+    () => uniqueProblems([...(activeSaveProblems ?? []), ...validationProblems]),
+    [activeSaveProblems, validationProblems],
+  );
 
   if (workflowQuery.isError) {
     return (
@@ -434,36 +390,39 @@ export function WorkflowEditorPage() {
   if (!detail || !activeVersion || !form) return null;
 
   // `updateForm` aplica o novo estado sobre `form` (não é o setState funcional do React): por isso
-  // os itens novos e a chave renomeada são calculados aqui, a partir de `form`, antes de gravar.
-  const addStep = () => {
+  // os itens novos e a chave renomeada são calculados a partir de `form`, antes de gravar.
+  const newStep = (graph: FormGraph<WorkflowStepInput, WorkflowTransitionInput>) => {
     const firstActiveStation = stations.find((s) => s.active)?.id ?? null;
-    const step = newStepItem<WorkflowStepInput>(form.steps, {
-      name: `Etapa ${form.steps.length + 1}`,
+    return newStepItem<WorkflowStepInput>(graph.steps, {
+      name: `Etapa ${graph.steps.length + 1}`,
       stepType: 'review',
       departmentId: detail.isDefault ? null : firstActiveStation,
       useCategoryDepartment: detail.isDefault,
       publicStatus: 'in_progress',
       slaDays: 3,
-      isInitial: form.steps.length === 0,
+      isInitial: graph.steps.length === 0,
       visibleToCitizen: false,
       position: null,
-      sortOrder: form.steps.length,
+      sortOrder: graph.steps.length,
     });
-    updateForm((prev) => ({ ...prev, steps: [...prev.steps, step] }));
-    setSelectedStepKey(step.key);
   };
 
-  const removeStep = (index: number) => {
-    const target = form.steps[index];
-    if (!target) return;
-    updateForm((prev) => ({
-      ...prev,
-      steps: prev.steps.filter((_, i) => i !== index),
-      transitions: prev.transitions.filter(
-        (t) => t.fromStepKey !== target.key && t.toStepKey !== target.key,
-      ),
-    }));
-  };
+  const newTransition = (
+    graph: FormGraph<WorkflowStepInput, WorkflowTransitionInput>,
+    fromStepKey: string,
+    toStepKey: string,
+  ) =>
+    newTransitionItem<WorkflowTransitionInput>(graph.transitions, {
+      label: `Encaminhar ${graph.transitions.length + 1}`,
+      fromStepKey,
+      toStepKey,
+      trigger: 'manual',
+      allowedActors: ['manager', 'tenant_admin'],
+      requirements: { ...EMPTY_TRANSITION_REQUIREMENTS },
+      visibleToCitizen: false,
+      autoAfterDays: null,
+      sortOrder: graph.transitions.length,
+    });
 
   const updateStep = (index: number, patch: StepFieldsPatch) => {
     updateForm((prev) => ({
@@ -475,47 +434,10 @@ export function WorkflowEditorPage() {
     }));
   };
 
-  /** Etapa nova acompanha o nome na chave; a seleção do diagrama acompanha a chave. */
+  /** Etapa nova acompanha o nome na chave (e as transições ligadas a ela). */
   const updateStepName = (index: number, name: string) => {
-    const oldKey = form.steps[index]?.key;
     const graph = renameStep(form, index, name);
-    const newKey = graph.steps[index]?.key;
     updateForm((prev) => ({ ...prev, ...graph }));
-    if (oldKey && newKey && oldKey !== newKey && selectedStepKey === oldKey) {
-      setSelectedStepKey(newKey);
-    }
-  };
-
-  const addTransition = () => {
-    updateForm((prev) => {
-      const fromStepKey = prev.steps[0]?.key ?? 'triagem';
-      const transition = newTransitionItem<WorkflowTransitionInput>(prev.transitions, {
-        label: `Encaminhar ${prev.transitions.length + 1}`,
-        fromStepKey,
-        toStepKey: prev.steps[1]?.key ?? fromStepKey,
-        trigger: 'manual',
-        allowedActors: ['manager', 'tenant_admin'],
-        requirements: { ...EMPTY_TRANSITION_REQUIREMENTS },
-        visibleToCitizen: false,
-        autoAfterDays: null,
-        sortOrder: prev.transitions.length,
-      });
-      return { ...prev, transitions: [...prev.transitions, transition] };
-    });
-  };
-
-  const removeTransition = (index: number) => {
-    updateForm((prev) => ({
-      ...prev,
-      transitions: prev.transitions.filter((_, i) => i !== index),
-    }));
-  };
-
-  const updateTransitionPanelAction = (index: number, action: PanelTransitionKey | null) => {
-    updateForm((prev) => ({
-      ...prev,
-      transitions: setPanelAction(prev.transitions, index, action),
-    }));
   };
 
   const updateTransition = (index: number, patch: TransitionFieldsPatch) => {
@@ -525,18 +447,6 @@ export function WorkflowEditorPage() {
         (t, i) => (i === index ? withTriggerRules(t, patch.trigger) : t),
       ),
     }));
-  };
-
-  const toggleActor = (index: number, actor: WorkflowTransitionActor) => {
-    const current = form.transitions[index]?.allowedActors ?? [];
-    const next = current.includes(actor) ? current.filter((a) => a !== actor) : [...current, actor];
-    if (next.length === 0) return;
-    updateTransition(index, { allowedActors: next });
-  };
-
-  const toggleRequirement = (index: number, key: keyof TransitionRequirements) => {
-    const current = form.transitions[index]?.requirements ?? EMPTY_TRANSITION_REQUIREMENTS;
-    updateTransition(index, { requirements: { ...current, [key]: !current[key] } });
   };
 
   return (
@@ -660,50 +570,15 @@ export function WorkflowEditorPage() {
       </header>
 
       <main className={styles.content}>
-        <SaveProblemsAlert problems={activeSaveProblems} />
+        <SaveProblemsAlert problems={activeSaveProblems} onOpen={openProblem} />
 
         {activeValidation ? (
-          <div
-            role={activeValidation.valid ? 'status' : 'alert'}
-            className={`${styles.validationBox} ${
-              activeValidation.valid ? styles.validationOk : styles.validationError
-            }`}
-          >
-            {activeValidation.valid ? (
-              <strong>Fluxo validado sem pendências. Pronto para publicar.</strong>
-            ) : (
-              <>
-                <strong>
-                  Foram encontrados {activeValidation.issues.length}{' '}
-                  {activeValidation.issues.length === 1 ? 'problema' : 'problemas'} de validação:
-                </strong>
-                <ul className={styles.issueList}>
-                  {activeValidation.issues.map((issue, idx) => (
-                    <li key={`${issue.code}-${idx}`}>{issue.message}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-        ) : null}
-
-        <section className={styles.panel} aria-labelledby="wf-preview-title">
-          <div className={styles.panelHeader}>
-            <h2 id="wf-preview-title" className={styles.panelTitle}>
-              Visualização do fluxo
-            </h2>
-            <span className={styles.subtitle}>
-              Clique em uma etapa do diagrama para destacá-la na lista abaixo.
-            </span>
-          </div>
-          <WorkflowDiagram
-            steps={diagramSteps}
-            transitions={diagramTransitions}
-            selectedStepKey={selectedStepKey}
-            onSelectStep={setSelectedStepKey}
-            height={360}
+          <ValidationResult
+            valid={activeValidation.valid}
+            problems={validationProblems}
+            onOpen={openProblem}
           />
-        </section>
+        ) : null}
 
         <section className={styles.panel} aria-labelledby="wf-meta-title">
           <h2 id="wf-meta-title" className={styles.panelTitle}>
@@ -741,378 +616,53 @@ export function WorkflowEditorPage() {
           </div>
         </section>
 
-        <section className={styles.panel} aria-labelledby="wf-steps-title">
+        <section className={styles.panel} aria-labelledby="wf-flow-title">
           <div className={styles.panelHeader}>
-            <h2 id="wf-steps-title" className={styles.panelTitle}>
-              Etapas ({form.steps.length})
+            <h2 id="wf-flow-title" className={styles.panelTitle}>
+              Etapas e transições
             </h2>
-            {isEditable ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Plus size={15} aria-hidden="true" />}
-                onClick={addStep}
-              >
-                Adicionar etapa
-              </Button>
-            ) : null}
+            <span className={styles.subtitle}>
+              {isEditable
+                ? 'Clique numa etapa ou no rótulo de uma seta para abrir e editar ao lado.'
+                : 'Clique numa etapa ou no rótulo de uma seta para ver os detalhes ao lado.'}
+            </span>
           </div>
-
-          <div className={styles.itemList}>
-            {form.steps.map((step, index) => {
-              const needsStation = step.stepType === 'review' || step.stepType === 'field';
-              const highlighted = selectedStepKey === step.key;
-              return (
-                <div
-                  key={step.uid}
-                  className={`${styles.card} ${highlighted ? styles.cardHighlighted : ''}`}
-                >
-                  <div className={styles.cardTop}>
-                    <span className={styles.cardIndex}>
-                      Etapa {index + 1}: {step.name || step.key}
-                    </span>
-                    {isEditable && form.steps.length > 1 ? (
-                      <Button
-                        variant="danger-outline"
-                        size="sm"
-                        aria-label={`Remover etapa ${step.name || step.key}`}
-                        onClick={() => removeStep(index)}
-                      >
-                        Remover
-                      </Button>
-                    ) : null}
-                  </div>
-
-                  <div className={styles.rowGrid}>
-                    <div>
-                      <label className={styles.fieldLabel} htmlFor={`step-name-${index}`}>
-                        Nome exibido
-                      </label>
-                      <input
-                        id={`step-name-${index}`}
-                        className={styles.smallInput}
-                        value={step.name}
-                        disabled={!isEditable}
-                        onChange={(e) => updateStepName(index, e.target.value)}
-                      />
-                    </div>
-                    <KeyInfo label="Chave interna" item={step} />
-                    <div>
-                      <label className={styles.fieldLabel} htmlFor={`step-type-${index}`}>
-                        Tipo de etapa
-                      </label>
-                      <select
-                        id={`step-type-${index}`}
-                        className={styles.smallSelect}
-                        value={step.stepType}
-                        disabled={!isEditable}
-                        onChange={(e) =>
-                          updateStep(index, { stepType: e.target.value as WorkflowStepType })
-                        }
-                      >
-                        {WORKFLOW_STEP_TYPES.map((t) => (
-                          <option key={t} value={t}>
-                            {WORKFLOW_STEP_TYPE_LABELS[t]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className={styles.fieldLabel} htmlFor={`step-status-${index}`}>
-                        Status público (cidadão)
-                      </label>
-                      <select
-                        id={`step-status-${index}`}
-                        className={styles.smallSelect}
-                        value={step.publicStatus}
-                        disabled={!isEditable}
-                        onChange={(e) =>
-                          updateStep(index, { publicStatus: e.target.value as RequestStatus })
-                        }
-                      >
-                        {REQUEST_STATUSES.map((st) => (
-                          <option key={st} value={st}>
-                            {REQUEST_STATUS_LABELS[st]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {needsStation ? (
-                      <div>
-                        <label className={styles.fieldLabel} htmlFor={`step-dept-${index}`}>
-                          Secretaria responsável
-                        </label>
-                        <select
-                          id={`step-dept-${index}`}
-                          className={styles.smallSelect}
-                          value={
-                            step.useCategoryDepartment ? '__category__' : (step.departmentId ?? '')
-                          }
-                          disabled={!isEditable}
-                          onChange={(e) => {
-                            if (e.target.value === '__category__') {
-                              updateStep(index, {
-                                useCategoryDepartment: true,
-                                departmentId: null,
-                              });
-                            } else {
-                              updateStep(index, {
-                                useCategoryDepartment: false,
-                                departmentId: e.target.value || null,
-                              });
-                            }
-                          }}
-                        >
-                          <option value="">Selecione uma secretaria...</option>
-                          {detail.isDefault ? (
-                            <option value="__category__">Secretaria da categoria (dinâmica)</option>
-                          ) : null}
-                          {stations.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                              {s.kind === 'central' ? ' (Central)' : ''}
-                              {!s.active ? ' (Inativo)' : ''}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ) : null}
-
-                    {step.stepType !== 'final' ? (
-                      <div>
-                        <label className={styles.fieldLabel} htmlFor={`step-sla-${index}`}>
-                          Prazo da etapa (dias)
-                        </label>
-                        <input
-                          id={`step-sla-${index}`}
-                          type="number"
-                          min={1}
-                          max={365}
-                          className={styles.smallInput}
-                          value={step.slaDays ?? ''}
-                          disabled={!isEditable}
-                          onChange={(e) =>
-                            updateStep(index, {
-                              slaDays: e.target.value === '' ? null : Number(e.target.value),
-                            })
-                          }
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <div className={styles.checksRow}>
-                    <label className={styles.checkLabel}>
-                      <input
-                        type="radio"
-                        name="initial-step"
-                        checked={step.isInitial}
-                        disabled={!isEditable}
-                        onChange={() => updateStep(index, { isInitial: true })}
-                      />
-                      Etapa inicial
-                    </label>
-                    <label className={styles.checkLabel}>
-                      <input
-                        type="checkbox"
-                        checked={step.visibleToCitizen}
-                        disabled={!isEditable}
-                        onChange={(e) => updateStep(index, { visibleToCitizen: e.target.checked })}
-                      />
-                      Mostrar a secretaria ao cidadão no histórico do app
-                    </label>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className={styles.panel} aria-labelledby="wf-transitions-title">
-          <div className={styles.panelHeader}>
-            <h2 id="wf-transitions-title" className={styles.panelTitle}>
-              Transições ({form.transitions.length})
-            </h2>
-            {isEditable ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Plus size={15} aria-hidden="true" />}
-                onClick={addTransition}
-              >
-                Adicionar transição
-              </Button>
-            ) : null}
-          </div>
-
-          <div className={styles.itemList}>
-            {form.transitions.map((t, index) => (
-              <div key={t.uid} className={styles.card}>
-                <div className={styles.cardTop}>
-                  <span className={styles.cardIndex}>
-                    {t.label || t.key} ({t.fromStepKey} → {t.toStepKey})
-                  </span>
-                  {isEditable ? (
-                    <Button
-                      variant="danger-outline"
-                      size="sm"
-                      aria-label={`Remover transição ${t.label || t.key}`}
-                      onClick={() => removeTransition(index)}
-                    >
-                      Remover
-                    </Button>
-                  ) : null}
-                </div>
-
-                <div className={styles.rowGrid}>
-                  <div>
-                    <label className={styles.fieldLabel} htmlFor={`tr-label-${index}`}>
-                      Rótulo do botão
-                    </label>
-                    <input
-                      id={`tr-label-${index}`}
-                      className={styles.smallInput}
-                      value={t.label}
-                      disabled={!isEditable}
-                      onChange={(e) => updateTransition(index, { label: e.target.value })}
-                    />
-                  </div>
-                  <KeyInfo label="Chave interna" item={t} />
-                  <PanelActionField
-                    id={`tr-panel-${index}`}
-                    item={t}
-                    disabled={!isEditable}
-                    onChange={(action) => updateTransitionPanelAction(index, action)}
-                  />
-                  <div>
-                    <label className={styles.fieldLabel} htmlFor={`tr-from-${index}`}>
-                      Etapa origem
-                    </label>
-                    <select
-                      id={`tr-from-${index}`}
-                      className={styles.smallSelect}
-                      value={t.fromStepKey}
-                      disabled={!isEditable}
-                      onChange={(e) => updateTransition(index, { fromStepKey: e.target.value })}
-                    >
-                      {form.steps.map((s) => (
-                        <option key={s.uid} value={s.key}>
-                          {s.name} ({s.key})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className={styles.fieldLabel} htmlFor={`tr-to-${index}`}>
-                      Etapa destino
-                    </label>
-                    <select
-                      id={`tr-to-${index}`}
-                      className={styles.smallSelect}
-                      value={t.toStepKey}
-                      disabled={!isEditable}
-                      onChange={(e) => updateTransition(index, { toStepKey: e.target.value })}
-                    >
-                      {form.steps.map((s) => (
-                        <option key={s.uid} value={s.key}>
-                          {s.name} ({s.key})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className={styles.fieldLabel} htmlFor={`tr-trigger-${index}`}>
-                      Gatilho
-                    </label>
-                    <select
-                      id={`tr-trigger-${index}`}
-                      className={styles.smallSelect}
-                      value={t.trigger}
-                      disabled={!isEditable}
-                      onChange={(e) =>
-                        updateTransition(index, {
-                          trigger: e.target.value as WorkflowTransitionTrigger,
-                        })
-                      }
-                    >
-                      {WORKFLOW_TRANSITION_TRIGGERS.map((tr) => (
-                        <option key={tr} value={tr}>
-                          {WORKFLOW_TRANSITION_TRIGGER_LABELS[tr]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {t.trigger === 'auto_timeout' ? (
-                    <div>
-                      <label className={styles.fieldLabel} htmlFor={`tr-auto-${index}`}>
-                        Disparar após (dias)
-                      </label>
-                      <input
-                        id={`tr-auto-${index}`}
-                        type="number"
-                        min={1}
-                        max={365}
-                        className={styles.smallInput}
-                        value={t.autoAfterDays ?? ''}
-                        disabled={!isEditable}
-                        onChange={(e) =>
-                          updateTransition(index, {
-                            autoAfterDays: e.target.value === '' ? null : Number(e.target.value),
-                          })
-                        }
-                      />
-                    </div>
-                  ) : null}
-                </div>
-
-                <div>
-                  <span className={styles.fieldLabel}>Quem pode executar</span>
-                  <div className={styles.checksRow}>
-                    {WORKFLOW_TRANSITION_ACTORS.map((actor) => (
-                      <label key={actor} className={styles.checkLabel}>
-                        <input
-                          type="checkbox"
-                          checked={t.allowedActors.includes(actor)}
-                          disabled={!isEditable}
-                          onChange={() => toggleActor(index, actor)}
-                        />
-                        {WORKFLOW_TRANSITION_ACTOR_LABELS[actor]}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <span className={styles.fieldLabel}>Exigências na transição</span>
-                  <div className={styles.checksRow}>
-                    {REQUIREMENT_LABELS.map((req) => (
-                      <label key={req.key} className={styles.checkLabel}>
-                        <input
-                          type="checkbox"
-                          checked={t.requirements[req.key]}
-                          disabled={!isEditable}
-                          onChange={() => toggleRequirement(index, req.key)}
-                        />
-                        {req.label}
-                      </label>
-                    ))}
-                    <label className={styles.checkLabel}>
-                      <input
-                        type="checkbox"
-                        checked={t.visibleToCitizen}
-                        disabled={!isEditable}
-                        onChange={(e) =>
-                          updateTransition(index, { visibleToCitizen: e.target.checked })
-                        }
-                      />
-                      Comentário visível ao cidadão
-                    </label>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <FlowBuilder<WorkflowStepInput, WorkflowTransitionInput>
+            graph={form}
+            onChange={(updater) => updateForm((prev) => ({ ...prev, ...updater(prev) }))}
+            editable={isEditable}
+            problems={builderProblems}
+            openRef={builderRef}
+            newStep={newStep}
+            newTransition={newTransition}
+            toDiagramStep={toDiagramStep}
+            renderStepFields={(step, index, fieldContext) => (
+              <StepFields
+                step={step}
+                stations={stations}
+                isDefault={detail.isDefault}
+                editable={isEditable}
+                context={fieldContext}
+                onRename={(name) => updateStepName(index, name)}
+                onChange={(patch) => updateStep(index, patch)}
+              />
+            )}
+            renderTransitionFields={(transition, index, fieldContext) => (
+              <TransitionFields
+                transition={transition}
+                steps={form.steps}
+                editable={isEditable}
+                context={fieldContext}
+                onChange={(patch) => updateTransition(index, patch)}
+                onPanelAction={(action) =>
+                  updateForm((prev) => ({
+                    ...prev,
+                    transitions: setPanelAction(prev.transitions, index, action),
+                  }))
+                }
+              />
+            )}
+          />
         </section>
       </main>
       {confirming === 'publish' && activeVersion ? (

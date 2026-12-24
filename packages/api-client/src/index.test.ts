@@ -426,6 +426,17 @@ describe('panel calls', () => {
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual(body);
   });
 
+  it('panelDismissFieldReport posts to the field report and parses the dismissal', async () => {
+    const dismissedAt = '2026-12-24T12:00:00.000Z';
+    const { calls, fakeFetch } = recorder(() => Response.json({ id: REQUEST_ID, dismissedAt }));
+    const api = createApiClient({ baseUrl: 'http://api', fetch: fakeFetch });
+    const result = await api.panelDismissFieldReport(TENANT_ID, REQUEST_ID);
+    expect(calls[0]?.url).toBe(`http://api/panel/field-reports/${REQUEST_ID}/dismiss`);
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(new Headers(calls[0]?.init?.headers).get('x-tenant-id')).toBe(TENANT_ID);
+    expect(result).toEqual({ id: REQUEST_ID, dismissedAt });
+  });
+
   it('panelAddAgent surfaces 409 with the masked email in the error body', async () => {
     const { calls, fakeFetch } = recorder(() =>
       Response.json({ code: 'email_mismatch', maskedEmail: 'm•••@exemplo.com' }, { status: 409 }),

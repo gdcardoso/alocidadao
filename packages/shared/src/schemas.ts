@@ -5,7 +5,7 @@ import {
   deviceLocationSchema,
   impedimentReasonSchema,
 } from './agent.js';
-import { appDeviceSchema } from './auth.js';
+import { apiErrorSchema, appDeviceSchema } from './auth.js';
 import { MAX_LOCATION_ADJUST_M, distanceMeters, geoPointSchema } from './geo.js';
 import { workOrderStatusSchema } from './work-order-status.js';
 
@@ -73,12 +73,23 @@ export const healthResponseSchema = z.object({
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 
+/** Ações do agente sobre a atividade, no campo. */
+export const AGENT_FIELD_ACTIONS = ['start', 'complete', 'report_impediment'] as const;
+export const agentFieldActionSchema = z.enum(AGENT_FIELD_ACTIONS);
+export type AgentFieldAction = z.infer<typeof agentFieldActionSchema>;
+
 /** Ação feita pelo agente no aparelho (possivelmente offline) sobre uma atividade. */
 export const workOrderActionInputSchema = z
   .object({
     clientActionId: z.uuid(),
-    action: z.enum(['start', 'complete', 'report_impediment']),
+    action: agentFieldActionSchema,
+    /** Hora do aparelho quando o agente fez a ação. */
     occurredAt: z.iso.datetime(),
+    /**
+     * Hora do aparelho neste envio (#22). Com ela o servidor mede a diferença de relógio do
+     * aparelho e corrige `occurredAt`. App antigo não manda: vale `occurredAt` como veio.
+     */
+    sentAt: z.iso.datetime().optional(),
     /** Observação da conclusão ou detalhes do impedimento. */
     note: z.string().trim().min(3).max(2000).optional(),
     impedimentReason: impedimentReasonSchema.optional(),
@@ -118,6 +129,17 @@ export const workOrderActionResultSchema = z.object({
   duplicate: z.boolean(),
 });
 export type WorkOrderActionResult = z.infer<typeof workOrderActionResultSchema>;
+
+/**
+ * 409 `work_order_unavailable`: a atividade mudou antes de a ação chegar. Traz o status atual e,
+ * quando o servidor guardou o que o agente registrou em campo para o gestor ver (#22), o id do
+ * registro de campo.
+ */
+export const workOrderUnavailableSchema = apiErrorSchema.extend({
+  status: workOrderStatusSchema.optional(),
+  fieldReportId: z.uuid().optional(),
+});
+export type WorkOrderUnavailable = z.infer<typeof workOrderUnavailableSchema>;
 
 /** Item da lista de atividades ativas do agente. */
 export const workOrderSummarySchema = z.object({

@@ -25,6 +25,10 @@ describe('notificationText', () => {
     ['occurrence_new', 'Ocorrência 2026-000123: chegou na triagem'],
     ['request_cancelled', 'Relato 2026-000123: cancelado pelo cidadão'],
     ['workflow_step_entered', 'Ocorrência 2026-000123: encaminhada para a sua secretaria'],
+    [
+      'field_report_received',
+      'Ocorrência 2026-000123: registro de campo chegou depois de a atividade mudar',
+    ],
   ];
 
   it.each(cases)('returns the text of %s', (kind, text) => {
@@ -70,8 +74,12 @@ describe('push title and completion e-mail', () => {
 });
 
 describe('notification kind groups', () => {
-  it('has the 12 kinds', () => {
-    expect(NOTIFICATION_KINDS).toHaveLength(12);
+  it('has the 13 kinds', () => {
+    expect(NOTIFICATION_KINDS).toHaveLength(13);
+  });
+
+  it('the field report notice goes to the panel bell (#22)', () => {
+    expect(PANEL_NOTIFICATION_KINDS).toContain('field_report_received');
   });
 
   it('splits the kinds into three groups without overlap', () => {

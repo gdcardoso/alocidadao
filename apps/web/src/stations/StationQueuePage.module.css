@@ -119,13 +119,18 @@
     width: auto;
   }
 
+  /* Etapa e Prazo quebram em duas linhas, como a ocorrência ("Decisão atrasada / há 49 dias"):
+     com 180 e 220, sobravam ~300 vazios e a ocorrência, com ~200, empilhava 5 linhas. */
   .cards .colStep {
-    width: 180px;
+    width: 150px;
   }
 
-  /* Cabe "Decisão atrasada há 49 dias". */
   .cards .colDue {
-    width: 220px;
+    width: 176px;
+  }
+
+  .cards .colAction {
+    width: 76px;
   }
 }
 

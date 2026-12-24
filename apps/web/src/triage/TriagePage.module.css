@@ -486,8 +486,13 @@
     width: auto;
   }
 
+  /* Cabe "Atrasada há 49 dias" numa linha; com 210 e 96, sobravam ~150 vazios. */
   .cards .colElapsed {
-    width: 210px;
+    width: 176px;
+  }
+
+  .cards .colAction {
+    width: 76px;
   }
 
   .cards .inlineAddress {

@@ -500,6 +500,60 @@ describe('equipes e agentes na API', () => {
     expect(blocked.json()).toEqual({ code: 'phone_change_not_allowed' });
   });
 
+  it('a deactivated team does not take new agents, but keeps the ones it has (#23)', async () => {
+    const base = await seedBase();
+    const offTeamId = await fx.addTeam(base.tenantId, {
+      departmentId: base.worksId,
+      name: 'Equipe Antiga',
+    });
+    const member = await fx.addAgent(base.tenantId, offTeamId, 'active');
+    const agentId = await fx.addAgent(base.tenantId, base.teamId, 'active');
+    await fx.deactivateTeam(base.tenantId, offTeamId);
+
+    const created = await call(
+      'POST',
+      `/panel/teams/${offTeamId}/agents`,
+      base.managerId,
+      base.tenantId,
+      { name: 'Agente Novo', phone: newPhone(), email: newEmail() },
+    );
+    expect(created.statusCode).toBe(422);
+    expect(created.json()).toEqual({ code: 'team_not_eligible' });
+
+    const added = await call('PATCH', `/panel/agents/${agentId}`, base.managerId, base.tenantId, {
+      action: 'add_team',
+      teamId: offTeamId,
+    });
+    expect(added.statusCode).toBe(422);
+    expect(added.json()).toEqual({ code: 'team_not_eligible' });
+
+    // O vínculo de quem já estava fica (para uma reativação).
+    const rows = await withContext(owner.db, { tenantId: base.tenantId }, (tx) =>
+      tx
+        .select({ userId: teamMembers.userId })
+        .from(teamMembers)
+        .where(and(eq(teamMembers.tenantId, base.tenantId), eq(teamMembers.teamId, offTeamId))),
+    );
+    expect(rows.map((row) => row.userId)).toEqual([member]);
+  });
+
+  it('department counts only active teams (#23)', async () => {
+    const base = await seedBase();
+    const offTeamId = await fx.addTeam(base.tenantId, {
+      departmentId: base.worksId,
+      name: 'Equipe Antiga',
+    });
+    const count = async () => {
+      const res = await call('GET', '/panel/departments', base.adminId, base.tenantId);
+      return res.json().items.find((row: { id: string }) => row.id === base.worksId)
+        .teamCount as number;
+    };
+    // Obras tem a equipe do seedBase e a Equipe Antiga.
+    expect(await count()).toBe(2);
+    await fx.deactivateTeam(base.tenantId, offTeamId);
+    expect(await count()).toBe(1);
+  });
+
   it('add_team and remove_team change only the team rows in scope', async () => {
     const base = await seedBase();
     const otherTeamId = await fx.addTeam(base.tenantId, {

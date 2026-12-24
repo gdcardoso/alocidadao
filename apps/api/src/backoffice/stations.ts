@@ -87,7 +87,7 @@ async function queryStations(
       (SELECT count(*)::int FROM categories c
         WHERE c.tenant_id = d.tenant_id AND c.department_id = d.id) AS category_count,
       (SELECT count(*)::int FROM teams t
-        WHERE t.tenant_id = d.tenant_id AND t.department_id = d.id) AS team_count,
+        WHERE t.tenant_id = d.tenant_id AND t.department_id = d.id AND t.active) AS team_count,
       (SELECT count(*)::int FROM department_managers dm
         JOIN memberships m ON m.tenant_id = dm.tenant_id AND m.user_id = dm.user_id
         WHERE dm.tenant_id = d.tenant_id
@@ -120,8 +120,8 @@ async function queryStations(
 }
 
 /**
- * O que impede desligar a secretaria na prefeitura: categorias ativas, equipes (não se desativam:
- * é preciso mudar a secretaria delas), gestores com vínculo não inativo e workflows publicados.
+ * O que impede desligar a secretaria na prefeitura: categorias ativas, equipes ativas (a
+ * desativada não conta; #23), gestores com vínculo não inativo e workflows publicados.
  */
 async function queryInUse(tx: Transaction, tenantId: string, stationId: string) {
   const result = await tx.execute<{
@@ -134,8 +134,9 @@ async function queryInUse(tx: Transaction, tenantId: string, stationId: string) 
       (SELECT count(*)::int FROM categories c
         WHERE c.tenant_id = ${tenantId} AND c.department_id = ${stationId} AND c.active)
         AS categories,
+      -- Só as ativas: a desativada não recebe atividade e não prende a secretaria (#23).
       (SELECT count(*)::int FROM teams t
-        WHERE t.tenant_id = ${tenantId} AND t.department_id = ${stationId}) AS teams,
+        WHERE t.tenant_id = ${tenantId} AND t.department_id = ${stationId} AND t.active) AS teams,
       (SELECT count(*)::int FROM department_managers dm
         JOIN memberships m ON m.tenant_id = dm.tenant_id AND m.user_id = dm.user_id
         WHERE dm.tenant_id = ${tenantId} AND dm.department_id = ${stationId}

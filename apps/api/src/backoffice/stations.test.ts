@@ -300,6 +300,44 @@ describe('secretarias da prefeitura no backoffice', () => {
     expect(stationRowSchema.parse(off.json()).active).toBe(false);
   });
 
+  it('equipe desativada não prende a secretaria nem conta na lista (#23)', async () => {
+    const seed = await fx.seedPanelTenant();
+    const headers = await adminHeaders();
+    const teamId = await fx.addTeam(seed.tenantId, { departmentId: seed.lightsId, name: 'Luz' });
+    await withContext(owner.db, { tenantId: seed.tenantId }, (tx) =>
+      tx
+        .update(categories)
+        .set({ active: false })
+        .where(eq(categories.departmentId, seed.lightsId)),
+    );
+    const unlink = () =>
+      app.inject({
+        method: 'PATCH',
+        url: `/backoffice/tenants/${seed.tenantId}/stations/${seed.lightsId}`,
+        headers,
+        payload: { active: false },
+      });
+
+    const blocked = await unlink();
+    expect(blocked.json()).toEqual({
+      code: 'station_in_use',
+      inUse: { categories: 0, teams: 1, managers: 0, publishedWorkflows: 0 },
+    });
+
+    await fx.deactivateTeam(seed.tenantId, teamId);
+    const list = await app.inject({
+      method: 'GET',
+      url: `/backoffice/tenants/${seed.tenantId}/stations`,
+      headers,
+    });
+    const lights = list.json().items.find((row: { id: string }) => row.id === seed.lightsId);
+    expect(lights.teamCount).toBe(0);
+
+    const off = await unlink();
+    expect(off.statusCode).toBe(200);
+    expect(stationRowSchema.parse(off.json()).active).toBe(false);
+  });
+
   it('nome só muda na central; nas demais vem do catálogo; sem promoção a central', async () => {
     const seed = await fx.seedPanelTenant();
     const headers = await adminHeaders();

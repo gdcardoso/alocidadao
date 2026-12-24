@@ -19,6 +19,8 @@ declare module 'fastify' {
      * mesma rota faz coisas diferentes (ex.: a troca de e-mail do gestor, que é fator de login).
      */
     auditAction: StaffAuditAction | null;
+    /** A rota respondeu 2xx sem alterar nada (ex.: desativar equipe já desativada): não audita. */
+    auditSkip: boolean;
   }
 }
 
@@ -40,6 +42,8 @@ export const PANEL_AUDIT_ACTIONS: Record<string, StaffAuditAction> = {
   'POST /panel/work-orders/:id/reschedule': 'work_order.reschedule',
   'POST /panel/teams': 'team.create',
   'PATCH /panel/teams/:id': 'team.update',
+  'POST /panel/teams/:id/deactivate': 'team.deactivate',
+  'POST /panel/teams/:id/reactivate': 'team.reactivate',
   'POST /panel/teams/:id/agents': 'agent.create',
   'PATCH /panel/agents/:userId': 'agent.update',
   'POST /panel/agents/:userId/invite': 'invite.resend',
@@ -143,11 +147,13 @@ export function registerPanelAudit(app: FastifyInstance, db: Database): void {
   app.decorateRequest('panelIdentity', null);
   app.decorateRequest('auditTarget', null);
   app.decorateRequest('auditAction', null);
+  app.decorateRequest('auditSkip', false);
   app.addHook('onResponse', async (request, reply) => {
     const identity = request.panelIdentity;
     if (!identity?.platformRole) return;
     if (request.method === 'GET' || request.method === 'HEAD') return;
     if (reply.statusCode < 200 || reply.statusCode >= 300) return;
+    if (request.auditSkip) return;
 
     const route = `${request.method} ${request.routeOptions.url}`;
     if (PANEL_UNAUDITED_ROUTES.includes(route)) return;

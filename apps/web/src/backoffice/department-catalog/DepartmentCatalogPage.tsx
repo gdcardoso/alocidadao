@@ -1,16 +1,18 @@
 import {
+  departmentNameKey,
   DEPARTMENT_CATALOG_ORIGINS,
   type CatalogEntry,
   type DepartmentCatalogOrigin,
 } from '@alocidadao/shared';
-import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { Plus, Search } from 'lucide-react';
+import { useDeferredValue, useState } from 'react';
 import { FilterSelect } from '../../map/MapFilters';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { DataTable, type DataTableColumn } from '../../ui/DataTable';
 import { RowMenu } from '../../ui/RowMenu';
 import { useToast } from '../../ui/Toast';
+import { TopBar } from '../../ui/TopBar';
 import sharedTabStyles from '../tenants/tabs/ReadOnlyTab.module.css';
 import { useBackofficeContext } from '../use-backoffice-context';
 import { catalogErrorMessage, isStaleCatalogRefusal } from './catalog-errors';
@@ -37,8 +39,23 @@ export function DepartmentCatalogPage() {
   const [origin, setOrigin] = useState<DepartmentCatalogOrigin | typeof ALL>(ALL);
   const [dialog, setDialog] = useState<DialogState | null>(null);
 
+  const [search, setSearch] = useState('');
+  const searchKey = departmentNameKey(useDeferredValue(search));
+
   const items = query.data?.items ?? [];
-  const rows = origin === ALL ? items : items.filter((entry) => entry.origin === origin);
+  // Busca pelo nome, sem acento nem caixa (a mesma chave do seletor do catálogo).
+  const rows = items.filter(
+    (entry) =>
+      (origin === ALL || entry.origin === origin) &&
+      (searchKey === '' || departmentNameKey(entry.name).includes(searchKey)),
+  );
+  const filtered = origin !== ALL || searchKey !== '';
+  const activeCount = items.filter((entry) => entry.active).length;
+  const subtitle = query.data
+    ? filtered
+      ? `${rows.length} de ${items.length} no catálogo`
+      : `${items.length} no catálogo · ${activeCount} ${activeCount === 1 ? 'ativa' : 'ativas'}`
+    : undefined;
 
   function setActive(entry: CatalogEntry, active: boolean) {
     toggle.mutate(
@@ -99,7 +116,7 @@ export function DepartmentCatalogPage() {
       ? [
           {
             key: 'actions',
-            header: '⋯',
+            header: '',
             width: 60,
             stickyEnd: true,
             render: (row: CatalogEntry) => (
@@ -123,37 +140,36 @@ export function DepartmentCatalogPage() {
   ];
 
   return (
-    <div className={styles.page}>
-      <header className={sharedTabStyles.header}>
-        <div>
-          <h1 className={styles.title}>Secretarias</h1>
-          <p className={sharedTabStyles.hint}>
-            Catálogo de onde saem as secretarias de cada prefeitura. O nome vale para todas as
-            prefeituras que usam a secretaria.
-            {isAdmin ? null : ' Só o Admin da equipe altera o catálogo.'}
-          </p>
-        </div>
-        {isAdmin ? (
-          <Button
-            size="sm"
-            icon={<Plus size={16} aria-hidden="true" />}
-            onClick={() => setDialog({ kind: 'create' })}
-          >
-            Nova secretaria
-          </Button>
-        ) : null}
-      </header>
-
-      {query.isError ? (
-        <div role="alert" className={sharedTabStyles.error}>
-          <span>Não foi possível carregar o catálogo de secretarias.</span>
-          <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
-            Tentar de novo
-          </Button>
-        </div>
-      ) : query.data ? (
-        <>
-          <div>
+    <>
+      <TopBar
+        title="Secretarias"
+        subtitle={subtitle}
+        actions={
+          <div className={styles.actions}>
+            <div className={styles.search}>
+              <Search size={16} aria-hidden="true" className={styles.searchIcon} />
+              <input
+                type="search"
+                aria-label="Buscar secretaria"
+                placeholder="Buscar secretaria"
+                className={styles.searchInput}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+            {isAdmin ? (
+              <Button
+                size="md"
+                icon={<Plus size={16} aria-hidden="true" />}
+                onClick={() => setDialog({ kind: 'create' })}
+              >
+                Nova secretaria
+              </Button>
+            ) : null}
+          </div>
+        }
+        filters={
+          query.data ? (
             <FilterSelect
               name="Origem"
               valueLabel={origin === ALL ? 'todas' : ORIGIN_LABELS[origin]}
@@ -167,12 +183,31 @@ export function DepartmentCatalogPage() {
               ]}
               onChange={(value) => setOrigin(value as DepartmentCatalogOrigin | typeof ALL)}
             />
+          ) : undefined
+        }
+      />
+      <main className={styles.page}>
+        <p className={sharedTabStyles.hint}>
+          Catálogo de onde saem as secretarias de cada prefeitura. O nome vale para todas as
+          prefeituras que usam a secretaria.
+          {isAdmin ? null : ' Só o Admin da equipe altera o catálogo.'}
+        </p>
+
+        {query.isError ? (
+          <div role="alert" className={sharedTabStyles.error}>
+            <span>Não foi possível carregar o catálogo de secretarias.</span>
+            <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
+              Tentar de novo
+            </Button>
           </div>
-          {rows.length === 0 ? (
+        ) : query.data ? (
+          rows.length === 0 ? (
             <p className={sharedTabStyles.state}>
               {items.length === 0
                 ? 'Nenhuma secretaria no catálogo.'
-                : 'Nenhuma secretaria com esta origem.'}
+                : searchKey !== ''
+                  ? `Nenhuma secretaria com "${search.trim()}".`
+                  : 'Nenhuma secretaria com esta origem.'}
             </p>
           ) : (
             <DataTable
@@ -181,16 +216,16 @@ export function DepartmentCatalogPage() {
               rowKey={(row) => row.id}
               rowLabel={(row) => row.name}
             />
-          )}
-        </>
-      ) : (
-        <p className={sharedTabStyles.state}>Carregando…</p>
-      )}
+          )
+        ) : (
+          <p className={sharedTabStyles.state}>Carregando…</p>
+        )}
+      </main>
 
       {dialog?.kind === 'create' ? <CatalogEntryDialog onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'edit' ? (
         <CatalogEntryDialog entry={dialog.entry} onClose={() => setDialog(null)} />
       ) : null}
-    </div>
+    </>
   );
 }

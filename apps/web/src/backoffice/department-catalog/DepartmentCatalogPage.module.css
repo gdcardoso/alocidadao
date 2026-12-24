@@ -1,26 +1,78 @@
 /*
- * A página rola por dentro: o `main` do layout corta o que passa da altura (overflow: hidden),
- * e sem isto o fim do catálogo ficava inalcançável. Ocupa a altura toda para o menu ⋯ da última
- * linha não ser cortado.
+ * O conteúdo rola por dentro: o `main` do layout corta o que passa da altura, e sem isto o fim
+ * do catálogo ficava inalcançável. Título, busca, "Nova secretaria" e o filtro ficam no `TopBar`,
+ * sempre à vista.
  */
 .page {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   min-height: 0;
-  padding: 24px 28px;
+  padding: 24px;
   overflow: auto;
 }
 
-.title {
-  font-family: var(--font-heading);
-  font-size: 22px;
-  font-weight: 600;
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 260px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border-input);
+  border-radius: 20px;
+  background: var(--bg);
+}
+
+.search:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.searchIcon {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.searchInput {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--text-placeholder);
 }
 
 @media (max-width: 767px) {
   .page {
     padding: 16px;
+  }
+
+  .actions,
+  .search {
+    flex: 1 1 100%;
+    width: auto;
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .search {
+    height: 44px;
   }
 }

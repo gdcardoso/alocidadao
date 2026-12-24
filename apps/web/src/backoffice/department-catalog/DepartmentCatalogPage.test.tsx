@@ -1,5 +1,5 @@
 import { ApiError } from '@alocidadao/api-client';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api';
 import { DepartmentCatalogPage } from './DepartmentCatalogPage';
@@ -57,6 +57,19 @@ describe('DepartmentCatalogPage', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Origem' }), 'migration');
     expect(screen.getByText('Zeladoria')).toBeVisible();
     expect(screen.queryByText('Obras')).not.toBeInTheDocument();
+  });
+
+  it('a busca acha pelo nome sem acento e o subtítulo conta o que está à vista', async () => {
+    const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
+    await screen.findByText('Obras');
+    expect(screen.getByText('4 no catálogo · 3 ativas')).toBeVisible();
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar secretaria' }), 'saude');
+    await waitFor(() => expect(screen.queryByText('Obras')).not.toBeInTheDocument());
+    expect(screen.getByText('Saúde')).toBeVisible();
+    expect(screen.getByText('1 de 4 no catálogo')).toBeVisible();
+    await user.clear(screen.getByRole('searchbox', { name: 'Buscar secretaria' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar secretaria' }), 'xyz');
+    expect(await screen.findByText('Nenhuma secretaria com "xyz".')).toBeVisible();
   });
 
   it('Admin cria uma secretaria no catálogo', async () => {

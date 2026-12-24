@@ -191,7 +191,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
       ? [
           {
             key: 'actions',
-            header: '⋯',
+            header: '',
             width: 60,
             stickyEnd: true,
             render: (row: StationRow) => (

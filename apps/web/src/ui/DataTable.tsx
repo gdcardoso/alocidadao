@@ -141,7 +141,8 @@ export function DataTable<T>({
           <tr>
             {columns.map((column) => (
               <th key={column.key} scope="col" className={cellClass(column, besideOnly)}>
-                {column.header}
+                {/* Coluna de ações sem título à vista: o leitor de tela ouve "Ações". */}
+                {column.header || <span className={styles.srOnly}>Ações</span>}
               </th>
             ))}
             {showOpen ? (

@@ -407,6 +407,60 @@
   }
 }
 
+/* `cards`: o mesmo cartão em qualquer largura, com a gaveta aberta ao lado (a fila e a Triagem). */
+.tableWrap.cards {
+  overflow: visible;
+}
+
+.cards .table,
+.cards .table tbody,
+.cards .table tr,
+.cards .table td {
+  display: block;
+  width: auto;
+}
+
+.cards .table colgroup {
+  display: none;
+}
+
+.cards .table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.cards .table tbody tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cards .table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.cards .table td {
+  grid-column: 1 / -1;
+  height: auto;
+  padding: 0;
+  border: 0;
+}
+
+.cards .table td:first-child {
+  grid-column: 1;
+}
+
+.cards .table td.actions {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+}
+
 /* Toque (celular e tablet): alvo de 44. */
 @media (max-width: 767px), (pointer: coarse) {
   .analyze,
@@ -423,4 +477,22 @@
   .mapLink {
     display: none;
   }
+}
+
+/*
+ * No cartão, Relatos e Secretaria vão na linha do protocolo, com nome ("1 relato · Secretaria:
+ * Obras"), como no tablet; soltos embaixo, "1" e "Obras" não diziam o que eram.
+ */
+.cards .table td.wideOnly {
+  display: none;
+}
+
+.cards .inlineMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 12px;
 }

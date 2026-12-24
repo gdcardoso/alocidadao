@@ -240,12 +240,18 @@ describe('triage page', () => {
       await screen.findByRole('complementary', { name: 'Painel da ocorrência' }),
     ).toBeVisible();
     expect(panelOccurrence).toHaveBeenCalledWith(tenantId, holeId);
+    // A gaveta fica ao lado e a lista vira cartões, para o Prazo das outras não sumir.
+    expect(row.closest('table')!.parentElement!.className).toMatch(/cards/);
+    expect(
+      screen.getByRole('complementary', { name: 'Painel da ocorrência' }).parentElement!.className,
+    ).toMatch(/beside/);
 
     await user.keyboard('{Escape}');
     expect(
       screen.queryByRole('complementary', { name: 'Painel da ocorrência' }),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('location')).not.toHaveTextContent('ocorrencia');
+    expect(row.closest('table')!.parentElement!.className).not.toMatch(/cards/);
   });
 
   it('drawer opens from the url and closes with the x', async () => {

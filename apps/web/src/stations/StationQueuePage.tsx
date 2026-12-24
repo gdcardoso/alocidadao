@@ -355,8 +355,13 @@ export function StationQueuePage() {
             />
           ) : null}
 
+          {/* Com a gaveta aberta ao lado, cartões: as colunas não cabem no que sobra. */}
           {rows.length > 0 ? (
-            <div className={styles.tableWrap}>
+            <div
+              className={
+                occurrenceId ? `${styles.tableWrap} ${styles.cards} ${own.cards}` : styles.tableWrap
+              }
+            >
               <table className={styles.table}>
                 <colgroup>
                   <col className={own.colOccurrence} />
@@ -491,7 +496,7 @@ export function StationQueuePage() {
             </p>
           ) : null}
         </div>
-        <OccurrenceDrawer tenantId={tenantId} />
+        <OccurrenceDrawer tenantId={tenantId} beside />
       </div>
     </div>
   );

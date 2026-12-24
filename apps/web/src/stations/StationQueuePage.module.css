@@ -96,3 +96,8 @@
     font-size: 13px;
   }
 }
+
+/* No cartão (gaveta aberta ao lado), o Local fica numa linha própria: sem a cópia na ocorrência. */
+.cards .inlinePlace {
+  display: none;
+}

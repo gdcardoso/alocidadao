@@ -221,7 +221,10 @@ export function TriagePage() {
           ) : null}
           {rows.length > 0 ? (
             <>
-              <div className={styles.tableWrap}>
+              {/* Com a gaveta aberta ao lado, cartões: as colunas não cabem no que sobra. */}
+              <div
+                className={occurrenceId ? `${styles.tableWrap} ${styles.cards}` : styles.tableWrap}
+              >
                 <table className={styles.table}>
                   <colgroup>
                     <col className={styles.colRequest} />
@@ -392,7 +395,7 @@ export function TriagePage() {
             </>
           ) : null}
         </div>
-        <OccurrenceDrawer tenantId={tenantId} />
+        <OccurrenceDrawer tenantId={tenantId} beside />
       </div>
       {batchOpen && sameStation ? (
         <BatchAssignDialog

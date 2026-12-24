@@ -297,11 +297,6 @@ export function TriagePage() {
                               <div className={styles.requestText}>
                                 <strong>{row.categoryName}</strong>
                                 <span className={styles.protocol}>{row.protocol}</span>
-                                {/* Tabela compacta ao lado da gaveta (1280+): a coluna Local sai e
-                                    o endereço vem aqui. */}
-                                {occurrenceId ? (
-                                  <span className={styles.inlineAddress}>{row.address}</span>
-                                ) : null}
                                 {/* Tablet (768–1279): Relatos e Secretaria saem das colunas e vêm aqui,
                                     para o Local caber. */}
                                 <span className={styles.inlineMeta}>
@@ -309,9 +304,11 @@ export function TriagePage() {
                                     {row.requestCount === 1
                                       ? '1 relato'
                                       : `${row.requestCount} relatos`}
-                                    {row.departmentName
-                                      ? ` · Secretaria: ${row.departmentName}`
-                                      : ''}
+                                    {row.departmentName ? (
+                                      <span className={styles.metaDept}>
+                                        {` · Secretaria: ${row.departmentName}`}
+                                      </span>
+                                    ) : null}
                                   </span>
                                   {row.suggestionCount > 0 ? (
                                     <span className={styles.suggestion}>
@@ -322,6 +319,16 @@ export function TriagePage() {
                                     </span>
                                   ) : null}
                                 </span>
+                                {/* Tabela compacta ao lado da gaveta (1280+): a coluna Local sai e
+                                    o endereço vem numa linha só, embaixo. */}
+                                {occurrenceId ? (
+                                  <span
+                                    className={styles.inlineAddress}
+                                    title={row.address ?? undefined}
+                                  >
+                                    {row.address}
+                                  </span>
+                                ) : null}
                               </div>
                             </div>
                           </td>

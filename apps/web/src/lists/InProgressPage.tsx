@@ -137,6 +137,13 @@ export function InProgressPage() {
           <div className={styles.cellText}>
             <strong>{row.categoryName}</strong>
             <span className={styles.protocol}>{row.protocol}</span>
+            {/* Tabela compacta ao lado da gaveta (1280+): a coluna Local sai e o endereço vem
+                aqui, numa linha só, como na fila e na Triagem. */}
+            {occurrenceId && row.address ? (
+              <span className={styles.inlineAddress} title={row.address}>
+                {row.address}
+              </span>
+            ) : null}
           </div>
         </div>
       ),

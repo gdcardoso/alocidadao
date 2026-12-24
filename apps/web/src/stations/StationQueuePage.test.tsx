@@ -119,7 +119,8 @@ describe('StationQueuePage', () => {
   it('loads the default station queue and allows switching station', async () => {
     const user = renderQueue();
     expect(await screen.findByText('Triagem na Central')).toBeVisible();
-    expect(screen.getByText('Av. Principal, 45')).toBeVisible();
+    // Na coluna Local e, para o tablet estreito e a tabela compacta, embaixo do protocolo.
+    expect(screen.getAllByText('Av. Principal, 45')[0]).toBeVisible();
     expect(stationQueue).toHaveBeenCalledWith(tenantId, centralId, {});
 
     stationQueue.mockResolvedValueOnce({

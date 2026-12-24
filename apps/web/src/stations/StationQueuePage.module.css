@@ -109,10 +109,19 @@
  * ocorrência, que fica com o que sobra; Prazo e "Abrir" com o que precisam.
  */
 @media (min-width: 1280px) {
+  /* Uma linha só, inteira no title; a secretaria está na gaveta. */
   .cards .inlinePlace {
     display: block;
+    flex-basis: 100%;
+    overflow: hidden;
     margin-top: 2px;
     font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cards .placeDept {
+    display: none;
   }
 
   .cards .colOccurrence {

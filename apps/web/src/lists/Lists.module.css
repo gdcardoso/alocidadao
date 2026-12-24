@@ -70,6 +70,24 @@
   font-size: 12px;
 }
 
+/* O endereço na célula da ocorrência só existe com a gaveta aberta e só aparece na tabela
+   compacta (1280+); abaixo, o cartão já tem a linha Local. */
+.inlineAddress {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .inlineAddress {
+    display: block;
+    overflow: hidden;
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .name {
   font-size: 14px;
   font-weight: 600;

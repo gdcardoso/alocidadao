@@ -416,9 +416,16 @@ export function StationQueuePage() {
                               </span>
                               {/* Tablet estreito (768–1023): o Local sai da coluna e vem aqui,
                                   com espaço para o endereço não quebrar palavra por linha. */}
-                              <span className={`${styles.muted} ${own.inlinePlace}`}>
+                              <span
+                                className={`${styles.muted} ${own.inlinePlace}`}
+                                title={row.address ?? undefined}
+                              >
                                 {row.address ?? 'Sem endereço'}
-                                {row.stationName ? ` · Secretaria: ${row.stationName}` : ''}
+                                {row.stationName ? (
+                                  <span className={own.placeDept}>
+                                    {` · Secretaria: ${row.stationName}`}
+                                  </span>
+                                ) : null}
                               </span>
                             </div>
                           </div>

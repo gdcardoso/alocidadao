@@ -495,11 +495,36 @@
     width: 76px;
   }
 
+  /* Célula Ocorrência igual nas listas: nome; protocolo, relatos e parecidas numa linha; o
+     endereço numa linha só (inteiro no title). A secretaria está na gaveta. */
+  .cards .requestText {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+  }
+
+  .cards .requestText strong,
+  .cards .inlineAddress {
+    flex-basis: 100%;
+  }
+
+  .cards .inlineMeta {
+    margin-top: 0;
+  }
+
+  .cards .metaDept {
+    display: none;
+  }
+
   .cards .inlineAddress {
     display: block;
+    overflow: hidden;
     margin-top: 2px;
-    color: var(--text-primary);
+    color: var(--text-secondary);
     font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

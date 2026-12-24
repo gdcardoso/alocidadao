@@ -188,7 +188,8 @@ describe('triage page', () => {
     expect(within(hole).getByText('6')).toBeInTheDocument();
     // Duas vezes no DOM: na coluna (desktop) e embaixo do protocolo (tablet); o CSS mostra uma.
     expect(within(hole).getAllByText('+2 parecidas')).toHaveLength(2);
-    expect(within(hole).getByText('6 relatos · Secretaria: Obras')).toBeInTheDocument();
+    // A secretaria vai num span à parte (sai na tabela compacta, ao lado da gaveta).
+    expect(within(hole).getByText('6 relatos')).toHaveTextContent('6 relatos · Secretaria: Obras');
     expect(within(hole).getByText(/^Vence/)).toHaveAttribute('data-late', 'false');
     expect(within(hole).getByText('Obras')).toBeInTheDocument();
     expect(

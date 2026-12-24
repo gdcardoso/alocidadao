@@ -151,6 +151,8 @@ describe('in progress page', () => {
     expect(header('Equipe')).toMatch(/besideHide/);
     expect(header('Atividade')).toMatch(/besideWide/);
     expect(header('Prazo')).not.toMatch(/beside/);
+    // Sem a coluna Local, o endereço vai para a célula da ocorrência (como na fila e na Triagem).
+    expect(within(row).getByTitle('Rua das Flores, 120')).toHaveTextContent('Rua das Flores, 120');
     expect(
       screen.getByRole('complementary', { name: 'Painel da ocorrência' }).parentElement!.className,
     ).toMatch(/beside/);

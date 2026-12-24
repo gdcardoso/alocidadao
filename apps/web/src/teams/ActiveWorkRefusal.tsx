@@ -17,7 +17,6 @@ export interface ActiveWorkRefusalProps {
  */
 export function ActiveWorkRefusal({ work, action, ref }: ActiveWorkRefusalProps) {
   const one = work.count === 1;
-  const rest = work.count - work.items.length;
   return (
     <div ref={ref} tabIndex={-1} className={styles.refusal}>
       {/* Só o resumo é anunciado; a lista fica para quem quiser percorrer. */}
@@ -28,6 +27,16 @@ export function ActiveWorkRefusal({ work, action, ref }: ActiveWorkRefusalProps)
         Conclua ou reatribua {one ? 'essa atividade' : 'essas atividades'} antes de {action} a
         equipe.
       </p>
+      <ActiveWorkItems work={work} />
+    </div>
+  );
+}
+
+/** As atividades mais antigas, com link para a ocorrência, e quantas faltam. */
+export function ActiveWorkItems({ work }: { work: TeamActiveWork }) {
+  const rest = work.count - work.items.length;
+  return (
+    <>
       <ul className={styles.refusalList}>
         {work.items.map((item) => (
           <li key={item.occurrenceId}>
@@ -43,6 +52,6 @@ export function ActiveWorkRefusal({ work, action, ref }: ActiveWorkRefusalProps)
           {rest === 1 ? 'E mais 1 atividade.' : `E mais ${rest} atividades.`}
         </p>
       ) : null}
-    </div>
+    </>
   );
 }

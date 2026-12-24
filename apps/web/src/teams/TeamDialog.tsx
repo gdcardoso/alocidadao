@@ -15,9 +15,10 @@ import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
-import { ActiveWorkRefusal } from './ActiveWorkRefusal';
+import { ActiveWorkItems, ActiveWorkRefusal } from './ActiveWorkRefusal';
 import { BasePicker } from './BasePicker';
 import { teamsKey } from './team-keys';
+import { useTeamActiveWork } from './use-team-active-work';
 import { errorCode } from '../occurrence/use-occurrence-actions';
 import {
   activeWorkFromError,
@@ -66,8 +67,10 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
   const departmentRef = useRef<HTMLSelectElement>(null);
   const refusalRef = useRef<HTMLDivElement>(null);
 
+  // Com atividade em andamento, a troca seria recusada: o campo fica só leitura, com a lista (A49).
+  const { blocked, checking } = useTeamActiveWork(team);
   // Equipe desativada não muda de secretaria (só ao reativar): o campo fica só leitura.
-  const canMove = !editing || team.active;
+  const canMove = (!editing || team.active) && !blocked;
   const departments = useQuery({
     queryKey: departmentsKey(tenantId),
     queryFn: () => session.withAuth(() => api.panelDepartments(tenantId)),
@@ -261,6 +264,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
             ref={departmentRef}
             className={styles.input}
             value={departmentId}
+            disabled={checking}
             aria-describedby={editing ? `${ids}-department-hint` : undefined}
             onChange={(event) => {
               setDepartmentId(event.target.value);
@@ -280,10 +284,24 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
             </p>
           ) : null}
         </div>
+      ) : blocked ? (
+        <div className={styles.field}>
+          <span className={styles.label}>Secretaria</span>
+          <span className={styles.readonly}>{team?.departmentName}</span>
+          <p className={styles.hint}>
+            {blocked.count === 1
+              ? 'Para mudar a secretaria, conclua ou reatribua antes a atividade em andamento desta equipe.'
+              : `Para mudar a secretaria, conclua ou reatribua antes as ${blocked.count} atividades em andamento desta equipe.`}
+          </p>
+          <details className={styles.workDetails}>
+            <summary>{blocked.count === 1 ? 'Ver a atividade' : 'Ver as atividades'}</summary>
+            <ActiveWorkItems work={blocked} />
+          </details>
+        </div>
       ) : (
         <div className={styles.field}>
           <span className={styles.label}>Secretaria</span>
-          <span className={styles.readonly}>{team.departmentName}</span>
+          <span className={styles.readonly}>{team?.departmentName}</span>
           <p className={styles.hint}>Equipe desativada: a secretaria muda ao reativar.</p>
         </div>
       )}

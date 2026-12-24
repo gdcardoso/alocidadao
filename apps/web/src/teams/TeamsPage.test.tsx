@@ -1179,6 +1179,34 @@ describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
     await waitFor(() => expect(teamsList.mock.calls.length).toBeGreaterThan(calls));
   });
 
+  it('com atividade em andamento, a secretaria fica só leitura em Editar, com a lista recolhida', async () => {
+    activeWork.mockResolvedValue({
+      count: 2,
+      items: [
+        {
+          occurrenceId: '99999999-9999-4999-8999-999999999991',
+          protocol: '2026-000123',
+          title: 'Buraco na via · Rua A, 10',
+        },
+      ],
+    });
+    const user = renderPage('manager', `/equipes?equipe=${teamA}`);
+    await user.click(await screen.findByRole('button', { name: 'Editar' }));
+    const edit = await screen.findByRole('dialog', { name: 'Editar equipe' });
+    expect(
+      await within(edit).findByText(
+        'Para mudar a secretaria, conclua ou reatribua antes as 2 atividades em andamento desta equipe.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(edit).queryByLabelText('Secretaria')).toBeNull();
+    expect(within(edit).getByText('Obras')).toBeInTheDocument();
+    await user.click(within(edit).getByText('Ver as atividades'));
+    expect(within(edit).getByRole('link', { name: '2026-000123' })).toBeVisible();
+    expect(within(edit).getByText('E mais 1 atividade.')).toBeInTheDocument();
+    // Renomear segue valendo: o botão é Salvar, não Continuar.
+    expect(within(edit).getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
+  });
+
   it('com atividade em andamento, desativar abre já como recusa, com a lista e sem o botão de confirmar', async () => {
     activeWork.mockResolvedValue({
       count: 4,

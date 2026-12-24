@@ -12,13 +12,13 @@ import { teamActiveWorkKey } from './team-keys';
  * `blocked` só com a resposta em mãos; se a busca falhar, segue a confirmação, e o servidor ainda
  * recusa.
  */
-export function useTeamActiveWork(team: TeamSummary) {
+export function useTeamActiveWork(team: TeamSummary | undefined) {
   const { tenantId } = usePanel();
   const { session } = useSession();
-  const enabled = team.active && team.openWorkOrderCount > 0;
+  const enabled = team !== undefined && team.active && team.openWorkOrderCount > 0;
   const query = useQuery({
-    queryKey: teamActiveWorkKey(tenantId, team.id),
-    queryFn: () => session.withAuth(() => api.panelTeamActiveWork(tenantId, team.id)),
+    queryKey: teamActiveWorkKey(tenantId, team?.id ?? ''),
+    queryFn: () => session.withAuth(() => api.panelTeamActiveWork(tenantId, team!.id)),
     enabled,
     staleTime: 0,
   });

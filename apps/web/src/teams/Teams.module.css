@@ -419,3 +419,19 @@
   font-size: 14px;
   color: var(--text-secondary);
 }
+
+/* Lista das atividades que travam a troca de secretaria, recolhida: quem só renomeia não lê. */
+.workDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.workDetails summary {
+  width: fit-content;
+  min-height: 24px;
+  color: var(--primary);
+  font-weight: 600;
+  cursor: pointer;
+}

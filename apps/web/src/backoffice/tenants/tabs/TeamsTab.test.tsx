@@ -59,7 +59,7 @@ describe('TeamsTab', () => {
 
     expect(await screen.findByText('Turno A')).toBeInTheDocument();
     expect(screen.getAllByText('Obras')[0]).toBeInTheDocument();
-    expect(screen.getAllByText('2 ativos de 3')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('2 de 3 agentes ativos')[0]).toBeInTheDocument();
     expect(load).toHaveBeenCalledWith(tenant.id);
     expect(screen.queryByRole('button', { name: /⋯|menu|editar/i })).toBeNull();
 

@@ -29,6 +29,7 @@ import { TeamDialog } from './TeamDialog';
 import { TeamHistory } from './TeamHistory';
 import { DeactivateTeamDialog, ReactivateTeamDialog } from './TeamStateDialogs';
 import { Switch } from '../ui/Switch';
+import { agentsText } from './agents-text';
 import styles from './Teams.module.css';
 
 const plural = (count: number, one: string, many: string) =>
@@ -51,18 +52,6 @@ function deactivateText(agent: AgentRow): string {
   return `Ele deixa de ver as atividades no app em todas as equipes (${agent.teams
     .map((team) => team.name)
     .join(', ')}). Dá para reativar depois.`;
-}
-
-/**
- * Quem pode receber atividade conta à parte: "2 agentes" com um só convidado parecia uma equipe
- * pronta. Todos ativos: "2 agentes ativos"; senão, "1 de 2 agentes ativos".
- */
-function agentsText(team: TeamSummary): string {
-  if (team.agentCount === 0) return '0 agentes';
-  if (team.activeAgentCount === team.agentCount) {
-    return team.agentCount === 1 ? '1 agente ativo' : `${team.agentCount} agentes ativos`;
-  }
-  return `${team.activeAgentCount} de ${team.agentCount} ${team.agentCount === 1 ? 'agente ativo' : 'agentes ativos'}`;
 }
 
 function cardMeta(team: TeamSummary): string {

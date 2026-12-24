@@ -3,6 +3,7 @@ import { api } from '../../../api';
 import { Badge } from '../../../ui/Badge';
 import { CardMeta } from '../../../ui/CardMeta';
 import type { DataTableColumn } from '../../../ui/DataTable';
+import { agentsText } from '../../../teams/agents-text';
 import type { ReadOnlyTabProps } from '../tenant-tabs';
 import { ReadOnlyTab } from './ReadOnlyTab';
 import styles from './ReadOnlyTab.module.css';
@@ -26,11 +27,7 @@ const columns: DataTableColumn<TeamSummary>[] = [
     header: 'Agentes',
     width: 200,
     cardHide: true,
-    render: (row) => (
-      <span className={styles.muted}>
-        {row.activeAgentCount} {row.activeAgentCount === 1 ? 'ativo' : 'ativos'} de {row.agentCount}
-      </span>
-    ),
+    render: (row) => <span className={styles.muted}>{agentsText(row)}</span>,
   },
   {
     key: 'orders',
@@ -51,7 +48,7 @@ const columns: DataTableColumn<TeamSummary>[] = [
 ];
 
 /**
- * Cartão do celular: "Obras · 1 ativo de 2 · 7 abertas", com o selo só para a desativada (ativa
+ * Cartão do celular: "Obras · 1 de 2 agentes ativos · 7 abertas", com o selo só para a desativada (ativa
  * é o comum).
  */
 function teamCardMeta(row: TeamSummary) {
@@ -59,7 +56,7 @@ function teamCardMeta(row: TeamSummary) {
     <CardMeta
       items={[
         row.departmentName,
-        `${row.activeAgentCount} ${row.activeAgentCount === 1 ? 'ativo' : 'ativos'} de ${row.agentCount}`,
+        agentsText(row),
         `${row.openWorkOrderCount} ${row.openWorkOrderCount === 1 ? 'aberta' : 'abertas'}`,
         row.active ? null : (
           <Badge key="off" tone="muted">

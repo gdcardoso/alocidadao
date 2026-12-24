@@ -94,6 +94,7 @@
 }
 
 .name {
+  display: block;
   font-family: var(--font-heading);
   font-size: 14px;
   font-weight: 600;
@@ -155,4 +156,117 @@
 
 .dotPending {
   background: var(--border-input);
+}
+
+/* Modo de edição: a caixa inteira é um botão, que fica com o espaçamento da caixa. */
+.nodeEditable {
+  padding: 0;
+}
+
+.nodeButton {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nodeButton:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+}
+
+.nodeProblem {
+  border-color: var(--danger);
+}
+
+.nodeProblem.nodeSelected {
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+.problem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.edgeLabel {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.edgeLabel:hover {
+  border-color: var(--primary);
+}
+
+.edgeLabel:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.edgeLabelSelected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.edgeLabelProblem {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.addStep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.addStep:hover {
+  background: var(--primary-soft);
+}
+
+.addStep:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-start;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }

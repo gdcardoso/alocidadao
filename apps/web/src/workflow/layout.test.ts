@@ -3,6 +3,7 @@ import { computeWorkflowLayout, type DiagramStepNode, type DiagramTransitionEdge
 
 const step = (key: string, overrides: Partial<DiagramStepNode> = {}): DiagramStepNode => ({
   id: key,
+  uid: key,
   key,
   name: key,
   stepType: 'review',
@@ -25,6 +26,7 @@ describe('computeWorkflowLayout', () => {
     const transitions: DiagramTransitionEdge[] = [
       {
         id: 't1',
+        uid: 't1',
         key: 'a',
         label: 'A',
         fromStepKey: 'triagem',
@@ -34,6 +36,7 @@ describe('computeWorkflowLayout', () => {
       },
       {
         id: 't2',
+        uid: 't2',
         key: 'b',
         label: 'B',
         fromStepKey: 'obras',
@@ -43,6 +46,7 @@ describe('computeWorkflowLayout', () => {
       },
       {
         id: 't3',
+        uid: 't3',
         key: 'c',
         label: 'Retrabalho',
         fromStepKey: 'campo',
@@ -52,6 +56,7 @@ describe('computeWorkflowLayout', () => {
       },
       {
         id: 't4',
+        uid: 't4',
         key: 'd',
         label: 'Concluir',
         fromStepKey: 'campo',
@@ -76,5 +81,24 @@ describe('computeWorkflowLayout', () => {
     const pos = computeWorkflowLayout(steps, []);
     expect(pos.get('a')).toEqual({ x: 10, y: 20 });
     expect(pos.get('b')).toEqual({ x: 400, y: 80 });
+  });
+
+  it('indexa as posições pelo uid, não pela chave', () => {
+    const steps = [step('triagem', { uid: 'u1', isInitial: true }), step('obras', { uid: 'u2' })];
+    const pos = computeWorkflowLayout(steps, [
+      {
+        id: 't1',
+        uid: 't1',
+        key: 'a',
+        label: 'A',
+        fromStepKey: 'triagem',
+        toStepKey: 'obras',
+        trigger: 'manual',
+        autoAfterDays: null,
+      },
+    ]);
+
+    expect([...pos.keys()]).toEqual(['u1', 'u2']);
+    expect(pos.get('u2')!.x).toBeGreaterThan(pos.get('u1')!.x);
   });
 });

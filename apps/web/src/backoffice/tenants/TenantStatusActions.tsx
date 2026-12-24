@@ -75,6 +75,7 @@ export function TenantStatusActions({
           <Button
             variant="danger-outline"
             size="md"
+            className={styles.suspend}
             icon={<Pause size={16} aria-hidden />}
             onClick={() => setConfirming('suspend')}
           >

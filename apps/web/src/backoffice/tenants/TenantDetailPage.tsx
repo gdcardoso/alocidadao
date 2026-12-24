@@ -169,7 +169,7 @@ export function TenantDetailPage() {
   const lateReviews = stats.lateReviewCount > 0;
 
   return (
-    <>
+    <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.titleRow}>
           <div className={styles.titles}>
@@ -319,6 +319,6 @@ export function TenantDetailPage() {
           </>
         ) : null}
       </main>
-    </>
+    </div>
   );
 }

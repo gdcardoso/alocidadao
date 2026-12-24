@@ -1,3 +1,11 @@
+/* Cabeçalho e conteúdo; no desktop só o conteúdo rola (no celular, a página toda, abaixo). */
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .header {
   display: flex;
   flex: none;
@@ -207,6 +215,17 @@
     align-items: stretch;
   }
 
+  /*
+   * "Suspender" é raro e destrutivo: no celular vai depois de "Entrar no painel", sem caixa (como
+   * o `danger-text`), em vez de um botão vermelho em largura toda acima da ação principal.
+   */
+  .actionButtons .suspend {
+    order: 1;
+    align-self: center;
+    height: 44px;
+    border-color: transparent;
+  }
+
   .tabs {
     gap: 18px;
     overflow-x: auto;
@@ -235,5 +254,39 @@
   .blocks {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+/*
+ * Celular: o cabeçalho (nome, ações) rola junto com o conteúdo, em vez de ficar preso ocupando
+ * ~294 px; só as abas ficam presas no topo. A página inteira vira o contêiner de rolagem.
+ */
+@media (max-width: 767px) {
+  .page {
+    overflow-y: auto;
+  }
+
+  .page > .header {
+    display: contents;
+  }
+
+  .page .titleRow {
+    padding: 16px 16px 12px;
+    background: var(--surface);
+  }
+
+  .page .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    flex: none;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .page > .content {
+    flex: none;
+    overflow: visible;
   }
 }

@@ -1,6 +1,6 @@
 import type { PanelContext, PanelCounts } from '@alocidadao/shared';
 import { Ellipsis, LogOut } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import simbolo from '../assets/simbolo.png';
 import { LegalLinks } from '../legal/LegalLinks';
@@ -16,6 +16,18 @@ export interface SidebarProps {
   support?: boolean;
 }
 
+/**
+ * Põe a dica do trilho na altura do item. Ela é `position: fixed` para sair do recorte do menu,
+ * e sem `top` ficava na altura de antes da rolagem: em tela baixa, com o menu rolado, o nome de
+ * "Categorias" aparecia ao lado do avatar.
+ */
+function placeTip(event: SyntheticEvent) {
+  const target = event.target instanceof Element ? event.target.closest('[data-tip]') : null;
+  if (!(target instanceof HTMLElement)) return;
+  const box = target.getBoundingClientRect();
+  target.style.setProperty('--tip-top', `${box.top + box.height / 2}px`);
+}
+
 export function Sidebar({ context, counts, onSignOut, support = false }: SidebarProps) {
   const { pathname } = useLocation();
   // Celular: a barra inferior mostra só os itens com rótulo curto; o resto vai para "Mais".
@@ -28,7 +40,7 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
     (item) => visible(item) && !item.shortLabel,
   );
   return (
-    <aside className={styles.sidebar}>
+    <aside className={styles.sidebar} onPointerOver={placeTip} onFocus={placeTip}>
       <div className={styles.brand}>
         <img src={simbolo} alt="" className={styles.logo} />
         <div className={styles.brandText}>

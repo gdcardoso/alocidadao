@@ -67,6 +67,8 @@
 
 .dateHint {
   color: var(--text-secondary);
+  /* "(7 dias)" inteiro: a 360 quebrava em "(7" / "dias)". */
+  white-space: nowrap;
   font-size: 14px;
 }
 

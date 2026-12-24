@@ -259,14 +259,16 @@
 
   /*
    * Dica com o nome, ao lado do ícone: o `title` demorava e não aparecia no foco do teclado.
-   * `position: fixed` sai do recorte do menu (que rola); sem `top`, fica na altura do item
-   * (centrado pelo flex), e o `left` é a borda do trilho, sempre na esquerda da tela.
+   * `position: fixed` sai do recorte do menu (que rola); o `top` vem do item na hora do hover ou
+   * do foco (`placeTip`, que conta a rolagem), e o `left` é a borda do trilho, sempre à esquerda.
    */
   .item[data-tip]::after,
   .signOut[data-tip]::after {
     content: attr(data-tip);
     position: fixed;
+    top: var(--tip-top);
     left: 76px;
+    transform: translateY(-50%);
     z-index: 50;
     padding: 6px 10px;
     border-radius: 8px;

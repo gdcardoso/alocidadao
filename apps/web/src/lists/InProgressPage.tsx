@@ -159,7 +159,9 @@ export function InProgressPage() {
           <Badge tone={workOrderTone(row.workOrderStatus)}>
             {WORK_ORDER_STATUS_LABELS[row.workOrderStatus]}
           </Badge>
-          <span className={styles.tabletOnly}>{row.teamName}</span>
+          {/* No tablet, a coluna Equipe sai e a equipe vem aqui; no cartão (gaveta aberta), a
+              Equipe tem linha própria e a cópia sobraria. */}
+          {occurrenceId ? null : <span className={styles.tabletOnly}>{row.teamName}</span>}
         </div>
       ),
     },

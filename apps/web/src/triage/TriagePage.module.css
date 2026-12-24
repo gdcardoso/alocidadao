@@ -496,3 +496,12 @@
   color: var(--text-secondary);
   font-size: 12px;
 }
+
+/*
+ * O cartão já aberto não oferece "Abrir" (a gaveta ao lado é ele). O botão some só da vista: é
+ * para ele que o foco volta quando a gaveta fecha com Esc, e aí ele reaparece.
+ */
+.cards tr[data-selected='true'] .analyze:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}

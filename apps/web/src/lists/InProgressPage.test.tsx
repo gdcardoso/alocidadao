@@ -142,6 +142,8 @@ describe('in progress page', () => {
     expect(panelOccurrence).toHaveBeenCalledWith(tenantId, holeId);
     // A gaveta fica ao lado da lista, que vira cartões para o Prazo não sumir.
     expect(row.closest('table')!.parentElement!.className).toMatch(/cards/);
+    // No cartão, a equipe tem linha própria: a cópia embaixo da Atividade (do tablet) sai.
+    expect(within(row).getAllByText(/^Equipe (Pavimentação|Elétrica)$/)).toHaveLength(1);
     expect(
       screen.getByRole('complementary', { name: 'Painel da ocorrência' }).parentElement!.className,
     ).toMatch(/beside/);

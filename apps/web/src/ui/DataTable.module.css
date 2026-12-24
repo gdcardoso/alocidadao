@@ -293,7 +293,12 @@
   }
 }
 
-/* `cards`: o mesmo modo cartão em qualquer largura (tabela ao lado da gaveta). */
+/* `cards`: o mesmo modo cartão em qualquer largura (tabela ao lado da gaveta). O cartão já aberto
+   não oferece "Abrir": a gaveta ao lado é ele. */
+.cards tr[data-selected='true'] .open {
+  visibility: hidden;
+}
+
 .cards .table,
 .cards .table tbody,
 .cards .table tr,

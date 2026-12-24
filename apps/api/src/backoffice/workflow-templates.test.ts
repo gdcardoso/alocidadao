@@ -282,7 +282,7 @@ describe('modelo "Buraco na via" (#11)', () => {
     const adminId = await fx.newStaff('admin');
     const headers = await staffAuthHeader(appDb.db, adminId);
 
-    // Catálogo: o modelo gravado pela migração 0059, com a versão 1 e os dois papéis.
+    // Catálogo: o modelo gravado pela migração 0061, com a versão 1 e os dois papéis.
     const list = await app.inject({
       method: 'GET',
       url: '/backoffice/workflow-templates',

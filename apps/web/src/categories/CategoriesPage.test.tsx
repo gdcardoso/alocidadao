@@ -184,11 +184,12 @@ describe('CategoriesPage', () => {
     expect(within(panel).queryByRole('textbox', { name: /Está no meio/ })).toBeNull();
     expect(within(panel).getByText(/fale com a equipe Alô Cidadão/)).toBeInTheDocument();
 
-    const radius = within(panel).getByLabelText('Raio para juntar relatos');
-    await user.clear(radius);
-    await user.type(radius, '40');
+    // Salvar outro campo não manda as perguntas (só a equipe Alô Cidadão as grava).
+    await user.type(within(panel).getByLabelText('Nome no app'), ' grande');
     await user.click(within(panel).getByRole('button', { name: 'Salvar' }));
-    expect(updateCategory).toHaveBeenCalledWith(tenantId, buraco.id, { clusterRadiusM: 40 });
+    expect(updateCategory).toHaveBeenCalledWith(tenantId, buraco.id, {
+      name: 'Buraco na via grande',
+    });
   });
 
   it('categoria sem perguntas diz que não há nenhuma; a nova não mostra a seção', async () => {

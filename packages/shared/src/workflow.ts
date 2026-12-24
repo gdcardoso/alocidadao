@@ -1067,7 +1067,7 @@ export const DEFAULT_WORKFLOW_DEFINITION: WorkflowDefinitionInput = {
 
 // ── Modelo de catálogo "Buraco na via" (#11) ──────────────────────────────
 
-/** Nome do modelo gravado no catálogo pela migração 0059. */
+/** Nome do modelo gravado no catálogo pela migração 0061. */
 export const BURACO_TEMPLATE_NAME = 'Buraco na via';
 
 /** Papel de secretaria de cada etapa do modelo: a análise fica na central, o serviço em Obras. */
@@ -1080,7 +1080,7 @@ const BURACO_STATION_ROLES: Record<string, string | null> = {
 
 /**
  * Definição do modelo "Buraco na via": as etapas e transições do Fluxo padrão, com a análise na
- * central, o serviço em Obras e a conclusão em campo exigindo foto do serviço. A migração 0059
+ * central, o serviço em Obras e a conclusão em campo exigindo foto do serviço. A migração 0061
  * grava este mesmo conteúdo (o teste do banco compara).
  */
 export const BURACO_TEMPLATE_DEFINITION: WorkflowTemplateDefinition = {

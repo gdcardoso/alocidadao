@@ -1,12 +1,16 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { generalProblem } from '../../workflow/builder/problems';
 import { SaveProblemsAlert } from './SaveProblemsAlert';
 
 describe('SaveProblemsAlert', () => {
   it('lista os problemas dentro da região de alerta', () => {
     render(
       <SaveProblemsAlert
-        problems={['Transição 3 ("Concluir"): escolha ao menos um perfil autorizado.', 'Outro.']}
+        problems={[
+          'Transição 3 ("Concluir"): escolha ao menos um perfil autorizado.',
+          'Outro.',
+        ].map(generalProblem)}
       />,
     );
 
@@ -28,19 +32,26 @@ describe('SaveProblemsAlert', () => {
     expect(screen.getByRole('alert')).toBe(alert);
     expect(alert).toBeEmptyDOMElement();
 
-    rerender(<SaveProblemsAlert problems={['Etapa 1: nome.']} />);
+    rerender(<SaveProblemsAlert problems={['Etapa 1: nome.'].map(generalProblem)} />);
     expect(screen.getByRole('alert')).toBe(alert);
     expect(within(alert).getByRole('list')).toBeInTheDocument();
   });
 
   it('mostra uma vez a frase repetida', () => {
-    render(<SaveProblemsAlert problems={['Chave repetida.', 'Chave repetida.']} />);
+    render(
+      <SaveProblemsAlert problems={['Chave repetida.', 'Chave repetida.'].map(generalProblem)} />,
+    );
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('aceita outro título, para o template', () => {
-    render(<SaveProblemsAlert problems={['x']} title="A versão não foi publicada. Corrija:" />);
+    render(
+      <SaveProblemsAlert
+        problems={['x'].map(generalProblem)}
+        title="A versão não foi publicada. Corrija:"
+      />,
+    );
 
     expect(screen.getByText('A versão não foi publicada. Corrija:')).toBeInTheDocument();
   });
@@ -57,7 +68,7 @@ describe('SaveProblemsAlert', () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
     expect(alert).not.toHaveAttribute('tabindex');
 
-    rerender(<SaveProblemsAlert problems={['Etapa 1: nome.']} />);
+    rerender(<SaveProblemsAlert problems={['Etapa 1: nome.'].map(generalProblem)} />);
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView.mock.calls[0]![0]).toMatchObject({ block: 'start' });
     expect(alert).toHaveFocus();

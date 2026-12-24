@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { api } from '../../api';
 import { createPanelSession } from '../../session/panel-session';
 import { SessionProvider } from '../../session/SessionProvider';
+import { createExit, indexRow, keyboardFlowScript, openItem, panel } from '../../test/flow-builder';
 import { ToastProvider } from '../../ui/Toast';
 import { WorkflowEditorPage } from './WorkflowEditorPage';
 
@@ -160,19 +161,7 @@ function renderEditor() {
   return userEvent.setup();
 }
 
-/** Cartão da etapa N (a partir de 1), achado pelo campo de nome: o cabeçalho também tem "card" na classe. */
-function stepCard(index: number) {
-  const input = screen.getAllByLabelText('Nome exibido')[index - 1];
-  if (!input) throw new Error(`etapa ${index} não encontrada`);
-  return input.closest('div[class*="card"]') as HTMLElement;
-}
-
-function transitionCards() {
-  return screen
-    .getAllByLabelText('Rótulo do botão')
-    .map((input) => input.closest('div[class*="card"]') as HTMLElement);
-}
-
+/** Linha do índice do montador pelo começo do texto (nome da etapa ou rótulo da transição). */
 function lastSaveBody(): WorkflowDraftSaveBody {
   const call = saveDraft.mock.calls.at(-1);
   if (!call) throw new Error('o rascunho não foi salvo');
@@ -192,43 +181,42 @@ describe('WorkflowEditorPage: foco ao digitar (#16)', () => {
   it('digitar o nome de uma etapa nova mantém o mesmo campo focado e o texto completo', async () => {
     const user = renderEditor();
     await user.click(await screen.findByRole('button', { name: 'Adicionar etapa' }));
-    const input = within(stepCard(3)).getByLabelText('Nome exibido');
+    const input = within(panel()).getByLabelText('Nome exibido');
+    expect(input).toHaveFocus();
 
     await user.clear(input);
     await user.type(input, 'Vistoria técnica');
 
-    const current = within(stepCard(3)).getByLabelText('Nome exibido');
+    const current = within(panel()).getByLabelText('Nome exibido');
     expect(current).toBe(input);
     expect(current).toHaveFocus();
     expect(current).toHaveValue('Vistoria técnica');
-    expect(within(stepCard(3)).getByText('vistoria_tecnica')).toBeInTheDocument();
+    expect(within(panel()).getByText('vistoria_tecnica')).toBeInTheDocument();
   });
 
   it('digitar o rótulo de uma transição nova mantém o foco', async () => {
     const user = renderEditor();
-    await user.click(await screen.findByRole('button', { name: 'Adicionar transição' }));
-    const input = within(transitionCards()[1]!).getByLabelText('Rótulo do botão');
+    const input = within(await createExit(user, 'Triagem', 'Concluída')).getByLabelText(
+      'Rótulo do botão',
+    );
+    expect(input).toHaveFocus();
 
     await user.clear(input);
     await user.type(input, 'Pedir vistoria');
 
-    const current = within(transitionCards()[1]!).getByLabelText('Rótulo do botão');
+    const current = within(panel()).getByLabelText('Rótulo do botão');
     expect(current).toBe(input);
     expect(current).toHaveFocus();
-    expect(within(transitionCards()[1]!).getByText('pedir_vistoria')).toBeInTheDocument();
+    expect(within(panel()).getByText('pedir_vistoria')).toBeInTheDocument();
   });
 
   it('trocar a etapa de origem não tira o foco do campo', async () => {
     const user = renderEditor();
-    const select = within(
-      (await screen.findAllByLabelText('Etapa origem'))[0]!.closest(
-        'div[class*="card"]',
-      ) as HTMLElement,
-    ).getByLabelText('Etapa origem');
+    const select = within(await openItem(user, 'Concluir')).getByLabelText('Etapa origem');
 
     await user.selectOptions(select, 'concluida');
 
-    const current = screen.getAllByLabelText('Etapa origem')[0]!;
+    const current = within(panel()).getByLabelText('Etapa origem');
     expect(current).toBe(select);
     expect(current).toHaveFocus();
   });
@@ -241,11 +229,11 @@ describe('WorkflowEditorPage: foco nos outros campos (#16)', () => {
     ['Secretaria responsável', ''],
   ])('trocar "%s" de uma etapa não tira o foco', async (label, value) => {
     const user = renderEditor();
-    const select = (await screen.findAllByLabelText(label))[0]!;
+    const select = within(await openItem(user, 'Triagem')).getByLabelText(label);
 
     await user.selectOptions(select, value);
 
-    expect(screen.getAllByLabelText(label)[0]).toBe(select);
+    expect(within(panel()).getByLabelText(label)).toBe(select);
     expect(select).toHaveFocus();
   });
 
@@ -254,33 +242,32 @@ describe('WorkflowEditorPage: foco nos outros campos (#16)', () => {
     ['Gatilho', 'auto_timeout'],
   ])('trocar "%s" de uma transição não tira o foco', async (label, value) => {
     const user = renderEditor();
-    const select = (await screen.findAllByLabelText(label))[0]!;
+    const select = within(await openItem(user, 'Concluir')).getByLabelText(label);
 
     await user.selectOptions(select, value);
 
-    expect(screen.getAllByLabelText(label)[0]).toBe(select);
+    expect(within(panel()).getByLabelText(label)).toBe(select);
     expect(select).toHaveFocus();
   });
 
-  it('a etapa nova continua destacada enquanto o nome muda a chave', async () => {
+  it('a etapa nova continua aberta e destacada enquanto o nome muda a chave', async () => {
     const user = renderEditor();
     await user.click(await screen.findByRole('button', { name: 'Adicionar etapa' }));
-    expect(stepCard(3).className).toMatch(/cardHighlighted/);
+    expect(indexRow('Etapa 3')).toHaveAttribute('aria-current', 'true');
 
-    const input = within(stepCard(3)).getByLabelText('Nome exibido');
+    const input = within(panel()).getByLabelText('Nome exibido');
     await user.clear(input);
     await user.type(input, 'Vistoria');
 
-    expect(within(stepCard(3)).getByText('vistoria')).toBeInTheDocument();
-    expect(stepCard(3).className).toMatch(/cardHighlighted/);
+    expect(within(panel()).getByText('vistoria')).toBeInTheDocument();
+    expect(indexRow('Vistoria')).toHaveAttribute('aria-current', 'true');
   });
 });
 
 describe('WorkflowEditorPage: ação do painel', () => {
   it('transição nova ligada a uma ação do painel usa a chave reservada', async () => {
     const user = renderEditor();
-    await user.click(await screen.findByRole('button', { name: 'Adicionar transição' }));
-    const card = transitionCards()[1]!;
+    const card = await createExit(user, 'Triagem', 'Concluída');
     const label = within(card).getByLabelText('Rótulo do botão');
     await user.clear(label);
     await user.type(label, 'Atribuir a uma equipe');
@@ -294,10 +281,8 @@ describe('WorkflowEditorPage: ação do painel', () => {
   });
 
   it('transição salva mostra a ação como texto, sem seletor', async () => {
-    renderEditor();
-    const card = (await screen.findAllByLabelText('Rótulo do botão'))[0]!.closest(
-      'div[class*="card"]',
-    ) as HTMLElement;
+    const user = renderEditor();
+    const card = await openItem(user, 'Concluir');
 
     expect(
       within(card).queryByRole('combobox', { name: 'Ação do painel' }),
@@ -308,23 +293,24 @@ describe('WorkflowEditorPage: ação do painel', () => {
 
 describe('WorkflowEditorPage: chave interna (#17)', () => {
   it('mostra a chave como texto e não tem campo para editá-la', async () => {
-    renderEditor();
-    await screen.findByText('triagem');
+    const user = renderEditor();
+    const step = await openItem(user, 'Triagem');
 
     expect(screen.queryByRole('textbox', { name: /chave/i })).not.toBeInTheDocument();
-    expect(screen.getAllByText('Chave interna')).toHaveLength(3);
-    expect(screen.getByText('concluir')).toBeInTheDocument();
+    expect(within(step).getByText('Chave interna')).toBeInTheDocument();
+    expect(within(step).getByText('triagem')).toBeInTheDocument();
+    expect(within(await openItem(user, 'Concluir')).getByText('concluir')).toBeInTheDocument();
   });
 
   it('renomear uma etapa salva não muda a chave', async () => {
     const user = renderEditor();
-    const input = (await screen.findAllByLabelText('Nome exibido'))[0]!;
+    const input = within(await openItem(user, 'Triagem')).getByLabelText('Nome exibido');
 
     await user.clear(input);
     await user.type(input, 'Triagem da secretaria');
     await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
 
-    expect(within(stepCard(1)).getByText('triagem')).toBeInTheDocument();
+    expect(within(panel()).getByText('triagem')).toBeInTheDocument();
     expect(lastSaveBody().steps[0]).toMatchObject({
       key: 'triagem',
       name: 'Triagem da secretaria',
@@ -333,11 +319,14 @@ describe('WorkflowEditorPage: chave interna (#17)', () => {
 
   it('remover e adicionar transição não repete chave', async () => {
     const user = renderEditor();
-    const add = await screen.findByRole('button', { name: 'Adicionar transição' });
-    await user.click(add);
-    await user.click(add);
-    await user.click(screen.getByRole('button', { name: 'Remover transição Encaminhar 2' }));
-    await user.click(add);
+    await createExit(user, 'Triagem', 'Concluída');
+    await createExit(user, 'Triagem', 'Concluída');
+    await openItem(user, 'Encaminhar 2');
+    await user.click(within(panel()).getByRole('button', { name: 'Remover' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remover transição' }),
+    );
+    await createExit(user, 'Triagem', 'Concluída');
 
     await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
 
@@ -348,12 +337,17 @@ describe('WorkflowEditorPage: chave interna (#17)', () => {
 });
 
 describe('WorkflowEditorPage: motivo da falha ao salvar (#18)', () => {
-  it('rótulo de 1 letra mostra o quadro e não chama a API', async () => {
-    const user = renderEditor();
-    const input = (await screen.findAllByLabelText('Rótulo do botão'))[0]!;
-
+  /** Abre a transição Concluir e troca o rótulo por "C" (curto demais). */
+  async function shortLabel(user: ReturnType<typeof userEvent.setup>) {
+    const input = within(await openItem(user, 'Concluir')).getByLabelText('Rótulo do botão');
     await user.clear(input);
     await user.type(input, 'C');
+    return input;
+  }
+
+  it('rótulo de 1 letra mostra o quadro e não chama a API', async () => {
+    const user = renderEditor();
+    const input = await shortLabel(user);
     await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
 
     const alert = screen.getByText('O rascunho não foi salvo. Corrija:').closest('[role="alert"]');
@@ -372,9 +366,7 @@ describe('WorkflowEditorPage: motivo da falha ao salvar (#18)', () => {
       Element.prototype.scrollIntoView = original;
     });
     const user = renderEditor();
-    const input = (await screen.findAllByLabelText('Rótulo do botão'))[0]!;
-    await user.clear(input);
-    await user.type(input, 'C');
+    await shortLabel(user);
 
     await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
     const alert = screen.getByText('O rascunho não foi salvo. Corrija:').closest('[role="alert"]');
@@ -390,9 +382,7 @@ describe('WorkflowEditorPage: motivo da falha ao salvar (#18)', () => {
 
   it('o quadro some quando o rascunho é alterado', async () => {
     const user = renderEditor();
-    const input = (await screen.findAllByLabelText('Rótulo do botão'))[0]!;
-    await user.clear(input);
-    await user.type(input, 'C');
+    const input = await shortLabel(user);
     await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
     expect(screen.getByText('O rascunho não foi salvo. Corrija:')).toBeInTheDocument();
 
@@ -418,16 +408,16 @@ describe('WorkflowEditorPage: motivo da falha ao salvar (#18)', () => {
       }),
     );
     const user = renderEditor();
-    const input = (await screen.findAllByLabelText('Rótulo do botão'))[0]!;
+    const input = within(await openItem(user, 'Concluir')).getByLabelText('Rótulo do botão');
     await user.type(input, ' agora');
 
     await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
 
-    // A API usa a mesma conferência do shared e devolve a posição: a frase cita o cartão.
+    // A API usa a mesma conferência do shared e devolve a posição: a frase cita o item.
     expect(
-      await screen.findByText(
-        'Transição 1 ("Concluir agora"): a etapa de destino não existe mais. Escolha outra.',
-      ),
+      await screen.findByRole('button', {
+        name: 'Transição 1 ("Concluir agora"): a etapa de destino não existe mais. Escolha outra.',
+      }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Não foi possível concluir. Tente de novo.')).not.toBeInTheDocument();
     expect(input).toHaveValue('Concluir agora');
@@ -435,9 +425,7 @@ describe('WorkflowEditorPage: motivo da falha ao salvar (#18)', () => {
 
   it('Validar com falha no salvamento mostra o quadro e não valida', async () => {
     const user = renderEditor();
-    const input = (await screen.findAllByLabelText('Rótulo do botão'))[0]!;
-    await user.clear(input);
-    await user.type(input, 'C');
+    await shortLabel(user);
 
     await user.click(screen.getByRole('button', { name: 'Validar' }));
 
@@ -448,7 +436,7 @@ describe('WorkflowEditorPage: motivo da falha ao salvar (#18)', () => {
   it('falha de rede continua com a mensagem geral e mantém o que foi digitado', async () => {
     saveDraft.mockRejectedValue(new TypeError('Failed to fetch'));
     const user = renderEditor();
-    const input = (await screen.findAllByLabelText('Rótulo do botão'))[0]!;
+    const input = within(await openItem(user, 'Concluir')).getByLabelText('Rótulo do botão');
     await user.type(input, ' agora');
 
     await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
@@ -489,12 +477,41 @@ describe('WorkflowEditorPage: motivo da falha ao salvar (#18)', () => {
     expect(validateWorkflow).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['etapa', 'Triagem', 'Triagem'],
+    ['transição', 'Concluir', 'Concluir'],
+  ])(
+    'salvar não fecha a %s aberta, mesmo com a API devolvendo ids novos',
+    async (_kind, row, title) => {
+      // A API regrava etapas e transições a cada gravação: os ids voltam outros.
+      const saved = draftWorkflow();
+      const version = saved.versions[0]!;
+      version.steps = version.steps.map((s) => ({ ...s, id: `${s.id}-novo` }));
+      version.transitions = version.transitions.map((t) => ({ ...t, id: `${t.id}-novo` }));
+      saveDraft.mockImplementation(async () => {
+        // Depois de gravar, a página recarrega o workflow: a leitura também traz os ids novos.
+        loadWorkflow.mockResolvedValue(saved);
+        return saved;
+      });
+      const user = renderEditor();
+      await openItem(user, row);
+
+      await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+
+      await vi.waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(1));
+      expect(await screen.findByText('Rascunho salvo.')).toBeInTheDocument();
+      await vi.waitFor(() => expect(loadWorkflow).toHaveBeenCalledTimes(2));
+      expect(within(panel()).getByRole('heading', { name: title })).toBeInTheDocument();
+      expect(screen.queryByText(/Nenhum item aberto/)).not.toBeInTheDocument();
+    },
+  );
+
   it('Validar com sucesso mostra o resultado e mantém na tela o que foi salvo', async () => {
     const saved = draftWorkflow();
     saved.versions[0]!.transitions[0]!.label = 'Concluir agora';
     saveDraft.mockResolvedValue(saved);
     const user = renderEditor();
-    const input = (await screen.findAllByLabelText('Rótulo do botão'))[0]!;
+    const input = within(await openItem(user, 'Concluir')).getByLabelText('Rótulo do botão');
     await user.type(input, ' agora');
 
     await user.click(screen.getByRole('button', { name: 'Validar' }));
@@ -502,14 +519,12 @@ describe('WorkflowEditorPage: motivo da falha ao salvar (#18)', () => {
     expect(
       await screen.findByText('Fluxo validado sem pendências. Pronto para publicar.'),
     ).toBeInTheDocument();
-    expect(screen.getAllByLabelText('Rótulo do botão')[0]).toHaveValue('Concluir agora');
+    expect(within(panel()).getByLabelText('Rótulo do botão')).toHaveValue('Concluir agora');
   });
 
   it('Publicar com falha ao salvar mostra o quadro e não publica', async () => {
     const user = renderEditor();
-    const input = (await screen.findAllByLabelText('Rótulo do botão'))[0]!;
-    await user.clear(input);
-    await user.type(input, 'C');
+    await shortLabel(user);
 
     await user.click(screen.getByRole('button', { name: 'Publicar versão' }));
     await user.click(
@@ -536,5 +551,218 @@ describe('WorkflowEditorPage: motivo da falha ao salvar (#18)', () => {
 
     expect(await screen.findByText('A etapa "Concluída" não é alcançável.')).toBeInTheDocument();
     expect(screen.queryByText('O rascunho não foi salvo. Corrija:')).not.toBeInTheDocument();
+  });
+});
+
+describe('WorkflowEditorPage: montador do fluxo (#10)', () => {
+  it('clicar num problema do quadro abre o item no painel, com o problema junto do campo', async () => {
+    const user = renderEditor();
+    const input = within(await openItem(user, 'Concluir')).getByLabelText('Rótulo do botão');
+    await user.clear(input);
+    await user.type(input, 'C');
+    await user.click(within(panel()).getByRole('button', { name: 'Fechar' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+
+    const message = 'Transição 1 ("C"): rótulo do botão: use de 2 a 80 caracteres.';
+    await user.click(screen.getByRole('button', { name: message }));
+
+    expect(within(panel()).getByRole('heading', { name: 'C' })).toHaveFocus();
+    expect(within(panel()).getByLabelText('Rótulo do botão')).toHaveAccessibleDescription(message);
+    expect(indexRow('C, de Triagem')).toHaveTextContent('Corrigir');
+  });
+
+  it('clicar num problema do Validar abre a etapa citada', async () => {
+    validateWorkflow.mockResolvedValue({
+      valid: false,
+      issues: [
+        {
+          code: 'unreachable_step',
+          stepKey: 'concluida',
+          message: 'A etapa "Concluída" não é alcançável.',
+        },
+        { code: 'no_reachable_completed_step', message: 'O fluxo precisa de uma etapa final.' },
+      ],
+    });
+    const user = renderEditor();
+
+    await user.click(await screen.findByRole('button', { name: 'Validar' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'A etapa "Concluída" não é alcançável.' }),
+    );
+
+    expect(within(panel()).getByRole('heading', { name: 'Concluída' })).toHaveFocus();
+    // Problema do fluxo todo, sem item: fica em texto.
+    expect(
+      screen.queryByRole('button', { name: 'O fluxo precisa de uma etapa final.' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('O fluxo precisa de uma etapa final.')).toBeInTheDocument();
+  });
+
+  it('o rascunho salvo depois de editar pelo painel tem o mesmo corpo dos cartões', async () => {
+    const user = renderEditor();
+    const step = await openItem(user, 'Triagem');
+    await user.selectOptions(within(step).getByLabelText('Tipo de etapa'), 'field');
+    await user.clear(within(step).getByLabelText('Prazo da etapa (dias)'));
+    await user.type(within(step).getByLabelText('Prazo da etapa (dias)'), '5');
+    await user.click(
+      within(step).getByLabelText('Mostrar a secretaria ao cidadão no histórico do app'),
+    );
+    const transition = await openItem(user, 'Concluir');
+    await user.selectOptions(within(transition).getByLabelText('Gatilho'), 'auto_timeout');
+    await user.click(within(transition).getByLabelText('Foto'));
+
+    await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+
+    expect(lastSaveBody()).toEqual({
+      name: 'Buraco na via',
+      description: null,
+      steps: [
+        {
+          key: 'triagem',
+          name: 'Triagem',
+          stepType: 'field',
+          departmentId: worksId,
+          useCategoryDepartment: false,
+          publicStatus: 'open',
+          slaDays: 5,
+          isInitial: true,
+          visibleToCitizen: true,
+          position: null,
+          sortOrder: 0,
+        },
+        {
+          key: 'concluida',
+          name: 'Concluída',
+          stepType: 'final',
+          departmentId: null,
+          useCategoryDepartment: false,
+          publicStatus: 'completed',
+          slaDays: null,
+          isInitial: false,
+          visibleToCitizen: false,
+          position: null,
+          sortOrder: 1,
+        },
+      ],
+      transitions: [
+        {
+          key: 'concluir',
+          label: 'Concluir',
+          fromStepKey: 'triagem',
+          toStepKey: 'concluida',
+          trigger: 'auto_timeout',
+          allowedActors: ['system'],
+          requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, photo: true },
+          visibleToCitizen: false,
+          autoAfterDays: 7,
+          sortOrder: 0,
+        },
+      ],
+    });
+  });
+
+  it('Duplicar e Remover pelo painel chegam ao rascunho salvo', async () => {
+    const user = renderEditor();
+    await openItem(user, 'Triagem');
+    await user.click(within(panel()).getByRole('button', { name: 'Duplicar' }));
+    expect(within(panel()).getByLabelText('Nome exibido')).toHaveValue('Triagem (cópia)');
+
+    await openItem(user, 'Concluída');
+    await user.click(within(panel()).getByRole('button', { name: 'Remover' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remover a etapa Concluída?' });
+    expect(dialog).toHaveTextContent('1 transição ligada a ela também será removida.');
+    await user.click(within(dialog).getByRole('button', { name: 'Remover etapa' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+
+    const body = lastSaveBody();
+    expect(body.steps.map((s) => [s.key, s.isInitial])).toEqual([
+      ['triagem', true],
+      ['triagem_copia', false],
+    ]);
+    expect(body.transitions).toEqual([]);
+  });
+
+  it('versão publicada: o painel abre só para ler, sem as ações de mudar', async () => {
+    const published = draftWorkflow();
+    published.versions[0]!.status = 'published';
+    published.versions[0]!.publishedAt = '2026-12-01T12:00:00.000Z';
+    loadWorkflow.mockResolvedValue(published);
+    const user = renderEditor();
+
+    const step = await openItem(user, 'Triagem');
+
+    expect(screen.queryByRole('button', { name: 'Adicionar etapa' })).not.toBeInTheDocument();
+    expect(within(step).getByLabelText('Nome exibido')).toBeDisabled();
+    expect(within(step).getByLabelText('Tipo de etapa')).toBeDisabled();
+    for (const name of ['Duplicar', 'Remover', 'Saída para…']) {
+      expect(within(step).queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    const transition = await openItem(user, 'Concluir');
+    expect(within(transition).getByLabelText('Rótulo do botão')).toBeDisabled();
+    expect(within(transition).queryByRole('button', { name: 'Remover' })).not.toBeInTheDocument();
+  });
+
+  it('marcar outra etapa como inicial tira a marca da atual, que não se desmarca sozinha', async () => {
+    const user = renderEditor();
+    const triagem = await openItem(user, 'Triagem');
+    const initial = within(triagem).getByRole('checkbox', { name: 'Etapa inicial' });
+    expect(initial).toBeChecked();
+    expect(initial).toBeDisabled();
+    expect(initial).toHaveAccessibleDescription(
+      'O fluxo começa aqui. Para trocar, marque outra etapa como inicial.',
+    );
+
+    await user.click(within(triagem).getByRole('button', { name: 'Duplicar' }));
+    const copy = await openItem(user, 'Triagem (cópia)');
+    await user.click(within(copy).getByRole('checkbox', { name: 'Etapa inicial' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+
+    expect(lastSaveBody().steps.map((s) => [s.name, s.isInitial])).toEqual([
+      ['Triagem', false],
+      ['Triagem (cópia)', true],
+      ['Concluída', false],
+    ]);
+  });
+
+  it.each([
+    ['Validar', async () => undefined],
+    [
+      'Publicar versão',
+      async (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(
+          within(await screen.findByRole('dialog')).getByRole('button', {
+            name: 'Publicar versão',
+          }),
+        ),
+    ],
+  ])('%s grava antes o mesmo corpo editado pelo painel', async (action, confirm) => {
+    publishWorkflow.mockResolvedValue(draftWorkflow());
+    const user = renderEditor();
+    const step = await openItem(user, 'Triagem');
+    await user.selectOptions(
+      within(step).getByLabelText('Status público (cidadão)'),
+      'in_progress',
+    );
+    const transition = await openItem(user, 'Concluir');
+    await user.click(within(transition).getByLabelText('Comentário'));
+
+    await user.click(screen.getByRole('button', { name: action }));
+    await confirm(user);
+
+    await vi.waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(1));
+    const body = lastSaveBody();
+    expect(body.steps[0]).toMatchObject({ key: 'triagem', publicStatus: 'in_progress' });
+    expect(body.transitions[0]!.requirements).toEqual({
+      ...EMPTY_TRANSITION_REQUIREMENTS,
+      comment: true,
+    });
+  });
+
+  it('só pelo teclado: criar, duplicar, ligar e remover sem perder o foco', async () => {
+    const user = renderEditor();
+    await keyboardFlowScript(user, {
+      stepName: 'Nome exibido',
+      transitionLabel: 'Rótulo do botão',
+    });
   });
 });

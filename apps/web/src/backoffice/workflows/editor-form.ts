@@ -23,39 +23,24 @@ import {
   type WorkflowTransitionInput,
   type WorkflowValidationIssue,
 } from '@alocidadao/shared';
+import {
+  newStepItem,
+  newUid,
+  stepKeyFor,
+  type FormGraph,
+  type FormItem,
+  type KeyedStep,
+  type KeyedTransition,
+} from '../../workflow/builder/form-graph';
+import {
+  generalProblem,
+  targetAt,
+  uniqueProblems,
+  type GraphProblem,
+} from '../../workflow/builder/problems';
 
-/**
- * Item do formulário. `uid` é a `key` do React do cartão: a chave interna muda enquanto a pessoa
- * digita o nome de um item novo e não pode ser usada para isso. `keyLocked` marca o item que veio
- * do servidor: a chave dele nunca é regenerada, porque o painel e o motor dependem de chaves fixas.
- */
-export type FormItem<T> = T & {
-  uid: string;
-  keyLocked: boolean;
-  /**
-   * Só em transição nova: ação do painel escolhida. Ela fixa a chave reservada que o botão
-   * próprio do painel procura; sem ação, a chave sai do rótulo e nunca é uma das reservadas.
-   */
-  panelAction?: PanelTransitionKey | null;
-};
-
-interface KeyedStep {
-  key: string;
-  name: string;
-}
-
-interface KeyedTransition {
-  key: string;
-  label: string;
-  fromStepKey: string;
-  toStepKey: string;
-}
-
-/** Etapas e transições do formulário, nos dois editores (workflow da prefeitura e template). */
-export interface FormGraph<S extends KeyedStep, T extends KeyedTransition> {
-  steps: FormItem<S>[];
-  transitions: FormItem<T>[];
-}
+export { newStepItem, newUid };
+export type { FormGraph, FormItem, KeyedStep, KeyedTransition };
 
 export interface DraftFormState extends FormGraph<WorkflowStepInput, WorkflowTransitionInput> {
   name: string;
@@ -63,10 +48,6 @@ export interface DraftFormState extends FormGraph<WorkflowStepInput, WorkflowTra
 }
 
 export type TemplateGraphState = FormGraph<WorkflowTemplateStep, WorkflowTransitionInput>;
-
-export function newUid(): string {
-  return crypto.randomUUID();
-}
 
 /** Item carregado do servidor: chave travada. Sem `uid` (template), nasce um novo. */
 export function lockedFormItem<T>(item: T, uid: string = newUid()): FormItem<T> {
@@ -77,14 +58,6 @@ export function lockedFormItem<T>(item: T, uid: string = newUid()): FormItem<T> 
 export function stripFormMeta<T>(item: FormItem<T>): T {
   const { uid: _uid, keyLocked: _keyLocked, panelAction: _panelAction, ...rest } = item;
   return rest as T;
-}
-
-function stepKeyFor(steps: readonly KeyedStep[], name: string): string {
-  return buildWorkflowKey({
-    source: name,
-    takenKeys: steps.map((s) => s.key),
-    fallbackPrefix: 'etapa',
-  });
 }
 
 /**
@@ -125,15 +98,6 @@ export function setPanelAction<T extends KeyedTransition>(
     next,
   );
   return transitions.map((t, i) => (i === index ? next : t));
-}
-
-/** Etapa nova, com a chave gerada do nome e livre entre as etapas do formulário. */
-export function newStepItem<S extends KeyedStep>(
-  steps: readonly KeyedStep[],
-  fields: Omit<S, 'key'>,
-): FormItem<S> {
-  const key = stepKeyFor(steps, fields.name);
-  return { ...fields, key, uid: newUid(), keyLocked: false } as FormItem<S>;
 }
 
 /** Transição nova, com a chave gerada do rótulo e livre entre as que saem da mesma etapa. */
@@ -262,13 +226,22 @@ function transitionLabel(graph: AnyGraph, index: number): string {
   return itemLabel('Transição', index, graph.transitions[index]?.label);
 }
 
-function describeSchemaIssue(graph: AnyGraph, path: readonly PropertyKey[]): string {
+function describeSchemaIssue(graph: AnyGraph, path: readonly PropertyKey[]): GraphProblem {
   const [section, index, field] = path;
-  if (typeof index !== 'number') return ROOT_MESSAGES[String(section)] ?? INVALID_ROOT;
-  if (section === 'steps') {
-    return `${stepLabel(graph, index)}: ${STEP_FIELD_MESSAGES[String(field)] ?? INVALID_VALUE}`;
+  if (typeof index !== 'number') {
+    return generalProblem(ROOT_MESSAGES[String(section)] ?? INVALID_ROOT);
   }
-  return `${transitionLabel(graph, index)}: ${TRANSITION_FIELD_MESSAGES[String(field)] ?? INVALID_VALUE}`;
+  const fieldName = typeof field === 'string' ? field : undefined;
+  if (section === 'steps') {
+    return {
+      message: `${stepLabel(graph, index)}: ${STEP_FIELD_MESSAGES[String(field)] ?? INVALID_VALUE}`,
+      target: targetAt(graph, { kind: 'step', index, field: fieldName }),
+    };
+  }
+  return {
+    message: `${transitionLabel(graph, index)}: ${TRANSITION_FIELD_MESSAGES[String(field)] ?? INVALID_VALUE}`,
+    target: targetAt(graph, { kind: 'transition', index, field: fieldName }),
+  };
 }
 
 /**
@@ -276,21 +249,39 @@ function describeSchemaIssue(graph: AnyGraph, path: readonly PropertyKey[]): str
  * Vale para a conferência local e para o 422 da API, que usam a mesma `findGraphStructureIssues`
  * sobre o corpo na ordem do formulário. Sem a posição do item, fica a frase do shared.
  */
-export function describeStructureIssue(graph: AnyGraph, issue: WorkflowValidationIssue): string {
+export function describeStructureIssue(
+  graph: AnyGraph,
+  issue: WorkflowValidationIssue,
+): GraphProblem {
   const { code, stepIndex, transitionIndex, firstIndex } = issue;
   if (code === 'duplicate_step_key' && stepIndex !== undefined && firstIndex !== undefined) {
-    return `${stepLabel(graph, stepIndex)}: tem a mesma chave interna da ${stepLabel(graph, firstIndex)}. Remova uma das duas.`;
+    return {
+      message: `${stepLabel(graph, stepIndex)}: tem a mesma chave interna da ${stepLabel(graph, firstIndex)}. Remova uma das duas.`,
+      target: targetAt(graph, { kind: 'step', index: stepIndex }),
+    };
   }
-  if (transitionIndex === undefined) return issue.message;
+  if (transitionIndex === undefined) {
+    return { message: issue.message, target: targetAt(graph, { kind: 'step', index: stepIndex }) };
+  }
   const label = transitionLabel(graph, transitionIndex);
+  const target = targetAt(graph, { kind: 'transition', index: transitionIndex });
   if (code === 'duplicate_transition_key' && firstIndex !== undefined) {
-    return `${label}: tem a mesma chave da ${transitionLabel(graph, firstIndex)}, que sai da mesma etapa. Troque a etapa de origem, a ação do painel ou remova uma das duas.`;
+    return {
+      message: `${label}: tem a mesma chave da ${transitionLabel(graph, firstIndex)}, que sai da mesma etapa. Troque a etapa de origem, a ação do painel ou remova uma das duas.`,
+      target,
+    };
   }
   if (code === 'unknown_step_ref' && issue.missingRef) {
     const side = issue.missingRef === 'origin' ? 'origem' : 'destino';
-    return `${label}: a etapa de ${side} não existe mais. Escolha outra.`;
+    return {
+      message: `${label}: a etapa de ${side} não existe mais. Escolha outra.`,
+      target: target && {
+        ...target,
+        field: issue.missingRef === 'origin' ? 'fromStepKey' : 'toStepKey',
+      },
+    };
   }
-  return issue.message;
+  return { message: issue.message, target };
 }
 
 interface GraphBody {
@@ -304,36 +295,36 @@ interface GraphSchema {
   ): { success: true } | { success: false; error: { issues: { path: PropertyKey[] }[] } };
 }
 
-function collectProblems(graph: AnyGraph, body: GraphBody, schema: GraphSchema): string[] {
-  const problems = new Set<string>();
+function collectProblems(graph: AnyGraph, body: GraphBody, schema: GraphSchema): GraphProblem[] {
+  const problems: GraphProblem[] = [];
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    for (const issue of parsed.error.issues) problems.add(describeSchemaIssue(graph, issue.path));
+    for (const issue of parsed.error.issues) problems.push(describeSchemaIssue(graph, issue.path));
   }
   for (const issue of findGraphStructureIssues(body.steps, body.transitions)) {
-    problems.add(describeStructureIssue(graph, issue));
+    problems.push(describeStructureIssue(graph, issue));
   }
-  return [...problems];
+  return uniqueProblems(problems);
 }
 
 /**
  * O que impede gravar o rascunho: campos fora do formato, chaves repetidas e transições apontando
  * para etapa inexistente. Vazio quando dá para salvar.
  */
-export function findDraftProblems(form: DraftFormState): string[] {
+export function findDraftProblems(form: DraftFormState): GraphProblem[] {
   return collectProblems(form, toDraftSaveBody(form), workflowDraftSaveBodySchema);
 }
 
 /** O mesmo para a versão de template, antes de publicar. */
-export function findTemplateProblems(graph: TemplateGraphState): string[] {
+export function findTemplateProblems(graph: TemplateGraphState): GraphProblem[] {
   return collectProblems(graph, toTemplateDefinition(graph), workflowTemplateDefinitionSchema);
 }
 
 /** Falha de salvar detectada antes de chamar a API. */
 export class DraftProblemsError extends Error {
-  readonly problems: string[];
+  readonly problems: GraphProblem[];
 
-  constructor(problems: string[]) {
+  constructor(problems: GraphProblem[]) {
     super('draft_has_problems');
     this.problems = problems;
   }
@@ -346,16 +337,24 @@ const NAME_TAKEN_PROBLEM =
  * Problemas legíveis de uma falha ao salvar o rascunho, ou `null` se a falha não diz o motivo.
  * `graph` é o formulário que foi enviado: com ele, os problemas da API citam o cartão.
  */
-export function draftSaveProblems(error: unknown, graph: AnyGraph): string[] | null {
+export function draftSaveProblems(error: unknown, graph: AnyGraph): GraphProblem[] | null {
   if (error instanceof DraftProblemsError) return error.problems;
   if (!(error instanceof ApiError)) return null;
   const code = (error.body as { code?: unknown } | null)?.code;
-  if (error.status === 409 && code === 'workflow_name_taken') return [NAME_TAKEN_PROBLEM];
+  if (error.status === 409 && code === 'workflow_name_taken') {
+    return [generalProblem(NAME_TAKEN_PROBLEM)];
+  }
   if (error.status !== 422) return null;
   const body = error.body as { code?: unknown; issues?: WorkflowValidationIssue[] } | null;
   if (body?.code !== 'invalid_step_reference') return null;
-  const messages = (body.issues ?? []).map((issue) => describeStructureIssue(graph, issue));
-  return messages.length > 0
-    ? messages
-    : ['Há chaves de etapa repetidas ou transições apontando para etapa inexistente.'];
+  const problems = uniqueProblems(
+    (body.issues ?? []).map((issue) => describeStructureIssue(graph, issue)),
+  );
+  return problems.length > 0
+    ? problems
+    : [
+        generalProblem(
+          'Há chaves de etapa repetidas ou transições apontando para etapa inexistente.',
+        ),
+      ];
 }

@@ -212,7 +212,6 @@ export const categoryCreateBodySchema = z.object({
   iconGroup: iconGroupSchema,
   departmentId: z.uuid(),
   defaultDeadlineDays: z.number().int().min(1).max(DEADLINE_DAYS_MAX),
-  clusterRadiusM: z.number().int().min(1).max(CLUSTER_RADIUS_MAX_M),
   active: z.boolean(),
 });
 export type CategoryCreateBody = z.infer<typeof categoryCreateBodySchema>;
@@ -221,6 +220,15 @@ export const categoryUpdateBodySchema = categoryCreateBodySchema
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'Informe ao menos um campo' });
 export type CategoryUpdateBody = z.infer<typeof categoryUpdateBodySchema>;
+
+/**
+ * Raio de duplicidade da categoria (#12): parâmetro da prefeitura que só o Admin da plataforma
+ * altera, no backoffice. O painel da prefeitura mostra o valor e não o edita.
+ */
+export const categoryClusterRadiusUpdateBodySchema = z.object({
+  clusterRadiusM: z.number().int().min(1).max(CLUSTER_RADIUS_MAX_M),
+});
+export type CategoryClusterRadiusUpdateBody = z.infer<typeof categoryClusterRadiusUpdateBodySchema>;
 
 // Setores
 

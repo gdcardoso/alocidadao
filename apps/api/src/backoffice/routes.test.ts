@@ -506,6 +506,17 @@ const SCENARIOS: Record<string, (staffId: string) => Promise<Scenario>> = {
       personal: [],
     };
   },
+  'PATCH /backoffice/tenants/:id/categories/:categoryId/cluster-radius': async () => {
+    const seed = await fx.seedPanelTenant();
+    return {
+      call: {
+        method: 'PATCH',
+        url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/cluster-radius`,
+        payload: { clusterRadiusM: 35 },
+      },
+      personal: [],
+    };
+  },
   'POST /backoffice/tenants/:id/workflows/:workflowId/migrate-instances': async (staffId) => {
     const seed = await fx.seedPanelTenant();
     const headers = await staffAuthHeader(appDb.db, staffId);
@@ -719,7 +730,15 @@ function minimalTemplateGraph() {
 
 // Só chaves sem dado pessoal: rota, código IBGE, motivo e ids (o workflow e a versão de origem
 // de um clone).
-const ALLOWED_DETAIL_KEYS = ['route', 'ibgeCode', 'reason', 'sourceWorkflowId', 'sourceVersionId'];
+const ALLOWED_DETAIL_KEYS = [
+  'route',
+  'ibgeCode',
+  'reason',
+  'sourceWorkflowId',
+  'sourceVersionId',
+  'fromRadiusM',
+  'toRadiusM',
+];
 
 describe('auditoria das rotas do backoffice', () => {
   it('every backoffice write route records an audit event without personal data', async () => {

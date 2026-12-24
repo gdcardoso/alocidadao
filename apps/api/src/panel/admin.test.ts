@@ -3,6 +3,7 @@ import { createDatabase, schema, withContext } from '@alocidadao/db';
 import {
   categoriesResponseSchema,
   categoryRowSchema,
+  DEFAULT_CLUSTER_RADIUS_M,
   managerRowSchema,
   managersResponseSchema,
   type LocateResponse,
@@ -497,7 +498,6 @@ describe('gestores, categorias e setores na API', () => {
       iconGroup: 'environment',
       departmentId: base.worksId,
       defaultDeadlineDays: 10,
-      clusterRadiusM: 30,
       active: true,
     });
     expect(created.statusCode).toBe(201);
@@ -508,7 +508,8 @@ describe('gestores, categorias e setores na API', () => {
       iconGroup: 'environment',
       departmentName: 'Obras',
       defaultDeadlineDays: 10,
-      clusterRadiusM: 30,
+      // O painel não grava o raio: a categoria nasce com o padrão e o backoffice ajusta (#12).
+      clusterRadiusM: DEFAULT_CLUSTER_RADIUS_M,
     });
 
     const edited = await call('PATCH', `/panel/categories/${row.id}`, base.adminId, base.tenantId, {

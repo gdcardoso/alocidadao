@@ -6,6 +6,7 @@ import {
   REWORK_REASON_LABELS,
   requestListQuerySchema,
   reworkBodySchema,
+  utilityPendingResponseSchema,
 } from './panel-work.js';
 
 const ID_A = '11111111-1111-4111-8111-111111111111';
@@ -85,5 +86,26 @@ describe('isReviewLate', () => {
     const now = new Date('2026-10-26T12:00:00Z');
     expect(isReviewLate(new Date('2026-10-25T12:00:00Z'), now)).toBe(true);
     expect(isReviewLate(new Date('2026-10-25T12:00:01Z'), now)).toBe(false);
+  });
+});
+
+describe('utilityPendingResponseSchema (#14)', () => {
+  it('accepts the list of pending occurrences', () => {
+    const item = {
+      occurrenceId: '6f1c1c1e-0000-4000-8000-000000000001',
+      protocol: '2026-000123',
+      categoryId: '6f1c1c1e-0000-4000-8000-000000000002',
+      categoryName: 'Buraco na via',
+      icon: null,
+      iconGroup: 'infrastructure',
+      address: 'Rua 1137, 85',
+      departmentName: 'Obras',
+      pendingSince: '2026-12-01T12:00:00.000Z',
+      requestCount: 2,
+    };
+    expect(utilityPendingResponseSchema.parse({ total: 1, items: [item] })).toEqual({
+      total: 1,
+      items: [item],
+    });
   });
 });

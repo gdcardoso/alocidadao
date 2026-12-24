@@ -4,6 +4,7 @@ import {
   type CategoryOption,
   type GeoPoint,
   type LocateResponse,
+  type RequestStatus,
   type SimilarOccurrence,
 } from '@alocidadao/shared';
 import type { CreateRequestPayload } from '../offline/outbox';
@@ -195,6 +196,15 @@ export function draftPlaceText(address: string | null, lookupDone: boolean): str
 export function similarDistanceLabel(meters: number): string {
   if (meters < 15) return 'Bem perto de você';
   return `A ${formatDistance(meters)} de você`;
+}
+
+/**
+ * Selo da ocorrência parecida (5b): o status que quem entrar passa a ver. Triagem é "Aberta";
+ * a pendente da concessionária mostra o próprio selo, para o cidadão saber que vai esperar (#14).
+ */
+export function similarBadgeStatus(status: SimilarOccurrence['status']): RequestStatus {
+  if (status === 'triage') return 'open';
+  return status;
 }
 
 /** Coordenadas com 5 casas (app do agente, que navega até o ponto). */

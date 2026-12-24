@@ -1,5 +1,6 @@
 import { File } from 'expo-file-system';
 import type { CreateRequestInput, WorkOrderActionInput } from '@alocidadao/shared';
+import { clientFeatureHeaders } from '../lib/client-features';
 import { mapActionResponse, mapCreateRequestResponse, parsePresignResponse } from './http-mapping';
 import {
   NetworkError,
@@ -97,7 +98,11 @@ export class HttpTransport implements Transport {
   async sendCreateRequest(input: CreateRequestInput): Promise<SendCreateRequestResult> {
     const response = await this.request(`${this.options.baseUrl}/citizen/requests`, {
       method: 'POST',
-      headers: { ...(await this.authHeaders(null)), 'content-type': 'application/json' },
+      headers: {
+        ...(await this.authHeaders(null)),
+        'content-type': 'application/json',
+        ...clientFeatureHeaders(),
+      },
       body: JSON.stringify(input),
     });
     return mapCreateRequestResponse(response.status, response.text);

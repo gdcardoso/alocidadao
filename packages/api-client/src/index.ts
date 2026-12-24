@@ -1,4 +1,6 @@
 import {
+  CLIENT_FEATURES_HEADER,
+  type ClientFeature,
   TERMS_VERSION,
   agentAppResponseSchema,
   type AgentAppResponse,
@@ -52,6 +54,7 @@ import {
   departmentsResponseSchema,
   impedimentDetailSchema,
   inProgressResponseSchema,
+  utilityPendingResponseSchema,
   managerRowSchema,
   managersResponseSchema,
   migrateInstancesResponseSchema,
@@ -127,6 +130,7 @@ import {
   type ImpedimentDetail,
   type InProgressQuery,
   type InProgressResponse,
+  type UtilityPendingResponse,
   type ManagerCreateBody,
   type ManagerRow,
   type ManagerUpdateBody,
@@ -263,6 +267,8 @@ export interface ApiClientOptions {
   timeoutMs?: number;
   /** Repassado ao `fetch`. O painel web usa `'same-origin'` para o cookie de renovação. */
   credentials?: RequestCredentials;
+  /** O que o app sabe mostrar (cabeçalho `x-client-features`). O app mobile passa `['pending-utility']`. */
+  clientFeatures?: readonly ClientFeature[];
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -328,6 +334,7 @@ export function createApiClient({
   fetch: fetchImpl = fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   credentials,
+  clientFeatures,
 }: ApiClientOptions) {
   async function request(
     path: string,
@@ -343,6 +350,7 @@ export function createApiClient({
     headers.set('Accept', 'application/json');
     if (init.body) headers.set('Content-Type', 'application/json');
     if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (clientFeatures?.length) headers.set(CLIENT_FEATURES_HEADER, clientFeatures.join(','));
 
     // Um só sinal para o fetch: aborta no prazo ou quando quem chama cancela. O
     // AbortSignal.any não existe no Hermes, então o cancelamento é repassado à mão.
@@ -1121,6 +1129,14 @@ export function createApiClient({
     panelCounts: async (tenantId: string, options?: RequestOptions): Promise<PanelCounts> =>
       panelCountsSchema.parse(
         await send('GET', '/panel/counts', undefined, { ...options, tenantId }),
+      ),
+
+    panelUtilityPending: async (
+      tenantId: string,
+      options?: RequestOptions,
+    ): Promise<UtilityPendingResponse> =>
+      utilityPendingResponseSchema.parse(
+        await send('GET', '/panel/utility-pending', undefined, { ...options, tenantId }),
       ),
 
     panelNotifications: async (

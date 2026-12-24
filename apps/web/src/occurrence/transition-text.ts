@@ -28,9 +28,18 @@ function toCitizen(t: AvailableWorkflowTransition): boolean {
   return t.toStepType === 'citizen';
 }
 
-/** O texto escrito chega a quem relatou (motivo ou observação visível, ou a mensagem). */
-export function transitionCitizensRead(t: AvailableWorkflowTransition): boolean {
-  return t.visibleToCitizen || toCitizen(t);
+/**
+ * O texto escrito chega a quem relatou (motivo ou observação visível, ou a mensagem). Com os
+ * textos, um campo opcional só conta quando preenchido: o efeito não promete "recebe o texto"
+ * para uma observação em branco.
+ */
+export function transitionCitizensRead(
+  t: AvailableWorkflowTransition,
+  texts?: TransitionTexts,
+): boolean {
+  if (!t.visibleToCitizen && !toCitizen(t)) return false;
+  if (!texts || t.requirements.reason || t.requirements.comment) return true;
+  return (toCitizen(t) ? texts.citizen : texts.comment).trim() !== '';
 }
 
 export function transitionTextSpecs(t: AvailableWorkflowTransition): TextSpec[] {

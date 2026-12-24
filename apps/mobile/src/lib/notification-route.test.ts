@@ -27,6 +27,9 @@ describe('routeForNotification', () => {
       'request_rejected',
       'request_awaiting_confirmation',
       'request_reopened',
+      // #14: pendente da concessionária e atendimento retomado.
+      'request_pending_utility',
+      'request_resumed',
     ]) {
       expect(routeForNotification({ kind, tenantId: TENANT, requestId: REQUEST })).toEqual({
         href: `/solicitacao/${REQUEST}`,

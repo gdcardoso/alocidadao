@@ -19,6 +19,7 @@ import { usePanel } from './shell/use-panel';
 import { MapPage } from './map/MapPage';
 import { ImpedimentsPage } from './impediments/ImpedimentsPage';
 import { InProgressPage } from './lists/InProgressPage';
+import { UtilityPendingPage } from './utility/UtilityPendingPage';
 import { ManagersPage } from './managers/ManagersPage';
 import { TenantProfilePage } from './profile/TenantProfilePage';
 import { RequestsPage } from './lists/RequestsPage';
@@ -48,6 +49,7 @@ export default function App() {
             <Route path="/triagem" element={<TriagePage />} />
             <Route path="/revisao" element={<ReviewPage />} />
             <Route path="/impedimentos" element={<ImpedimentsPage />} />
+            <Route path="/concessionaria" element={<UtilityPendingPage />} />
             <Route path="/em-atendimento" element={<InProgressPage />} />
             <Route path="/solicitacoes" element={<RequestsPage />} />
             <Route path="/equipes" element={<TeamsPage />} />

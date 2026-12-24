@@ -5,6 +5,7 @@ const db = vi.hoisted(() => ({
   claimNotifications: vi.fn(async () => []),
   autoConfirmRequests: vi.fn(async () => 0),
   processWorkflowAutoTransitions: vi.fn(async () => 0),
+  processPendingUtilityReminders: vi.fn(async () => 0),
   cleanupNotifications: vi.fn(async () => {}),
 }));
 
@@ -32,6 +33,7 @@ beforeEach(() => {
   db.claimNotifications.mockReset().mockResolvedValue([]);
   db.autoConfirmRequests.mockReset().mockResolvedValue(0);
   db.processWorkflowAutoTransitions.mockReset().mockResolvedValue(0);
+  db.processPendingUtilityReminders.mockReset().mockResolvedValue(0);
   db.cleanupNotifications.mockReset().mockResolvedValue();
 });
 
@@ -84,6 +86,32 @@ describe('notification scheduler', () => {
 
     await vi.advanceTimersByTimeAsync(600_000 - 30_000);
     expect(db.autoConfirmRequests).toHaveBeenCalledTimes(2);
+    await scheduler.stop();
+  });
+
+  it('runs the utility-pending reminders with the maintenance and logs how many (#14)', async () => {
+    db.processPendingUtilityReminders.mockResolvedValueOnce(2);
+    const d = deps();
+    const scheduler = startScheduler(d, {
+      dispatchEveryMs: 60_000,
+      maintenanceEveryMs: 600_000,
+      maintenanceFirstRunMs: 1_000,
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(db.processPendingUtilityReminders).toHaveBeenCalledTimes(1);
+    expect(d.log.info).toHaveBeenCalledWith(
+      { reminded: 2 },
+      'Lembretes de ocorrências pendentes da concessionária',
+    );
+
+    // Falha nos lembretes não impede a limpeza.
+    db.processPendingUtilityReminders.mockRejectedValueOnce(new Error('banco fora'));
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(d.log.error).toHaveBeenCalledWith(
+      { error: 'banco fora' },
+      'Falha nos lembretes da pendência da concessionária',
+    );
+    expect(db.cleanupNotifications).toHaveBeenCalledTimes(2);
     await scheduler.stop();
   });
 

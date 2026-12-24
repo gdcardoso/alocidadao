@@ -4,7 +4,13 @@ import styles from './Tabs.module.css';
 import { useActiveTabInView } from './use-active-tab-in-view';
 
 export interface TabsProps {
-  items: { to: string; label: string; count?: number }[];
+  items: {
+    to: string;
+    label: string;
+    count?: number;
+    /** Como o leitor de tela lê o número: "3 ocorrências". Sem ele, só o número. */
+    countLabel?: (count: number) => string;
+  }[];
   /** Dentro do cabeçalho da página (sem a faixa própria). */
   inline?: boolean;
   /** Nome da navegação para o leitor de tela. */
@@ -27,7 +33,17 @@ export function Tabs({ items, inline = false, label = 'Seções' }: TabsProps) {
           className={({ isActive }) => `${styles.tab} ${isActive ? styles.active : ''}`}
         >
           {item.label}
-          {item.count ? <span className={styles.count}>{item.count}</span> : null}
+          {item.count ? (
+            <>
+              <span className={styles.count} aria-hidden="true">
+                {item.count}
+              </span>
+              {/* O leitor de tela ouve "Concessionária, 3 ocorrências", não "Concessionária3". */}
+              <span className={styles.srOnly}>
+                , {item.countLabel ? item.countLabel(item.count) : item.count}
+              </span>
+            </>
+          ) : null}
         </NavLink>
       ))}
     </nav>

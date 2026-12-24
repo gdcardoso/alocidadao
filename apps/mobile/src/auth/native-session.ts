@@ -1,5 +1,6 @@
 import { createApiClient } from '@alocidadao/api-client';
 import { api, API_URL } from '../lib/api';
+import { APP_CLIENT_FEATURES } from '../lib/client-features';
 import { secureStore } from '../lib/secure-store';
 import { isTermsRequiredBody } from '../legal/terms-route';
 import { HttpTransport } from '../offline/http-transport';
@@ -34,6 +35,7 @@ export const sessionApi = createApiClient({
   baseUrl: API_URL,
   fetch: fetchWatchingTerms,
   getToken: () => session.getAccessToken(),
+  clientFeatures: APP_CLIENT_FEATURES,
 });
 
 /** Sai da conta e apaga o que ficou no aparelho (fila, cache e fotos). */

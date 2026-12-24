@@ -2,13 +2,14 @@ import type { OccurrenceStatus, RequestStatus, WorkOrderStatus } from '@alocidad
 import type { BadgeTone } from './Badge';
 
 /**
- * Cor de cada status, a mesma no painel inteiro: neutro enquanto espera a prefeitura, azul
- * em atendimento, âmbar quando depende do cidadão, verde quando o ciclo fechou.
+ * Cor de cada status, a mesma no painel inteiro: neutro enquanto espera a prefeitura ou a
+ * concessionária, azul em atendimento, âmbar quando depende do cidadão, verde quando o ciclo fechou.
  */
 const TONES: Record<OccurrenceStatus | RequestStatus, BadgeTone> = {
   triage: 'muted',
   open: 'muted',
   in_progress: 'primary',
+  pending_utility: 'muted',
   awaiting_confirmation: 'warning',
   completed: 'success',
   rejected: 'muted',

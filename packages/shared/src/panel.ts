@@ -12,6 +12,7 @@ export type PanelRole = (typeof PANEL_ROLES)[number];
 export const PANEL_OCCURRENCE_STATUS_LABELS: Record<OccurrenceStatus, string> = {
   triage: 'Na triagem',
   in_progress: 'Em atendimento',
+  pending_utility: 'Pendente (concessionária)',
   awaiting_confirmation: 'Aguardando confirmação',
   completed: 'Concluída',
   rejected: 'Recusada',
@@ -66,10 +67,17 @@ export const panelCountsSchema = z.object({
   awaitingReview: z.number().int(),
   impeded: z.number().int(),
   stationQueue: z.number().int().default(0),
+  /** Ocorrências pendentes da concessionária no alcance (#14). */
+  utilityPending: z.number().int().default(0),
 });
 export type PanelCounts = z.infer<typeof panelCountsSchema>;
 
-export const MAP_STATUS_FILTERS = ['open_and_in_progress', 'open', 'in_progress'] as const;
+export const MAP_STATUS_FILTERS = [
+  'open_and_in_progress',
+  'open',
+  'in_progress',
+  'pending_utility',
+] as const;
 export const mapStatusFilterSchema = z.enum(MAP_STATUS_FILTERS);
 export type MapStatusFilter = z.infer<typeof mapStatusFilterSchema>;
 
@@ -119,6 +127,7 @@ export type OccurrenceSummaryQuery = z.infer<typeof occurrenceSummaryQuerySchema
 export const occurrenceSummarySchema = z.object({
   triage: z.number().int(),
   inProgress: z.number().int(),
+  pendingUtility: z.number().int().default(0),
   dueSoon: z.number().int(),
   overdue: z.number().int(),
 });
@@ -206,8 +215,13 @@ export const occurrenceDetailSchema = z.object({
       description: z.string().nullable(),
       distanceM: z.number(),
       requestCount: z.number().int(),
-      /** A sugerida já tem atividade: ao juntar, ela é a que fica. */
+      /** A sugerida já tem atividade. */
       hasActiveWorkOrder: z.boolean(),
+      /**
+       * Ao juntar, é a sugerida que fica (tem atividade ou está pendente da concessionária): os
+       * relatos desta vão para lá. A mesma regra da junção.
+       */
+      suggestedStays: z.boolean().default(false),
     }),
   ),
   activeWorkOrder: z

@@ -283,6 +283,42 @@ describe('POST /citizen/requests', () => {
     expect(occurrence!.status).toBe('in_progress');
   });
 
+  it('supporting a pending occurrence starts pending; the old app reads in_progress (#14)', async () => {
+    const occurrenceId = await createOccurrence('pending_utility');
+    const note = 'Vazamento na rede. Protocolo aberto na concessionária.';
+    await withContext(owner.db, { tenantId: demoTenantId }, (tx) =>
+      tx.insert(statusEvents).values({
+        tenantId: demoTenantId,
+        occurrenceId,
+        fromStatus: 'triage',
+        toStatus: 'pending_utility',
+        comment: note,
+      }),
+    );
+    const legacy = await post(await body({ occurrenceId }));
+    expect(legacy.statusCode).toBe(201);
+    const legacyCreated = legacy.json<CreateRequestResponse>();
+    expect(legacyCreated.status).toBe('in_progress');
+    const [stored] = await owner.db
+      .select({ status: requests.status })
+      .from(requests)
+      .where(eq(requests.id, legacyCreated.requestId));
+    expect(stored!.status).toBe('pending_utility');
+    // Quem relata depois também vê a observação do gestor no histórico.
+    const [event] = await owner.db
+      .select({ comment: statusEvents.comment })
+      .from(statusEvents)
+      .where(eq(statusEvents.requestId, legacyCreated.requestId));
+    expect(event!.comment).toBe(note);
+
+    const current = await post(await body({ occurrenceId }), {
+      ...headers,
+      'x-client-features': 'pending-utility',
+    });
+    expect(current.statusCode).toBe(201);
+    expect(current.json<CreateRequestResponse>().status).toBe('pending_utility');
+  });
+
   it('supporting a triage occurrence starts open', async () => {
     const occurrenceId = await createOccurrence('triage');
     const res = await post(await body({ occurrenceId }));

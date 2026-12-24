@@ -55,6 +55,7 @@ export async function loadNotifications(
             withPhotos?: boolean;
             stepName?: string;
             departmentName?: string;
+            daysPending?: number;
           } | null;
           return {
             id: row.id,

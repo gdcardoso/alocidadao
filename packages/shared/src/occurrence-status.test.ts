@@ -40,7 +40,25 @@ describe('availableOccurrenceActions', () => {
 });
 
 describe('CLUSTERABLE_OCCURRENCE_STATUSES', () => {
-  it('is triage and in_progress', () => {
-    expect(CLUSTERABLE_OCCURRENCE_STATUSES).toEqual(['triage', 'in_progress']);
+  it('is triage, in_progress and pending_utility', () => {
+    expect(CLUSTERABLE_OCCURRENCE_STATUSES).toEqual(['triage', 'in_progress', 'pending_utility']);
+  });
+});
+
+describe('pending_utility (#14)', () => {
+  it('can be merged into and rejected by a manager', () => {
+    expect(applyOccurrenceAction('pending_utility', 'merge', 'manager')).toEqual({
+      ok: true,
+      to: 'merged',
+    });
+    expect(applyOccurrenceAction('pending_utility', 'reject', 'tenant_admin')).toEqual({
+      ok: true,
+      to: 'rejected',
+    });
+  });
+
+  it('cannot be published or cancelled', () => {
+    expect(applyOccurrenceAction('pending_utility', 'publish', 'manager').ok).toBe(false);
+    expect(applyOccurrenceAction('pending_utility', 'cancel', 'system').ok).toBe(false);
   });
 });

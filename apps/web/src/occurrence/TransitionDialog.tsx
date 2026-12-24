@@ -148,7 +148,7 @@ export function TransitionDialog({
     newTeam: needsTeam && chosenTeam ? { id: chosenTeam.id, name: chosenTeam.name } : null,
     currentPublicStatus: publicStatusOf(detail.status),
     count: detail.requestCount,
-    citizensRead: transitionCitizensRead(transition),
+    citizensRead: transitionCitizensRead(transition, texts),
   });
 
   return (

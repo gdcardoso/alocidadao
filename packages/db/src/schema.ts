@@ -1090,6 +1090,9 @@ export const panelNotifications = pgTable(
       foreignColumns: [workOrders.tenantId, workOrders.id],
     }),
     index('panel_notifications_user_idx').on(t.userId, t.tenantId, t.createdAt.desc()),
+    index('panel_notifications_utility_reminder_idx')
+      .on(t.tenantId, t.occurrenceId, t.createdAt)
+      .where(sql`kind = 'utility_pending_reminder'`),
   ],
 );
 

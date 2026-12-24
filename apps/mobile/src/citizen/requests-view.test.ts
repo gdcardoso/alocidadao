@@ -15,6 +15,7 @@ vi.mock('lucide-react-native', () => {
     'CircleEllipsis',
     'Inbox',
     'HardHat',
+    'CirclePause',
     'CircleAlert',
     'CircleCheck',
     'CircleX',

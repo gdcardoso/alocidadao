@@ -25,6 +25,8 @@ import { requireAuth } from '../auth/plugin.js';
 import { PHOTO_KEY_CONSTRAINT, isUniqueViolation, violatedConstraint } from '../db-errors.js';
 import { isOwnRequestPhotoKey, type Storage } from '../storage/s3.js';
 import { startOccurrenceWorkflow } from '../workflow/engine.js';
+import { pendingUtilityNote } from '../workflow/pending-utility.js';
+import { clientFeatures, forClient } from './client-features.js';
 import type { CitizenDeps } from './routes.js';
 
 const {
@@ -174,7 +176,10 @@ async function createRequest(
       .orderBy(desc(occurrenceWorkflows.updatedAt))
       .limit(1);
     status =
-      activeStep?.publicStatus ?? (occurrence.status === 'in_progress' ? 'in_progress' : 'open');
+      activeStep?.publicStatus ??
+      (occurrence.status === 'in_progress' || occurrence.status === 'pending_utility'
+        ? occurrence.status
+        : 'open');
   } else {
     // Sempre uma ocorrência nova, mesmo com outra parecida perto: agrupar é com o gestor.
     const [occurrence] = await tx
@@ -240,6 +245,8 @@ async function createRequest(
     toStatus: status,
     actorUserId: userId,
     connection: input.connection,
+    comment:
+      status === 'pending_utility' ? await pendingUtilityNote(tx, tenantId, occurrenceId) : null,
   });
   const result: CreateRequestResponse = {
     requestId,
@@ -318,9 +325,9 @@ export function registerCreateRequestRoutes(
       if (outcome === INACTIVE) return reply.code(401).send({ code: 'unauthorized' });
       switch (outcome.kind) {
         case 'created':
-          return reply.code(201).send(outcome.result);
+          return reply.code(201).send(forClient(outcome.result, clientFeatures(request)));
         case 'duplicate':
-          return reply.code(200).send(outcome.result);
+          return reply.code(200).send(forClient(outcome.result, clientFeatures(request)));
         case 'not_served':
           return reply
             .code(422)

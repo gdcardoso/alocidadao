@@ -4,6 +4,7 @@ import { createStateMachine, type Transition } from './state-machine.js';
 export const REQUEST_STATUSES = [
   'open',
   'in_progress',
+  'pending_utility',
   'awaiting_confirmation',
   'completed',
   'cancelled',
@@ -16,6 +17,7 @@ export type RequestStatus = z.infer<typeof requestStatusSchema>;
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   open: 'Aberta',
   in_progress: 'Em atendimento',
+  pending_utility: 'Pendente (concessionária)',
   awaiting_confirmation: 'Aguardando confirmação',
   completed: 'Concluída',
   cancelled: 'Cancelada',
@@ -54,7 +56,11 @@ export const REQUEST_TRANSITIONS: Record<RequestAction, Transition<RequestStatus
   auto_confirm: { from: ['awaiting_confirmation'], to: 'completed', actors: ['system'] },
   contest: { from: ['awaiting_confirmation'], to: 'open', actors: ['citizen'] },
   reopen: { from: ['awaiting_confirmation'], to: 'open', actors: ['system'] },
-  reject: { from: ['open', 'in_progress'], to: 'rejected', actors: ['manager', 'tenant_admin'] },
+  reject: {
+    from: ['open', 'in_progress', 'pending_utility'],
+    to: 'rejected',
+    actors: ['manager', 'tenant_admin'],
+  },
 };
 
 /**

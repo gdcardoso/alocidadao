@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   cityInterestBodySchema,
   contestBodySchema,
+  downgradeRequestStatus,
   locateQuerySchema,
+  parseClientFeatures,
   locateResponseSchema,
   requestFilterStatuses,
 } from './citizen.js';
@@ -38,10 +40,11 @@ describe('requestFilterStatuses', () => {
     expect(requestFilterStatuses('active')).toEqual([
       'open',
       'in_progress',
+      'pending_utility',
       'awaiting_confirmation',
     ]);
     expect(requestFilterStatuses('done')).toEqual(['completed', 'cancelled', 'rejected']);
-    expect(requestFilterStatuses('all')).toHaveLength(6);
+    expect(requestFilterStatuses('all')).toHaveLength(7);
   });
 });
 
@@ -62,5 +65,21 @@ describe('cityInterestBodySchema', () => {
     expect(cityInterestBodySchema.safeParse({ ibgeCode: '123456' }).success).toBe(false);
     expect(cityInterestBodySchema.safeParse({ ibgeCode: '12345678' }).success).toBe(false);
     expect(cityInterestBodySchema.safeParse({ ibgeCode: '3550308' }).success).toBe(true);
+  });
+});
+
+describe('client features (#14)', () => {
+  it('reads the header, ignoring unknown names and spaces', () => {
+    expect([...parseClientFeatures('offline, pending-utility')]).toEqual(['pending-utility']);
+    expect([...parseClientFeatures(['x', 'pending-utility'])]).toEqual(['pending-utility']);
+    expect(parseClientFeatures(undefined).size).toBe(0);
+  });
+
+  it('shows pending_utility only to the app that knows it', () => {
+    const none = parseClientFeatures(undefined);
+    const current = parseClientFeatures('pending-utility');
+    expect(downgradeRequestStatus('pending_utility', none)).toBe('in_progress');
+    expect(downgradeRequestStatus('pending_utility', current)).toBe('pending_utility');
+    expect(downgradeRequestStatus('open', none)).toBe('open');
   });
 });

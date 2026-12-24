@@ -6,6 +6,7 @@ import type { RequestStatus } from '@alocidadao/shared';
 const IN_PROGRESS_STATUSES: readonly RequestStatus[] = [
   'open',
   'in_progress',
+  'pending_utility',
   'awaiting_confirmation',
 ];
 

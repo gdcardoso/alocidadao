@@ -31,6 +31,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, sql, type SQL } 
 import type { Storage } from '../storage/s3.js';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
 import { parseImpedimentReason, workOrderStatusSinceSql } from './work-order-sql.js';
+import { otherOccurrenceStays } from './merge-rule.js';
 
 const {
   categories,
@@ -196,9 +197,10 @@ export function addDays(date: string, days: number): string {
 const toGeoPoint = ({ x, y }: { x: number; y: number }) => ({ lat: y, lng: x });
 
 const MAP_STATUSES: Record<MapStatusFilter, OccurrenceStatus[]> = {
-  open_and_in_progress: ['triage', 'in_progress'],
+  open_and_in_progress: ['triage', 'in_progress', 'pending_utility'],
   open: ['triage'],
   in_progress: ['in_progress'],
+  pending_utility: ['pending_utility'],
 };
 
 /** Pontos do mapa no alcance, filtrados por status, categoria e período (criação). */
@@ -281,6 +283,7 @@ export async function loadOccurrenceSummary(
       .select({
         triage: sql<number>`count(*) filter (where ${occurrences.status} = 'triage')::int`,
         inProgress: sql<number>`count(*) filter (where ${occurrences.status} = 'in_progress')::int`,
+        pendingUtility: sql<number>`count(*) filter (where ${occurrences.status} = 'pending_utility')::int`,
         dueSoon: sql<number>`count(*) filter (where ${deadlineStatusSql()} = 'due_soon')::int`,
         overdue: sql<number>`count(*) filter (where ${deadlineStatusSql()} = 'overdue')::int`,
       })
@@ -376,8 +379,8 @@ export async function searchOccurrences(
       .select()
       .from(matches)
       .orderBy(
-        // Em triagem e em atendimento primeiro; dentro de cada grupo, pelo protocolo.
-        sql`(${matches.status} in ('triage', 'in_progress')) desc`,
+        // Em triagem, em atendimento e pendentes primeiro; dentro de cada grupo, pelo protocolo.
+        sql`(${matches.status} in ('triage', 'in_progress', 'pending_utility')) desc`,
         asc(matches.protocol),
       )
       .limit(PANEL_SEARCH_LIMIT);
@@ -583,9 +586,15 @@ export async function loadOccurrenceDetail(
             : null,
       })),
     ),
-    suggestions: suggestions.map((suggestion) => ({
+    suggestions: suggestions.map(({ status, ...suggestion }) => ({
       ...suggestion,
       description: suggestion.description?.trim() ? suggestion.description : null,
+      suggestedStays: otherOccurrenceStays({
+        openedHasWorkOrder: activeWorkOrder != null,
+        otherHasWorkOrder: suggestion.hasActiveWorkOrder,
+        openedStatus: occurrence.status,
+        otherStatus: status,
+      }),
     })),
     activeWorkOrder: activeWorkOrder
       ? {

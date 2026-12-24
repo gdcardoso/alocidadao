@@ -4,6 +4,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleEllipsis,
+  CirclePause,
   CircleX,
   Construction,
   Droplets,
@@ -62,6 +63,8 @@ export interface StatusBadgeStyle extends ColorPair {
 const BADGES: Record<RequestStatus, Omit<StatusBadgeStyle, 'label'>> = {
   open: { icon: Inbox, bg: 'border', fg: 'textSecondary' },
   in_progress: { icon: HardHat, bg: 'primarySoft', fg: 'primary' },
+  // Espera de terceiro: neutro, como aberta (âmbar é "depende do cidadão"), com pausa.
+  pending_utility: { icon: CirclePause, bg: 'border', fg: 'textSecondary' },
   awaiting_confirmation: { icon: CircleAlert, bg: 'warningSoft', fg: 'warning' },
   completed: { icon: CircleCheck, bg: 'successSoft', fg: 'success' },
   // O Pencil não desenha cancelada: selo neutro, como aberta.

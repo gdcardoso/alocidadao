@@ -4,6 +4,7 @@ import { createStateMachine, type Transition } from './state-machine.js';
 export const OCCURRENCE_STATUSES = [
   'triage',
   'in_progress',
+  'pending_utility',
   'awaiting_confirmation',
   'completed',
   'rejected',
@@ -14,10 +15,14 @@ export const OCCURRENCE_STATUSES = [
 export const occurrenceStatusSchema = z.enum(OCCURRENCE_STATUSES);
 export type OccurrenceStatus = z.infer<typeof occurrenceStatusSchema>;
 
-/** Statuses em que uma nova solicitação ainda pode ser agrupada na ocorrência. */
+/**
+ * Statuses em que uma nova solicitação ainda pode ser agrupada na ocorrência. A pendência da
+ * concessionária entra: o buraco continua lá, e quem relata de novo passa a acompanhar a espera.
+ */
 export const CLUSTERABLE_OCCURRENCE_STATUSES: readonly OccurrenceStatus[] = [
   'triage',
   'in_progress',
+  'pending_utility',
 ];
 
 export const OCCURRENCE_ACTIONS = [
@@ -41,8 +46,16 @@ export const OCCURRENCE_TRANSITIONS: Record<OccurrenceAction, Transition<Occurre
   },
   reopen: { from: ['awaiting_confirmation'], to: 'triage', actors: ['system'] },
   close: { from: ['awaiting_confirmation'], to: 'completed', actors: ['system'] },
-  reject: { from: ['triage', 'in_progress'], to: 'rejected', actors: ['manager', 'tenant_admin'] },
-  merge: { from: ['triage', 'in_progress'], to: 'merged', actors: ['manager', 'tenant_admin'] },
+  reject: {
+    from: ['triage', 'in_progress', 'pending_utility'],
+    to: 'rejected',
+    actors: ['manager', 'tenant_admin'],
+  },
+  merge: {
+    from: ['triage', 'in_progress', 'pending_utility'],
+    to: 'merged',
+    actors: ['manager', 'tenant_admin'],
+  },
   cancel: { from: ['triage'], to: 'cancelled', actors: ['system'] },
 };
 

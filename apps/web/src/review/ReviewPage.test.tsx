@@ -168,7 +168,13 @@ beforeEach(() => {
     id === holeId ? detail(hole) : detail(tree, { distanceM: 250, agentNote: null }),
   );
   panelPublish.mockResolvedValue({ workOrderId: holeId, status: 'completed' });
-  panelCounts.mockResolvedValue({ triage: 0, awaitingReview: 2, impeded: 0, stationQueue: 0 });
+  panelCounts.mockResolvedValue({
+    triage: 0,
+    awaitingReview: 2,
+    impeded: 0,
+    stationQueue: 0,
+    utilityPending: 0,
+  });
 });
 
 const publishButton = () => screen.getByRole('button', { name: 'Publicar para os cidadãos' });
@@ -432,7 +438,13 @@ describe('ReviewPage', () => {
         }),
     );
     // Os contadores voltam antes da fila (como no painel): o contexto muda e o detalhe renderiza.
-    panelCounts.mockResolvedValue({ triage: 0, awaitingReview: 1, impeded: 0, stationQueue: 0 });
+    panelCounts.mockResolvedValue({
+      triage: 0,
+      awaitingReview: 1,
+      impeded: 0,
+      stationQueue: 0,
+      utilityPending: 0,
+    });
     await publishAndConfirm(user);
     await screen.findByText('Publicado para os cidadãos.');
     await waitFor(() => expect(panelReviews).toHaveBeenCalledTimes(2));

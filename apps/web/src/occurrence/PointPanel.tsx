@@ -10,6 +10,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import {
   CircleCheck,
+  CirclePause,
   CircleSlash,
   type LucideIcon,
   UserRoundCheck,
@@ -17,6 +18,7 @@ import {
   Check,
   CircleX,
   ListOrdered,
+  Droplets,
   HardHat,
   Hourglass,
   ArrowRight,
@@ -36,7 +38,7 @@ import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatDayMonth } from '../format/date';
 import { formatDistance } from '../format/distance';
-import { formatElapsedShort } from '../format/elapsed';
+import { formatElapsed, formatElapsedShort } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
@@ -111,6 +113,7 @@ function reportMeta(request: OccurrenceDetail['requests'][number]): string {
 const STATUS_ICONS: Record<OccurrenceDetail['status'], LucideIcon> = {
   triage: Hourglass,
   in_progress: HardHat,
+  pending_utility: CirclePause,
   awaiting_confirmation: UserRoundCheck,
   completed: CircleCheck,
   rejected: CircleX,
@@ -308,6 +311,13 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
               {deadlineFor(detail.activeWorkOrder?.status, deadlineTag(currentDueAt, now))}
             </Badge>
           ) : null}
+          {/* Sem prazo na pendência: o painel mostra há quanto tempo ela espera a concessionária. */}
+          {detail.status === 'pending_utility' ? (
+            <Badge tone="subtle" icon={<Droplets />}>
+              {/* A entrada na etapa; sem fluxo carregado, a entrada no status (a regra da lista). */}
+              Pendente {formatElapsed(new Date(workflow?.enteredAt ?? detail.statusSince), now)}
+            </Badge>
+          ) : null}
           <Badge tone="subtle" icon={<Users />}>
             {reportsLabel(detail.requestCount)}
           </Badge>
@@ -419,7 +429,7 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
                   disabled={busy}
                   onClick={() => void merge(suggestion.occurrenceId)}
                 >
-                  {suggestion.hasActiveWorkOrder
+                  {suggestion.suggestedStays
                     ? `Levar os relatos para a ${suggestion.protocol}`
                     : `Trazer os relatos da ${suggestion.protocol} para cá`}
                 </Button>

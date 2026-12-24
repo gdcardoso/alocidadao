@@ -261,6 +261,19 @@ describe('panel calls', () => {
     return { calls, fakeFetch };
   };
 
+  it('sends the client features header when configured (#14)', async () => {
+    const { calls, fakeFetch } = recorder(() => Response.json([]));
+    await createApiClient({
+      baseUrl: 'http://api',
+      fetch: fakeFetch,
+      clientFeatures: ['pending-utility'],
+    }).listRequests();
+    expect(new Headers(calls[0]?.init?.headers).get('x-client-features')).toBe('pending-utility');
+
+    await createApiClient({ baseUrl: 'http://api', fetch: fakeFetch }).listRequests();
+    expect(new Headers(calls[1]?.init?.headers).get('x-client-features')).toBeNull();
+  });
+
   it('panelRefresh sends the csrf header and no authorization', async () => {
     const { calls, fakeFetch } = recorder(() =>
       Response.json({ accessToken: 'a', accessExpiresInSeconds: 900 }),
@@ -371,7 +384,7 @@ describe('panel calls', () => {
       neighborhood: 'Centro',
     });
     expect(calls[0]?.url).toBe('http://api/panel/occurrences/summary?days=all&neighborhood=Centro');
-    expect(result).toEqual({ triage: 3, inProgress: 5, dueSoon: 1, overdue: 2 });
+    expect(result).toEqual({ triage: 3, inProgress: 5, pendingUtility: 0, dueSoon: 1, overdue: 2 });
   });
 
   it('panelNeighborhoods gets the effective neighborhoods', async () => {

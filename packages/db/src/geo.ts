@@ -118,6 +118,8 @@ export interface MergeSuggestion {
    * lá). Sem atividade, a que fica é a aberta no painel.
    */
   hasActiveWorkOrder: boolean;
+  /** Status da sugerida: a pendente da concessionária fica na junção (#14). */
+  status: string;
 }
 
 /** Par de ids em ordem (menor, maior), a forma gravada em `occurrence_separations`. */
@@ -152,9 +154,11 @@ export async function findMergeSuggestions(
     distance_m: number;
     request_count: number;
     has_active_work_order: boolean;
+    status: string;
   }>(sql`
     SELECT
       o.id AS occurrence_id,
+      o.status,
       oldest.protocol,
       c.name AS category_name,
       oldest.description,
@@ -203,5 +207,6 @@ export async function findMergeSuggestions(
     distanceM: row.distance_m,
     requestCount: row.request_count,
     hasActiveWorkOrder: row.has_active_work_order,
+    status: row.status,
   }));
 }

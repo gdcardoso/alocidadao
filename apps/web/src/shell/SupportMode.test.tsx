@@ -67,6 +67,7 @@ beforeEach(() => {
     awaitingReview: 0,
     impeded: 0,
     stationQueue: 0,
+    utilityPending: 0,
   });
   vi.mocked(api.panelOccurrences).mockResolvedValue({ total: 0, items: [] });
   vi.mocked(api.backofficeContext).mockResolvedValue({

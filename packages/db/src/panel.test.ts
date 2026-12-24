@@ -438,6 +438,27 @@ describe('dados de demonstração do painel', () => {
     expect(suggestions[0]!.distanceM).toBeLessThanOrEqual(11);
     // Sem duplicar na segunda execução.
     expect(pothole).toHaveLength(2);
+
+    // Buraco pendente da concessionária (#14): relato e ocorrência no status, instância na etapa.
+    const pending = await owner.db.execute<{
+      status: string;
+      request_status: string;
+      step: string;
+    }>(sql`
+      SELECT o.status, r.status AS request_status, s.key AS step
+      FROM occurrences o
+      JOIN requests r ON r.occurrence_id = o.id
+      JOIN occurrence_workflows ow ON ow.occurrence_id = o.id
+      JOIN workflow_steps s ON s.id = ow.current_step_id
+      WHERE o.tenant_id = ${tenantId} AND o.status = 'pending_utility'
+    `);
+    expect(pending.rows).toEqual([
+      {
+        status: 'pending_utility',
+        request_status: 'pending_utility',
+        step: 'pendente_concessionaria',
+      },
+    ]);
   });
 
   it('seed cria a conta de suporte e o contrato da prefeitura demo', async () => {

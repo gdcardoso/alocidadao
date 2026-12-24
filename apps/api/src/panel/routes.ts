@@ -26,6 +26,7 @@ import {
   categoryOptionsResponseSchema,
   inProgressQuerySchema,
   inProgressResponseSchema,
+  utilityPendingResponseSchema,
   requestListQuerySchema,
   requestListResponseSchema,
   publishBodySchema,
@@ -70,6 +71,7 @@ import {
 import { registerAdminRoutes } from './admin.js';
 import { loadPanelContext, loadPanelCounts } from './context.js';
 import { loadCategoryOptions, loadInProgress, loadRequestList } from './lists.js';
+import { loadUtilityPending } from './utility-pending.js';
 import { panelDbContext, requirePanelMember } from './member.js';
 import {
   loadNotifications,
@@ -283,6 +285,19 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
       const identity = await requirePanelMember(db, request, reply);
       if (!identity) return reply;
       return loadInProgress(db, identity, request.query);
+    },
+  );
+
+  app.get(
+    '/panel/utility-pending',
+    {
+      preHandler: panelAuth,
+      schema: { response: { 200: utilityPendingResponseSchema, ...panelErrors } },
+    },
+    async (request, reply) => {
+      const identity = await requirePanelMember(db, request, reply);
+      if (!identity) return reply;
+      return loadUtilityPending(db, identity);
     },
   );
 

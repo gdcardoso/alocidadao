@@ -86,6 +86,7 @@ export type WorkflowEventKind = z.infer<typeof workflowEventKindSchema>;
 export const PUBLIC_STATUS_TO_OCCURRENCE_STATUS: Record<RequestStatus, OccurrenceStatus> = {
   open: 'triage',
   in_progress: 'in_progress',
+  pending_utility: 'pending_utility',
   awaiting_confirmation: 'awaiting_confirmation',
   completed: 'completed',
   rejected: 'rejected',
@@ -745,6 +746,12 @@ export function templateStationRoles(definition: WorkflowTemplateDefinition): st
 
 export const DEFAULT_WORKFLOW_NAME = 'Fluxo padrão';
 
+/**
+ * Chave da etapa "Pendente (concessionária)" do Fluxo padrão (#14). Só o modelo e a migração usam a
+ * chave: o painel, os avisos e o lembrete reconhecem a pendência pelo status `pending_utility`.
+ */
+export const PENDING_UTILITY_STEP_KEY = 'pendente_concessionaria';
+
 export const DEFAULT_WORKFLOW_DEFINITION: WorkflowDefinitionInput = {
   steps: [
     {
@@ -850,6 +857,20 @@ export const DEFAULT_WORKFLOW_DEFINITION: WorkflowDefinitionInput = {
       visibleToCitizen: false,
       position: { x: 1120, y: 380 },
       sortOrder: 7,
+    },
+    {
+      // #14: espera a concessionária de água e esgoto; sem prazo (o lembrete é de 15 em 15 dias).
+      key: PENDING_UTILITY_STEP_KEY,
+      name: 'Pendente (concessionária)',
+      stepType: 'review',
+      departmentId: null,
+      useCategoryDepartment: true,
+      publicStatus: 'pending_utility',
+      slaDays: null,
+      isInitial: false,
+      visibleToCitizen: false,
+      position: { x: 560, y: 300 },
+      sortOrder: 8,
     },
   ],
   transitions: [
@@ -1043,6 +1064,78 @@ export const DEFAULT_WORKFLOW_DEFINITION: WorkflowDefinitionInput = {
       requirements: EMPTY_TRANSITION_REQUIREMENTS,
       visibleToCitizen: false,
       autoAfterDays: 7,
+      sortOrder: 2,
+    },
+    {
+      key: 'pendente_concessionaria',
+      label: 'Pendente da concessionária',
+      fromStepKey: 'triagem',
+      toStepKey: PENDING_UTILITY_STEP_KEY,
+      trigger: 'manual',
+      allowedActors: ['manager', 'tenant_admin'],
+      requirements: EMPTY_TRANSITION_REQUIREMENTS,
+      visibleToCitizen: true,
+      autoAfterDays: null,
+      sortOrder: 3,
+    },
+    {
+      key: 'pendente_concessionaria',
+      label: 'Pendente da concessionária',
+      fromStepKey: 'execucao',
+      toStepKey: PENDING_UTILITY_STEP_KEY,
+      trigger: 'manual',
+      allowedActors: ['manager', 'tenant_admin'],
+      requirements: EMPTY_TRANSITION_REQUIREMENTS,
+      visibleToCitizen: true,
+      autoAfterDays: null,
+      sortOrder: 3,
+    },
+    {
+      key: 'pendente_concessionaria',
+      label: 'Pendente da concessionária',
+      fromStepKey: 'impedimento',
+      toStepKey: PENDING_UTILITY_STEP_KEY,
+      trigger: 'manual',
+      allowedActors: ['manager', 'tenant_admin'],
+      requirements: EMPTY_TRANSITION_REQUIREMENTS,
+      visibleToCitizen: true,
+      autoAfterDays: null,
+      sortOrder: 4,
+    },
+    {
+      key: 'retomar_execucao',
+      label: 'Retomar execução',
+      fromStepKey: PENDING_UTILITY_STEP_KEY,
+      toStepKey: 'execucao',
+      trigger: 'manual',
+      allowedActors: ['manager', 'tenant_admin'],
+      requirements: { comment: false, reason: false, photo: false, team: true, dueDate: true },
+      visibleToCitizen: false,
+      autoAfterDays: null,
+      sortOrder: 0,
+    },
+    {
+      key: 'devolver_triagem',
+      label: 'Devolver para triagem',
+      fromStepKey: PENDING_UTILITY_STEP_KEY,
+      toStepKey: 'triagem',
+      trigger: 'manual',
+      allowedActors: ['manager', 'tenant_admin'],
+      requirements: EMPTY_TRANSITION_REQUIREMENTS,
+      visibleToCitizen: false,
+      autoAfterDays: null,
+      sortOrder: 1,
+    },
+    {
+      key: 'recusar',
+      label: 'Recusar',
+      fromStepKey: PENDING_UTILITY_STEP_KEY,
+      toStepKey: 'recusada',
+      trigger: 'manual',
+      allowedActors: ['manager', 'tenant_admin'],
+      requirements: { comment: false, reason: true, photo: false, team: false, dueDate: false },
+      visibleToCitizen: true,
+      autoAfterDays: null,
       sortOrder: 2,
     },
   ],

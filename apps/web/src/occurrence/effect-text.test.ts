@@ -17,6 +17,42 @@ describe('transitionEffect', () => {
     );
   });
 
+  it('entering the utility pending step cancels the field activity and says the new status (#14)', () => {
+    expect(
+      transitionEffect({
+        activeWorkOrder: { status: 'in_execution', ...centro },
+        to: {
+          stepType: 'review',
+          stepName: 'Pendente (concessionária)',
+          publicStatus: 'pending_utility',
+        },
+        currentPublicStatus: 'in_progress',
+        count: 1,
+        citizensRead: true,
+      }),
+    ).toBe(
+      'A atividade da Equipe Obras – Centro é cancelada e a ocorrência vai para Pendente (concessionária); o cidadão passa a ver "Pendente (concessionária)" e recebe o texto.',
+    );
+  });
+
+  it('a step name ending in parentheses takes the department after a dot (#14 QA)', () => {
+    expect(
+      transitionEffect({
+        activeWorkOrder: null,
+        to: {
+          stepType: 'review',
+          stepName: 'Pendente (concessionária)',
+          departmentName: 'Obras',
+          publicStatus: 'pending_utility',
+        },
+        currentPublicStatus: 'open',
+        count: 1,
+      }),
+    ).toBe(
+      'A ocorrência vai para Pendente (concessionária) · Obras; o cidadão passa a ver "Pendente (concessionária)".',
+    );
+  });
+
   it('follows the engine: rework keeps the team, review to citizen publishes', () => {
     const review = { status: 'awaiting_review' as const, ...centro };
     expect(

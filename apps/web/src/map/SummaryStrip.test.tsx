@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MapLegend } from './MapLegend';
 import { SummaryStrip } from './SummaryStrip';
 
-const summary = { triage: 12, inProgress: 30, dueSoon: 4, overdue: 3 };
+const summary = { triage: 12, inProgress: 30, pendingUtility: 0, dueSoon: 4, overdue: 3 };
 
 describe('summary strip', () => {
   it('strip shows the four numbers and marks the active one', async () => {

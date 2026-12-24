@@ -5,6 +5,37 @@ import { REQUEST_STATUSES, requestStatusSchema, type RequestStatus } from './req
 
 const iconGroupSchema = z.enum(ICON_GROUPS);
 
+/**
+ * Cabeçalho com o que o app sabe mostrar, separado por vírgula. App sem `pending-utility` (de
+ * antes do #14) recebe `in_progress` no lugar de `pending_utility`: o esquema dele recusaria o
+ * status novo.
+ */
+export const CLIENT_FEATURES_HEADER = 'x-client-features';
+export const CLIENT_FEATURES = ['pending-utility'] as const;
+export type ClientFeature = (typeof CLIENT_FEATURES)[number];
+
+/** Lê o cabeçalho; nomes desconhecidos são ignorados. */
+export function parseClientFeatures(
+  header: string | readonly string[] | undefined,
+): ReadonlySet<ClientFeature> {
+  const values = (typeof header === 'string' ? [header] : (header ?? []))
+    .flatMap((value) => value.split(','))
+    .map((value) => value.trim());
+  return new Set(
+    values.filter((value): value is ClientFeature =>
+      (CLIENT_FEATURES as readonly string[]).includes(value),
+    ),
+  );
+}
+
+/** Status que um app sem a feature entende. */
+export function downgradeRequestStatus(
+  status: RequestStatus,
+  features: ReadonlySet<ClientFeature>,
+): RequestStatus {
+  return status === 'pending_utility' && !features.has('pending-utility') ? 'in_progress' : status;
+}
+
 /** Categoria disponível para o cidadão escolher. */
 export const categoryOptionSchema = z.object({
   id: z.uuid(),
@@ -52,7 +83,7 @@ export const similarOccurrenceSchema = z.object({
   iconGroup: iconGroupSchema,
   distanceM: z.number().int(),
   reportCount: z.number().int(),
-  status: z.enum(['triage', 'in_progress']),
+  status: z.enum(['triage', 'in_progress', 'pending_utility']),
 });
 export type SimilarOccurrence = z.infer<typeof similarOccurrenceSchema>;
 
@@ -68,7 +99,12 @@ export const REQUEST_LIST_FILTERS = ['all', 'active', 'done'] as const;
 export const requestListFilterSchema = z.enum(REQUEST_LIST_FILTERS);
 export type RequestListFilter = z.infer<typeof requestListFilterSchema>;
 
-const ACTIVE_STATUSES: readonly RequestStatus[] = ['open', 'in_progress', 'awaiting_confirmation'];
+const ACTIVE_STATUSES: readonly RequestStatus[] = [
+  'open',
+  'in_progress',
+  'pending_utility',
+  'awaiting_confirmation',
+];
 const DONE_STATUSES: readonly RequestStatus[] = ['completed', 'cancelled', 'rejected'];
 
 /** Status que cada filtro da lista do cidadão inclui. */

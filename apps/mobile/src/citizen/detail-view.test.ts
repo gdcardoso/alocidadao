@@ -9,6 +9,7 @@ vi.mock('lucide-react-native', () => {
     'Calendar',
     'CircleAlert',
     'CircleCheck',
+    'CirclePause',
     'CircleX',
     'HardHat',
     'Hourglass',
@@ -168,6 +169,242 @@ describe('toDetailModel', () => {
       'A prefeitura está cuidando da sua solicitação. Você recebe um aviso quando o serviço for concluído.',
     );
     expect(withoutTeam.steps[1]!.detail).toBe('desde 21 out, 14:30');
+  });
+
+  it('pending the utility explains the wait for the water and sewage company', () => {
+    const model = toDetailModel(
+      detail({ status: 'pending_utility', statusChangedAt: ASSIGNED }),
+      NOW,
+    );
+    expect(model.notice).toMatchObject({
+      tone: 'open',
+      icon: 'CirclePause',
+      title: 'Pendente (concessionária) há 2 dias',
+      text: 'O reparo depende da concessionária de água e esgoto. Quando ela terminar o conserto da rede, a prefeitura retoma o serviço. Você recebe um aviso quando isso acontecer.',
+    });
+  });
+
+  it('pending from the triage: the pending step is current with the note, before the attendance', () => {
+    const pendingAt = '2026-10-21T13:00:00.000Z'; // 21 out, 10:00
+    const model = toDetailModel(
+      detail({
+        status: 'pending_utility',
+        statusChangedAt: pendingAt,
+        timeline: [
+          { status: 'open', at: OPENED },
+          {
+            status: 'pending_utility',
+            at: pendingAt,
+            publicComment: 'Protocolo 123 na concessionária',
+          },
+        ],
+      }),
+      NOW,
+    );
+    expect(model.steps.map((step) => [step.title, step.state])).toEqual([
+      ['Aberta', 'done'],
+      ['Pendente (concessionária)', 'current'],
+      ['Em atendimento', 'future'],
+      ['Conclusão pela equipe', 'future'],
+      ['Sua confirmação', 'future'],
+    ]);
+    expect(model.steps[1]?.detail).toBe('21 out, 10:00 · Protocolo 123 na concessionária');
+    expect(model.canCancel).toBe(false);
+    expect(model.footer).toBeNull();
+  });
+
+  it('pending from the execution comes after the attendance; resumed, it is done before it', () => {
+    const pendingAt = '2026-10-22T13:00:00.000Z';
+    const pending = detail({
+      status: 'pending_utility',
+      statusChangedAt: pendingAt,
+      timeline: [
+        { status: 'open', at: OPENED },
+        { status: 'in_progress', at: ASSIGNED },
+        { status: 'pending_utility', at: pendingAt },
+      ],
+    });
+    expect(toDetailModel(pending, NOW).steps.map((step) => [step.title, step.state])).toEqual([
+      ['Aberta', 'done'],
+      ['Em atendimento', 'done'],
+      ['Pendente (concessionária)', 'current'],
+      ['Conclusão pela equipe', 'future'],
+      ['Sua confirmação', 'future'],
+    ]);
+    // Sem observação, só a data.
+    expect(toDetailModel(pending, NOW).steps[2]?.detail).toBe('22 out, 10:00');
+
+    const resumedAt = '2026-10-23T12:00:00.000Z';
+    const resumed = toDetailModel(
+      detail({
+        status: 'in_progress',
+        statusChangedAt: resumedAt,
+        team: { name: 'Equipe Sul' },
+        timeline: [...pending.timeline, { status: 'in_progress', at: resumedAt }],
+      }),
+      NOW,
+    );
+    expect(resumed.steps.map((step) => [step.title, step.state])).toEqual([
+      ['Aberta', 'done'],
+      ['Pendente (concessionária)', 'done'],
+      ['Em atendimento', 'current'],
+      ['Conclusão pela equipe', 'future'],
+      ['Sua confirmação', 'future'],
+    ]);
+  });
+
+  describe('history order with the utility pending (#14)', () => {
+    const t = (day: number, hour = 12) => new Date(Date.UTC(2026, 9, day, hour + 3)).toISOString(); // hora de São Paulo
+    const shape = (model: ReturnType<typeof toDetailModel>) =>
+      model.steps.map((step) => `${step.title}:${step.state}`);
+    /** Nada concluído depois da etapa atual, e no máximo uma atual. */
+    const coherent = (model: ReturnType<typeof toDetailModel>) => {
+      const states = model.steps.map((step) => step.state);
+      const current = states.indexOf('current');
+      expect(states.filter((state) => state === 'current').length).toBeLessThanOrEqual(1);
+      if (current >= 0) expect(states.slice(current + 1)).not.toContain('done');
+    };
+
+    it('pending, resumed and pending again keeps the order of events', () => {
+      const timeline: RequestDetail['timeline'] = [
+        { status: 'open', at: OPENED },
+        { status: 'pending_utility', at: t(21), publicComment: 'Primeira' },
+        { status: 'in_progress', at: t(22) },
+        { status: 'pending_utility', at: t(23, 8), publicComment: 'Segunda' },
+      ];
+      const model = toDetailModel(
+        detail({ status: 'pending_utility', statusChangedAt: t(23, 8), timeline }),
+        NOW,
+      );
+      expect(shape(model)).toEqual([
+        'Aberta:done',
+        'Pendente (concessionária):done',
+        'Em atendimento:done',
+        'Pendente (concessionária):current',
+        'Conclusão pela equipe:future',
+        'Sua confirmação:future',
+      ]);
+      expect(model.steps[3]?.detail).toBe('23 out, 08:00 · Segunda');
+      coherent(model);
+    });
+
+    it('sent back to the triage: Aberta keeps its date and the return is the current step', () => {
+      const timeline: RequestDetail['timeline'] = [
+        { status: 'open', at: OPENED },
+        { status: 'in_progress', at: ASSIGNED },
+        { status: 'pending_utility', at: t(22) },
+        { status: 'open', at: t(23, 9) },
+      ];
+      const back = toDetailModel(
+        detail({ status: 'open', statusChangedAt: t(23, 9), timeline }),
+        NOW,
+      );
+      expect(back.steps[0]).toEqual({ title: 'Aberta', detail: '20 out, 08:12', state: 'done' });
+      expect(shape(back)).toEqual([
+        'Aberta:done',
+        'Pendente (concessionária):done',
+        'Devolvida para a triagem:current',
+        'Em atendimento:future',
+        'Conclusão pela equipe:future',
+        'Sua confirmação:future',
+      ]);
+      expect(back.steps[2]?.detail).toBe('23 out, 09:00 · hoje');
+      expect(back.canCancel).toBe(true);
+      coherent(back);
+
+      // Depois recusada: as datas seguem em ordem.
+      const rejectedAt = t(23, 10);
+      const rejected = toDetailModel(
+        detail({
+          status: 'rejected',
+          statusChangedAt: rejectedAt,
+          rejection: { at: rejectedAt, reason: 'Não é da prefeitura.' },
+          timeline: [...timeline, { status: 'rejected', at: rejectedAt }],
+        }),
+        NOW,
+      );
+      expect(shape(rejected)).toEqual([
+        'Aberta:done',
+        'Pendente (concessionária):done',
+        'Devolvida para a triagem:done',
+        'Recusada:rejected',
+      ]);
+    });
+
+    it('sent back to the triage and then assigned again', () => {
+      const model = toDetailModel(
+        detail({
+          status: 'in_progress',
+          statusChangedAt: t(23, 10),
+          timeline: [
+            { status: 'open', at: OPENED },
+            { status: 'pending_utility', at: t(21) },
+            { status: 'open', at: t(22) },
+            { status: 'in_progress', at: t(23, 10) },
+          ],
+        }),
+        NOW,
+      );
+      expect(shape(model)).toEqual([
+        'Aberta:done',
+        'Pendente (concessionária):done',
+        'Devolvida para a triagem:done',
+        'Em atendimento:current',
+        'Conclusão pela equipe:future',
+        'Sua confirmação:future',
+      ]);
+      coherent(model);
+    });
+
+    it('a contest after a pending period still restarts the history from the reopening', () => {
+      const model = toDetailModel(
+        detail({
+          status: 'open',
+          statusChangedAt: t(23, 9),
+          timeline: [
+            { status: 'open', at: OPENED },
+            { status: 'pending_utility', at: t(21, 8) },
+            { status: 'in_progress', at: t(21, 10) },
+            { status: 'awaiting_confirmation', at: t(22) },
+            { status: 'open', at: t(23, 9) },
+          ],
+        }),
+        NOW,
+      );
+      expect(shape(model)).toEqual([
+        'Aberta:current',
+        'Em atendimento:future',
+        'Conclusão pela equipe:future',
+        'Sua confirmação:future',
+      ]);
+    });
+  });
+
+  it('a visible pending station does not repeat the note already on the status step', () => {
+    const pendingAt = '2026-10-21T13:00:00.000Z';
+    const note = 'Protocolo 123 na concessionária';
+    const model = toDetailModel(
+      detail({
+        status: 'pending_utility',
+        statusChangedAt: pendingAt,
+        timeline: [
+          { status: 'open', at: OPENED },
+          { status: 'pending_utility', at: pendingAt, publicComment: note },
+          {
+            status: 'pending_utility',
+            at: pendingAt,
+            stationName: 'Secretaria de Obras',
+            publicComment: note,
+          },
+        ],
+      }),
+      NOW,
+    );
+    const texts = model.steps.map((step) => step.detail).join(' | ');
+    expect(texts.split(note)).toHaveLength(2);
+    expect(
+      model.steps.find((s) => s.title === 'Encaminhada para Secretaria de Obras')?.detail,
+    ).toBe('21 out, 10:00');
   });
 
   it('awaiting confirmation shows before and after, report and confirm footer', () => {

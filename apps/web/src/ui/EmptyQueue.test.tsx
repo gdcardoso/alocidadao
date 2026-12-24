@@ -25,15 +25,20 @@ function renderEmpty(counts: PanelCounts | undefined) {
 
 describe('empty queue', () => {
   it('points to the other queues that still have work', () => {
-    renderEmpty({ triage: 0, awaitingReview: 2, impeded: 0, stationQueue: 5 });
+    renderEmpty({ triage: 0, awaitingReview: 2, impeded: 0, stationQueue: 5, utilityPending: 0 });
     expect(screen.getByRole('heading', { name: 'Tudo em dia' })).toBeInTheDocument();
     const links = within(screen.getByRole('list')).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/fila', '/revisao']);
     expect(links[1]).toHaveTextContent('Aguardando revisão2');
   });
 
+  it('does not suggest the utility pending tab: it is waiting, not work to do (#14)', () => {
+    renderEmpty({ triage: 0, awaitingReview: 0, impeded: 0, stationQueue: 0, utilityPending: 4 });
+    expect(screen.queryByText('Ainda tem trabalho em')).not.toBeInTheDocument();
+  });
+
   it('shows no suggestions when every queue is empty', () => {
-    renderEmpty({ triage: 0, awaitingReview: 0, impeded: 0, stationQueue: 0 });
+    renderEmpty({ triage: 0, awaitingReview: 0, impeded: 0, stationQueue: 0, utilityPending: 0 });
     expect(screen.getByText('Nenhuma ocorrência nova.')).toBeInTheDocument();
     expect(screen.queryByText('Ainda tem trabalho em')).not.toBeInTheDocument();
   });

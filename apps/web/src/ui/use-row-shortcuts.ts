@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
 
+/** Caixas e opções não recebem texto: com o foco numa delas (depois de marcar), J/K valem. */
+const NON_TEXT_INPUTS = new Set(['checkbox', 'radio', 'button', 'submit', 'reset']);
+
 /** O atalho não vale enquanto alguém digita ou há um diálogo aberto. */
-function isTyping(target: EventTarget | null): boolean {
+export function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return (
     target.isContentEditable ||
-    target instanceof HTMLInputElement ||
+    (target instanceof HTMLInputElement && !NON_TEXT_INPUTS.has(target.type)) ||
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement
   );

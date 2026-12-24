@@ -282,6 +282,16 @@ describe('triage page', () => {
     expect(screen.getByText('J').tagName).toBe('KBD');
   });
 
+  it('j still works with the focus on a checkbox just marked', async () => {
+    const user = renderPage();
+    await user.click(await screen.findByRole('checkbox', { name: 'Selecionar 2026-000123' }));
+    expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000123' })).toHaveFocus();
+    await user.keyboard('j');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${lightId}`),
+    );
+  });
+
   it('j and k open the next and the previous row', async () => {
     const user = renderPage();
     await screen.findByText('Rua das Flores, 120');

@@ -495,28 +495,6 @@
     width: 76px;
   }
 
-  /* Célula Ocorrência igual nas listas: nome; protocolo, relatos e parecidas numa linha; o
-     endereço numa linha só (inteiro no title). A secretaria está na gaveta. */
-  .cards .requestText {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 8px;
-  }
-
-  .cards .requestText strong,
-  .cards .inlineAddress {
-    flex-basis: 100%;
-  }
-
-  .cards .inlineMeta {
-    margin-top: 0;
-  }
-
-  .cards .metaDept {
-    display: none;
-  }
-
   .cards .inlineAddress {
     display: block;
     overflow: hidden;
@@ -595,4 +573,36 @@
 .cards tr[data-selected='true'] .analyze:not(:focus-visible) {
   opacity: 0;
   pointer-events: none;
+}
+
+/*
+ * Com a gaveta aberta, em qualquer largura, a célula Ocorrência é a mesma das outras listas:
+ * nome; protocolo, relatos e parecidas numa linha; o endereço numa linha só (inteiro no title).
+ * A secretaria está na gaveta. A 820 (~260 de cartão), "1 relato · Secretaria: Obras" quebrava
+ * em duas linhas e o endereço em até duas.
+ */
+.cards .requestText {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.cards .requestText strong,
+.cards .inlineAddress {
+  flex-basis: 100%;
+}
+
+.cards .inlineMeta {
+  margin-top: 0;
+}
+
+.cards .metaDept {
+  display: none;
+}
+
+.cards .address {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

@@ -33,6 +33,7 @@ const central: StationRow = {
   description: 'Central de atendimento',
   catalogId: null,
   categoryCount: 0,
+  activeCategoryCount: 0,
   teamCount: 0,
   managerCount: 1,
   publishedWorkflowCount: 1,
@@ -46,6 +47,7 @@ const obras: StationRow = {
   description: null,
   catalogId: '9b1f4c2d-0000-4000-8000-000000000001',
   categoryCount: 3,
+  activeCategoryCount: 3,
   teamCount: 2,
   managerCount: 1,
   publishedWorkflowCount: 1,
@@ -87,32 +89,56 @@ describe('StationsTab', () => {
     expect(screen.queryByRole('button', { name: /^Ações de/ })).not.toBeInTheDocument();
   });
 
-  it('desligar em uso mostra o que impede, em ordem e com o que fazer; nada é desligado', async () => {
-    updateStation.mockRejectedValue(
-      new ApiError(409, {
-        code: 'station_in_use',
-        inUse: { categories: 3, teams: 1, managers: 2, publishedWorkflows: 2 },
-      }),
-    );
+  it('desligar em uso abre já a recusa, pelas contagens da linha, sem chamar a API', async () => {
     const user = renderTab(true);
     await user.click(await screen.findByRole('button', { name: 'Ações de Secretaria de Obras' }));
     await user.click(screen.getByRole('menuitem', { name: 'Desligar' }));
-    expect(updateStation).toHaveBeenCalledWith(tenant.id, obras.id, { active: false });
     const dialog = await screen.findByRole('dialog', {
       name: 'Não dá para desligar Secretaria de Obras',
     });
+    expect(updateStation).not.toHaveBeenCalled();
     const items = within(dialog)
       .getAllByRole('listitem')
       .map((item) => item.textContent);
     expect(items).toEqual([
       '3 categorias ativas: o admin da prefeitura muda a secretaria delas ou as desativa no painel, em Categorias.',
-      '1 equipe ativa: mova a equipe para outra secretaria ou desative-a no painel da prefeitura, em Equipes e agentes (pelo modo suporte).',
-      '2 gestores: o admin da prefeitura tira esta secretaria deles no painel, em Equipes e agentes › Gestores.',
-      '2 workflows publicados: publique uma versão sem esta secretaria nas etapas, na aba Workflows.',
+      '2 equipes ativas: mova as equipes para outra secretaria ou desative-as no painel da prefeitura, em Equipes e agentes (pelo modo suporte).',
+      '1 gestor: o admin da prefeitura tira esta secretaria dele no painel, em Equipes e agentes › Gestores.',
+      '1 workflow publicado: publique uma versão sem esta secretaria nas etapas, na aba Workflows.',
     ]);
-    expect(within(dialog).getByText('Nada foi desligado.')).toBeVisible();
+    // Nada foi tentado: sem "Nada foi desligado".
+    expect(within(dialog).queryByText('Nada foi desligado.')).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Entendi' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('desligar livre pede confirmação; se o servidor recusar (lista velha), diz que nada foi desligado', async () => {
+    const free = {
+      ...obras,
+      categoryCount: 2,
+      activeCategoryCount: 0,
+      teamCount: 0,
+      managerCount: 0,
+      publishedWorkflowCount: 0,
+    };
+    listStations.mockResolvedValue({ items: [central, free] });
+    updateStation.mockRejectedValueOnce(
+      new ApiError(409, {
+        code: 'station_in_use',
+        inUse: { categories: 0, teams: 1, managers: 0, publishedWorkflows: 0 },
+      }),
+    );
+    const user = renderTab(true);
+    await user.click(await screen.findByRole('button', { name: 'Ações de Secretaria de Obras' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Desligar' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Desligar Secretaria de Obras?' });
+    expect(updateStation).not.toHaveBeenCalled();
+    await user.click(within(confirm).getByRole('button', { name: 'Desligar' }));
+    expect(updateStation).toHaveBeenCalledWith(tenant.id, obras.id, { active: false });
+    const refused = await screen.findByRole('dialog', {
+      name: 'Não dá para desligar Secretaria de Obras',
+    });
+    expect(within(refused).getByText('Nada foi desligado.')).toBeVisible();
   });
 
   it('liga de novo uma desligada; a central não tem desligar', async () => {

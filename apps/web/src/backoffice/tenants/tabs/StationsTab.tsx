@@ -9,6 +9,7 @@ import { useSession } from '../../../session/SessionProvider';
 import { generalErrorMessage } from '../../../teams/team-errors';
 import { Badge } from '../../../ui/Badge';
 import { Button } from '../../../ui/Button';
+import { ConfirmDialog } from '../../../ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '../../../ui/DataTable';
 import { Dialog } from '../../../ui/Dialog';
 import { RowMenu } from '../../../ui/RowMenu';
@@ -24,7 +25,22 @@ import tabStyles from './StationsTab.module.css';
 type DialogState =
   | { kind: 'add' }
   | { kind: 'edit'; station: StationRow }
-  | { kind: 'in-use'; station: StationRow; inUse: StationInUse };
+  | { kind: 'in-use'; station: StationRow; inUse: StationInUse; tried: boolean }
+  | { kind: 'unlink'; station: StationRow };
+
+/**
+ * O que prende a secretaria, pelas contagens da própria linha (as mesmas da recusa
+ * `station_in_use`); `null` quando nada prende.
+ */
+function inUseFromRow(station: StationRow): StationInUse | null {
+  const inUse: StationInUse = {
+    categories: station.activeCategoryCount,
+    teams: station.teamCount,
+    managers: station.managerCount,
+    publishedWorkflows: station.publishedWorkflowCount,
+  };
+  return Object.values(inUse).some((count) => count > 0) ? inUse : null;
+}
 
 /** As contagens da recusa `station_in_use`. */
 function inUseOf(error: unknown): StationInUse | undefined {
@@ -36,17 +52,24 @@ function inUseOf(error: unknown): StationInUse | undefined {
 function InUseDialog({
   station,
   inUse,
+  tried,
   onClose,
 }: {
   station: StationRow;
   inUse: StationInUse;
+  /** Veio da recusa do servidor (a linha estava velha): diz que nada foi desligado. */
+  tried: boolean;
   onClose: () => void;
 }) {
   const lines = inUseLines(inUse);
   return (
     <Dialog
       title={`Não dá para desligar ${station.name}`}
-      subtitle="Nesta prefeitura, a secretaria ainda está em uso. Resolva o que está abaixo e tente de novo."
+      subtitle={
+        tried
+          ? 'Nesta prefeitura, a secretaria ainda está em uso. Resolva o que está abaixo e tente de novo.'
+          : 'Nesta prefeitura, a secretaria ainda está em uso. Resolva o que está abaixo antes de desligar.'
+      }
       onClose={onClose}
       footer={
         <Button size="sm" onClick={onClose}>
@@ -61,7 +84,7 @@ function InUseDialog({
           </li>
         ))}
       </ul>
-      <p className={tabStyles.inUseNote}>Nada foi desligado.</p>
+      {tried ? <p className={tabStyles.inUseNote}>Nada foi desligado.</p> : null}
     </Dialog>
   );
 }
@@ -95,7 +118,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
       const code = errorCode(error);
       const inUse = inUseOf(error);
       if (code === 'station_in_use' && inUse) {
-        setDialog({ kind: 'in-use', station, inUse });
+        setDialog({ kind: 'in-use', station, inUse, tried: true });
       } else if (code === 'catalog_entry_inactive') {
         toast.show(
           `${station.name} está desativada no catálogo. Reative-a na página Secretarias do menu antes de ligar de novo.`,
@@ -118,6 +141,17 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
       ),
     [query.data],
   );
+
+  /**
+   * Desligar: em uso, a recusa abre antes, com o que fazer; livre, pede confirmação (antes era um
+   * clique só, A50).
+   */
+  function askUnlink(station: StationRow) {
+    const inUse = inUseFromRow(station);
+    setDialog(
+      inUse ? { kind: 'in-use', station, inUse, tried: false } : { kind: 'unlink', station },
+    );
+  }
 
   function changeLink(station: StationRow, active: boolean) {
     // Um clique por vez: o segundo, com a chamada correndo, não manda outra.
@@ -172,7 +206,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
                           ? {
                               label: 'Desligar',
                               tone: 'danger' as const,
-                              onSelect: () => changeLink(row, false),
+                              onSelect: () => askUnlink(row),
                             }
                           : {
                               label: 'Ligar de novo',
@@ -244,6 +278,22 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
         <InUseDialog
           station={dialog.station}
           inUse={dialog.inUse}
+          tried={dialog.tried}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.kind === 'unlink' ? (
+        <ConfirmDialog
+          title={`Desligar ${dialog.station.name}?`}
+          text="Ela sai desta prefeitura e deixa de aparecer na escolha de secretaria de categorias, equipes, gestores e workflows. Dá para ligar de novo depois."
+          confirmLabel="Desligar"
+          tone="danger"
+          pending={setLinked.isPending}
+          onConfirm={() => {
+            const station = dialog.station;
+            setDialog(null);
+            changeLink(station, false);
+          }}
           onClose={() => setDialog(null)}
         />
       ) : null}

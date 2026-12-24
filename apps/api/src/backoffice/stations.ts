@@ -72,6 +72,7 @@ type StationQueryRow = {
   description: string | null;
   catalog_id: string | null;
   category_count: number;
+  active_category_count: number;
   team_count: number;
   manager_count: number;
   published_workflow_count: number;
@@ -86,6 +87,9 @@ async function queryStations(
     SELECT d.id, d.name, d.kind, d.active, d.description, d.catalog_id,
       (SELECT count(*)::int FROM categories c
         WHERE c.tenant_id = d.tenant_id AND c.department_id = d.id) AS category_count,
+      (SELECT count(*)::int FROM categories c
+        WHERE c.tenant_id = d.tenant_id AND c.department_id = d.id AND c.active)
+        AS active_category_count,
       (SELECT count(*)::int FROM teams t
         WHERE t.tenant_id = d.tenant_id AND t.department_id = d.id AND t.active) AS team_count,
       (SELECT count(*)::int FROM department_managers dm
@@ -113,6 +117,7 @@ async function queryStations(
     description: row.description,
     catalogId: row.catalog_id,
     categoryCount: Number(row.category_count),
+    activeCategoryCount: Number(row.active_category_count),
     teamCount: Number(row.team_count),
     managerCount: Number(row.manager_count),
     publishedWorkflowCount: Number(row.published_workflow_count),

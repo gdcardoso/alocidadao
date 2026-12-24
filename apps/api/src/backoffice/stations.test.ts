@@ -272,6 +272,20 @@ describe('secretarias da prefeitura no backoffice', () => {
       code: 'station_in_use',
       inUse: { categories: 1, teams: 1, managers: 1, publishedWorkflows: 1 },
     });
+    // A linha traz as mesmas quatro contagens: o backoffice recusa antes do clique.
+    const listed = await app.inject({
+      method: 'GET',
+      url: `/backoffice/tenants/${seed.tenantId}/stations`,
+      headers,
+    });
+    expect(
+      stationsResponseSchema.parse(listed.json()).items.find((s) => s.id === seed.worksId),
+    ).toMatchObject({
+      activeCategoryCount: 1,
+      teamCount: 1,
+      managerCount: 1,
+      publishedWorkflowCount: 1,
+    });
 
     // Iluminação: só a categoria; desativada a categoria, desliga.
     const lights = await app.inject({

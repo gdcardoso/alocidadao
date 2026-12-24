@@ -31,6 +31,7 @@ function row(entry: CatalogEntry): StationRow {
     description: null,
     catalogId: entry.id,
     categoryCount: 0,
+    activeCategoryCount: 0,
     teamCount: 0,
     managerCount: 0,
     publishedWorkflowCount: 0,

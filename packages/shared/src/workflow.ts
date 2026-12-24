@@ -1131,6 +1131,12 @@ export const stationRowSchema = z.object({
   /** Entrada do catálogo; nula só na secretaria central. */
   catalogId: z.uuid().nullable(),
   categoryCount: z.number().int(),
+  /**
+   * Só as ativas: as quatro contagens que prendem a secretaria (`activeCategoryCount`, `teamCount`,
+   * `managerCount`, `publishedWorkflowCount`) são as da recusa `station_in_use`, e o backoffice
+   * recusa desligar antes do clique.
+   */
+  activeCategoryCount: z.number().int(),
   teamCount: z.number().int(),
   managerCount: z.number().int(),
   publishedWorkflowCount: z.number().int(),

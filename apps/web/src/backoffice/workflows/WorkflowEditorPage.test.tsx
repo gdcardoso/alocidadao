@@ -55,6 +55,7 @@ const stations: StationRow[] = [
     description: null,
     catalogId: '9b1f4c2d-0000-4000-8000-000000000001',
     categoryCount: 1,
+    activeCategoryCount: 1,
     teamCount: 1,
     managerCount: 1,
     publishedWorkflowCount: 0,

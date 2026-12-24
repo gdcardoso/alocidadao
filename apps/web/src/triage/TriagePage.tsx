@@ -272,6 +272,7 @@ export function TriagePage() {
                           key={row.occurrenceId}
                           className={styles.row}
                           data-selected={row.occurrenceId === occurrenceId}
+                          aria-current={row.occurrenceId === occurrenceId || undefined}
                           data-checked={checked.has(row.occurrenceId) || undefined}
                           data-in-flight={inFlight.has(row.occurrenceId) || undefined}
                           onClick={() => update({ occurrenceId: row.occurrenceId })}
@@ -382,7 +383,11 @@ export function TriagePage() {
                     disabled={!sameStation}
                     onClick={() => setBatchOpen(true)}
                   >
-                    Atribuir a uma equipe
+                    {/* O número no botão: com a gaveta aberta ao lado, o "Atribuir a uma equipe"
+                        dela atribui só a aberta. */}
+                    {selected.length === 1
+                      ? 'Atribuir a selecionada'
+                      : `Atribuir as ${selected.length} selecionadas`}
                   </Button>
                 </div>
               ) : null}

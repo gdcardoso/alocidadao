@@ -121,6 +121,7 @@ export function DataTable<T>({
               key={rowKey(row)}
               className={onRowClick ? styles.clickable : undefined}
               data-selected={isSelected?.(row) ?? false}
+              aria-current={isSelected?.(row) || undefined}
               tabIndex={onRowClick ? 0 : undefined}
               aria-label={onRowClick ? rowLabel(row) : undefined}
               onClick={onRowClick ? () => onRowClick(row) : undefined}

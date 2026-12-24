@@ -391,6 +391,7 @@ export function StationQueuePage() {
                         key={row.occurrenceId}
                         className={styles.row}
                         data-selected={selected}
+                        aria-current={selected || undefined}
                         onClick={() => update({ occurrenceId: row.occurrenceId })}
                       >
                         <td>

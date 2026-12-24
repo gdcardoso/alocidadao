@@ -276,6 +276,15 @@
   background: var(--primary-soft);
 }
 
+/*
+ * A aberta na gaveta leva um contorno `primary`, além do fundo: marcada para o lote (ou com o
+ * mouse em cima), a linha tem o mesmo fundo, e com a gaveta ao lado as duas ficam à vista juntas.
+ */
+.row[data-selected='true'] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
 /* Esperando o Desfazer ou sendo enviada: ainda na fila, mas fora de novas seleções. */
 .row[data-in-flight='true'] {
   color: var(--text-secondary);

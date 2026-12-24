@@ -78,6 +78,15 @@
   background: var(--bg);
 }
 
+/*
+ * A aberta na gaveta leva um contorno `primary`, além do fundo: marcada para o lote (ou com o
+ * mouse em cima), a linha tem o mesmo fundo, e com a gaveta ao lado as duas ficam à vista juntas.
+ */
+.table tr[data-selected='true'] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
 .clickable:hover .stickyEnd,
 .table tr[data-selected='true'] .stickyEnd {
   background: var(--primary-soft);

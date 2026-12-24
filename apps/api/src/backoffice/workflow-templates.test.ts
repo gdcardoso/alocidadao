@@ -1,7 +1,11 @@
 import { createDatabase, schema, withContext } from '@alocidadao/db';
 import {
+  BURACO_TEMPLATE_DEFINITION,
+  BURACO_TEMPLATE_NAME,
+  categoryRowSchema,
   EMPTY_TRANSITION_REQUIREMENTS,
   migrateInstancesResponseSchema,
+  teamOptionsResponseSchema,
   versionActiveStepsResponseSchema,
   workflowDetailSchema,
   workflowTemplateDetailSchema,
@@ -10,7 +14,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { staffAuthHeader } from '../test/panel.js';
+import { panelAuthHeader, staffAuthHeader } from '../test/panel.js';
 import { panelFixtures } from '../test/panel-fixtures.js';
 import { testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
@@ -264,5 +268,157 @@ describe('templates de workflow e migração entre versões', () => {
     expect(check.inst!.currentStepId).toBe(v2TriagemStep.id);
     expect(check.wo!.status).toBe('cancelled');
     expect(check.events.some((e) => e.eventKind === 'version_migrate')).toBe(true);
+  });
+});
+
+describe('modelo "Buraco na via" (#11)', () => {
+  it('está no catálogo, aplica com Central e Obras, exige foto na conclusão em campo e liga à categoria', async () => {
+    const seed = await fx.seedPanelTenant();
+    // A etapa de campo exige equipe na secretaria (regra do publicador).
+    const worksTeamId = await fx.addTeam(seed.tenantId, {
+      departmentId: seed.worksId,
+      name: 'Equipe Obras',
+    });
+    const adminId = await fx.newStaff('admin');
+    const headers = await staffAuthHeader(appDb.db, adminId);
+
+    // Catálogo: o modelo gravado pela migração 0059, com a versão 1 e os dois papéis.
+    const list = await app.inject({
+      method: 'GET',
+      url: '/backoffice/workflow-templates',
+      headers,
+    });
+    expect(list.statusCode).toBe(200);
+    const summary = workflowTemplatesResponseSchema
+      .parse(list.json())
+      .items.find((item) => item.name === BURACO_TEMPLATE_NAME);
+    expect(summary).toMatchObject({
+      suggestedCategory: 'Buraco na via',
+      latestVersionNumber: 1,
+      stationRoles: ['Central', 'Obras'],
+    });
+
+    // Antes de aplicar, a categoria segue no fluxo que já tinha (RF-16).
+    const before = await owner.db
+      .select({ workflowId: categories.workflowId })
+      .from(categories)
+      .where(eq(categories.id, seed.potholeId));
+    // A prefeitura de teste não liga a categoria a um workflow próprio: ela segue no padrão.
+    expect(before).toEqual([{ workflowId: null }]);
+
+    // Aplicação: o papel Central vai para Iluminação (a prefeitura de teste não tem central) e Obras para Obras.
+    const applied = await app.inject({
+      method: 'POST',
+      url: `/backoffice/tenants/${seed.tenantId}/workflows/from-template`,
+      headers,
+      payload: {
+        templateVersionId: summary!.latestVersionId,
+        name: 'Buraco na via',
+        roleMapping: { Central: seed.lightsId, Obras: seed.worksId },
+        publishImmediately: true,
+      },
+    });
+    expect(applied.statusCode, applied.body).toBe(201);
+    const workflow = workflowDetailSchema.parse(applied.json());
+    const version = workflow.versions[0]!;
+    expect(version.status).toBe('published');
+
+    // As etapas do PRD (RF-14), com a análise na central e o serviço em Obras.
+    expect(version.steps.map((step) => step.key).toSorted()).toEqual(
+      BURACO_TEMPLATE_DEFINITION.steps.map((step) => step.key).toSorted(),
+    );
+    const stepByKey = new Map(version.steps.map((step) => [step.key, step]));
+    expect(stepByKey.get('triagem')?.departmentId).toBe(seed.lightsId);
+    expect(stepByKey.get('revisao')?.departmentId).toBe(seed.lightsId);
+    expect(stepByKey.get('execucao')?.departmentId).toBe(seed.worksId);
+    expect(stepByKey.get('impedimento')?.departmentId).toBe(seed.worksId);
+    expect(stepByKey.get('confirmacao')?.stepType).toBe('citizen');
+    for (const key of ['concluida', 'recusada', 'cancelada'])
+      expect(stepByKey.get(key)?.stepType).toBe('final');
+
+    // A conclusão em campo exige a foto do serviço.
+    const fieldComplete = version.transitions.filter(
+      (transition) => transition.trigger === 'field_complete',
+    );
+    expect(fieldComplete).toHaveLength(1);
+    for (const transition of fieldComplete) expect(transition.requirements.photo).toBe(true);
+
+    // Aplicar não religa nenhuma categoria.
+    const untouched = await owner.db
+      .select({ workflowId: categories.workflowId })
+      .from(categories)
+      .where(eq(categories.id, seed.potholeId));
+    expect(untouched).toEqual(before);
+
+    // Ligação à categoria pela rota que já existe (RF-15).
+    const linked = await app.inject({
+      method: 'PATCH',
+      url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/workflow`,
+      headers,
+      payload: { workflowId: workflow.id },
+    });
+    expect(linked.statusCode, linked.body).toBe(200);
+    expect(categoryRowSchema.parse(linked.json())).toMatchObject({
+      workflowId: workflow.id,
+      workflowName: 'Buraco na via',
+    });
+
+    // BUG-01: atribuir pela Triagem (na central) oferece e aceita só as equipes de Obras, a
+    // secretaria da Execução, que é o destino de "Atribuir a uma equipe".
+    const centralTeamId = await fx.addTeam(seed.tenantId, {
+      departmentId: seed.lightsId,
+      name: 'Equipe da Central',
+    });
+    const tenantAdminId = await fx.newAdmin(seed.tenantId);
+    const panel = await panelAuthHeader(appDb.db, tenantAdminId, seed.tenantId);
+    const occurrenceId = await fx.addOccurrence(seed.tenantId, {
+      categoryId: seed.potholeId,
+      at: { lat: -23.2, lng: -47.2 },
+    });
+    const opened = await app.inject({
+      method: 'GET',
+      url: `/panel/occurrences/${occurrenceId}/workflow`,
+      headers: panel,
+    });
+    expect(opened.statusCode, opened.body).toBe(200);
+    expect(opened.json()).toMatchObject({ currentStep: { key: 'triagem' } });
+
+    const options = await app.inject({
+      method: 'GET',
+      url: `/panel/occurrences/${occurrenceId}/teams`,
+      headers: panel,
+    });
+    expect(options.statusCode, options.body).toBe(200);
+    const teamOptions = teamOptionsResponseSchema.parse(options.json());
+    expect(teamOptions.departmentName).toBe('Obras');
+    expect(teamOptions.items.map((team) => team.id)).toEqual([worksTeamId]);
+
+    const dueDate = teamOptions.defaultDueDate;
+    const wrong = await app.inject({
+      method: 'POST',
+      url: `/panel/occurrences/${occurrenceId}/assign`,
+      headers: panel,
+      payload: { teamId: centralTeamId, dueDate, instructions: null },
+    });
+    expect(wrong.statusCode, wrong.body).toBe(422);
+    expect(wrong.json()).toMatchObject({ code: 'team_not_eligible' });
+
+    const assigned = await app.inject({
+      method: 'POST',
+      url: `/panel/occurrences/${occurrenceId}/assign`,
+      headers: panel,
+      payload: { teamId: worksTeamId, dueDate, instructions: null },
+    });
+    expect(assigned.statusCode, assigned.body).toBe(200);
+    const [instance] = await owner.db
+      .select({ departmentId: occurrenceWorkflows.currentDepartmentId })
+      .from(occurrenceWorkflows)
+      .where(eq(occurrenceWorkflows.occurrenceId, occurrenceId));
+    expect(instance?.departmentId).toBe(seed.worksId);
+    const [order] = await owner.db
+      .select({ teamId: workOrders.teamId })
+      .from(workOrders)
+      .where(eq(workOrders.occurrenceId, occurrenceId));
+    expect(order?.teamId).toBe(worksTeamId);
   });
 });

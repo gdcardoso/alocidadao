@@ -1,6 +1,7 @@
 import {
   claimNotifications,
   clearPushToken,
+  completionPhotoKey,
   finishNotification,
   type ClaimedNotification,
   type Database,
@@ -15,6 +16,7 @@ import {
 import { completionEmailMessage, type EmailSender } from '../messaging/email.js';
 import { notificationPushMessage } from '../push/message.js';
 import type { PushSender } from '../push/types.js';
+import type { Storage } from '../storage/s3.js';
 
 export interface NotificationLog {
   info: (obj: object, msg: string) => void;
@@ -28,6 +30,107 @@ export interface DispatchDeps {
   push: { android: PushSender; ios: PushSender };
   email: EmailSender;
   log: NotificationLog;
+  /** Fotos do serviço (#11). Sem storage, os avisos saem só com o texto. */
+  storage?: Pick<Storage, 'presignGet' | 'head' | 'getObject'>;
+  /** Espera máxima pela foto do e-mail; padrão `EMAIL_PHOTO_TIMEOUT_MS`. */
+  photoTimeoutMs?: number;
+}
+
+/** Validade do link da foto na push: o FCM baixa a imagem na entrega. */
+export const PUSH_PHOTO_URL_SECONDS = 3600;
+/** Limite da foto anexada ao e-mail. */
+export const EMAIL_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+/** Espera máxima pelo download da foto do e-mail. */
+export const EMAIL_PHOTO_TIMEOUT_MS = 5_000;
+
+/** Motivo de a foto não ir junto; vai no `warn`, sem a chave nem o link. */
+type PhotoProblem = 'photo_unavailable' | 'photo_too_large' | 'download_timeout';
+
+class PhotoError extends Error {
+  constructor(readonly problem: PhotoProblem) {
+    super(problem);
+  }
+}
+
+/** Só o aviso "aguardando sua confirmação" leva a foto do serviço. */
+const carriesPhoto = (kind: NotificationKind, row: ClaimedNotification) =>
+  kind === 'request_awaiting_confirmation' && Boolean(row.requestId);
+
+/**
+ * Chave da primeira foto publicada, ou `null` sem foto (o aviso sai com o texto, sem `warn`).
+ * Erro do banco vira `photo_unavailable`.
+ */
+async function photoKey(deps: DispatchDeps, row: ClaimedNotification): Promise<string | null> {
+  try {
+    return await completionPhotoKey(deps.db, row.requestId!);
+  } catch {
+    throw new PhotoError('photo_unavailable');
+  }
+}
+
+function warnPhoto(
+  deps: DispatchDeps,
+  row: ClaimedNotification,
+  channel: 'push' | 'email',
+  error: unknown,
+) {
+  const reason = error instanceof PhotoError ? error.problem : 'photo_unavailable';
+  // Só o nome do erro: a mensagem pode trazer a chave da foto.
+  const cause = error instanceof PhotoError ? undefined : (error as { name?: string })?.name;
+  deps.log.warn(
+    { notificationId: row.id, channel, reason, ...(cause ? { cause } : {}) },
+    'Aviso sem a foto do serviço: segue só com o texto',
+  );
+}
+
+/** Link temporário da foto para a push (Android). Falha: sem imagem. */
+async function pushPhotoUrl(
+  deps: DispatchDeps,
+  row: ClaimedNotification,
+  kind: NotificationKind,
+): Promise<string | undefined> {
+  const { storage } = deps;
+  if (!storage || !carriesPhoto(kind, row)) return undefined;
+  try {
+    const key = await photoKey(deps, row);
+    if (!key) return undefined;
+    return await storage.presignGet(key, PUSH_PHOTO_URL_SECONDS);
+  } catch (error) {
+    warnPhoto(deps, row, 'push', error);
+    return undefined;
+  }
+}
+
+/** Bytes da foto para o anexo do e-mail: até 2 MB, em até 5 s. Falha: sem anexo. */
+async function emailPhoto(
+  deps: DispatchDeps,
+  row: ClaimedNotification,
+  kind: NotificationKind,
+): Promise<{ bytes: Uint8Array; contentType: string } | undefined> {
+  const { storage } = deps;
+  if (!storage || !carriesPhoto(kind, row)) return undefined;
+  const signal = AbortSignal.timeout(deps.photoTimeoutMs ?? EMAIL_PHOTO_TIMEOUT_MS);
+  try {
+    const key = await photoKey(deps, row);
+    if (!key) return undefined;
+    // O prazo vale para o head e para o download: um storage travado não segura o worker.
+    const head = await storage.head(key, signal);
+    if (!head) throw new PhotoError('photo_unavailable');
+    if (head.bytes > EMAIL_PHOTO_MAX_BYTES) throw new PhotoError('photo_too_large');
+    const object = await storage.getObject(key, signal);
+    if (!object) throw new PhotoError('photo_unavailable');
+    // O objeto pode ter mudado entre o head e o download.
+    if (object.bytes.length > EMAIL_PHOTO_MAX_BYTES) throw new PhotoError('photo_too_large');
+    return object;
+  } catch (error) {
+    warnPhoto(
+      deps,
+      row,
+      'email',
+      signal.aborted && !(error instanceof PhotoError) ? new PhotoError('download_timeout') : error,
+    );
+    return undefined;
+  }
 }
 
 /** Lote padrão por rodada do agendador. */
@@ -69,12 +172,17 @@ async function sendPush(
   if (targets.length === 0) return { status: 'skipped', error: 'no_device' };
 
   const withPhotos = row.details?.withPhotos;
-  const message = notificationPushMessage(
-    kind,
-    row.protocol,
-    { tenantId: row.tenantId, ...target },
-    typeof withPhotos === 'boolean' ? { withPhotos } : undefined,
-  );
+  const imageUrl = await pushPhotoUrl(deps, row, kind);
+  const message = {
+    ...notificationPushMessage(
+      kind,
+      row.protocol,
+      { tenantId: row.tenantId, ...target },
+      typeof withPhotos === 'boolean' ? { withPhotos } : undefined,
+    ),
+    // O APNs ignora: no iPhone a imagem exige uma extensão nativa (outro cartão).
+    ...(imageUrl ? { imageUrl } : {}),
+  };
 
   let delivered = 0;
   const retries: string[] = [];
@@ -95,8 +203,15 @@ async function sendPush(
 
   // Algum aparelho recebeu: a linha está enviada (nova tentativa reenviaria a quem já recebeu);
   // as falhas dos outros ficam só no registro.
-  if (delivered > 0)
+  if (delivered > 0) {
+    if (carriesPhoto(kind, row)) {
+      deps.log.info(
+        { notificationId: row.id, channel: 'push', withImage: Boolean(imageUrl) },
+        'Aviso de conclusão enviado',
+      );
+    }
     return { status: 'sent', error: retries.length > 0 ? retries.join('; ') : null };
+  }
   if (retries.length > 0) return retryOrFail(row.attempts, retries.join('; '));
   return { status: 'skipped', error: 'invalid_token' };
 }
@@ -111,8 +226,15 @@ async function sendEmail(
     return { status: 'failed', error: 'not_an_email_kind' };
   }
   if (!row.email) return { status: 'skipped', error: 'no_email' };
+  const photo = await emailPhoto(deps, row, kind);
   try {
-    await deps.email.send(completionEmailMessage(row.email, row.protocol));
+    await deps.email.send(
+      completionEmailMessage(row.email, row.protocol, { requestId: row.requestId, photo }),
+    );
+    deps.log.info(
+      { notificationId: row.id, channel: 'email', withAttachment: Boolean(photo) },
+      'Aviso de conclusão enviado',
+    );
     return { status: 'sent' };
   } catch (error) {
     deps.log.error(

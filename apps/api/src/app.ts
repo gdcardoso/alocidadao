@@ -263,6 +263,8 @@ export async function buildApp({
           push: { android, ios },
           email: auth.email,
           log: app.log,
+          // Foto do serviço na push e no e-mail de conclusão (#11).
+          storage,
         });
       });
       // preClose roda antes de todo onClose (o pool do banco fecha num onClose do server.ts):

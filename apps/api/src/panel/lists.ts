@@ -166,6 +166,7 @@ export async function loadRequestList(
       icon_group: IconGroup;
       address: string | null;
       status: RequestStatus;
+      has_risk: boolean;
       created_at_ms: number;
     }>(sql`
       SELECT
@@ -178,6 +179,7 @@ export async function loadRequestList(
         categories.icon_group,
         requests.address,
         requests.status,
+        requests.has_risk,
         (extract(epoch FROM requests.created_at) * 1000)::float8 AS created_at_ms
       ${from}
       ORDER BY requests.created_at DESC, requests.id
@@ -200,6 +202,7 @@ export async function loadRequestList(
       address: row.address,
       status: row.status,
       createdAt: new Date(row.created_at_ms).toISOString(),
+      hasRisk: row.has_risk,
     })),
   };
 }

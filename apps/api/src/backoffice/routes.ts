@@ -12,6 +12,7 @@ import { recordImplicitSupportLeave, recordStaffAudit } from '../panel/audit.js'
 import { registerAuditRoutes } from './audit-routes.js';
 import { registerCategoryParameterRoutes } from './category-parameters.js';
 import { registerCitizenRoutes } from './citizens.js';
+import { registerCategoryQuestionRoutes } from './category-questions.js';
 import { registerCityInterestRoutes } from './city-interest.js';
 import { registerCreateTenantRoutes } from './create-tenant.js';
 import { registerFrozenAccountRoutes } from './frozen-accounts.js';
@@ -111,6 +112,7 @@ export function registerBackofficeRoutes(instance: FastifyInstance, deps: Backof
   registerBackofficeStationRoutes(instance, { db, preHandler });
   registerBackofficeWorkflowRoutes(instance, { db, preHandler });
   registerCategoryParameterRoutes(instance, { db, preHandler });
+  registerCategoryQuestionRoutes(instance, { db, preHandler });
   registerBackofficeWorkflowTemplateRoutes(instance, { db, preHandler });
   registerCitizenRoutes(instance, { db, preHandler });
   registerNeighborhoodRoutes(instance, { db, preHandler });

@@ -41,6 +41,28 @@ describe('fcm sender', () => {
     });
   });
 
+  it('com imageUrl, o Android leva a imagem da notificação; sem ela, não (#11)', async () => {
+    const { fn, calls } = fakeFetch(200, { name: 'x' });
+    await sender(fn).send('device-token', {
+      ...message,
+      imageUrl: 'https://storage.test/foto.jpg?X-Amz-Expires=3600',
+    });
+    await sender(fn).send('device-token', message);
+    const [withImage, plain] = calls.map(
+      (call) => JSON.parse(call.init.body as string).message as Record<string, unknown>,
+    );
+    expect(withImage!.android).toEqual({
+      priority: 'high',
+      notification: {
+        channel_id: 'status',
+        image: 'https://storage.test/foto.jpg?X-Amz-Expires=3600',
+      },
+    });
+    // A imagem não vai no bloco comum (o iPhone não a mostra sem extensão nativa).
+    expect(withImage!.notification).toEqual({ title: message.title, body: message.body });
+    expect(plain!.android).toEqual({ priority: 'high', notification: { channel_id: 'status' } });
+  });
+
   it.each([
     [404, 'UNREGISTERED', 'invalid_token'],
     [503, 'UNAVAILABLE', 'retry'],

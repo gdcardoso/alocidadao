@@ -11,6 +11,7 @@ import {
   managersResponseSchema,
   maskEmail,
   type CategoryCreateBody,
+  type CategoryQuestion,
   type CategoryRow,
   type CategoryUpdateBody,
   type ManagerCreateBody,
@@ -408,6 +409,7 @@ type CategoryQueryRow = {
   default_deadline_days: number;
   cluster_radius_m: number;
   active: boolean;
+  extra_fields: CategoryQuestion[];
 };
 
 async function queryCategories(
@@ -418,7 +420,7 @@ async function queryCategories(
   const result = await tx.execute<CategoryQueryRow>(sql`
     SELECT c.id, c.name, c.icon, c.icon_group, c.department_id, d.name AS department_name,
       c.workflow_id, w.name AS workflow_name,
-      c.default_deadline_days, c.cluster_radius_m, c.active
+      c.default_deadline_days, c.cluster_radius_m, c.active, c.extra_fields
     FROM categories c
     JOIN departments d ON d.tenant_id = c.tenant_id AND d.id = c.department_id
     LEFT JOIN workflows w ON w.tenant_id = c.tenant_id AND w.id = c.workflow_id
@@ -438,6 +440,7 @@ async function queryCategories(
     defaultDeadlineDays: Number(row.default_deadline_days),
     clusterRadiusM: Number(row.cluster_radius_m),
     active: row.active,
+    questions: row.extra_fields,
   }));
 }
 

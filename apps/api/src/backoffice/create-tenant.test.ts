@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createDatabase, schema, withContext } from '@alocidadao/db';
-import { DEFAULT_CATALOG } from '@alocidadao/shared';
+import { BURACO_SUGGESTED_QUESTIONS, DEFAULT_CATALOG } from '@alocidadao/shared';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
@@ -194,6 +194,12 @@ describe('nova prefeitura', () => {
       defaultDeadlineDays: 7,
     });
     expect(rows.depts.find((d) => d.id === hole.departmentId)!.name).toBe('Obras');
+    // Buraco na via já nasce com as perguntas sugeridas (#11); as outras, sem perguntas.
+    expect(hole.extraFields.map(({ text, risk }) => ({ text, risk }))).toEqual(
+      BURACO_SUGGESTED_QUESTIONS,
+    );
+    expect(new Set(hole.extraFields.map((q) => q.id)).size).toBe(2);
+    expect(rows.cats.filter((c) => c !== hole).every((c) => c.extraFields.length === 0)).toBe(true);
   });
 
   it('tenant without catalog has central station and no categories', async () => {

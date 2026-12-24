@@ -140,6 +140,7 @@ describe('GET /panel/triage', () => {
       departmentId: expect.any(String),
       departmentName: 'Obras',
       requestCount: 2,
+      hasRisk: false,
       // A do meio (30 m) e a em atendimento (30 m); a juntada não conta.
       suggestionCount: 2,
       statusSince: expect.any(String),

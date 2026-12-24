@@ -191,6 +191,8 @@ export const requestRowSchema = z.object({
   address: z.string().nullable(),
   status: requestStatusSchema,
   createdAt: z.iso.datetime(),
+  /** Esta solicitação indicou risco nas perguntas da abertura (#11). */
+  hasRisk: z.boolean().default(false),
 });
 export type RequestRow = z.infer<typeof requestRowSchema>;
 

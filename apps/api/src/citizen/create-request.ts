@@ -12,6 +12,7 @@ import {
   apiErrorSchema,
   createRequestInputSchema,
   createRequestResponseSchema,
+  validateAnswers,
   type CreateRequestInput,
   type CreateRequestResponse,
   type RequestStatus,
@@ -57,6 +58,7 @@ type Outcome =
   | { kind: 'client_action_conflict' }
   | { kind: 'photo_already_used' }
   | { kind: 'category_unavailable' }
+  | { kind: 'invalid_answers'; reason: 'unknown_question' | 'missing_answer' | 'duplicate_answer' }
   | { kind: 'storage_not_configured' }
   | { kind: 'photo_missing' }
   | { kind: 'occurrence_unavailable' };
@@ -128,7 +130,7 @@ async function createRequest(
   if (stored) return stored;
 
   const [category] = await tx
-    .select({ id: categories.id })
+    .select({ id: categories.id, questions: categories.extraFields })
     .from(categories)
     .where(
       and(
@@ -138,6 +140,11 @@ async function createRequest(
       ),
     );
   if (!category) return { kind: 'category_unavailable' };
+
+  // Respostas conferidas com as perguntas de agora; o snapshot guarda o texto e o risco como
+  // estavam na abertura (editar a pergunta depois não muda esta solicitação).
+  const answers = validateAnswers(category.questions, input.answers);
+  if (!answers.ok) return { kind: 'invalid_answers', reason: answers.error };
 
   if (!storage) return { kind: 'storage_not_configured' };
   if (!(await photosExist(storage, secret, userId, input.photoKeys)))
@@ -217,6 +224,7 @@ async function createRequest(
       gpsLocation: geoPoint(input.gpsLocation),
       address: input.address ?? null,
       device: input.device ?? null,
+      extra: { answers: answers.snapshot },
       statusChangedAt: occurredAt,
       createdAt: occurredAt,
     })
@@ -325,6 +333,13 @@ export function registerCreateRequestRoutes(
           return reply
             .code(422)
             .send({ code: 'municipality_not_served', municipality: outcome.municipality });
+        case 'invalid_answers':
+          // O app com categorias antigas recarrega ao receber este código.
+          request.log.warn(
+            { categoryId: input.categoryId, reason: outcome.reason },
+            'invalid_answers',
+          );
+          return reply.code(422).send({ code: outcome.kind });
         case 'category_unavailable':
         case 'photo_missing':
           return reply.code(422).send({ code: outcome.kind });

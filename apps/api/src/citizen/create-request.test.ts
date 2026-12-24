@@ -461,3 +461,188 @@ describe('POST /citizen/requests', () => {
     expect(res.json()).toEqual({ code: 'storage_not_configured' });
   });
 });
+
+describe('respostas às perguntas da categoria (#11)', () => {
+  const pista = { id: randomUUID(), text: 'O buraco está no meio da pista?', risk: true };
+  const sinal = { id: randomUUID(), text: 'Tem sinalização no local?', risk: false };
+
+  const setQuestions = (questions: (typeof pista)[]) =>
+    owner.db
+      .update(categories)
+      .set({ extraFields: questions })
+      .where(eq(categories.id, categoryId));
+
+  const storedRequest = async (requestId: string) => {
+    const [row] = await owner.db
+      .select({ extra: requests.extra, hasRisk: requests.hasRisk })
+      .from(requests)
+      .where(eq(requests.id, requestId));
+    return row!;
+  };
+
+  beforeAll(async () => {
+    await setQuestions([pista, sinal]);
+  });
+
+  afterAll(async () => {
+    await setQuestions([]);
+  });
+
+  it('grava o snapshot na ordem das perguntas e marca o risco', async () => {
+    const res = await post(
+      await body({
+        answers: [
+          { questionId: sinal.id, answer: false },
+          { questionId: pista.id, answer: true },
+        ],
+      }),
+    );
+    expect(res.statusCode, res.body).toBe(201);
+    const stored = await storedRequest(res.json<CreateRequestResponse>().requestId);
+    expect(stored.extra).toEqual({
+      answers: [
+        { questionId: pista.id, text: pista.text, risk: true, answer: true },
+        { questionId: sinal.id, text: sinal.text, risk: false, answer: false },
+      ],
+    });
+    expect(stored.hasRisk).toBe(true);
+  });
+
+  it('"Não" na pergunta de risco não marca risco', async () => {
+    const res = await post(
+      await body({
+        answers: [
+          { questionId: pista.id, answer: false },
+          { questionId: sinal.id, answer: true },
+        ],
+      }),
+    );
+    expect(res.statusCode).toBe(201);
+    expect((await storedRequest(res.json<CreateRequestResponse>().requestId)).hasRisk).toBe(false);
+  });
+
+  it('aceita sem respostas (app antigo) e grava answers nulo', async () => {
+    const res = await post(await body());
+    expect(res.statusCode).toBe(201);
+    const stored = await storedRequest(res.json<CreateRequestResponse>().requestId);
+    expect(stored.extra).toEqual({ answers: null });
+    expect(stored.hasRisk).toBe(false);
+  });
+
+  it('resposta faltando, repetida ou de pergunta desconhecida é 422 invalid_answers', async () => {
+    const invalid = [
+      [{ questionId: pista.id, answer: true }],
+      [
+        { questionId: pista.id, answer: true },
+        { questionId: pista.id, answer: false },
+      ],
+      [
+        { questionId: pista.id, answer: true },
+        { questionId: sinal.id, answer: true },
+        { questionId: randomUUID(), answer: true },
+      ],
+    ];
+    for (const answers of invalid) {
+      const input = await body({ answers });
+      const res = await post(input);
+      expect(res.statusCode, JSON.stringify(answers)).toBe(422);
+      expect(res.json()).toEqual({ code: 'invalid_answers' });
+      const created = await owner.db
+        .select({ id: clientActions.id })
+        .from(clientActions)
+        .where(eq(clientActions.id, input.clientActionId));
+      expect(created).toEqual([]);
+    }
+  });
+
+  it('repetir um envio já gravado depois de as perguntas mudarem é 200 duplicate, não 422', async () => {
+    const input = await body({
+      answers: [
+        { questionId: pista.id, answer: true },
+        { questionId: sinal.id, answer: false },
+      ],
+    });
+    expect((await post(input)).statusCode).toBe(201);
+    await setQuestions([sinal, { id: randomUUID(), text: 'Pergunta nova?', risk: false }]);
+    try {
+      const again = await post(input);
+      expect(again.statusCode, again.body).toBe(200);
+      expect(again.json<CreateRequestResponse>().duplicate).toBe(true);
+    } finally {
+      await setQuestions([pista, sinal]);
+    }
+  });
+
+  it('editar a pergunta depois não muda a solicitação antiga', async () => {
+    const res = await post(
+      await body({
+        answers: [
+          { questionId: pista.id, answer: true },
+          { questionId: sinal.id, answer: true },
+        ],
+      }),
+    );
+    const { requestId } = res.json<CreateRequestResponse>();
+    await setQuestions([{ ...pista, text: 'Texto novo da pergunta?', risk: false }, sinal]);
+    try {
+      const stored = await storedRequest(requestId);
+      expect(stored.extra.answers?.[0]).toMatchObject({ text: pista.text, risk: true });
+      expect(stored.hasRisk).toBe(true);
+    } finally {
+      await setQuestions([pista, sinal]);
+    }
+  });
+
+  it('apoiar uma ocorrência existente guarda as respostas próprias', async () => {
+    const point = randomDemoPoint();
+    const occurrenceId = await createOccurrence('in_progress', point);
+    const res = await post(
+      await body({
+        location: point,
+        gpsLocation: point,
+        occurrenceId,
+        answers: [
+          { questionId: pista.id, answer: false },
+          { questionId: sinal.id, answer: true },
+        ],
+      }),
+    );
+    expect(res.statusCode, res.body).toBe(201);
+    const stored = await storedRequest(res.json<CreateRequestResponse>().requestId);
+    expect(stored.extra.answers?.map((a) => a.answer)).toEqual([false, true]);
+  });
+
+  it('o locate entrega as perguntas sem o risco, e o detalhe do cidadão mostra as respostas', async () => {
+    const located = await app.inject({
+      method: 'GET',
+      url: `/citizen/locate?lat=${DEMO_CENTER.lat}&lng=${DEMO_CENTER.lng}`,
+      headers,
+    });
+    const served = located.json<{ categories: { id: string; questions: unknown }[] }>();
+    expect(served.categories.find((c) => c.id === categoryId)!.questions).toEqual([
+      { id: pista.id, text: pista.text },
+      { id: sinal.id, text: sinal.text },
+    ]);
+    expect(located.body).not.toContain('"risk"');
+
+    const res = await post(
+      await body({
+        answers: [
+          { questionId: pista.id, answer: true },
+          { questionId: sinal.id, answer: false },
+        ],
+      }),
+    );
+    const detail = await app.inject({
+      method: 'GET',
+      url: `/citizen/requests/${res.json<CreateRequestResponse>().requestId}`,
+      headers,
+    });
+    expect(detail.statusCode, detail.body).toBe(200);
+    expect(detail.json().answers).toEqual([
+      { questionId: pista.id, text: pista.text, answer: true },
+      { questionId: sinal.id, text: sinal.text, answer: false },
+    ]);
+    expect(detail.body).not.toContain('"risk"');
+  });
+});

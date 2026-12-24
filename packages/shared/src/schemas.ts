@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestAnswersSchema } from './category-questions.js';
 import {
   MAX_PHOTOS_PER_IMPEDIMENT,
   deviceLocationSchema,
@@ -48,6 +49,11 @@ export const createRequestInputSchema = z
     connection: connectionContextSchema,
     /** Aparelho que enviou; falta no app antigo. */
     device: appDeviceSchema.optional(),
+    /**
+     * Respostas às perguntas da categoria (#11). Ausente no app antigo (ou no cache sem
+     * perguntas): a solicitação é aceita sem respostas.
+     */
+    answers: requestAnswersSchema.optional(),
   })
   .superRefine((value, ctx) => {
     if (distanceMeters(value.gpsLocation, value.location) > MAX_LOCATION_ADJUST_M) {

@@ -14,6 +14,7 @@ import {
   categoryOptionsResponseSchema,
   reclassifyResponseSchema,
   requestDetailSchema,
+  requestListResponseSchema,
   stationQueueResponseSchema,
   triageResponseSchema,
   workflowTransitionResponseSchema,
@@ -26,13 +27,15 @@ import { addDays, todayInSaoPaulo } from '../panel/occurrences.js';
 import { panelAuthHeader } from '../test/panel.js';
 import { panelFixtures } from '../test/panel-fixtures.js';
 import { appAuthHeader, testAuthOptions } from '../test/session.js';
-import type { Storage } from '../storage/s3.js';
+import { createStorage, type Storage } from '../storage/s3.js';
+import { testStorageConfig } from '../storage/test-fixtures.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 
 const {
   categories,
   departments,
   occurrenceWorkflows,
+  photos,
   workOrders,
   workflowSteps,
   workflowTransitions,
@@ -47,6 +50,7 @@ const storage: Storage = {
   presignUpload: async (key) => ({ url: `https://storage.test/${key}`, headers: {} }),
   presignGet: async (key) => `https://storage.test/${key}`,
   head: async () => ({ bytes: 1024, contentType: 'image/jpeg' }),
+  getObject: async () => ({ bytes: new Uint8Array(1024), contentType: 'image/jpeg' }),
 };
 
 const connection: ConnectionContext = {
@@ -69,7 +73,8 @@ afterAll(async () => {
   await appDb.pool.end();
 });
 
-async function seedThreeStationTenant() {
+/** `photoOnForward`: a transição manual "Encaminhar para Obras" também exige foto (#11). */
+async function seedThreeStationTenant({ photoOnForward = false } = {}) {
   const seed = await fx.seedPanelTenant();
   const { tenantId, worksId, potholeId, lampId, citizenId } = seed;
 
@@ -232,7 +237,7 @@ async function seedThreeStationTenant() {
         toStepId: stepId.get('parecer_obras')!,
         trigger: 'manual',
         allowedActors: ['manager', 'tenant_admin'],
-        requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, comment: true },
+        requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, comment: true, photo: photoOnForward },
         visibleToCitizen: false,
         sortOrder: 0,
       },
@@ -864,5 +869,302 @@ describe('motor de workflow de postos', () => {
     );
     expect(after.currentStep.key).toBe('concluida');
     expect(after.closedAt).not.toBeNull();
+  });
+});
+
+describe('selo de risco (#11)', () => {
+  it('a ocorrência tem risco se algum relato não cancelado indicou; a lista é por relato', async () => {
+    const s = await seedThreeStationTenant();
+    const adminId = await fx.newAdmin(s.tenantId);
+    const headers = await panelAuthHeader(appDb.db, adminId, s.tenantId);
+    const get = (url: string) => app.inject({ method: 'GET', url, headers });
+    const risky = [
+      { questionId: randomUUID(), text: 'No meio da pista?', risk: true, answer: true },
+      { questionId: randomUUID(), text: 'Tem sinalização?', risk: false, answer: false },
+    ];
+    const calm = [
+      { questionId: risky[0]!.questionId, text: 'No meio da pista?', risk: true, answer: false },
+      { questionId: risky[1]!.questionId, text: 'Tem sinalização?', risk: false, answer: true },
+    ];
+
+    async function occurrenceWith(
+      reports: { answers?: typeof risky | null; cancelled?: boolean }[],
+    ) {
+      const occurrenceId = await fx.addOccurrence(s.tenantId, {
+        categoryId: s.potholeId,
+        at: s.point,
+      });
+      const requestIds: string[] = [];
+      for (const [index, report] of reports.entries()) {
+        const created = await fx.addRequest(s.tenantId, {
+          occurrenceId,
+          categoryId: s.potholeId,
+          citizenId: s.citizenId,
+          at: s.point,
+          status: report.cancelled ? 'cancelled' : 'open',
+          createdAt: new Date(Date.now() - (10 - index) * 60_000),
+          ...(report.answers !== undefined ? { answers: report.answers } : {}),
+        });
+        requestIds.push(created.id);
+      }
+      // Abre a instância do workflow (a fila do posto lê dela).
+      await get(`/panel/occurrences/${occurrenceId}/workflow`);
+      return { occurrenceId, requestIds };
+    }
+
+    // Dois relatos: um calmo e um com risco (OR = risco).
+    const mixed = await occurrenceWith([{ answers: calm }, { answers: risky }]);
+    // Só relatos sem risco, inclusive de app antigo (sem respostas).
+    const quiet = await occurrenceWith([{ answers: calm }, { answers: null }, {}]);
+    // O único relato com risco foi cancelado: não conta.
+    const cancelled = await occurrenceWith([
+      { answers: calm },
+      { answers: risky, cancelled: true },
+    ]);
+    const expected = new Map([
+      [mixed.occurrenceId, true],
+      [quiet.occurrenceId, false],
+      [cancelled.occurrenceId, false],
+    ]);
+    const pick = <T extends { occurrenceId?: string; id?: string; hasRisk: boolean }>(items: T[]) =>
+      new Map(
+        items
+          .map((item) => [item.occurrenceId ?? item.id!, item.hasRisk] as const)
+          .filter(([id]) => expected.has(id)),
+      );
+
+    const triage = triageResponseSchema.parse((await get('/panel/triage')).json());
+    expect(pick(triage.items)).toEqual(expected);
+
+    const map = occurrenceMapResponseSchema.parse(
+      (await get('/panel/occurrences?days=all')).json(),
+    );
+    expect(pick(map.items)).toEqual(expected);
+
+    const queue = stationQueueResponseSchema.parse(
+      (await get(`/panel/stations/${s.centralId}/queue`)).json(),
+    );
+    expect(pick(queue.items)).toEqual(expected);
+
+    // "Todas": uma linha por relato, cada uma com o próprio risco.
+    const list = requestListResponseSchema.parse((await get('/panel/requests?days=all')).json());
+    const byRequest = new Map(list.items.map((row) => [row.requestId, row.hasRisk]));
+    expect(mixed.requestIds.map((id) => byRequest.get(id))).toEqual([false, true]);
+    expect(cancelled.requestIds.map((id) => byRequest.get(id))).toEqual([false, true]);
+
+    // Detalhe: as respostas de cada relato (o cancelado fica de fora dos relatos).
+    const detail = await get(`/panel/occurrences/${quiet.occurrenceId}`);
+    expect(detail.statusCode, detail.body).toBe(200);
+    // A categoria ainda não pergunta: o painel não mostra "Sem respostas".
+    expect((detail.json() as { category: { hasQuestions: boolean } }).category.hasQuestions).toBe(
+      false,
+    );
+    expect(
+      (detail.json() as { requests: { answers: unknown }[] }).requests.map((r) => r.answers),
+    ).toEqual([calm, null, null]);
+
+    // Com perguntas na categoria, o detalhe diz que ela pergunta.
+    await owner.db
+      .update(categories)
+      .set({ extraFields: [{ id: randomUUID(), text: 'No meio da pista?', risk: true }] })
+      .where(eq(categories.id, s.potholeId));
+    const asked = await get(`/panel/occurrences/${quiet.occurrenceId}`);
+    expect((asked.json() as { category: { hasQuestions: boolean } }).category.hasQuestions).toBe(
+      true,
+    );
+  });
+});
+
+describe('foto em transição do painel (#11)', () => {
+  const realStorage = createStorage(testStorageConfig);
+  let photoApp: Awaited<ReturnType<typeof buildApp>>;
+
+  beforeAll(async () => {
+    photoApp = await buildApp({
+      database: appDb.db,
+      storage: realStorage,
+      auth: testAuthOptions,
+    });
+  });
+
+  afterAll(async () => {
+    await photoApp.close();
+  });
+
+  /** Pede a URL ao painel e sobe a foto de verdade no MinIO; `skipPut` só pede a chave. */
+  async function uploadPhoto(headers: Record<string, string>, { skipPut = false } = {}) {
+    const res = await photoApp.inject({ method: 'POST', url: '/panel/uploads', headers });
+    expect(res.statusCode, res.body).toBe(200);
+    const {
+      key,
+      url,
+      headers: putHeaders,
+    } = res.json() as {
+      key: string;
+      url: string;
+      headers: Record<string, string>;
+    };
+    if (!skipPut) {
+      const put = await fetch(url, {
+        method: 'PUT',
+        headers: putHeaders,
+        body: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2]),
+      });
+      expect(put.ok).toBe(true);
+    }
+    return { key, url };
+  }
+
+  it('o upload do painel devolve um PUT de 600 s no prefixo da prefeitura e exige o painel', async () => {
+    const s = await seedThreeStationTenant();
+    const headers = await panelAuthHeader(appDb.db, s.centralManagerId, s.tenantId);
+    const { key, url } = await uploadPhoto(headers, { skipPut: true });
+    expect(key.startsWith(`tenants/${s.tenantId}/transitions/`)).toBe(true);
+    expect(new URL(url).searchParams.get('X-Amz-Expires')).toBe('600');
+
+    // Cidadão e agente (app) não pedem upload do painel.
+    for (const userId of [s.citizenId, s.agentId]) {
+      const res = await photoApp.inject({
+        method: 'POST',
+        url: '/panel/uploads',
+        headers: { ...(await appAuthHeader(appDb.db, userId)), 'x-tenant-id': s.tenantId },
+      });
+      expect([401, 403]).toContain(res.statusCode);
+    }
+  });
+
+  it('transição que exige foto: sem foto, de outra prefeitura ou inexistente é recusada; com foto, grava e mostra no histórico', async () => {
+    const s = await seedThreeStationTenant({ photoOnForward: true });
+    const other = await seedThreeStationTenant();
+    const occId = await fx.addOccurrence(s.tenantId, { categoryId: s.potholeId, at: s.point });
+    await fx.addRequest(s.tenantId, {
+      occurrenceId: occId,
+      categoryId: s.potholeId,
+      citizenId: s.citizenId,
+      at: s.point,
+    });
+    const headers = await panelAuthHeader(appDb.db, s.centralManagerId, s.tenantId);
+    const transition = (photoKeys?: string[]) =>
+      photoApp.inject({
+        method: 'POST',
+        url: `/panel/occurrences/${occId}/workflow/transitions`,
+        headers,
+        payload: { transition: 'encaminhar_obras', comment: 'Vistoria feita', photoKeys },
+      });
+
+    const missing = await transition();
+    expect(missing.statusCode).toBe(422);
+    expect(missing.json()).toEqual({ code: 'photo_required' });
+
+    const foreign = await uploadPhoto(
+      await panelAuthHeader(appDb.db, other.centralManagerId, other.tenantId),
+    );
+    expect((await transition([foreign.key])).json()).toEqual({ code: 'photo_not_found' });
+
+    const notUploaded = await uploadPhoto(headers, { skipPut: true });
+    expect((await transition([notUploaded.key])).json()).toEqual({ code: 'photo_not_found' });
+
+    const made = await uploadPhoto(headers);
+    const ok = await transition([made.key, made.key]);
+    expect(ok.statusCode, ok.body).toBe(200);
+
+    const saved = await owner.db
+      .select({ purpose: photos.purpose, stepEventId: photos.stepEventId, review: photos.review })
+      .from(photos)
+      .where(eq(photos.storageKey, made.key));
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ purpose: 'transition', review: null });
+    expect(saved[0]!.stepEventId).not.toBeNull();
+
+    const workflow = occurrenceWorkflowSchema.parse(
+      (
+        await photoApp.inject({
+          method: 'GET',
+          url: `/panel/occurrences/${occId}/workflow`,
+          headers,
+        })
+      ).json(),
+    );
+    const event = workflow.history.find((item) => item.transitionKey === 'encaminhar_obras')!;
+    expect(event.photoUrls).toHaveLength(1);
+    expect(new URL(event.photoUrls[0]!).pathname).toContain(made.key);
+    // Os outros eventos não têm foto.
+    expect(workflow.history.filter((item) => item.photoUrls.length > 0)).toHaveLength(1);
+  });
+
+  it('gestor sem secretaria não pede upload', async () => {
+    const s = await seedThreeStationTenant();
+    const lonely = await fx.newManager(s.tenantId, []);
+    const res = await photoApp.inject({
+      method: 'POST',
+      url: '/panel/uploads',
+      headers: await panelAuthHeader(appDb.db, lonely, s.tenantId),
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('chave reaproveitada, formato inválido, sem storage e storage fora do ar', async () => {
+    const s = await seedThreeStationTenant({ photoOnForward: true });
+    const newOccurrence = async () => {
+      const id = await fx.addOccurrence(s.tenantId, { categoryId: s.potholeId, at: s.point });
+      await fx.addRequest(s.tenantId, {
+        occurrenceId: id,
+        categoryId: s.potholeId,
+        citizenId: s.citizenId,
+        at: s.point,
+      });
+      return id;
+    };
+    const headers = await panelAuthHeader(appDb.db, s.centralManagerId, s.tenantId);
+    const transition = (target: typeof photoApp, occId: string, photoKeys: string[]) =>
+      target.inject({
+        method: 'POST',
+        url: `/panel/occurrences/${occId}/workflow/transitions`,
+        headers,
+        payload: { transition: 'encaminhar_obras', comment: 'Vistoria', photoKeys },
+      });
+
+    const made = await uploadPhoto(headers);
+    const first = await newOccurrence();
+    expect((await transition(photoApp, first, [made.key])).statusCode).toBe(200);
+    // A mesma foto em outra ocorrência é recusada.
+    const second = await newOccurrence();
+    const reused = await transition(photoApp, second, [made.key]);
+    expect(reused.statusCode).toBe(422);
+    expect(reused.json()).toEqual({ code: 'photo_not_found' });
+
+    // Chave fora do formato, mesmo com o prefixo da prefeitura.
+    const bad = await transition(photoApp, second, [`tenants/${s.tenantId}/transitions/x.jpg`]);
+    expect(bad.json()).toEqual({ code: 'photo_not_found' });
+
+    const fresh = await uploadPhoto(headers);
+    const noStorage = await buildApp({ database: appDb.db, auth: testAuthOptions });
+    const broken = await buildApp({
+      database: appDb.db,
+      auth: testAuthOptions,
+      storage: {
+        ...realStorage,
+        head: async () => {
+          throw new Error('storage fora do ar');
+        },
+      },
+    });
+    try {
+      const without = await transition(noStorage, second, [fresh.key]);
+      expect(without.statusCode).toBe(503);
+      expect(without.json()).toEqual({ code: 'storage_not_configured' });
+      const down = await transition(broken, second, [fresh.key]);
+      expect(down.statusCode).toBe(503);
+      expect(down.json()).toEqual({ code: 'storage_unavailable' });
+    } finally {
+      await noStorage.close();
+      await broken.close();
+    }
+    // Nada foi gravado pelas tentativas recusadas.
+    const savedFresh = await owner.db
+      .select({ id: photos.id })
+      .from(photos)
+      .where(eq(photos.storageKey, fresh.key));
+    expect(savedFresh).toEqual([]);
   });
 });

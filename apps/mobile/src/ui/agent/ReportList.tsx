@@ -16,6 +16,13 @@ export function ReportList({ reports }: { reports: readonly ReportView[] }) {
           accessible
         >
           <Text style={[styles.text, report.empty && styles.empty]}>{report.text}</Text>
+          {/* Respostas da abertura (#11): a de risco em `danger`, com "indica risco" escrito. */}
+          {report.answers.map((item) => (
+            <Text key={item.questionId} style={[styles.answer, item.risky && styles.risky]}>
+              {item.question} <Text style={styles.answerValue}>{item.answer}</Text>
+              {item.risky ? ' · indica risco' : ''}
+            </Text>
+          ))}
           <Text style={styles.date}>{report.date}</Text>
         </View>
       ))}
@@ -36,4 +43,7 @@ const useStyles = makeStyles((colors) => ({
   text: { fontFamily: fonts.body, fontSize: 16, color: colors.textPrimary },
   empty: { color: colors.textSecondary },
   date: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
+  answer: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: colors.textSecondary },
+  answerValue: { fontFamily: fonts.bodySemibold, color: colors.textPrimary },
+  risky: { color: colors.danger },
 }));

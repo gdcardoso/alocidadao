@@ -31,17 +31,23 @@ const NOT_SERVED = Symbol('not_served');
 const UNKNOWN_MUNICIPALITY = Symbol('unknown_municipality');
 
 /** Categorias ativas da prefeitura do contexto, em ordem de nome. */
-function activeCategories(tx: Transaction): Promise<CategoryOption[]> {
-  return tx
+async function activeCategories(tx: Transaction): Promise<CategoryOption[]> {
+  const rows = await tx
     .select({
       id: categories.id,
       name: categories.name,
       icon: categories.icon,
       iconGroup: categories.iconGroup,
+      extraFields: categories.extraFields,
     })
     .from(categories)
     .where(eq(categories.active, true))
     .orderBy(asc(categories.name), asc(categories.id));
+  // A marca de risco é da prefeitura: o cidadão recebe só o id e o texto.
+  return rows.map(({ extraFields, ...category }) => ({
+    ...category,
+    questions: extraFields.map(({ id, text }) => ({ id, text })),
+  }));
 }
 
 /** Quem atende o ponto: a prefeitura ativa e as categorias dela, ou o município sem adesão. */

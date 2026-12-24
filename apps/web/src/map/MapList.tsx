@@ -9,6 +9,7 @@ import { useNow } from '../format/use-now';
 import { CategorySquare } from '../ui/CategorySquare';
 import { lateBand } from '../ui/late-band';
 import { LateText } from '../ui/LateText';
+import { RiskBadge } from '../ui/RiskBadge';
 import styles from './MapList.module.css';
 
 export interface MapListProps {
@@ -76,7 +77,10 @@ export function MapList({ items, selectedId, onSelect }: MapListProps) {
                     size={32}
                   />
                   <span className={styles.text}>
-                    <strong>{item.categoryName}</strong>
+                    <span className={styles.titleLine}>
+                      <strong>{item.categoryName}</strong>
+                      {item.hasRisk ? <RiskBadge /> : null}
+                    </span>
                     <span className={styles.meta}>
                       {[
                         item.address,

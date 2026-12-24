@@ -20,7 +20,9 @@ import {
   WORKFLOW_VERSION_STATUSES,
 } from '@alocidadao/shared';
 import type {
+  AnswerSnapshot,
   AppDevice,
+  CategoryQuestion,
   SessionDevice,
   StepPosition,
   TeamEventActorRole,
@@ -699,7 +701,8 @@ export const categories = pgTable(
     // Distância máxima para agrupar uma solicitação nova numa ocorrência aberta da categoria.
     clusterRadiusM: integer('cluster_radius_m').notNull().default(DEFAULT_CLUSTER_RADIUS_M),
     defaultDeadlineDays: integer('default_deadline_days').notNull().default(7),
-    extraFields: jsonb('extra_fields').notNull().default([]),
+    /** Perguntas de sim/não da abertura (#11); só o Admin da plataforma altera (trigger). */
+    extraFields: jsonb('extra_fields').$type<CategoryQuestion[]>().notNull().default([]),
     active: boolean('active').notNull().default(true),
     createdAt: createdAt(),
   },
@@ -842,7 +845,14 @@ export const requests = pgTable(
     address: text('address'),
     /** Aparelho que enviou a solicitação; nunca muda depois. Nulo no app antigo. */
     device: jsonb('device').$type<AppDevice>(),
-    extra: jsonb('extra').notNull().default({}),
+    /** `answers`: perguntas e respostas da abertura como eram naquele momento (#11). */
+    extra: jsonb('extra').$type<{ answers?: AnswerSnapshot[] | null }>().notNull().default({}),
+    /** Um "Sim" numa pergunta de risco (coluna gerada a partir de `extra.answers`). */
+    hasRisk: boolean('has_risk')
+      .notNull()
+      .generatedAlwaysAs(
+        sql`coalesce(jsonb_path_exists(extra, '$.answers[*] ? (@.risk == true && @.answer == true)'), false)`,
+      ),
     dueAt: timestamp('due_at', { withTimezone: true }),
     statusChangedAt: timestamp('status_changed_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
@@ -869,6 +879,10 @@ export const requests = pgTable(
     index('requests_awaiting_confirmation_idx')
       .on(t.statusChangedAt)
       .where(sql`${t.status} = 'awaiting_confirmation'`),
+    // Ocorrências com alguma solicitação de risco (selo "Risco" do painel).
+    index('requests_has_risk_index')
+      .on(t.occurrenceId)
+      .where(sql`${t.hasRisk}`),
     // O shared recusa ajuste acima de 200 m (haversine); a trava do banco tem folga de 5 m
     // para não recusar o que o shared aceitou por diferença de cálculo.
     check(
@@ -962,6 +976,8 @@ export const photos = pgTable(
     tenantId: tenantId(),
     requestId: uuid('request_id'),
     workOrderId: uuid('work_order_id'),
+    /** Evento de etapa da transição manual do painel que levou a foto (purpose `transition`). */
+    stepEventId: uuid('step_event_id'),
     storageKey: text('storage_key').notNull().unique(),
     uploadedBy: uuid('uploaded_by')
       .notNull()
@@ -969,7 +985,8 @@ export const photos = pgTable(
     review: photoReview('review'),
     /**
      * Para que serve a foto: `report` (relato) e `contest` (contestação) são do cidadão, na
-     * solicitação; `completion` (conclusão) e `impediment` (impedimento) são do agente, na atividade.
+     * solicitação; `completion` (conclusão) e `impediment` (impedimento) são do agente, na atividade;
+     * `transition` é do painel, no evento de etapa.
      */
     purpose: photoPurpose('purpose').notNull(),
     createdAt: createdAt(),
@@ -984,9 +1001,22 @@ export const photos = pgTable(
       columns: [t.tenantId, t.workOrderId],
       foreignColumns: [workOrders.tenantId, workOrders.id],
     }),
+    foreignKey({
+      columns: [t.tenantId, t.stepEventId],
+      foreignColumns: [occurrenceStepEvents.tenantId, occurrenceStepEvents.id],
+      name: 'photos_tenant_id_step_event_id_fk',
+    }).onDelete('cascade'),
     index().on(t.requestId),
     index().on(t.workOrderId),
-    check('photos_owner_check', sql`num_nonnulls(${t.requestId}, ${t.workOrderId}) = 1`),
+    index().on(t.stepEventId),
+    check(
+      'photos_owner_check',
+      sql`num_nonnulls(${t.requestId}, ${t.workOrderId}, ${t.stepEventId}) = 1`,
+    ),
+    check(
+      'photos_transition_check',
+      sql`(${t.purpose}::text = 'transition') = (${t.stepEventId} is not null)`,
+    ),
     check('photos_review_check', sql`(${t.workOrderId} is null) = (${t.review} is null)`),
     check(
       'photos_purpose_check',
@@ -1202,6 +1232,7 @@ export const occurrenceStepEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    unique('occurrence_step_events_tenant_id_id_unique').on(t.tenantId, t.id),
     foreignKey({
       columns: [t.tenantId, t.instanceId],
       foreignColumns: [occurrenceWorkflows.tenantId, occurrenceWorkflows.id],

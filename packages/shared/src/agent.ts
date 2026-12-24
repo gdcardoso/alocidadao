@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { answerSnapshotSchema } from './category-questions.js';
 import { photoViewSchema } from './citizen.js';
 import { ICON_GROUPS } from './enums.js';
 import { geoPointSchema } from './geo.js';
@@ -67,7 +68,14 @@ export type AgentWorkOrderCard = z.infer<typeof agentWorkOrderCardSchema>;
 export const agentWorkOrderDetailSchema = agentWorkOrderCardSchema.extend({
   managerInstructions: z.string().nullable(),
   assignedBy: z.object({ name: z.string(), departmentName: z.string() }).nullable(),
-  reports: z.array(z.object({ description: z.string(), createdAt: z.iso.datetime() })),
+  reports: z.array(
+    z.object({
+      description: z.string(),
+      createdAt: z.iso.datetime(),
+      /** Respostas da abertura (#11), com a marca de risco; null sem respostas. */
+      answers: z.array(answerSnapshotSchema).nullable().default(null),
+    }),
+  ),
   photos: z.array(photoViewSchema),
   citizenCount: z.number().int(),
   rework: z

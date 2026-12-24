@@ -1,0 +1,52 @@
+/* Respostas da abertura (#11) dentro do relato: pergunta à esquerda, resposta à direita. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+/* Sim numa pergunta de risco: fundo `danger-soft`, com ícone e texto além da cor. */
+.risky {
+  background: var(--danger-soft);
+}
+
+.question {
+  color: var(--text-secondary);
+}
+
+.answer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.risky .question,
+.risky .answer {
+  color: var(--danger);
+}
+
+.riskNote {
+  font-weight: 400;
+}
+
+.none {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-style: italic;
+}

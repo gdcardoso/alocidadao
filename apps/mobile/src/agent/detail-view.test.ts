@@ -19,7 +19,11 @@ const context = (over: Partial<AgentDetailContext> = {}): AgentDetailContext => 
   ...over,
 });
 
-const report = (description: string, createdAt: string) => ({ description, createdAt });
+const report = (description: string, createdAt: string) => ({
+  description,
+  createdAt,
+  answers: null,
+});
 
 describe('agent detail', () => {
   it('assigned shows instructions and the start footer', () => {
@@ -176,9 +180,19 @@ describe('agent detail', () => {
     ];
     const view = toAgentDetail(makeDetail({ reports }), context());
     expect(view.reports.shown).toEqual([
-      { text: 'Buraco grande perto da faixa de pedestres', empty: false, date: '20 out, 08:12' },
-      { text: 'Já tem carro batendo a roda aqui', empty: false, date: '20 out, 17:40' },
-      { text: 'Sem observação', empty: true, date: '21 out, 07:05' },
+      {
+        text: 'Buraco grande perto da faixa de pedestres',
+        empty: false,
+        date: '20 out, 08:12',
+        answers: [],
+      },
+      {
+        text: 'Já tem carro batendo a roda aqui',
+        empty: false,
+        date: '20 out, 17:40',
+        answers: [],
+      },
+      { text: 'Sem observação', empty: true, date: '21 out, 07:05', answers: [] },
     ]);
     expect(view.reports.all).toHaveLength(4);
     expect(view.reports.moreLabel).toBe('Ver os 4 relatos');
@@ -186,6 +200,60 @@ describe('agent detail', () => {
     expect(
       toAgentDetail(makeDetail({ reports: reports.slice(0, 3) }), context()).reports.moreLabel,
     ).toBeNull();
+  });
+
+  it('o relato mostra as respostas da abertura e marca a de risco (#11)', () => {
+    const view = toAgentDetail(
+      makeDetail({
+        reports: [
+          {
+            description: 'Buraco grande',
+            createdAt: '2026-10-20T11:12:00.000Z',
+            answers: [
+              {
+                questionId: '88888888-8888-4888-8888-888888888888',
+                text: 'No meio da pista?',
+                risk: true,
+                answer: true,
+              },
+              {
+                questionId: '99999999-9999-4999-8999-999999999999',
+                text: 'Já causou acidente?',
+                risk: true,
+                answer: false,
+              },
+              {
+                questionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+                text: 'Tem sinalização?',
+                risk: false,
+                answer: true,
+              },
+            ],
+          },
+        ],
+      }),
+      context(),
+    );
+    expect(view.reports.shown[0]!.answers).toEqual([
+      {
+        questionId: '88888888-8888-4888-8888-888888888888',
+        question: 'No meio da pista?',
+        answer: 'Sim',
+        risky: true,
+      },
+      {
+        questionId: '99999999-9999-4999-8999-999999999999',
+        question: 'Já causou acidente?',
+        answer: 'Não',
+        risky: false,
+      },
+      {
+        questionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        question: 'Tem sinalização?',
+        answer: 'Sim',
+        risky: false,
+      },
+    ]);
   });
 
   it('queued start makes the footer complete', () => {

@@ -14,6 +14,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireAuth } from '../auth/plugin.js';
+import type { Storage } from '../storage/s3.js';
 import {
   executeWorkflowTransition,
   loadOccurrenceWorkflow,
@@ -38,13 +39,17 @@ const engineErrors = {
   404: apiErrorSchema,
   409: apiErrorSchema,
   422: apiErrorSchema,
+  503: apiErrorSchema,
 } as const;
 
 const sendEngineError = (reply: FastifyReply, { error }: WorkflowEngineError) =>
   reply.code(error.status).send({ code: error.code });
 
 /** Rotas de workflow e fila do posto no painel da prefeitura (`/panel/*`). */
-export function registerPanelWorkflowRoutes(instance: FastifyInstance, { db }: { db: Database }) {
+export function registerPanelWorkflowRoutes(
+  instance: FastifyInstance,
+  { db, storage }: { db: Database; storage?: Storage },
+) {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const panelAuth = requireAuth(['panel']);
 
@@ -60,7 +65,7 @@ export function registerPanelWorkflowRoutes(instance: FastifyInstance, { db }: {
     async (request, reply) => {
       const identity = await requirePanelMember(db, request, reply);
       if (!identity) return reply;
-      const data = await loadOccurrenceWorkflow(db, identity, request.params.id);
+      const data = await loadOccurrenceWorkflow(db, identity, request.params.id, storage);
       if (!data) return reply.code(404).send({ code: 'occurrence_not_found' });
       return data;
     },
@@ -79,7 +84,13 @@ export function registerPanelWorkflowRoutes(instance: FastifyInstance, { db }: {
     async (request, reply) => {
       const identity = await requirePanelMember(db, request, reply);
       if (!identity) return reply;
-      const result = await executeWorkflowTransition(db, identity, request.params.id, request.body);
+      const result = await executeWorkflowTransition(
+        db,
+        identity,
+        request.params.id,
+        request.body,
+        storage,
+      );
       if ('error' in result) return sendEngineError(reply, result);
       return result.ok;
     },

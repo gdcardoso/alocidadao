@@ -25,6 +25,7 @@ import {
   startOccurrenceWorkflow,
   syncWorkflowTransition,
 } from '../workflow/engine.js';
+import { panelTransitionTarget } from '../workflow/panel-target.js';
 import { panelDbContext, type PanelIdentity } from './member.js';
 import { findScopedOccurrence, todayInSaoPaulo, type ScopedOccurrence } from './occurrences.js';
 
@@ -261,8 +262,13 @@ export function assignOccurrence(
       return UNAVAILABLE;
     }
 
+    // Pela Triagem, a equipe é a da etapa para onde "atribuir" leva, que pode ser outra
+    // secretaria (BUG-01); numa etapa de campo já alcançada, a da etapa atual.
+    const target = canAssignFromTriage
+      ? await panelTransitionTarget(tx, identity.tenantId, occurrence.id, 'atribuir')
+      : null;
     const eligibleDepartmentId =
-      activeInst?.currentDepartmentId ?? occurrence.category.departmentId;
+      target?.departmentId ?? activeInst?.currentDepartmentId ?? occurrence.category.departmentId;
     const team = await findEligibleTeam(tx, identity, body.teamId, eligibleDepartmentId);
     if (!team) return unprocessable('team_not_eligible');
     if (body.dueDate < todayInSaoPaulo()) return unprocessable('due_date_in_past');

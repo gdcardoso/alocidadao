@@ -150,6 +150,12 @@ describe('requests view', () => {
     );
   });
 
+  it('recusa por perguntas que mudaram pede para registrar de novo', () => {
+    expect(rejectionReason({ code: 'invalid_answers' })).toBe(
+      'As perguntas deste tipo mudaram. Registre a solicitação de novo.',
+    );
+  });
+
   it('a request that failed for another reason can be removed', () => {
     expect(rejectionReason({ code: 'send_failed' })).toBe(
       'Não foi possível enviar esta solicitação.',

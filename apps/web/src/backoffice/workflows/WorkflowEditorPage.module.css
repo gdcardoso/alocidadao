@@ -178,6 +178,13 @@
   align-items: center;
 }
 
+/* Aviso das exigências (ex.: sem foto no botão do painel): linha própria, abaixo de todas as caixas. */
+.checksRow > .keyHint {
+  order: 1;
+  flex-basis: 100%;
+  margin-top: -6px;
+}
+
 .checkLabel {
   display: inline-flex;
   align-items: center;

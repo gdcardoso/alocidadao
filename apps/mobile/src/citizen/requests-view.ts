@@ -79,6 +79,8 @@ export type QueuedRejection =
       municipality: { name: string; state: string } | null;
     }
   | { code: 'category_unavailable' }
+  /** As perguntas do tipo mudaram depois do relato (#11). */
+  | { code: 'invalid_answers' }
   /** Outra recusa da API (foto sumida, envio inválido): também só sai com "Remover". */
   | { code: 'send_failed' };
 
@@ -131,6 +133,9 @@ export function rejectionReason(rejection: QueuedRejection): string {
   if (rejection.code === 'category_unavailable') {
     return 'Este tipo de solicitação não está disponível nesta cidade.';
   }
+  if (rejection.code === 'invalid_answers') {
+    return 'As perguntas deste tipo mudaram. Registre a solicitação de novo.';
+  }
   if (rejection.code === 'send_failed') return 'Não foi possível enviar esta solicitação.';
   return rejection.municipality
     ? `${rejection.municipality.name} ainda não usa o Alô Cidadão`
@@ -171,6 +176,7 @@ function queuedRejection(item: OutboxItem): QueuedRejection | null {
     };
   }
   if (item.rejection?.code === 'category_unavailable') return { code: 'category_unavailable' };
+  if (item.rejection?.code === 'invalid_answers') return { code: 'invalid_answers' };
   return { code: 'send_failed' };
 }
 

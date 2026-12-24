@@ -61,6 +61,8 @@ export const PANEL_AUDIT_ACTIONS: Record<string, StaffAuditAction> = {
 export const PANEL_UNAUDITED_ROUTES: readonly string[] = [
   'POST /panel/notifications/:id/read',
   'POST /panel/notifications/read-all',
+  // Só assina um link de envio (#11): a foto passa a valer na transição, que é auditada.
+  'POST /panel/uploads',
 ];
 
 /** Tipo do alvo pelo trecho da url antes do parâmetro (`/panel/teams/:id/agents` → equipe). */

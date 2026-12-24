@@ -28,6 +28,8 @@ import {
 } from '@alocidadao/shared';
 import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { panelDbContext, type PanelIdentity } from '../panel/member.js';
+import { occurrenceHasRiskSql } from '../panel/occurrences.js';
+import { isTransitionPhotoKey, type Storage } from '../storage/s3.js';
 
 const {
   categories,
@@ -119,8 +121,18 @@ export type WorkflowEngineError = {
           | 'photo_not_found'
           | 'category_unavailable'
           | 'same_category';
-      };
+      }
+    | { status: 503; code: 'storage_not_configured' | 'storage_unavailable' };
 };
+
+/** Espera máxima pelo HEAD de cada foto de transição. */
+const TRANSITION_PHOTO_HEAD_TIMEOUT_MS = 5_000;
+
+/** Chave gravada por outra transição entre a checagem e o INSERT: desfaz a transação inteira. */
+class TransitionPhotoTakenError extends Error {}
+
+/** Validade dos links das fotos de transição no histórico. */
+const TRANSITION_PHOTO_URL_SECONDS = 15 * 60;
 
 export type WorkflowEngineResult<T> = { ok: T } | WorkflowEngineError;
 
@@ -532,6 +544,7 @@ export async function loadOccurrenceWorkflow(
   db: Database,
   identity: PanelIdentity,
   occurrenceId: string,
+  storage?: Pick<Storage, 'presignGet'>,
 ): Promise<OccurrenceWorkflow | undefined> {
   return withContext(db, panelDbContext(identity), async (tx) => {
     const [occ] = await tx
@@ -726,6 +739,7 @@ export async function loadOccurrenceWorkflow(
       comment: string | null;
       visible_to_citizen: boolean;
       opening: OccurrenceStepEventRow['opening'];
+      photo_keys: string[] | null;
       created_at_ms: number;
     }>(sql`
       SELECT
@@ -748,6 +762,11 @@ export async function loadOccurrenceWorkflow(
           WHEN e.actor_user_id IS NULL THEN 'backfill'
           ELSE 'citizen'
         END AS opening,
+        (
+          SELECT array_agg(p.storage_key ORDER BY p.created_at, p.id)
+          FROM photos p
+          WHERE p.step_event_id = e.id AND p.purpose = 'transition'
+        ) AS photo_keys,
         (extract(epoch FROM e.created_at) * 1000)::float8 AS created_at_ms
       FROM occurrence_step_events e
       LEFT JOIN workflow_steps fs ON fs.id = e.from_step_id
@@ -761,7 +780,13 @@ export async function loadOccurrenceWorkflow(
       ORDER BY e.created_at ASC, e.id ASC
     `);
 
-    const history: OccurrenceStepEventRow[] = eventsResult.rows.map((r) => ({
+    // Links temporários das fotos de transição (#11); sem storage, a lista fica vazia.
+    const sign = async (keys: string[] | null) =>
+      storage && keys
+        ? Promise.all(keys.map((key) => storage.presignGet(key, TRANSITION_PHOTO_URL_SECONDS)))
+        : [];
+    const photoUrls = await Promise.all(eventsResult.rows.map((r) => sign(r.photo_keys)));
+    const history: OccurrenceStepEventRow[] = eventsResult.rows.map((r, index) => ({
       id: r.id,
       eventKind: r.event_kind,
       fromStepId: r.from_step_id,
@@ -776,6 +801,7 @@ export async function loadOccurrenceWorkflow(
       comment: r.comment,
       visibleToCitizen: r.visible_to_citizen,
       opening: r.opening,
+      photoUrls: photoUrls[index]!,
       createdAt: new Date(r.created_at_ms).toISOString(),
     }));
 
@@ -900,8 +926,22 @@ export async function executeWorkflowTransitionInTx(
     const comment = body.comment?.trim() ?? '';
     if (comment.length === 0) return fail({ status: 422, code: 'comment_required' });
   }
-  if (req.photo && (!body.photoKeys || body.photoKeys.length === 0)) {
+  const photoKeys = [...new Set(body.photoKeys ?? [])];
+  if (req.photo && photoKeys.length === 0) {
     return fail({ status: 422, code: 'photo_required' });
+  }
+  if (photoKeys.length > 0) {
+    // A chave precisa ser desta prefeitura e ainda não usada (a existência no armazenamento é
+    // conferida antes da transação, em executeWorkflowTransition).
+    if (photoKeys.some((key) => !isTransitionPhotoKey(identity.tenantId, key))) {
+      return fail({ status: 422, code: 'photo_not_found' });
+    }
+    const [used] = await tx
+      .select({ id: photos.id })
+      .from(photos)
+      .where(inArray(photos.storageKey, photoKeys))
+      .limit(1);
+    if (used) return fail({ status: 422, code: 'photo_not_found' });
   }
   if (req.dueDate && !body.dueDate) {
     return fail({ status: 422, code: 'due_date_required' });
@@ -1091,21 +1131,43 @@ export async function executeWorkflowTransitionInTx(
     .where(eq(occurrenceWorkflows.id, instance.id));
 
   const eventComment = body.reason ?? body.comment ?? null;
-  await tx.insert(occurrenceStepEvents).values({
-    tenantId: identity.tenantId,
-    instanceId: instance.id,
-    occurrenceId,
-    fromStepId: fromStep!.id,
-    toStepId: toStep!.id,
-    fromDepartmentId: instance.currentDepartmentId,
-    toDepartmentId,
-    transitionId: transition.id,
-    transitionKey: transition.key,
-    eventKind: 'transition',
-    actorUserId: identity.userId,
-    comment: eventComment,
-    visibleToCitizen: transition.visibleToCitizen || toStep!.visibleToCitizen,
-  });
+  const [event] = await tx
+    .insert(occurrenceStepEvents)
+    .values({
+      tenantId: identity.tenantId,
+      instanceId: instance.id,
+      occurrenceId,
+      fromStepId: fromStep!.id,
+      toStepId: toStep!.id,
+      fromDepartmentId: instance.currentDepartmentId,
+      toDepartmentId,
+      transitionId: transition.id,
+      transitionKey: transition.key,
+      eventKind: 'transition',
+      actorUserId: identity.userId,
+      comment: eventComment,
+      visibleToCitizen: transition.visibleToCitizen || toStep!.visibleToCitizen,
+    })
+    .returning({ id: occurrenceStepEvents.id });
+
+  // Fotos da transição (#11), ligadas ao evento de etapa, na mesma transação.
+  if (photoKeys.length > 0) {
+    const inserted = await tx
+      .insert(photos)
+      .values(
+        photoKeys.map((storageKey) => ({
+          tenantId: identity.tenantId,
+          stepEventId: event!.id,
+          storageKey,
+          uploadedBy: identity.userId,
+          purpose: 'transition' as const,
+        })),
+      )
+      .onConflictDoNothing({ target: photos.storageKey })
+      .returning({ id: photos.id });
+    // Outra transição gravou a mesma chave no meio: o erro desfaz tudo (vira 422 fora daqui).
+    if (inserted.length !== photoKeys.length) throw new TransitionPhotoTakenError();
+  }
 
   if (
     toStep!.publicStatus !== fromStep!.publicStatus ||
@@ -1136,15 +1198,42 @@ export async function executeWorkflowTransitionInTx(
   };
 }
 
-export function executeWorkflowTransition(
+export async function executeWorkflowTransition(
   db: Database,
   identity: PanelIdentity,
   occurrenceId: string,
   body: WorkflowTransitionBody,
+  storage?: Pick<Storage, 'head'>,
 ): Promise<WorkflowEngineResult<WorkflowTransitionResponse>> {
-  return withContext(db, panelDbContext(identity), (tx) =>
-    executeWorkflowTransitionInTx(tx, identity, occurrenceId, body),
-  );
+  // Fotos da transição (#11): a chave é desta prefeitura e o arquivo existe no armazenamento.
+  // O HEAD fica fora da transação, para não segurar as travas durante a rede.
+  const photoKeys = [...new Set(body.photoKeys ?? [])];
+  if (photoKeys.length > 0) {
+    if (photoKeys.some((key) => !isTransitionPhotoKey(identity.tenantId, key))) {
+      return fail({ status: 422, code: 'photo_not_found' });
+    }
+    if (!storage) return fail({ status: 503, code: 'storage_not_configured' });
+    let heads: ({ bytes: number } | null)[];
+    try {
+      const signal = AbortSignal.timeout(TRANSITION_PHOTO_HEAD_TIMEOUT_MS);
+      heads = await Promise.all(photoKeys.map((key) => storage.head(key, signal)));
+    } catch {
+      return fail({ status: 503, code: 'storage_unavailable' });
+    }
+    if (heads.some((head) => !head || head.bytes === 0)) {
+      return fail({ status: 422, code: 'photo_not_found' });
+    }
+  }
+  try {
+    return await withContext(db, panelDbContext(identity), (tx) =>
+      executeWorkflowTransitionInTx(tx, identity, occurrenceId, body),
+    );
+  } catch (error) {
+    if (error instanceof TransitionPhotoTakenError) {
+      return fail({ status: 422, code: 'photo_not_found' });
+    }
+    throw error;
+  }
 }
 
 /**
@@ -1587,6 +1676,7 @@ export async function loadStationQueue(
       step_due_at_ms: number | null;
       entered_at_ms: number;
       request_count: number;
+      has_risk: boolean;
       wo_id: string | null;
       wo_status: WorkOrderStatus | null;
       wo_team_name: string | null;
@@ -1614,6 +1704,7 @@ export async function loadStationQueue(
           END) * 1000)::float8 AS step_due_at_ms,
           (extract(epoch FROM ow.entered_at) * 1000)::float8 AS entered_at_ms,
           oldest.request_count,
+          ${occurrenceHasRiskSql(sql.raw('o'))} AS has_risk,
           wo.id AS wo_id,
           wo.status AS wo_status,
           wo.team_name AS wo_team_name
@@ -1674,6 +1765,7 @@ export async function loadStationQueue(
         stepDueAt: row.step_due_at_ms === null ? null : new Date(row.step_due_at_ms).toISOString(),
         enteredAt: new Date(row.entered_at_ms).toISOString(),
         requestCount: Number(row.request_count),
+        hasRisk: row.has_risk,
         activeWorkOrder:
           row.wo_id && row.wo_status && row.wo_team_name
             ? { id: row.wo_id, status: row.wo_status, teamName: row.wo_team_name }

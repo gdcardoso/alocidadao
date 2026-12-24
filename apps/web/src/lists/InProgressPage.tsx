@@ -124,6 +124,7 @@ export function InProgressPage() {
   const columns: DataTableColumn<InProgressRow>[] = [
     {
       key: 'occurrence',
+      beside: true,
       header: 'Ocorrência',
       width: 200,
       render: (row) => (
@@ -151,6 +152,9 @@ export function InProgressPage() {
     },
     {
       key: 'activity',
+      // Ao lado da gaveta só a partir de 1440: a 1280, o texto do prazo já diz a situação
+      // ("Revisão atrasada", "Decisão atrasada") e o "Abrir" precisa do espaço.
+      beside: 'wide',
       header: 'Atividade',
       // Cabe o selo mais longo ("Aguardando revisão") a 820, sem invadir o Prazo.
       width: 210,
@@ -167,6 +171,7 @@ export function InProgressPage() {
     },
     {
       key: 'due',
+      beside: true,
       header: 'Prazo',
       stacked: true,
       // O prazo em cima e, embaixo, desde quando está em atendimento, em todas as larguras (como a

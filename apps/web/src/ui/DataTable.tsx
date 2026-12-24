@@ -22,6 +22,12 @@ export interface DataTableColumn<T> {
    * altura da primeira linha, não no meio, onde parecia ser de outra linha.
    */
   stacked?: boolean;
+  /**
+   * Fica na tabela compacta ao lado da gaveta (de 1280 para cima, com `cards`). Se nenhuma coluna
+   * marca, todas ficam; se alguma marca, as outras saem nessa faixa (no cartão, todas voltam).
+   * `'wide'`: só a partir de 1440 (a 1280 a lista tem 536 e o "Abrir" seria cortado).
+   */
+  beside?: boolean | 'wide';
 }
 
 export interface DataTableProps<T> {
@@ -45,11 +51,13 @@ export interface DataTableProps<T> {
   cards?: boolean;
 }
 
-function cellClass<T>(column: DataTableColumn<T>): string | undefined {
+function cellClass<T>(column: DataTableColumn<T>, besideOnly: boolean): string | undefined {
   const classes = [
     column.stickyEnd && styles.stickyEnd,
     column.secondary && styles.secondary,
     column.stacked && styles.stacked,
+    besideOnly && !column.beside && styles.besideHide,
+    column.beside === 'wide' && styles.besideWide,
   ];
   return classes.filter(Boolean).join(' ') || undefined;
 }
@@ -72,6 +80,7 @@ export function DataTable<T>({
   cards = false,
 }: DataTableProps<T>) {
   // Linha clicável sem coluna de ações: ganha a ação "Abrir" à vista, como a Triagem e a Fila.
+  const besideOnly = columns.some((column) => column.beside);
   const showOpen = Boolean(onRowClick) && !columns.some((column) => column.stickyEnd);
   // As larguras do desenho viram proporções: a tabela ocupa a largura disponível e as colunas
   // apertam juntas. Abaixo de 70% da soma, ela para de apertar e rola de lado.
@@ -80,6 +89,25 @@ export function DataTable<T>({
   // Entre 768 e 1279 as secundárias saem: o mínimo conta só as que ficam, senão a tabela rola
   // à toa e a coluna presa cobre a vizinha (o Prazo de Em atendimento a 820).
   const compact = total - columns.reduce((sum, c) => sum + (c.secondary ? c.width : 0), 0);
+  // Ao lado da gaveta (1280+), as proporções contam só as colunas `beside`: senão o "Abrir"
+  // ficava com a fatia de quando havia seis colunas e era cortado.
+  const open = showOpen ? OPEN_WIDTH : 0;
+  const besideTotal = besideOnly
+    ? columns.reduce((sum, c) => sum + (c.beside ? c.width : 0), 0) + open
+    : total;
+  // De 1280 a 1439 saem também as `'wide'`.
+  const besideNarrowTotal = besideOnly
+    ? columns.reduce((sum, c) => sum + (c.beside === true ? c.width : 0), 0) + open
+    : total;
+  const widths = (width: number, beside: DataTableColumn<T>['beside'] | 'open') =>
+    ({
+      '--col-w': `${(width / total) * 100}%`,
+      '--col-w-beside': !besideOnly || beside ? `${(width / besideTotal) * 100}%` : '0%',
+      '--col-w-beside-narrow':
+        !besideOnly || beside === true || beside === 'open'
+          ? `${(width / besideNarrowTotal) * 100}%`
+          : '0%',
+    }) as CSSProperties;
   return (
     <div className={cards ? `${styles.wrap} ${styles.cards}` : styles.wrap}>
       <table
@@ -95,16 +123,24 @@ export function DataTable<T>({
           {columns.map((column) => (
             <col
               key={column.key}
-              className={column.secondary ? styles.secondary : undefined}
-              style={{ width: `${(column.width / total) * 100}%` }}
+              className={
+                [
+                  column.secondary && styles.secondary,
+                  besideOnly && !column.beside && styles.besideHide,
+                  column.beside === 'wide' && styles.besideWide,
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
+              style={widths(column.width, column.beside)}
             />
           ))}
-          {showOpen ? <col style={{ width: `${(OPEN_WIDTH / total) * 100}%` }} /> : null}
+          {showOpen ? <col style={widths(OPEN_WIDTH, 'open')} /> : null}
         </colgroup>
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} scope="col" className={cellClass(column)}>
+              <th key={column.key} scope="col" className={cellClass(column, besideOnly)}>
                 {column.header}
               </th>
             ))}
@@ -138,7 +174,11 @@ export function DataTable<T>({
               }
             >
               {columns.map((column) => (
-                <td key={column.key} className={cellClass(column)} data-label={column.header}>
+                <td
+                  key={column.key}
+                  className={cellClass(column, besideOnly)}
+                  data-label={column.header}
+                >
                   {column.render(row)}
                 </td>
               ))}

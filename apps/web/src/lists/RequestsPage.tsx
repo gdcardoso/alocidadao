@@ -52,12 +52,14 @@ function subtitle(total: number, days: MapPeriod): string {
 const columns: DataTableColumn<RequestRow>[] = [
   {
     key: 'protocol',
+    beside: true,
     header: 'Protocolo',
     width: 150,
     render: (row) => <span className={styles.name}>{row.protocol}</span>,
   },
   {
     key: 'category',
+    beside: true,
     header: 'Categoria',
     width: 250,
     render: (row) => (
@@ -70,6 +72,7 @@ const columns: DataTableColumn<RequestRow>[] = [
   { key: 'place', header: 'Local', width: 280, render: (row) => row.address ?? '—' },
   {
     key: 'status',
+    beside: true,
     header: 'Status para o cidadão',
     width: 200,
     render: (row) => (

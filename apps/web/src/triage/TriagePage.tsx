@@ -228,7 +228,7 @@ export function TriagePage() {
                 <table className={styles.table}>
                   <colgroup>
                     <col className={styles.colRequest} />
-                    <col />
+                    <col className={styles.besideHide} />
                     <col className={`${styles.colReports} ${styles.wideOnly}`} />
                     <col className={styles.colElapsed} />
                     <col className={`${styles.colStation} ${styles.wideOnly}`} />
@@ -252,7 +252,9 @@ export function TriagePage() {
                           Ocorrência
                         </span>
                       </th>
-                      <th scope="col">Local</th>
+                      <th scope="col" className={styles.besideHide}>
+                        Local
+                      </th>
                       <th scope="col" className={styles.wideOnly}>
                         Relatos
                       </th>
@@ -285,14 +287,21 @@ export function TriagePage() {
                                 disabled={inFlight.has(row.occurrenceId)}
                                 onChange={(on) => toggleRow(row.occurrenceId, on)}
                               />
-                              <CategorySquare
-                                icon={row.icon ?? 'circle-ellipsis'}
-                                iconGroup={row.iconGroup}
-                                size={36}
-                              />
+                              <span className={styles.requestIcon}>
+                                <CategorySquare
+                                  icon={row.icon ?? 'circle-ellipsis'}
+                                  iconGroup={row.iconGroup}
+                                  size={36}
+                                />
+                              </span>
                               <div className={styles.requestText}>
                                 <strong>{row.categoryName}</strong>
                                 <span className={styles.protocol}>{row.protocol}</span>
+                                {/* Tabela compacta ao lado da gaveta (1280+): a coluna Local sai e
+                                    o endereço vem aqui. */}
+                                {occurrenceId ? (
+                                  <span className={styles.inlineAddress}>{row.address}</span>
+                                ) : null}
                                 {/* Tablet (768–1279): Relatos e Secretaria saem das colunas e vêm aqui,
                                     para o Local caber. */}
                                 <span className={styles.inlineMeta}>
@@ -316,7 +325,7 @@ export function TriagePage() {
                               </div>
                             </div>
                           </td>
-                          <td>
+                          <td className={styles.besideHide}>
                             <span className={styles.address} title={row.address ?? undefined}>
                               {row.address}
                             </span>

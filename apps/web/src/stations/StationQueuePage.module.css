@@ -98,6 +98,40 @@
 }
 
 /* No cartão (gaveta aberta ao lado), o Local fica numa linha própria: sem a cópia na ocorrência. */
-.cards .inlinePlace {
-  display: none;
+@media (max-width: 1279px) {
+  .cards .inlinePlace {
+    display: none;
+  }
+}
+
+/*
+ * Tabela compacta (1280+, gaveta ao lado, 584 a 744): a coluna Local sai e o endereço vem para a
+ * ocorrência, que fica com o que sobra; Prazo e "Abrir" com o que precisam.
+ */
+@media (min-width: 1280px) {
+  .cards .inlinePlace {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+  }
+
+  .cards .colOccurrence {
+    width: auto;
+  }
+
+  .cards .colStep {
+    width: 180px;
+  }
+
+  /* Cabe "Decisão atrasada há 49 dias". */
+  .cards .colDue {
+    width: 220px;
+  }
+}
+
+/* De 1280 a 1439 (584 ao lado da gaveta), a Etapa também sai: a ocorrência ficava com ~60. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .cards .stepCol {
+    display: none;
+  }
 }

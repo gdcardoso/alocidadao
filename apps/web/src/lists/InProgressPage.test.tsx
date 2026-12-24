@@ -144,6 +144,13 @@ describe('in progress page', () => {
     expect(row.closest('table')!.parentElement!.className).toMatch(/cards/);
     // No cartão, a equipe tem linha própria: a cópia embaixo da Atividade (do tablet) sai.
     expect(within(row).getAllByText(/^Equipe (Pavimentação|Elétrica)$/)).toHaveLength(1);
+    // De 1280 para cima, a lista ao lado da gaveta é uma tabela compacta: só Ocorrência e Prazo
+    // ficam sempre; a Atividade, a partir de 1440; Local e Equipe saem.
+    const header = (name: string) => screen.getByRole('columnheader', { name }).className;
+    expect(header('Local')).toMatch(/besideHide/);
+    expect(header('Equipe')).toMatch(/besideHide/);
+    expect(header('Atividade')).toMatch(/besideWide/);
+    expect(header('Prazo')).not.toMatch(/beside/);
     expect(
       screen.getByRole('complementary', { name: 'Painel da ocorrência' }).parentElement!.className,
     ).toMatch(/beside/);

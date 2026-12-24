@@ -227,22 +227,24 @@
 /*
  * Tabela estreita fora do celular (detalhe ao lado de uma lista, como Equipes a 820): o mesmo
  * modo cartão do celular, pela largura da própria tabela. Abaixo de 600 as colunas não cabem.
+ * Com `cards` quem decide é a largura da tela: de 1280 para cima, a tabela compacta ao lado da
+ * gaveta tem 536 de largura e poucas colunas, e cabe.
  */
 @container table (max-width: 599px) {
-  .table,
-  .table tbody,
-  .table tr,
-  .table td {
+  .wrap:not(.cards) .table,
+  .wrap:not(.cards) .table tbody,
+  .wrap:not(.cards) .table tr,
+  .wrap:not(.cards) .table td {
     display: block;
     width: auto;
     min-width: 0;
   }
 
-  .table colgroup {
+  .wrap:not(.cards) .table colgroup {
     display: none;
   }
 
-  .table thead {
+  .wrap:not(.cards) .table thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -250,7 +252,7 @@
     clip-path: inset(50%);
   }
 
-  .table tbody tr {
+  .wrap:not(.cards) .table tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 12px;
@@ -258,11 +260,11 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .table tbody tr:last-child {
+  .wrap:not(.cards) .table tbody tr:last-child {
     border-bottom: 0;
   }
 
-  .table td {
+  .wrap:not(.cards) .table td {
     grid-column: 1 / -1;
     height: auto;
     padding: 0;
@@ -270,12 +272,12 @@
     font-size: 14px;
   }
 
-  .table td:first-child {
+  .wrap:not(.cards) .table td:first-child {
     grid-column: 1;
   }
 
   /* Rótulo e valor na mesma linha (o valor pode ser um ícone com texto). */
-  .table td:not(:first-child):not(.stickyEnd) {
+  .wrap:not(.cards) .table td:not(:first-child):not(.stickyEnd) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -283,17 +285,19 @@
   }
 
   /* Valor de várias linhas: o rótulo na altura da primeira (pela linha de base). */
-  .table td.stacked:not(:first-child):not(.stickyEnd) {
+  .wrap:not(.cards) .table td.stacked:not(:first-child):not(.stickyEnd) {
     align-items: baseline;
   }
 
-  .table td:not(:first-child):not(.stickyEnd)[data-label]:not([data-label=''])::before {
+  .wrap:not(.cards)
+    .table
+    td:not(:first-child):not(.stickyEnd)[data-label]:not([data-label=''])::before {
     content: attr(data-label) ':';
     color: var(--text-secondary);
     font-size: 13px;
   }
 
-  .table td.stickyEnd {
+  .wrap:not(.cards) .table td.stickyEnd {
     position: static;
     grid-row: 1;
     grid-column: 2;
@@ -308,74 +312,125 @@
   visibility: hidden;
 }
 
-.cards .table,
-.cards .table tbody,
-.cards .table tr,
-.cards .table td {
-  display: block;
-  width: auto;
-  min-width: 0;
+/* Abaixo de 1280 a lista ao lado da gaveta tem até ~512: cartão. */
+@media (max-width: 1279px) {
+  .cards .table,
+  .cards .table tbody,
+  .cards .table tr,
+  .cards .table td {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .cards .table colgroup {
+    display: none;
+  }
+
+  .cards .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cards .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cards .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .cards .table td {
+    grid-column: 1 / -1;
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-size: 14px;
+  }
+
+  .cards .table td:first-child {
+    grid-column: 1;
+  }
+
+  /* Rótulo e valor na mesma linha (o valor pode ser um ícone com texto). */
+  .cards .table td:not(:first-child):not(.stickyEnd) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 6px;
+  }
+
+  /* Valor de várias linhas: o rótulo na altura da primeira (pela linha de base). */
+  .cards .table td.stacked:not(:first-child):not(.stickyEnd) {
+    align-items: baseline;
+  }
+
+  .cards .table td:not(:first-child):not(.stickyEnd)[data-label]:not([data-label=''])::before {
+    content: attr(data-label) ':';
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+
+  .cards .table td.stickyEnd {
+    position: static;
+    grid-row: 1;
+    grid-column: 2;
+    box-shadow: none;
+    background: transparent;
+  }
 }
 
-.cards .table colgroup {
-  display: none;
+/*
+ * De 1280 para cima (584 a 744 ao lado da gaveta), tabela compacta: só as colunas `beside`
+ * (Ocorrência, Prazo e a ação, e o que a lista precisa para decidir). Cabem ~7 linhas, contra
+ * 3–4 cartões de 700 com 200 usados.
+ */
+/* Largura de cada coluna, em proporção (o DataTable põe as duas variáveis no `col`). */
+.table col {
+  width: var(--col-w);
 }
 
-.cards .table thead {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+@media (min-width: 1280px) {
+  .cards .table {
+    min-width: 0;
+  }
+
+  .cards .table col {
+    width: var(--col-w-beside);
+  }
+
+  .cards .besideHide {
+    display: none;
+  }
+
+  /* Sem rolagem lateral, a ação não precisa ficar presa (e o fundo dela cortava o contorno da
+     linha aberta). */
+  .cards .table .stickyEnd {
+    position: static;
+    box-shadow: none;
+  }
+
+  .cards .table td.stickyEnd {
+    padding: 0 8px;
+    background: transparent;
+  }
 }
 
-.cards .table tbody tr {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border);
-}
+/* De 1280 a 1439 (536 de tabela), saem também as colunas `'wide'`. */
 
-.cards .table tbody tr:last-child {
-  border-bottom: 0;
-}
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .cards .table col {
+    width: var(--col-w-beside-narrow);
+  }
 
-.cards .table td {
-  grid-column: 1 / -1;
-  height: auto;
-  padding: 0;
-  border: 0;
-  font-size: 14px;
-}
-
-.cards .table td:first-child {
-  grid-column: 1;
-}
-
-/* Rótulo e valor na mesma linha (o valor pode ser um ícone com texto). */
-.cards .table td:not(:first-child):not(.stickyEnd) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 6px;
-}
-
-/* Valor de várias linhas: o rótulo na altura da primeira (pela linha de base). */
-.cards .table td.stacked:not(:first-child):not(.stickyEnd) {
-  align-items: baseline;
-}
-
-.cards .table td:not(:first-child):not(.stickyEnd)[data-label]:not([data-label=''])::before {
-  content: attr(data-label) ':';
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.cards .table td.stickyEnd {
-  position: static;
-  grid-row: 1;
-  grid-column: 2;
-  box-shadow: none;
-  background: transparent;
+  .cards .besideWide {
+    display: none;
+  }
 }

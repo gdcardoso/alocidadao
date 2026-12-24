@@ -112,7 +112,8 @@
 }
 
 /* O Relatos e o Posto, dentro da célula da ocorrência, só aparecem no tablet (abaixo). */
-.inlineMeta {
+.inlineMeta,
+.inlineAddress {
   display: none;
 }
 
@@ -417,57 +418,91 @@
 }
 
 /* `cards`: o mesmo cartão em qualquer largura, com a gaveta aberta ao lado (a fila e a Triagem). */
-.tableWrap.cards {
-  overflow: visible;
+@media (max-width: 1279px) {
+  .tableWrap.cards {
+    overflow: visible;
+  }
+
+  .cards .table,
+  .cards .table tbody,
+  .cards .table tr,
+  .cards .table td {
+    display: block;
+    width: auto;
+  }
+
+  .cards .table colgroup {
+    display: none;
+  }
+
+  .cards .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cards .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cards .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .cards .table td {
+    grid-column: 1 / -1;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .cards .table td:first-child {
+    grid-column: 1;
+  }
+
+  .cards .table td.actions {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+  }
 }
 
-.cards .table,
-.cards .table tbody,
-.cards .table tr,
-.cards .table td {
-  display: block;
-  width: auto;
+/* De 1280 para cima, tabela compacta ao lado da gaveta: sem Local, Relatos e Secretaria em
+   colunas (Relatos e Secretaria vão na linha do protocolo, com nome). */
+@media (min-width: 1280px) {
+  .cards .wideOnly,
+  .cards .besideHide {
+    display: none;
+  }
+
+  /* A ocorrência fica com o que sobra; Prazo e "Abrir" com o que precisam (584 a 744). */
+  .cards .colRequest {
+    width: auto;
+  }
+
+  .cards .colElapsed {
+    width: 210px;
+  }
+
+  .cards .inlineAddress {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-primary);
+    font-size: 13px;
+  }
 }
 
-.cards .table colgroup {
-  display: none;
-}
-
-.cards .table thead {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.cards .table tbody tr {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.cards .table tbody tr:last-child {
-  border-bottom: 0;
-}
-
-.cards .table td {
-  grid-column: 1 / -1;
-  height: auto;
-  padding: 0;
-  border: 0;
-}
-
-.cards .table td:first-child {
-  grid-column: 1;
-}
-
-.cards .table td.actions {
-  grid-row: 1;
-  grid-column: 2;
-  align-self: center;
+/* A 820–1023, com a gaveta, a lista tem ~260: o quadrado da categoria sai e o texto respira. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .cards .requestIcon {
+    display: none;
+  }
 }
 
 /* Toque (celular e tablet): alvo de 44. */

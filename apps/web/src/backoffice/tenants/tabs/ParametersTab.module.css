@@ -1,0 +1,26 @@
+.withUnit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.unit {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+/* O "metros" ocupa a direita do campo: sem as setas do número, que ficariam por baixo dele. */
+.withUnit input {
+  padding-right: 72px;
+  appearance: textfield;
+}
+
+.withUnit input::-webkit-inner-spin-button,
+.withUnit input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}

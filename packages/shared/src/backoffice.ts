@@ -105,6 +105,7 @@ export const STAFF_AUDIT_ACTIONS = [
   'workflow_template.update',
   'workflow_template.version_publish',
   'category.workflow_update',
+  'category.cluster_radius_update',
   'occurrence.transition',
   'occurrence.reclassify',
 ] as const;
@@ -173,6 +174,7 @@ export const STAFF_AUDIT_ACTION_LABELS: Record<StaffAuditAction, string> = {
   'workflow_template.update': 'Alterou um template de workflow',
   'workflow_template.version_publish': 'Publicou versão de template',
   'category.workflow_update': 'Alterou o workflow de uma categoria',
+  'category.cluster_radius_update': 'Alterou o raio de duplicidade de uma categoria',
   'occurrence.transition': 'Executou transição de workflow',
   'occurrence.reclassify': 'Reclassificou uma ocorrência',
 };
@@ -190,7 +192,7 @@ export const DEFAULT_CATALOG: readonly {
     name: 'Buraco na via',
     icon: 'construction',
     iconGroup: 'infrastructure',
-    clusterRadiusM: 15,
+    clusterRadiusM: 30,
     defaultDeadlineDays: 7,
     department: 'Obras',
   },

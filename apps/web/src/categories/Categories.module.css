@@ -98,21 +98,6 @@
   border-top: 1px solid var(--border);
 }
 
-.withUnit {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-
-.unit {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  color: var(--text-secondary);
-  font-size: 14px;
-  pointer-events: none;
-}
-
 .iconRow {
   display: flex;
   align-items: center;

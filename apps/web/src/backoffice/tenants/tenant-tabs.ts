@@ -8,6 +8,7 @@ export type TenantTab =
   | 'stations'
   | 'workflows'
   | 'categories'
+  | 'parameters'
   | 'citizens'
   | 'audit';
 
@@ -28,6 +29,7 @@ export const TENANT_TABS: readonly TenantTabDef[] = [
   { key: 'stations', param: 'postos', label: 'Secretarias', adminOnly: false },
   { key: 'workflows', param: 'workflows', label: 'Workflows', adminOnly: false },
   { key: 'categories', param: 'categorias', label: 'Categorias', adminOnly: false },
+  { key: 'parameters', param: 'parametros', label: 'Parâmetros', adminOnly: false },
   { key: 'citizens', param: 'cidadaos', label: 'Cidadãos', adminOnly: false },
   { key: 'audit', param: 'auditoria', label: 'Auditoria', adminOnly: true },
 ];

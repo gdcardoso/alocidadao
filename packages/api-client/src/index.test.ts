@@ -650,6 +650,33 @@ describe('backoffice calls', () => {
     expect(search.calls[0]?.url).toBe('http://api/backoffice/municipalities?q=S%C3%A3o+Paulo');
   });
 
+  it('backofficeUpdateCategoryClusterRadius patches the category radius route', async () => {
+    const categoryId = '7b1f0d3e-2c4a-4f5b-9a6d-8e7c6b5a4f3e';
+    const row = {
+      id: categoryId,
+      name: 'Buraco na via',
+      icon: 'construction',
+      iconGroup: 'infrastructure',
+      departmentId: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
+      departmentName: 'Obras',
+      workflowId: null,
+      workflowName: null,
+      defaultDeadlineDays: 7,
+      clusterRadiusM: 40,
+      active: true,
+    };
+    const { calls, fakeFetch } = recorder(() => Response.json(row));
+    const api = createApiClient({ baseUrl: 'http://api', fetch: fakeFetch });
+    await expect(
+      api.backofficeUpdateCategoryClusterRadius(NEW_TENANT_ID, categoryId, { clusterRadiusM: 40 }),
+    ).resolves.toEqual(row);
+    expect(calls[0]?.url).toBe(
+      `http://api/backoffice/tenants/${NEW_TENANT_ID}/categories/${categoryId}/cluster-radius`,
+    );
+    expect(calls[0]?.init?.method).toBe('PATCH');
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ clusterRadiusM: 40 });
+  });
+
   it('publicSiteContact reads the public route without a token', async () => {
     const { calls, fakeFetch } = recorder(() => Response.json(DEFAULT_SITE_CONTACT));
     const api = createApiClient({ baseUrl: 'http://api', fetch: fakeFetch, getToken: () => 't' });

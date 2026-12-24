@@ -198,7 +198,7 @@ describe('dados de demonstração', () => {
           name: 'Buraco na via',
           icon: 'construction',
           iconGroup: 'infrastructure',
-          clusterRadiusM: 15,
+          clusterRadiusM: 30,
         },
         { name: 'Sinalização', icon: 'signpost', iconGroup: 'infrastructure', clusterRadiusM: 50 },
         { name: 'Animal', icon: 'paw-print', iconGroup: 'public_services', clusterRadiusM: 50 },

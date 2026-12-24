@@ -182,6 +182,13 @@ async function publishAndConfirm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ReviewPage', () => {
+  it('a failed queue offers to try again and the retry opens the first item', async () => {
+    panelReviews.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { user } = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('Fotos do serviço')).toBeInTheDocument();
+  });
+
   it('recusar com texto escrito avisa que o texto é descartado', async () => {
     const { user } = renderPage();
     await screen.findByText('Fotos do serviço');

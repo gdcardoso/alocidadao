@@ -14,6 +14,7 @@ import { queueBands } from '../ui/late-band';
 import { ownedDeadline } from '../format/owned-deadline';
 import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
+import { LoadError } from '../ui/LoadError';
 import { WorkQueueLayout } from '../work/WorkQueueLayout';
 import { ImpedimentDetailView } from './ImpedimentDetail';
 import { impedimentQueueKey } from './impediment-keys';
@@ -83,7 +84,11 @@ export function ImpedimentsPage() {
         subtitleShort={data ? 'Decida o próximo passo.' : undefined}
         tabs={<QueueTabs />}
       />
-      {error ? <p className={styles.state}>{error}</p> : null}
+      {error ? (
+        <div className={styles.state}>
+          <LoadError message={error} onRetry={() => void queue.refetch()} />
+        </div>
+      ) : null}
       {data ? (
         <WorkQueueLayout
           items={data.items}

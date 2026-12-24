@@ -11,6 +11,13 @@
   font-size: 15px;
 }
 
+/* No celular, a mesma margem de 16 do título e das outras listas. */
+@media (max-width: 767px) {
+  .state {
+    padding: 16px;
+  }
+}
+
 .cardTop {
   display: flex;
   align-items: center;

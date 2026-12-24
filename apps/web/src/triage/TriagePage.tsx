@@ -20,6 +20,7 @@ import { lateSummary, queueBands } from '../ui/late-band';
 import { LateText } from '../ui/LateText';
 import { useToast } from '../ui/Toast';
 import { TopBar } from '../ui/TopBar';
+import { LoadError } from '../ui/LoadError';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import { ApiError } from '@alocidadao/api-client';
 import { BatchAssignDialog, type BatchAssignChoice } from './BatchAssignDialog';
@@ -214,7 +215,7 @@ export function TriagePage() {
       />
       <div className={styles.area}>
         <div className={styles.content}>
-          {error ? <p className={styles.state}>{error}</p> : null}
+          {error ? <LoadError message={error} onRetry={() => void queue.refetch()} /> : null}
           {data && rows.length === 0 ? (
             <EmptyQueue current="triage" text="Nenhuma ocorrência nova." />
           ) : null}

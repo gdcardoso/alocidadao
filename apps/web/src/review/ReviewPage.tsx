@@ -13,6 +13,7 @@ import { queueBands } from '../ui/late-band';
 import { ownedDeadline } from '../format/owned-deadline';
 import { LateText } from '../ui/LateText';
 import { TopBar } from '../ui/TopBar';
+import { LoadError } from '../ui/LoadError';
 import { WorkQueueLayout } from '../work/WorkQueueLayout';
 import { ReviewDetailView } from './ReviewDetail';
 import { reviewQueueKey } from './review-keys';
@@ -78,7 +79,11 @@ export function ReviewPage() {
         subtitleShort={data ? 'O cidadão só recebe depois que você publicar.' : undefined}
         tabs={<QueueTabs />}
       />
-      {error ? <p className={styles.state}>{error}</p> : null}
+      {error ? (
+        <div className={styles.state}>
+          <LoadError message={error} onRetry={() => void queue.refetch()} />
+        </div>
+      ) : null}
       {data ? (
         <WorkQueueLayout
           items={data.items}

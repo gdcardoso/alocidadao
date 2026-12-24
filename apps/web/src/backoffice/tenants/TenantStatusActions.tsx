@@ -71,17 +71,6 @@ export function TenantStatusActions({
   return (
     <div className={styles.actions}>
       <div className={styles.actionButtons}>
-        {isAdmin && status === 'active' ? (
-          <Button
-            variant="danger-outline"
-            size="md"
-            className={styles.suspend}
-            icon={<Pause size={16} aria-hidden />}
-            onClick={() => setConfirming('suspend')}
-          >
-            Suspender
-          </Button>
-        ) : null}
         {isAdmin && status === 'suspended' ? (
           <Button
             size="md"
@@ -110,6 +99,19 @@ export function TenantStatusActions({
         >
           Entrar no painel da prefeitura
         </Button>
+        {/* Depois de Entrar no DOM: o Tab e o leitor de tela chegam primeiro à ação principal. No
+            desktop, o CSS põe Suspender à esquerda. */}
+        {isAdmin && status === 'active' ? (
+          <Button
+            variant="danger-outline"
+            size="md"
+            className={styles.suspend}
+            icon={<Pause size={16} aria-hidden />}
+            onClick={() => setConfirming('suspend')}
+          >
+            Suspender
+          </Button>
+        ) : null}
       </div>
       {suspended ? (
         <p id="enter-help" className={styles.actionHelp}>

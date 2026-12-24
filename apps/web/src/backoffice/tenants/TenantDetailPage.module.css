@@ -58,6 +58,11 @@
   gap: 12px;
 }
 
+/* No desktop, Suspender fica à esquerda do primário (no DOM vem depois dele). */
+.actionButtons .suspend {
+  order: -1;
+}
+
 .actionHelp {
   color: var(--text-secondary);
   font-size: 13px;
@@ -216,11 +221,11 @@
   }
 
   /*
-   * "Suspender" é raro e destrutivo: no celular vai depois de "Entrar no painel", sem caixa (como
+   * "Suspender" é raro e destrutivo: no celular fica depois de "Entrar no painel" (a ordem do DOM), sem caixa (como
    * o `danger-text`), em vez de um botão vermelho em largura toda acima da ação principal.
    */
   .actionButtons .suspend {
-    order: 1;
+    order: 0;
     align-self: center;
     height: 44px;
     border-color: transparent;

@@ -1,6 +1,6 @@
 import { PLATFORM_ROLE_LABELS, type BackofficeContext } from '@alocidadao/shared';
 import { Ellipsis, LogOut } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { LegalLinks } from '../legal/LegalLinks';
 import simbolo from '../assets/simbolo.png';
@@ -19,10 +19,24 @@ export function BackofficeSidebar({ context, onSignOut }: BackofficeSidebarProps
   // fecha sozinho ao navegar (guarda a rota em que abriu), como no painel.
   const [moreOpenAt, setMoreOpenAt] = useState<string | null>(null);
   const moreOpen = moreOpenAt === pathname;
+  // Esc fecha o "Mais", como os outros painéis.
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpenAt(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
   const items = BACKOFFICE_MENU.filter(
     (item) => !item.adminOnly || context.platformRole === 'admin',
   );
   const role = `${PLATFORM_ROLE_LABELS[context.platformRole]} · Alô Cidadão`;
+  // A rota atual mora no "Mais" (Auditoria, Site, Configuração…): o botão fica marcado, senão
+  // nenhum item da barra diz onde a pessoa está.
+  const inMore = items
+    .filter((item) => !item.shortLabel)
+    .some((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
   return (
     <aside className={styles.sidebar}>
       <div className={styles.brand}>
@@ -59,7 +73,7 @@ export function BackofficeSidebar({ context, onSignOut }: BackofficeSidebarProps
       <div className={styles.more}>
         <button
           type="button"
-          className={`${styles.item} ${styles.moreButton}`}
+          className={`${styles.item} ${styles.moreButton} ${inMore ? styles.active : ''}`}
           aria-expanded={moreOpen}
           aria-controls="backoffice-mais"
           onClick={() => setMoreOpenAt(moreOpen ? null : pathname)}
@@ -67,6 +81,14 @@ export function BackofficeSidebar({ context, onSignOut }: BackofficeSidebarProps
           <Ellipsis size={20} className={styles.itemIcon} />
           <span className={styles.shortLabel}>Mais</span>
         </button>
+        {moreOpen ? (
+          // Fundo escurecido: a folha se destaca da página, e tocar fora fecha.
+          <div
+            className={styles.moreScrim}
+            aria-hidden="true"
+            onClick={() => setMoreOpenAt(null)}
+          />
+        ) : null}
         {moreOpen ? (
           <div id="backoffice-mais" className={styles.moreSheet}>
             <p className={styles.moreWho}>

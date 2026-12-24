@@ -181,7 +181,7 @@
 }
 
 /* Abaixo de 1280: trilho de ícones. Os rótulos saem da vista, mas continuam no nome
-   acessível do link (e no `title`); o contador vira um selo no canto do ícone. */
+   acessível do link (e numa dica ao lado, no hover e no foco); o contador vira um selo no canto do ícone. */
 /* Só no celular: rótulo curto da barra inferior e o botão "Mais". */
 .shortLabel,
 .more {
@@ -256,6 +256,45 @@
   .legal button {
     font-size: 11px;
   }
+
+  /*
+   * Dica com o nome, ao lado do ícone: o `title` demorava e não aparecia no foco do teclado.
+   * `position: fixed` sai do recorte do menu (que rola); sem `top`, fica na altura do item
+   * (centrado pelo flex), e o `left` é a borda do trilho, sempre na esquerda da tela.
+   */
+  .item[data-tip]::after,
+  .signOut[data-tip]::after {
+    content: attr(data-tip);
+    position: fixed;
+    left: 76px;
+    z-index: 50;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--text-primary);
+    color: var(--surface);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .item[data-tip]:focus-visible::after,
+  .signOut[data-tip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* No toque, o hover gruda depois do toque: lá a dica fica só para o teclado. */
+  @media (hover: hover) {
+    .item[data-tip]:hover::after,
+    .signOut[data-tip]:hover::after {
+      opacity: 1;
+      visibility: visible;
+    }
+  }
 }
 
 /*
@@ -263,6 +302,12 @@
  * Atendimento, Relatos), o sino e "Mais"; o resto (configuração, termos, Sair) abre em "Mais".
  */
 @media (max-width: 767px) {
+  /* Na barra inferior, o rótulo curto já está à vista. */
+  .item[data-tip]::after,
+  .signOut[data-tip]::after {
+    display: none;
+  }
+
   .sidebar {
     position: fixed;
     right: 0;

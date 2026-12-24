@@ -48,7 +48,7 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  title={item.label}
+                  data-tip={item.label}
                   data-mobile={item.shortLabel ? 'bar' : 'more'}
                   className={({ isActive }) =>
                     `${styles.item} ${isActive || item.alsoActive?.includes(pathname) ? styles.active : ''}`
@@ -121,7 +121,13 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
           </span>
         </div>
         {support ? null : (
-          <button type="button" className={styles.signOut} aria-label="Sair" onClick={onSignOut}>
+          <button
+            type="button"
+            className={styles.signOut}
+            aria-label="Sair"
+            data-tip="Sair"
+            onClick={onSignOut}
+          >
             <LogOut size={18} />
           </button>
         )}

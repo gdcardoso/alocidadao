@@ -107,6 +107,15 @@ describe('sidebar', () => {
     expect(within(nav).queryByText('0')).not.toBeInTheDocument();
   });
 
+  it('icon rail items carry their name for the hover and focus tip', async () => {
+    await renderApp();
+    const nav = await screen.findByRole('navigation');
+    const link = await within(nav).findByRole('link', { name: 'Equipes e agentes' });
+    expect(link).toHaveAttribute('data-tip', 'Equipes e agentes');
+    expect(link).not.toHaveAttribute('title');
+    expect(screen.getByRole('button', { name: 'Sair' })).toHaveAttribute('data-tip', 'Sair');
+  });
+
   it('admin role reads Admin da prefeitura', async () => {
     panelContext.mockResolvedValue(context({ role: 'tenant_admin', departments: [] }));
     await renderApp();

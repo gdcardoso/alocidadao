@@ -7,6 +7,7 @@ import {
   EMPTY_TRANSITION_REQUIREMENTS,
   findGraphStructureIssues,
   isPanelTransitionKey,
+  transitionAllowsPhoto,
   PANEL_TRANSITION_KEYS,
   templateStationRoles,
   toCloneDefinition,
@@ -318,6 +319,28 @@ describe('validateWorkflowDefinition', () => {
       isDefaultWorkflow: true,
     });
     expect(result).toEqual({ valid: true, issues: [] });
+  });
+
+  it('recusa foto em transição manual ligada a botão do painel (#11, BUG-02)', () => {
+    const wf: WorkflowDefinitionInput = JSON.parse(JSON.stringify(DEFAULT_WORKFLOW_DEFINITION));
+    const assign = wf.transitions.find((t) => t.key === 'atribuir')!;
+    assign.requirements = { ...assign.requirements, photo: true };
+    const result = validateWorkflowDefinition(wf, {
+      departments: STATIONS,
+      isDefaultWorkflow: true,
+    });
+    expect(result.valid).toBe(false);
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'panel_action_photo',
+        transitionKey: 'atribuir',
+        stepKey: assign.fromStepKey,
+      }),
+    );
+    // A conclusão em campo segue podendo exigir foto (não é botão do painel).
+    expect(transitionAllowsPhoto({ key: 'concluir', trigger: 'field_complete' })).toBe(true);
+    expect(transitionAllowsPhoto({ key: 'encaminhar', trigger: 'manual' })).toBe(true);
+    expect(transitionAllowsPhoto({ key: 'publicar', trigger: 'manual' })).toBe(false);
   });
 
   it('rejects useCategoryDepartment on non-default workflows', () => {

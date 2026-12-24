@@ -25,6 +25,12 @@ export const COMMERCIAL_STATUSES = [
 ] as const;
 export type CommercialStatus = (typeof COMMERCIAL_STATUSES)[number];
 
-export const PHOTO_PURPOSES = ['report', 'contest', 'completion', 'impediment'] as const;
+export const PHOTO_PURPOSES = [
+  'report',
+  'contest',
+  'completion',
+  'impediment',
+  'transition',
+] as const;
 export const photoPurposeSchema = z.enum(PHOTO_PURPOSES);
 export type PhotoPurpose = z.infer<typeof photoPurposeSchema>;

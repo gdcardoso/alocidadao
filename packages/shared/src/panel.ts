@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { impedimentReasonSchema, reworkReasonSchema } from './agent.js';
+import { answerSnapshotSchema } from './category-questions.js';
 import { DEADLINE_FILTERS, DEADLINE_STATUSES } from './deadline.js';
 import { ICON_GROUPS } from './enums.js';
 import { geoPointSchema } from './geo.js';
@@ -133,6 +134,8 @@ export const occurrencePointSchema = z.object({
   iconGroup: iconGroupSchema,
   status: occurrenceStatusSchema,
   requestCount: z.number().int(),
+  /** Algum relato não cancelado indicou risco nas perguntas da abertura (#11). */
+  hasRisk: z.boolean().default(false),
   /** Endereço do primeiro relato: nomeia a ocorrência na lista do mapa ("Ver em lista"). */
   address: z.string().nullable().default(null),
   statusSince: z.iso.datetime(),
@@ -173,6 +176,8 @@ export const occurrenceDetailSchema = z.object({
     defaultDeadlineDays: z.number().int(),
     departmentId: z.uuid(),
     departmentName: z.string(),
+    /** A categoria faz perguntas na abertura (#11): sem elas, o relato não mostra "Sem respostas". */
+    hasQuestions: z.boolean().default(false),
   }),
   address: z.string().nullable(),
   location: geoPointSchema,
@@ -185,6 +190,8 @@ export const occurrenceDetailSchema = z.object({
       createdAt: z.iso.datetime(),
       distanceM: z.number(),
       photoUrl: z.string().nullable(),
+      /** Respostas da abertura (#11) como eram quando o cidadão respondeu; null sem respostas. */
+      answers: z.array(answerSnapshotSchema).nullable().default(null),
     }),
   ),
   /** Relatos cancelados pelo cidadão: fora da contagem e das ações, só para mostrar. */
@@ -302,6 +309,8 @@ export const triageRowSchema = z.object({
   departmentId: z.uuid(),
   departmentName: z.string(),
   requestCount: z.number().int(),
+  /** Algum relato não cancelado indicou risco nas perguntas da abertura (#11). */
+  hasRisk: z.boolean().default(false),
   suggestionCount: z.number().int(),
   statusSince: z.iso.datetime(),
   /** Prazo da etapa atual (o relógio único do painel); null quando a etapa não tem prazo. */

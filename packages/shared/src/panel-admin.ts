@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { phoneSchema } from './auth.js';
 import { cpfSchema } from './cpf.js';
 import { PLANS } from './backoffice.js';
+import { categoryQuestionSchema } from './category-questions.js';
 import { ICON_GROUPS, MEMBERSHIP_STATUSES, TENANT_STATUSES, type IconGroup } from './enums.js';
 import { geoPointSchema } from './geo.js';
 import { PANEL_ROLES } from './panel.js';
@@ -267,6 +268,8 @@ export const categoryRowSchema = z.object({
   defaultDeadlineDays: z.number().int(),
   clusterRadiusM: z.number(),
   active: z.boolean(),
+  /** Perguntas da abertura (#11): a prefeitura só lê; a equipe Alô Cidadão edita no backoffice. */
+  questions: z.array(categoryQuestionSchema).default([]),
 });
 export type CategoryRow = z.infer<typeof categoryRowSchema>;
 

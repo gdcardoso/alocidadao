@@ -145,7 +145,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
       ),
     },
     { key: 'categories', header: 'Categorias', width: 110, render: (r) => r.categoryCount },
-    { key: 'teams', header: 'Equipes', width: 100, render: (r) => r.teamCount },
+    { key: 'teams', header: 'Equipes ativas', width: 120, render: (r) => r.teamCount },
     { key: 'managers', header: 'Gestores', width: 100, render: (r) => r.managerCount },
     {
       key: 'workflows',

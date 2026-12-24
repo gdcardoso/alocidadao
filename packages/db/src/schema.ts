@@ -10,6 +10,7 @@ import {
   PHOTO_REVIEWS,
   PLATFORM_ROLES,
   REQUEST_STATUSES,
+  TEAM_EVENT_KINDS,
   TENANT_ROLES,
   TENANT_STATUSES,
   WORK_ORDER_STATUSES,
@@ -22,6 +23,7 @@ import type {
   AppDevice,
   SessionDevice,
   StepPosition,
+  TeamEventActorRole,
   TransitionRequirements,
   WorkflowTemplateDefinition,
 } from '@alocidadao/shared';
@@ -603,16 +605,66 @@ export const teams = pgTable(
     /** Base da equipe: a W2 mostra a distância até o ponto e sugere a mais próxima. */
     baseAddress: text('base_address'),
     baseLocation: geometry('base_location', { type: 'point', mode: 'xy', srid: 4326 }),
+    /** Desativada (#23): sai da atribuição e não conta para desligar a secretaria (0060). */
+    active: boolean('active').notNull().default(true),
+    deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
     unique().on(t.tenantId, t.id),
-    // Nome único na prefeitura, sem diferenciar maiúsculas (W6: "team_name_taken").
+    // Nome único na prefeitura, sem diferenciar maiúsculas (W6: "team_name_taken"). Vale também
+    // para as desativadas: o nome continua ocupado.
     uniqueIndex('teams_tenant_name_idx').on(t.tenantId, sql`lower(${t.name})`),
     foreignKey({
       columns: [t.tenantId, t.departmentId],
       foreignColumns: [departments.tenantId, departments.id],
     }),
+    check(
+      'teams_deactivated_at_check',
+      sql`(${t.active} AND ${t.deactivatedAt} IS NULL) OR (NOT ${t.active} AND ${t.deactivatedAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+export const teamEventKind = pgEnum('team_event_kind', TEAM_EVENT_KINDS);
+
+/**
+ * Trilha da equipe (#23, 0060): troca de secretaria, desativação e reativação, de qualquer ator.
+ * Só inserção para app_user. Secretarias preenchidas só quando houve troca.
+ */
+export const teamEvents = pgTable(
+  'team_events',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    teamId: uuid('team_id').notNull(),
+    kind: teamEventKind('kind').notNull(),
+    fromDepartmentId: uuid('from_department_id'),
+    toDepartmentId: uuid('to_department_id'),
+    actorUserId: uuid('actor_user_id')
+      .notNull()
+      .references(() => users.id),
+    /** `tenant_admin`, `manager` ou `staff` (CHECK no banco). */
+    actorRole: text('actor_role').$type<TeamEventActorRole>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'team_events_team_fk',
+      columns: [t.tenantId, t.teamId],
+      foreignColumns: [teams.tenantId, teams.id],
+    }),
+    foreignKey({
+      name: 'team_events_from_department_fk',
+      columns: [t.tenantId, t.fromDepartmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }),
+    foreignKey({
+      name: 'team_events_to_department_fk',
+      columns: [t.tenantId, t.toDepartmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }),
+    index('team_events_tenant_team_created_idx').on(t.tenantId, t.teamId, t.createdAt.desc()),
   ],
 );
 

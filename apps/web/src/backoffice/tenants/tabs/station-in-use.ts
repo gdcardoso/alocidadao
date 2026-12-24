@@ -30,9 +30,12 @@ export function inUseLines(inUse: StationInUse): InUseLine[] {
   if (inUse.teams > 0) {
     lines.push({
       key: 'teams',
-      // Todas as equipes: equipe não se desativa.
-      count: plural(inUse.teams, 'equipe', 'equipes'),
-      fix: 'equipes ainda não mudam de secretaria nem saem do sistema; enquanto existirem, a secretaria fica ligada',
+      // Só as ativas: a equipe desativada não segura a secretaria (#23).
+      count: plural(inUse.teams, 'equipe ativa', 'equipes ativas'),
+      fix:
+        inUse.teams === 1
+          ? 'mova a equipe para outra secretaria ou desative-a no painel da prefeitura, em Equipes e agentes (pelo modo suporte)'
+          : 'mova as equipes para outra secretaria ou desative-as no painel da prefeitura, em Equipes e agentes (pelo modo suporte)',
     });
   }
   if (inUse.managers > 0) {

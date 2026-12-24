@@ -694,7 +694,7 @@ export function validateWorkflowDefinition(
       issues.push({
         code: 'field_station_without_team',
         stepKey: step.key,
-        message: `Etapa de campo "${step.key}" exige que a secretaria tenha ao menos uma equipe.`,
+        message: `Etapa de campo "${step.key}" exige que a secretaria tenha ao menos uma equipe ativa.`,
       });
     }
   }

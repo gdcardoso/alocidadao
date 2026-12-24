@@ -111,7 +111,7 @@ export async function loadTenantStationsForValidation(tx: Transaction, tenantId:
   const result = await tx.execute<{ id: string; active: boolean; team_count: number }>(sql`
     SELECT d.id, d.active,
       (SELECT count(*)::int FROM teams t
-        WHERE t.tenant_id = d.tenant_id AND t.department_id = d.id) AS team_count
+        WHERE t.tenant_id = d.tenant_id AND t.department_id = d.id AND t.active) AS team_count
     FROM departments d
     WHERE d.tenant_id = ${tenantId}
   `);

@@ -23,6 +23,9 @@ vi.mock('../api', () => ({
     panelUpdateAgent: vi.fn(),
     panelResendAgentInvite: vi.fn(),
     panelDepartments: vi.fn(),
+    panelDeactivateTeam: vi.fn(),
+    panelReactivateTeam: vi.fn(),
+    panelTeamEvents: vi.fn(),
   },
 }));
 // O MapLibre precisa de WebGL: o mapa vira um botão que "clica" num ponto fixo.
@@ -50,6 +53,9 @@ const addAgent = vi.mocked(api.panelAddAgent);
 const updateAgent = vi.mocked(api.panelUpdateAgent);
 const resendInvite = vi.mocked(api.panelResendAgentInvite);
 const departments = vi.mocked(api.panelDepartments);
+const deactivateTeam = vi.mocked(api.panelDeactivateTeam);
+const reactivateTeam = vi.mocked(api.panelReactivateTeam);
+const teamEvents = vi.mocked(api.panelTeamEvents);
 
 const tenantId = '3f2b8c1e-5a4d-4e6f-8a7b-9c0d1e2f3a4b';
 const deptObras = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -67,6 +73,8 @@ function team(overrides: Partial<TeamSummary>): TeamSummary {
     agentCount: 3,
     activeAgentCount: 2,
     openWorkOrderCount: 4,
+    active: true,
+    deactivatedAt: null,
     ...overrides,
   };
 }
@@ -156,6 +164,7 @@ beforeEach(() => {
   });
   teamsList.mockResolvedValue({ items: teams, activeAgentCount: 3 });
   agentsList.mockResolvedValue({ items: [joao, marcos, carla] });
+  teamEvents.mockResolvedValue({ items: [] });
   departments.mockResolvedValue({
     items: [
       {
@@ -243,8 +252,8 @@ describe('TeamsPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Editar' }));
     const edit = await screen.findByRole('dialog', { name: 'Editar equipe' });
-    expect(within(edit).queryByLabelText('Secretaria')).not.toBeInTheDocument();
-    expect(within(edit).getByText('Obras')).toBeInTheDocument();
+    // Na edição, a secretaria vira escolha (#23), começando na atual.
+    expect(within(edit).getByLabelText('Secretaria')).toHaveValue(deptObras);
     expect(within(edit).getByTestId('map-value')).toHaveTextContent('-23.55,-46.63');
     await user.click(within(edit).getByRole('button', { name: 'Salvar' }));
     expect(updateTeam).toHaveBeenCalledWith(tenantId, teamA, {
@@ -791,5 +800,421 @@ describe('TeamsPage', () => {
         'Bia Reis adicionado à equipe. O convite por e-mail sai quando a prefeitura for ativada.',
       ),
     ).toBeInTheDocument();
+  });
+});
+
+const deptLimpeza = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+
+describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
+  it('trocar a secretaria pede confirmação com o efeito e salva com departmentId', async () => {
+    updateTeam.mockResolvedValue(
+      team({ departmentId: deptLimpeza, departmentName: 'Limpeza Urbana' }),
+    );
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Editar' }));
+    const edit = await screen.findByRole('dialog', { name: 'Editar equipe' });
+    const select = within(edit).getByLabelText('Secretaria');
+    // Só as secretarias que o painel devolve (o alcance de quem usa).
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Obras', 'Limpeza Urbana']);
+    await user.selectOptions(select, 'Limpeza Urbana');
+    await user.click(within(edit).getByRole('button', { name: 'Continuar' }));
+
+    let confirm = await screen.findByRole('dialog', {
+      name: 'Mudar Obras · Centro de secretaria?',
+    });
+    // Foco no resumo (não no botão de confirmar); "Voltar" devolve ao campo da secretaria.
+    await waitFor(() =>
+      expect(within(confirm).getByRole('list', { name: 'Efeitos da troca' })).toHaveFocus(),
+    );
+    await user.click(within(confirm).getByRole('button', { name: 'Voltar' }));
+    const again = await screen.findByRole('dialog', { name: 'Editar equipe' });
+    await waitFor(() => expect(within(again).getByLabelText('Secretaria')).toHaveFocus());
+    await user.click(within(again).getByRole('button', { name: 'Continuar' }));
+    confirm = await screen.findByRole('dialog', {
+      name: 'Mudar Obras · Centro de secretaria?',
+    });
+    expect(confirm).toHaveTextContent('A equipe passa de Obras para Limpeza Urbana.');
+    expect(confirm).toHaveTextContent('Os agentes vão junto, sem novo convite.');
+    expect(confirm).toHaveTextContent(
+      'Gestores só de Obras deixam de ver esta equipe; gestores de Limpeza Urbana passam a ver.',
+    );
+    expect(updateTeam).not.toHaveBeenCalled();
+    await user.click(within(confirm).getByRole('button', { name: 'Mudar secretaria' }));
+    expect(updateTeam).toHaveBeenCalledWith(tenantId, teamA, {
+      name: 'Obras · Centro',
+      baseAddress: 'Rua do Paço, 50',
+      baseLocation: { lat: -23.55, lng: -46.63 },
+      departmentId: deptLimpeza,
+    });
+    expect(await screen.findByText('Equipe movida para Limpeza Urbana.')).toBeInTheDocument();
+  });
+
+  it('troca recusada por atividade em andamento mostra a contagem e a lista com link', async () => {
+    updateTeam.mockRejectedValue(
+      new ApiError(409, {
+        code: 'team_has_active_work_orders',
+        count: 3,
+        items: [
+          {
+            occurrenceId: '99999999-9999-4999-8999-999999999991',
+            protocol: '2026-000123',
+            title: 'Buraco na via · Rua A, 10',
+          },
+          {
+            occurrenceId: '99999999-9999-4999-8999-999999999992',
+            protocol: '2026-000124',
+            title: 'Buraco na via · Rua B, 20',
+          },
+        ],
+      }),
+    );
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Editar' }));
+    const edit = await screen.findByRole('dialog', { name: 'Editar equipe' });
+    await user.selectOptions(within(edit).getByLabelText('Secretaria'), 'Limpeza Urbana');
+    await user.click(within(edit).getByRole('button', { name: 'Continuar' }));
+    await user.click(await screen.findByRole('button', { name: 'Mudar secretaria' }));
+
+    // Volta ao formulário, com a recusa anunciada.
+    const back = await screen.findByRole('dialog', { name: 'Editar equipe' });
+    // Só o resumo é anunciado; o foco vai para a recusa inteira (e não para "Cancelar").
+    const summary = await within(back).findByRole('alert');
+    expect(summary).toHaveTextContent(
+      'Esta equipe tem 3 atividades em andamento. Conclua ou reatribua essas atividades antes de mover a equipe.',
+    );
+    const alert = summary.parentElement!;
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(within(alert).getByRole('link', { name: '2026-000123' })).toHaveAttribute(
+      'href',
+      '/mapa?ocorrencia=99999999-9999-4999-8999-999999999991',
+    );
+    expect(alert).toHaveTextContent('Buraco na via · Rua B, 20');
+    expect(alert).toHaveTextContent('E mais 1 atividade.');
+  });
+
+  it('nome ocupado por equipe desativada sugere reativá-la', async () => {
+    updateTeam.mockRejectedValue(
+      new ApiError(409, { code: 'team_name_taken', inactiveTeamId: teamB }),
+    );
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Editar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Editar equipe' });
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(
+      await within(dialog).findByText(
+        'Já existe uma equipe desativada com este nome. Reative-a em vez de criar outra, ou use outro nome.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('desativar confirma o efeito; com atividade, a recusa aparece no diálogo', async () => {
+    deactivateTeam
+      .mockRejectedValueOnce(
+        new ApiError(409, {
+          code: 'team_has_active_work_orders',
+          count: 1,
+          items: [
+            {
+              occurrenceId: '99999999-9999-4999-8999-999999999991',
+              protocol: '2026-000123',
+              title: 'Buraco na via · Rua A, 10',
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(team({ active: false, deactivatedAt: '2026-12-24T12:00:00.000Z' }));
+    const user = renderPage('manager', `/equipes?equipe=${teamA}`);
+    const deactivated = team({ active: false, deactivatedAt: '2026-12-24T12:00:00.000Z' });
+    const trigger = await screen.findByRole('button', { name: 'Desativar equipe' });
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Desativar a equipe Obras · Centro?',
+    });
+    expect(dialog).toHaveTextContent('Ela sai das opções de atribuição');
+    await user.click(within(dialog).getByRole('button', { name: 'Desativar equipe' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Esta equipe tem 1 atividade em andamento. Conclua ou reatribua essa atividade antes de desativar a equipe.',
+    );
+    teamsList.mockResolvedValue({ items: [deactivated, teams[1]!], activeAgentCount: 1 });
+    await user.click(within(dialog).getByRole('button', { name: 'Desativar equipe' }));
+    expect(await screen.findByText('Equipe Obras · Centro desativada.')).toBeInTheDocument();
+    expect(deactivateTeam).toHaveBeenCalledWith(tenantId, teamA);
+    // O foco volta ao mesmo botão, que agora diz "Reativar".
+    await waitFor(() => expect(trigger).toHaveAccessibleName('Reativar'));
+    expect(trigger).toHaveFocus();
+  });
+
+  it('equipe desativada: selo em texto, sem Adicionar agente, filtro desligado por padrão', async () => {
+    teamsList.mockResolvedValue({
+      items: [
+        teams[0]!,
+        { ...teams[1]!, active: false, deactivatedAt: '2026-12-20T12:00:00.000Z' },
+      ],
+      activeAgentCount: 2,
+    });
+    const user = renderPage();
+    expect(await screen.findByText('1 equipe · 2 agentes ativos')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Obras · Zona Norte/ })).not.toBeInTheDocument();
+    const filter = screen.getByRole('switch', { name: 'Mostrar desativadas' });
+    expect(filter).not.toBeChecked();
+    await user.click(filter);
+    const card = await screen.findByRole('button', { name: /Obras · Zona Norte/ });
+    expect(within(card).getByText('Desativada')).toBeInTheDocument();
+    await user.click(card);
+    expect(await screen.findByRole('button', { name: 'Reativar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Adicionar agente' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Desativar equipe' })).not.toBeInTheDocument();
+  });
+
+  it('reativar na mesma secretaria não pede escolha', async () => {
+    teamsList.mockResolvedValue({
+      items: [team({ active: false, deactivatedAt: '2026-12-20T12:00:00.000Z' })],
+      activeAgentCount: 0,
+    });
+    reactivateTeam.mockResolvedValue(team({}));
+    const user = renderPage('manager', `/equipes?equipe=${teamA}`);
+    await user.click(await screen.findByRole('button', { name: 'Reativar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reativar a equipe Obras · Centro?' });
+    expect(dialog).toHaveTextContent('Ela volta às opções de atribuição em Obras');
+    expect(within(dialog).queryByLabelText('Secretaria')).not.toBeInTheDocument();
+    await user.click(await within(dialog).findByRole('button', { name: 'Reativar' }));
+    expect(reactivateTeam).toHaveBeenCalledWith(tenantId, teamA, {});
+    expect(await screen.findByText('Equipe Obras · Centro reativada.')).toBeInTheDocument();
+  });
+
+  it('reativar com a secretaria desligada pede uma secretaria ligada antes', async () => {
+    teamsList.mockResolvedValue({
+      items: [team({ active: false, deactivatedAt: '2026-12-20T12:00:00.000Z' })],
+      activeAgentCount: 0,
+    });
+    departments.mockResolvedValue({
+      items: [
+        {
+          id: deptObras,
+          name: 'Obras',
+          kind: 'regular',
+          active: false,
+          description: null,
+          categoryCount: 0,
+          teamCount: 0,
+          managerCount: 1,
+        },
+        {
+          id: deptLimpeza,
+          name: 'Limpeza Urbana',
+          kind: 'regular',
+          active: true,
+          description: null,
+          categoryCount: 1,
+          teamCount: 0,
+          managerCount: 0,
+        },
+      ],
+    });
+    reactivateTeam.mockResolvedValue(
+      team({ departmentId: deptLimpeza, departmentName: 'Limpeza Urbana' }),
+    );
+    const user = renderPage('tenant_admin', `/equipes?equipe=${teamA}`);
+    await user.click(await screen.findByRole('button', { name: 'Reativar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reativar a equipe Obras · Centro?' });
+    const select = await within(dialog).findByLabelText('Secretaria');
+    expect(dialog).toHaveTextContent('A secretaria Obras foi desligada.');
+    // Só as ligadas.
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Selecione', 'Limpeza Urbana']);
+    const confirm = within(dialog).getByRole('button', { name: 'Reativar' });
+    expect(confirm).toBeDisabled();
+    await user.selectOptions(select, 'Limpeza Urbana');
+    await user.click(confirm);
+    expect(reactivateTeam).toHaveBeenCalledWith(tenantId, teamA, { departmentId: deptLimpeza });
+    expect(
+      await screen.findByText('Equipe Obras · Centro reativada em Limpeza Urbana.'),
+    ).toBeInTheDocument();
+  });
+
+  it('histórico lista as mudanças com quem fez e quando', async () => {
+    teamEvents.mockResolvedValue({
+      items: [
+        {
+          id: 'f1111111-1111-4111-8111-111111111111',
+          kind: 'moved',
+          fromDepartmentName: 'Obras',
+          toDepartmentName: 'Infraestrutura',
+          actorName: 'Ana Souza',
+          actorRole: 'tenant_admin',
+          createdAt: '2026-12-24T15:00:00.000Z',
+        },
+        {
+          id: 'f2222222-2222-4222-8222-222222222222',
+          kind: 'deactivated',
+          fromDepartmentName: null,
+          toDepartmentName: null,
+          actorName: 'Equipe Alô Cidadão',
+          actorRole: 'staff',
+          createdAt: '2026-12-20T15:00:00.000Z',
+        },
+      ],
+    });
+    renderPage();
+    const history = await screen.findByRole('region', { name: 'Histórico' });
+    const items = within(history)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(items).toEqual([
+      'Movida de Obras para Infraestrutura por Ana Souza em 24 dez 2026',
+      'Desativada por Equipe Alô Cidadão em 20 dez 2026',
+    ]);
+  });
+
+  it('desativar a equipe aberta por padrão (sem ?equipe=) mantém a mesma equipe aberta', async () => {
+    deactivateTeam.mockResolvedValue(
+      team({ active: false, deactivatedAt: '2026-12-24T12:00:00.000Z' }),
+    );
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Desativar equipe' }));
+    teamsList.mockResolvedValue({
+      items: [team({ active: false, deactivatedAt: '2026-12-24T12:00:00.000Z' }), teams[1]!],
+      activeAgentCount: 1,
+    });
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desativar equipe' }),
+    );
+    expect(await screen.findByText('Equipe Obras · Centro desativada.')).toBeInTheDocument();
+    const reactivate = await screen.findByRole('button', { name: 'Reativar' });
+    await waitFor(() => expect(reactivate).toHaveFocus());
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Obras · Centro');
+  });
+
+  it('reativar: se a API avisa que a secretaria foi desligada, pede outra sem oferecer a antiga', async () => {
+    teamsList.mockResolvedValue({
+      items: [team({ active: false, deactivatedAt: '2026-12-20T12:00:00.000Z' })],
+      activeAgentCount: 0,
+    });
+    reactivateTeam
+      .mockRejectedValueOnce(
+        new ApiError(422, { code: 'department_not_eligible', departmentInactive: true }),
+      )
+      .mockResolvedValueOnce(team({ departmentId: deptLimpeza, departmentName: 'Limpeza Urbana' }));
+    const user = renderPage('tenant_admin', `/equipes?equipe=${teamA}`);
+    await user.click(await screen.findByRole('button', { name: 'Reativar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reativar a equipe Obras · Centro?' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Reativar' }));
+    const select = await within(dialog).findByLabelText('Secretaria');
+    expect(dialog).toHaveTextContent('A secretaria Obras foi desligada.');
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Selecione', 'Limpeza Urbana']);
+    await user.selectOptions(select, 'Limpeza Urbana');
+    await user.click(within(dialog).getByRole('button', { name: 'Reativar' }));
+    expect(reactivateTeam).toHaveBeenLastCalledWith(tenantId, teamA, { departmentId: deptLimpeza });
+  });
+  it('sem outra equipe ativa a acrescentar, o menu não oferece "Adicionar a outra equipe"', async () => {
+    teamsList.mockResolvedValue({
+      items: [
+        teams[0]!,
+        { ...teams[1]!, active: false, deactivatedAt: '2026-12-20T12:00:00.000Z' },
+      ],
+      activeAgentCount: 2,
+    });
+    const user = renderPage();
+    await screen.findByText('João Pereira');
+    await user.click(screen.getByRole('button', { name: 'Ações de João Pereira' }));
+    expect(screen.getByRole('menuitem', { name: 'Trocar e-mail' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Adicionar a outra equipe' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('todas desativadas: explica por que a lista está vazia e como ver as desativadas', async () => {
+    teamsList.mockResolvedValue({
+      items: teams.map((item) => ({
+        ...item,
+        active: false,
+        deactivatedAt: '2026-12-20T12:00:00.000Z',
+      })),
+      activeAgentCount: 0,
+    });
+    renderPage();
+    expect(
+      await screen.findByText(
+        'Nenhuma equipe ativa. Ligue "Mostrar desativadas" para ver as 2 equipes desativadas.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Equipes' })).not.toBeInTheDocument();
+  });
+
+  it('enquanto a lista carrega, não diz que não há equipe ativa', async () => {
+    teamsList.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Equipes e agentes' });
+    expect(screen.queryByText(/^Nenhuma equipe ativa/)).not.toBeInTheDocument();
+  });
+
+  it('desativar uma equipe que já saiu do alcance avisa, atualiza a lista e leva o foco ao aviso', async () => {
+    deactivateTeam.mockRejectedValueOnce(new ApiError(404, { code: 'team_not_found' }));
+    const user = renderPage('manager', `/equipes?equipe=${teamA}`);
+    await user.click(await screen.findByRole('button', { name: 'Desativar equipe' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Desativar a equipe Obras · Centro?',
+    });
+    const calls = teamsList.mock.calls.length;
+    await user.click(within(dialog).getByRole('button', { name: 'Desativar equipe' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Esta equipe não está mais disponível para você.');
+    expect(alert).toHaveFocus();
+    await waitFor(() => expect(teamsList.mock.calls.length).toBeGreaterThan(calls));
+  });
+
+  it('desativar recusado por atividade leva o foco à recusa', async () => {
+    deactivateTeam.mockRejectedValueOnce(
+      new ApiError(409, { code: 'team_has_active_work_orders', count: 2, items: [] }),
+    );
+    const user = renderPage('manager', `/equipes?equipe=${teamA}`);
+    await user.click(await screen.findByRole('button', { name: 'Desativar equipe' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Desativar a equipe Obras · Centro?',
+    });
+    await user.click(within(dialog).getByRole('button', { name: 'Desativar equipe' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.parentElement).toHaveFocus();
+  });
+
+  it('reativar uma equipe que outra pessoa já reativou avisa e atualiza a lista', async () => {
+    teamsList.mockResolvedValue({
+      items: [team({ active: false, deactivatedAt: '2026-12-20T12:00:00.000Z' })],
+      activeAgentCount: 0,
+    });
+    reactivateTeam.mockRejectedValueOnce(new ApiError(409, { code: 'team_already_active' }));
+    const user = renderPage('manager', `/equipes?equipe=${teamA}`);
+    await user.click(await screen.findByRole('button', { name: 'Reativar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reativar a equipe Obras · Centro?' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Reativar' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Esta equipe já foi reativada por outra pessoa.',
+    );
+  });
+
+  it('adicionar agente numa equipe desativada no meio do caminho explica e atualiza', async () => {
+    addAgent.mockRejectedValueOnce(new ApiError(422, { code: 'team_not_eligible' }));
+    const user = renderPage('manager', `/equipes?equipe=${teamA}`);
+    await user.click(await screen.findByRole('button', { name: 'Adicionar agente' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar agente' });
+    await user.type(within(dialog).getByLabelText('Nome'), 'Ana Souza');
+    await user.type(within(dialog).getByLabelText('Celular'), '11988887777');
+    await user.type(within(dialog).getByLabelText('E-mail'), 'ana@example.com');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Esta equipe foi desativada e não recebe agentes.',
+    );
   });
 });

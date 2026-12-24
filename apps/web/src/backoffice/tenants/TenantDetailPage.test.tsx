@@ -141,6 +141,8 @@ describe('TenantDetailPage', () => {
     expect(screen.getByText('últimos 30 dias')).toBeInTheDocument();
 
     expect(screen.getByText('14 ativos · 1 convidado')).toBeInTheDocument();
+    // Só as equipes ativas contam (#23).
+    expect(screen.getByText('5 ativas')).toBeInTheDocument();
     expect(screen.getByText('4 · 1 admin')).toBeInTheDocument();
     expect(screen.getByText('9 ativas')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /^Gerenciar/ })).toHaveLength(4);

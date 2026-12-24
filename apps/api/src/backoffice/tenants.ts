@@ -367,7 +367,7 @@ export function registerTenantRoutes(
           const [team] = await tx
             .select({ id: teams.id })
             .from(teams)
-            .where(eq(teams.tenantId, tenantId))
+            .where(and(eq(teams.tenantId, tenantId), eq(teams.active, true)))
             .limit(1);
           if (!category || !team) return 'not_ready' as const;
         }

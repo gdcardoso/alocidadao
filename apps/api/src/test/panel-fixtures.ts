@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { geoPoint, schema, withContext, type Database } from '@alocidadao/db';
 import type { GeoPoint, PlatformRole, TENANT_ROLES, TenantStatus } from '@alocidadao/shared';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 const {
   users,
@@ -273,6 +273,16 @@ export function panelFixtures(owner: Database) {
     return row!.id;
   }
 
+  /** Desativa a equipe direto no banco (#23), como a rota de desativar faria. */
+  async function deactivateTeam(tenantId: string, teamId: string) {
+    await withContext(owner, { tenantId }, (tx) =>
+      tx
+        .update(teams)
+        .set({ active: false, deactivatedAt: new Date() })
+        .where(and(eq(teams.tenantId, tenantId), eq(teams.id, teamId))),
+    );
+  }
+
   /** Agente na equipe, com vínculo `field_agent` ativo ou inativo. */
   async function addAgent(tenantId: string, teamId: string, status: 'active' | 'inactive') {
     const userId = await createUser('Agente de Campo');
@@ -526,6 +536,7 @@ export function panelFixtures(owner: Database) {
     addOccurrenceEvent,
     addReportPhoto,
     addTeam,
+    deactivateTeam,
     addAgent,
     addWorkOrder,
     addWorkOrderEvent,

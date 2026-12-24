@@ -475,6 +475,43 @@ describe('relógio único do painel', () => {
 });
 
 describe('motor de workflow de postos', () => {
+  it('a transition to the field with a deactivated team is 422 team_not_eligible (#23)', async () => {
+    const s = await seedThreeStationTenant();
+    const occId = await fx.addOccurrence(s.tenantId, { categoryId: s.potholeId, at: s.point });
+    await fx.addRequest(s.tenantId, {
+      occurrenceId: occId,
+      categoryId: s.potholeId,
+      citizenId: s.citizenId,
+      at: s.point,
+    });
+    const centralHeaders = await panelAuthHeader(appDb.db, s.centralManagerId, s.tenantId);
+    const worksHeaders = await panelAuthHeader(appDb.db, s.worksManagerId, s.tenantId);
+    const transition = (headers: Record<string, string>, payload: Record<string, unknown>) =>
+      app.inject({
+        method: 'POST',
+        url: `/panel/occurrences/${occId}/workflow/transitions`,
+        headers,
+        payload,
+      });
+
+    expect(
+      (await transition(centralHeaders, { transition: 'encaminhar_obras', comment: 'Para Obras' }))
+        .statusCode,
+    ).toBe(200);
+    await fx.deactivateTeam(s.tenantId, s.worksTeamId);
+    const toField = await transition(worksHeaders, {
+      transition: 'enviar_campo',
+      teamId: s.worksTeamId,
+      dueDate: addDays(todayInSaoPaulo(), 4),
+    });
+    expect(toField.statusCode).toBe(422);
+    expect(toField.json()).toEqual({ code: 'team_not_eligible' });
+    const orders = await withContext(owner.db, { tenantId: s.tenantId }, (tx) =>
+      tx.select().from(workOrders).where(eq(workOrders.occurrenceId, occId)),
+    );
+    expect(orders).toHaveLength(0);
+  });
+
   it('runs a 3-station occurrence end-to-end with loop, station queue and visible_to_citizen privacy', async () => {
     const s = await seedThreeStationTenant();
     const occId = await fx.addOccurrence(s.tenantId, { categoryId: s.potholeId, at: s.point });

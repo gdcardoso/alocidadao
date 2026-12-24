@@ -10,6 +10,7 @@ import { Badge } from '../ui/Badge';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { Tabs } from '../ui/Tabs';
 import { TopBar } from '../ui/TopBar';
+import { activeAgentsByDepartment } from './active-agents';
 import { CATEGORY_TABS } from './category-tabs';
 import styles from './Categories.module.css';
 
@@ -28,13 +29,7 @@ export function DepartmentsPage() {
     queryKey: teamsKey(tenantId),
     queryFn: () => session.withAuth(() => api.panelTeamsList(tenantId)),
   });
-  const activeByDepartment = new Map<string, number>();
-  for (const team of teamsQuery.data?.items ?? []) {
-    activeByDepartment.set(
-      team.departmentId,
-      (activeByDepartment.get(team.departmentId) ?? 0) + team.activeAgentCount,
-    );
-  }
+  const activeByDepartment = activeAgentsByDepartment(teamsQuery.data?.items ?? []);
   const noActiveAgent = (row: DepartmentRow) =>
     teamsQuery.data !== undefined && row.teamCount > 0 && !activeByDepartment.get(row.id);
   // Só as ligadas (RF-14): a desligada não tem mais uso na prefeitura.
@@ -66,7 +61,7 @@ export function DepartmentsPage() {
       ),
     },
     { key: 'categories', header: 'Categorias', width: 120, render: (r) => r.categoryCount },
-    { key: 'teams', header: 'Equipes', width: 120, render: (r) => r.teamCount },
+    { key: 'teams', header: 'Equipes ativas', width: 120, render: (r) => r.teamCount },
     { key: 'managers', header: 'Gestores', width: 120, render: (r) => r.managerCount },
   ];
 

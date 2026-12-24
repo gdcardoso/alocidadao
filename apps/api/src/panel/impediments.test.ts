@@ -242,6 +242,21 @@ describe('impedimentos na API', () => {
     expect(await orders(seed.occurrenceId)).toHaveLength(1);
   });
 
+  it('reassign to a deactivated team is 422 team_not_eligible (#23)', async () => {
+    const seed = await seedImpeded();
+    await fx.deactivateTeam(seed.tenantId, seed.otherTeamId);
+    const res = await call(
+      'POST',
+      `/panel/work-orders/${seed.workOrderId}/reassign`,
+      seed.adminId,
+      seed.tenantId,
+      { teamId: seed.otherTeamId, dueDate: tomorrow(), instructions: null },
+    );
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toEqual({ code: 'team_not_eligible' });
+    expect(await orders(seed.occurrenceId)).toHaveLength(1);
+  });
+
   it('reassign to a team of another department is 422 team_not_eligible', async () => {
     const seed = await seedImpeded();
     const lightsTeam = await fx.addTeam(seed.tenantId, {

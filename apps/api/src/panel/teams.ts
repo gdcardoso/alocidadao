@@ -6,14 +6,23 @@ import type {
   DepartmentRow,
   DepartmentsResponse,
   GeoPoint,
+  TeamActiveWorkItem,
   TeamCreateBody,
   AgentTeam,
+  TeamEventActorRole,
+  TeamEventKind,
+  TeamEventsResponse,
+  TeamReactivateBody,
   TeamsResponse,
   TeamSummary,
   TeamUpdateBody,
 } from '@alocidadao/shared';
-import { ACTIVE_WORK_ORDER_STATUSES, maskEmail } from '@alocidadao/shared';
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import {
+  ACTIVE_WORK_ORDER_STATUSES,
+  maskEmail,
+  TEAM_ACTIVE_WORK_LIST_MAX,
+} from '@alocidadao/shared';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
   isPgError,
   isUniqueViolation,
@@ -28,14 +37,15 @@ import { Refusal, run, runOrRefuse } from './actions.js';
 import type { PanelIdentity } from './member.js';
 import { sqlList } from './occurrences.js';
 
-const { memberships, teamMembers, teams, tenants, users } = schema;
+const { memberships, teamEvents, teamMembers, teams, tenants, users } = schema;
 
 type TeamsError =
   | { status: 404; code: 'team_not_found' | 'agent_not_found' }
   | {
       status: 409;
       code:
-        | 'team_name_taken'
+        | 'team_inactive'
+        | 'team_already_active'
         | 'agent_already_in_team'
         | 'agent_last_team'
         | 'agent_out_of_scope'
@@ -53,7 +63,13 @@ type TeamsError =
         | 'email_missing';
     }
   | { status: 409; code: 'email_mismatch'; maskedEmail: string }
-  | { status: 422; code: 'department_not_eligible' | 'team_not_eligible' };
+  /** Nome já usado; `inactiveTeamId` quando é de uma equipe desativada (sugerir reativá-la). */
+  | { status: 409; code: 'team_name_taken'; inactiveTeamId?: string }
+  /** Mover ou desativar com atividade em andamento (#23): `count` total, até 10 `items`. */
+  | { status: 409; code: 'team_has_active_work_orders'; count: number; items: TeamActiveWorkItem[] }
+  /** `departmentInactive`: na reativação, a secretaria atual da equipe foi desligada. */
+  | { status: 422; code: 'department_not_eligible'; departmentInactive?: boolean }
+  | { status: 422; code: 'team_not_eligible' };
 
 export type TeamsResult<T> = { ok: T } | { error: TeamsError };
 
@@ -86,6 +102,8 @@ type TeamRow = {
   agent_count: number;
   active_agent_count: number;
   open_work_order_count: number;
+  active: boolean;
+  deactivated_ms: number | null;
 };
 
 async function queryTeams(
@@ -95,7 +113,8 @@ async function queryTeams(
 ): Promise<TeamSummary[]> {
   const result = await tx.execute<TeamRow>(sql`
     SELECT
-      t.id, t.name, t.department_id, d.name AS department_name, t.base_address,
+      t.id, t.name, t.department_id, d.name AS department_name, t.base_address, t.active,
+      (extract(epoch FROM t.deactivated_at) * 1000)::float8 AS deactivated_ms,
       ST_Y(t.base_location)::float8 AS base_lat,
       ST_X(t.base_location)::float8 AS base_lng,
       (SELECT count(*) FROM team_members tm
@@ -129,6 +148,9 @@ async function queryTeams(
     agentCount: Number(row.agent_count),
     activeAgentCount: Number(row.active_agent_count),
     openWorkOrderCount: Number(row.open_work_order_count),
+    active: row.active,
+    deactivatedAt:
+      row.deactivated_ms === null ? null : new Date(Number(row.deactivated_ms)).toISOString(),
   }));
 }
 
@@ -181,11 +203,37 @@ export async function createTeam(
     });
   } catch (error) {
     if (isUniqueViolation(error) && violatedConstraint(error) === TEAM_NAME_CONSTRAINT) {
-      return fail({ status: 409, code: 'team_name_taken' });
+      return fail(await nameTaken(db, identity, body.name));
     }
     if (isPgError(error, '23514', 'department_inactive')) return fail(DEPARTMENT_NOT_ELIGIBLE);
     throw error;
   }
+}
+
+/**
+ * Recusa de nome repetido; se o nome é de uma equipe desativada, diz qual (o painel sugere
+ * reativá-la). Transação própria: a que violou o índice já foi desfeita.
+ */
+async function nameTaken(db: Database, identity: PanelIdentity, name: string): Promise<TeamsError> {
+  const [inactive] = await run(db, identity, (tx) =>
+    tx
+      .select({ id: teams.id })
+      .from(teams)
+      .where(
+        and(
+          eq(teams.tenantId, identity.tenantId),
+          sql`lower(${teams.name}) = lower(${name})`,
+          eq(teams.active, false),
+          // Fora do alcance, o "Reativar" sugerido daria 404: só a recusa simples.
+          identity.departmentIds === null
+            ? undefined
+            : inArray(teams.departmentId, identity.departmentIds),
+        ),
+      ),
+  );
+  return inactive
+    ? { status: 409, code: 'team_name_taken', inactiveTeamId: inactive.id }
+    : { status: 409, code: 'team_name_taken' };
 }
 
 const DEPARTMENT_NOT_ELIGIBLE = { status: 422, code: 'department_not_eligible' } as const;
@@ -198,31 +246,293 @@ const isStaffAccount = (error: unknown) => isPgError(error, '23514', 'staff_acco
 const TEAM_NOT_ELIGIBLE = { status: 422, code: 'team_not_eligible' } as const;
 const AGENT_OUT_OF_SCOPE = { status: 409, code: 'agent_out_of_scope' } as const;
 
+type LockedTeam = { id: string; departmentId: string; active: boolean };
+
+/**
+ * Trava a equipe (FOR UPDATE) para mover, desativar ou reativar. A atribuição lê a equipe com
+ * FOR SHARE (`findEligibleTeam`, `findStationTeam`): ou ela espera esta transação e não acha mais a
+ * equipe elegível, ou esta espera a atribuição e conta a OS criada. Fora do alcance: 404.
+ */
+async function lockTeam(
+  tx: Transaction,
+  identity: PanelIdentity,
+  teamId: string,
+): Promise<LockedTeam> {
+  const [team] = await tx
+    .select({ id: teams.id, departmentId: teams.departmentId, active: teams.active })
+    .from(teams)
+    .where(and(eq(teams.tenantId, identity.tenantId), eq(teams.id, teamId)))
+    .for('update');
+  if (!team || !inScope(identity, team.departmentId)) throw new Refusal(TEAM_NOT_FOUND);
+  return team;
+}
+
+/**
+ * Lê a equipe com FOR SHARE para quem acrescenta agente: uma desativação em curso (FOR UPDATE)
+ * termina antes, e a leitura já vê a equipe desativada. Sem a trava, o agente entraria numa equipe
+ * desativada no mesmo instante (#23). Nula se não existe ou está fora do alcance.
+ */
+async function shareTeam(
+  tx: Transaction,
+  identity: PanelIdentity,
+  teamId: string,
+): Promise<LockedTeam | null> {
+  const [team] = await tx
+    .select({ id: teams.id, departmentId: teams.departmentId, active: teams.active })
+    .from(teams)
+    .where(and(eq(teams.tenantId, identity.tenantId), eq(teams.id, teamId)))
+    .for('share');
+  return team && inScope(identity, team.departmentId) ? team : null;
+}
+
+/**
+ * Recusa se a equipe (já travada) tem atividade em andamento, listando as mais antigas: protocolo
+ * do relato mais antigo e "Categoria · endereço", como nas listas do painel.
+ */
+async function refuseIfActiveWork(tx: Transaction, identity: PanelIdentity, teamId: string) {
+  const result = await tx.execute<{
+    occurrence_id: string;
+    protocol: string | null;
+    category_name: string;
+    address: string | null;
+    total: string;
+  }>(sql`
+    SELECT o.id AS occurrence_id, oldest.protocol, c.name AS category_name, oldest.address,
+      count(*) OVER () AS total
+    FROM work_orders w
+    JOIN occurrences o ON o.tenant_id = w.tenant_id AND o.id = w.occurrence_id
+    JOIN categories c ON c.tenant_id = o.tenant_id AND c.id = o.category_id
+    LEFT JOIN LATERAL (
+      SELECT r.protocol, r.address FROM requests r
+      WHERE r.tenant_id = o.tenant_id AND r.occurrence_id = o.id AND r.status <> 'cancelled'
+      ORDER BY r.created_at, r.id
+      LIMIT 1
+    ) oldest ON true
+    WHERE w.tenant_id = ${identity.tenantId}
+      AND w.team_id = ${teamId}
+      AND w.status IN (${sqlList(ACTIVE_WORK_ORDER_STATUSES)})
+    ORDER BY w.created_at, w.id
+    LIMIT ${TEAM_ACTIVE_WORK_LIST_MAX}
+  `);
+  if (result.rows.length === 0) return;
+  throw new Refusal<TeamsError>({
+    status: 409,
+    code: 'team_has_active_work_orders',
+    count: Number(result.rows[0]!.total),
+    items: result.rows.map((row) => ({
+      occurrenceId: row.occurrence_id,
+      protocol: row.protocol ?? '',
+      title: row.address ? `${row.category_name} · ${row.address}` : row.category_name,
+    })),
+  });
+}
+
+/** Secretaria ligada da prefeitura, no alcance de quem age; senão recusa. */
+async function requireTargetDepartment(
+  tx: Transaction,
+  identity: PanelIdentity,
+  departmentId: string,
+  refusal: TeamsError = DEPARTMENT_NOT_ELIGIBLE,
+) {
+  if (!inScope(identity, departmentId)) throw new Refusal(DEPARTMENT_NOT_ELIGIBLE);
+  const found = await tx.execute<{ id: string }>(
+    sql`SELECT id FROM departments
+        WHERE tenant_id = ${identity.tenantId} AND id = ${departmentId} AND active`,
+  );
+  if (found.rows.length === 0) throw new Refusal(refusal);
+}
+
+const actorRole = (identity: PanelIdentity): TeamEventActorRole =>
+  identity.platformRole ? 'staff' : identity.role;
+
+async function recordTeamEvent(
+  tx: Transaction,
+  identity: PanelIdentity,
+  teamId: string,
+  kind: TeamEventKind,
+  departments?: { from: string; to: string },
+) {
+  await tx.insert(teamEvents).values({
+    tenantId: identity.tenantId,
+    teamId,
+    kind,
+    fromDepartmentId: departments?.from ?? null,
+    toDepartmentId: departments?.to ?? null,
+    actorUserId: identity.userId,
+    actorRole: actorRole(identity),
+  });
+}
+
+/** Resultado da edição: `moved` quando a secretaria mudou (a auditoria vira `team.move`). */
+export type TeamUpdateResult = { team: TeamSummary; moved: boolean };
+
 export async function updateTeam(
   db: Database,
   identity: PanelIdentity,
   teamId: string,
   body: TeamUpdateBody,
-): Promise<TeamsResult<TeamSummary>> {
+): Promise<TeamsResult<TeamUpdateResult>> {
   try {
     return await runTeams(db, identity, async (tx) => {
-      if ((await queryTeams(tx, identity, teamId)).length === 0) throw new Refusal(TEAM_NOT_FOUND);
+      const team = await lockTeam(tx, identity, teamId);
+      const target = body.departmentId;
+      const moved = target !== undefined && target !== team.departmentId;
+      if (moved) {
+        // Equipe desativada não muda de secretaria: reative escolhendo a nova.
+        if (!team.active) throw new Refusal({ status: 409, code: 'team_inactive' });
+        await requireTargetDepartment(tx, identity, target);
+        await refuseIfActiveWork(tx, identity, teamId);
+      }
       await tx
         .update(teams)
         .set({
           name: body.name,
           baseAddress: body.baseAddress,
           baseLocation: pointValue(body.baseLocation),
+          ...(moved ? { departmentId: target } : {}),
         })
         .where(and(eq(teams.tenantId, identity.tenantId), eq(teams.id, teamId)));
-      return (await queryTeams(tx, identity, teamId))[0]!;
+      if (moved) {
+        await recordTeamEvent(tx, identity, teamId, 'moved', {
+          from: team.departmentId,
+          to: target,
+        });
+      }
+      return { team: (await queryTeams(tx, identity, teamId))[0]!, moved };
     });
   } catch (error) {
     if (isUniqueViolation(error) && violatedConstraint(error) === TEAM_NAME_CONSTRAINT) {
-      return fail({ status: 409, code: 'team_name_taken' });
+      return fail(await nameTaken(db, identity, body.name));
     }
+    // Secretaria desligada entre a conferência e a troca (gatilho department_link_guard).
+    if (isPgError(error, '23514', 'department_inactive')) return fail(DEPARTMENT_NOT_ELIGIBLE);
     throw error;
   }
+}
+
+/**
+ * Desativa: sai da atribuição; vínculos e histórico ficam. Já desativada: devolve como está, com
+ * `changed` falso (a rota não grava auditoria de algo que não aconteceu).
+ */
+export function deactivateTeam(
+  db: Database,
+  identity: PanelIdentity,
+  teamId: string,
+): Promise<TeamsResult<{ team: TeamSummary; changed: boolean }>> {
+  return runTeams(db, identity, async (tx) => {
+    const team = await lockTeam(tx, identity, teamId);
+    if (team.active) {
+      await refuseIfActiveWork(tx, identity, teamId);
+      await tx
+        .update(teams)
+        .set({ active: false, deactivatedAt: sql`now()` })
+        .where(and(eq(teams.tenantId, identity.tenantId), eq(teams.id, teamId)));
+      await recordTeamEvent(tx, identity, teamId, 'deactivated');
+    }
+    return { team: (await queryTeams(tx, identity, teamId))[0]!, changed: team.active };
+  });
+}
+
+/**
+ * Reativa com os mesmos agentes. `departmentId` troca a secretaria junto, e é obrigatório quando a
+ * atual foi desligada (422 com `departmentInactive`). Já ativa: devolve como está (409 `team_already_active`
+ * se o pedido trocaria a secretaria), com `changed` falso.
+ */
+export async function reactivateTeam(
+  db: Database,
+  identity: PanelIdentity,
+  teamId: string,
+  body: TeamReactivateBody,
+): Promise<TeamsResult<{ team: TeamSummary; changed: boolean }>> {
+  try {
+    return await runTeams(db, identity, async (tx) => {
+      const team = await lockTeam(tx, identity, teamId);
+      // Já reativada por outra pessoa em outra secretaria: avisa em vez de fingir que trocou.
+      if (
+        team.active &&
+        body.departmentId !== undefined &&
+        body.departmentId !== team.departmentId
+      ) {
+        throw new Refusal({ status: 409, code: 'team_already_active' });
+      }
+      if (!team.active) {
+        const target = body.departmentId ?? team.departmentId;
+        await requireTargetDepartment(
+          tx,
+          identity,
+          target,
+          body.departmentId === undefined
+            ? { status: 422, code: 'department_not_eligible', departmentInactive: true }
+            : DEPARTMENT_NOT_ELIGIBLE,
+        );
+        await tx
+          .update(teams)
+          .set({ active: true, deactivatedAt: null, departmentId: target })
+          .where(and(eq(teams.tenantId, identity.tenantId), eq(teams.id, teamId)));
+        await recordTeamEvent(
+          tx,
+          identity,
+          teamId,
+          'reactivated',
+          target === team.departmentId ? undefined : { from: team.departmentId, to: target },
+        );
+      }
+      return { team: (await queryTeams(tx, identity, teamId))[0]!, changed: !team.active };
+    });
+  } catch (error) {
+    if (isPgError(error, '23514', 'department_inactive')) return fail(DEPARTMENT_NOT_ELIGIBLE);
+    throw error;
+  }
+}
+
+const TEAM_EVENTS_LIMIT = 50;
+/**
+ * A conta de suporte não tem vínculo com a prefeitura, e o RLS de `users` a esconde de admin e
+ * gestor: o histórico mostra o papel ("Equipe Alô Cidadão") em vez do nome da pessoa.
+ */
+const STAFF_ACTOR_NAME = 'Equipe Alô Cidadão';
+
+/** Histórico da equipe, mais recente primeiro (até 50). */
+export function loadTeamEvents(
+  db: Database,
+  identity: PanelIdentity,
+  teamId: string,
+): Promise<TeamsResult<TeamEventsResponse>> {
+  return runTeams(db, identity, async (tx) => {
+    if ((await queryTeams(tx, identity, teamId)).length === 0) throw new Refusal(TEAM_NOT_FOUND);
+    const result = await tx.execute<{
+      id: string;
+      kind: TeamEventKind;
+      from_department_name: string | null;
+      to_department_name: string | null;
+      actor_name: string;
+      actor_role: TeamEventActorRole;
+      created_ms: number;
+    }>(sql`
+      SELECT e.id, e.kind, fd.name AS from_department_name, td.name AS to_department_name,
+        CASE WHEN e.actor_role = 'staff' THEN ${STAFF_ACTOR_NAME} ELSE u.name END AS actor_name,
+        e.actor_role,
+        (extract(epoch FROM e.created_at) * 1000)::float8 AS created_ms
+      FROM team_events e
+      LEFT JOIN users u ON u.id = e.actor_user_id
+      LEFT JOIN departments fd ON fd.tenant_id = e.tenant_id AND fd.id = e.from_department_id
+      LEFT JOIN departments td ON td.tenant_id = e.tenant_id AND td.id = e.to_department_id
+      WHERE e.tenant_id = ${identity.tenantId} AND e.team_id = ${teamId}
+      ORDER BY e.created_at DESC, e.id
+      LIMIT ${TEAM_EVENTS_LIMIT}
+    `);
+    return {
+      items: result.rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        fromDepartmentName: row.from_department_name,
+        toDepartmentName: row.to_department_name,
+        actorName: row.actor_name,
+        actorRole: row.actor_role,
+        createdAt: new Date(Number(row.created_ms)).toISOString(),
+      })),
+    };
+  });
 }
 
 // ── Agentes ──
@@ -358,8 +668,10 @@ export async function addAgent(
 ): Promise<TeamsResult<{ agent: AgentRow; invite: InviteTarget | null }>> {
   try {
     return await runTeams(db, identity, async (tx) => {
-      const [team] = await queryTeams(tx, identity, teamId);
+      const team = await shareTeam(tx, identity, teamId);
       if (!team) throw new Refusal(TEAM_NOT_FOUND);
+      // Equipe desativada não ganha agente novo; reative antes (#23).
+      if (!team.active) throw new Refusal(TEAM_NOT_ELIGIBLE);
 
       const found = await tx.execute<{ id: string; email: string | null }>(
         sql`SELECT id, email FROM panel_find_or_create_agent_user(${body.name}, ${body.phone}, ${body.email})`,
@@ -486,9 +798,9 @@ export async function updateAgent(
           await tx.execute(sql`SELECT panel_change_agent_email(${userId}, ${body.email})`);
           break;
         case 'add_team': {
-          if ((await queryTeams(tx, identity, body.teamId)).length === 0) {
-            throw new Refusal(TEAM_NOT_ELIGIBLE);
-          }
+          const target = await shareTeam(tx, identity, body.teamId);
+          // Fora do alcance ou desativada (#23): não recebe agente.
+          if (!target?.active) throw new Refusal(TEAM_NOT_ELIGIBLE);
           await lockAgentMembership(tx, identity, userId);
           if (agent.teams.some((team) => team.id === body.teamId)) {
             throw new Refusal({ status: 409, code: 'agent_already_in_team' });
@@ -634,8 +946,9 @@ export async function queryDepartments(
     SELECT d.id, d.name, d.kind, d.active, d.description,
       (SELECT count(*) FROM categories c
         WHERE c.tenant_id = d.tenant_id AND c.department_id = d.id)::int AS category_count,
+      -- Só as ativas: a desativada sai das listas por padrão (#23).
       (SELECT count(*) FROM teams t
-        WHERE t.tenant_id = d.tenant_id AND t.department_id = d.id)::int AS team_count,
+        WHERE t.tenant_id = d.tenant_id AND t.department_id = d.id AND t.active)::int AS team_count,
       (SELECT count(*) FROM department_managers dm
         JOIN memberships m ON m.tenant_id = dm.tenant_id AND m.user_id = dm.user_id
           AND m.role = 'manager' AND m.status = 'active'

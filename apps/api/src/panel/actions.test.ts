@@ -242,6 +242,39 @@ describe('POST /panel/occurrences/:id/assign', () => {
     expect((await loadOccurrence(tenantId, occ.id)).status).toBe('triage');
   });
 
+  it('assign to a deactivated team is 422 team_not_eligible and it is not offered (#23)', async () => {
+    const seed = await fx.seedPanelTenant();
+    const { tenantId, potholeId, worksId } = seed;
+    const managerId = await fx.newManager(tenantId, [worksId]);
+    const activeTeam = await fx.addTeam(tenantId, { departmentId: worksId, name: 'Equipe Ativa' });
+    const offTeam = await fx.addTeam(tenantId, {
+      departmentId: worksId,
+      name: 'Equipe Desativada',
+      base: CENTER,
+    });
+    await fx.deactivateTeam(tenantId, offTeam);
+    const occ = await occurrenceWithReports(seed, { categoryId: potholeId, at: CENTER });
+
+    const options = await app.inject({
+      method: 'GET',
+      url: `/panel/occurrences/${occ.id}/teams`,
+      headers: await panelAuthHeader(appDb.db, managerId, tenantId),
+    });
+    expect(options.statusCode).toBe(200);
+    // A desativada tinha base mais perto, mas não é listada nem sugerida.
+    expect(options.json().items.map((team: { id: string }) => team.id)).toEqual([activeTeam]);
+    expect(options.json().suggestedTeamId).toBeNull();
+
+    const response = await post(`/panel/occurrences/${occ.id}/assign`, managerId, tenantId, {
+      teamId: offTeam,
+      dueDate: todayInSaoPaulo(),
+      instructions: null,
+    });
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toEqual({ code: 'team_not_eligible' });
+    expect(await loadWorkOrders(tenantId, occ.id)).toHaveLength(0);
+  });
+
   it('assign with a past date is 422', async () => {
     const seed = await fx.seedPanelTenant();
     const { tenantId, potholeId, worksId } = seed;

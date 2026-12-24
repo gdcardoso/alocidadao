@@ -85,10 +85,11 @@ describe('backoffice contracts', () => {
     expect(STAFF_AUDIT_ACTION_LABELS['site.contact_update']).toBe('Alterou o contato do site');
     expect(STAFF_AUDIT_ACTION_LABELS['workflow.publish']).toBe('Publicou versão de workflow');
     expect(STAFF_AUDIT_ACTION_LABELS['workflow.clone']).toBe('Clonou um workflow');
-    expect(STAFF_AUDIT_ACTIONS).toHaveLength(65);
     expect(STAFF_AUDIT_ACTION_LABELS['category.cluster_radius_update']).toBe(
       'Alterou o raio de duplicidade de uma categoria',
     );
+    expect(STAFF_AUDIT_ACTION_LABELS['team.move']).toBe('Mudou a secretaria de uma equipe');
+    expect(STAFF_AUDIT_ACTIONS).toHaveLength(68);
   });
 
   it('every commercial status and staff audit action has a label', () => {

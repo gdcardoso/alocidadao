@@ -76,6 +76,7 @@ import {
   tenantProfileSchema,
   requestListResponseSchema,
   reviewDetailSchema,
+  teamEventsResponseSchema,
   teamSummarySchema,
   teamsResponseSchema,
   workOrderResultSchema,
@@ -172,6 +173,8 @@ import {
   type ReworkBody,
   type TeamCreateBody,
   type TeamSummary,
+  type TeamEventsResponse,
+  type TeamReactivateBody,
   type TeamUpdateBody,
   type TeamsResponse,
   type WorkOrderResult,
@@ -1466,6 +1469,45 @@ export function createApiClient({
     ): Promise<TeamSummary> =>
       teamSummarySchema.parse(
         await send('PATCH', `/panel/teams/${encodeURIComponent(id)}`, body, {
+          ...options,
+          tenantId,
+        }),
+      ),
+
+    /** Desativa a equipe (#23): sai da atribuição; 409 com a lista se houver atividade. */
+    panelDeactivateTeam: async (
+      tenantId: string,
+      id: string,
+      options?: RequestOptions,
+    ): Promise<TeamSummary> =>
+      teamSummarySchema.parse(
+        await send('POST', `/panel/teams/${encodeURIComponent(id)}/deactivate`, undefined, {
+          ...options,
+          tenantId,
+        }),
+      ),
+
+    /** Reativa; `departmentId` troca a secretaria junto (obrigatório se a atual foi desligada). */
+    panelReactivateTeam: async (
+      tenantId: string,
+      id: string,
+      body: TeamReactivateBody,
+      options?: RequestOptions,
+    ): Promise<TeamSummary> =>
+      teamSummarySchema.parse(
+        await send('POST', `/panel/teams/${encodeURIComponent(id)}/reactivate`, body, {
+          ...options,
+          tenantId,
+        }),
+      ),
+
+    panelTeamEvents: async (
+      tenantId: string,
+      id: string,
+      options?: RequestOptions,
+    ): Promise<TeamEventsResponse> =>
+      teamEventsResponseSchema.parse(
+        await send('GET', `/panel/teams/${encodeURIComponent(id)}/events`, undefined, {
           ...options,
           tenantId,
         }),

@@ -304,6 +304,7 @@ describe('TenantDetailPage', () => {
       'Secretarias',
       'Workflows',
       'Categorias',
+      'Parâmetros',
       'Cidadãos',
       'Auditoria',
     ]);

@@ -23,6 +23,27 @@ import styles from './DepartmentCatalogPage.module.css';
 
 const ALL = '';
 
+/**
+ * Cartão do celular numa leitura só: "Nenhuma prefeitura · Lista base", com o selo de Migração e
+ * de Inativa quando houver (ativa é o comum e não precisa de selo).
+ */
+function catalogCardMeta(row: CatalogEntry) {
+  return (
+    <span className={styles.cardMeta}>
+      <span>
+        {row.tenantCount === 0 ? 'Nenhuma prefeitura' : tenantCountLabel(row.tenantCount)}
+      </span>
+      <span aria-hidden="true">·</span>
+      {row.origin === 'migration' ? (
+        <Badge tone="warning">{ORIGIN_LABELS[row.origin]}</Badge>
+      ) : (
+        <span>{ORIGIN_LABELS[row.origin]}</span>
+      )}
+      {row.active ? null : <Badge tone="muted">Inativa</Badge>}
+    </span>
+  );
+}
+
 type DialogState = { kind: 'create' } | { kind: 'edit'; entry: CatalogEntry };
 
 /**
@@ -91,6 +112,7 @@ export function DepartmentCatalogPage() {
       key: 'tenants',
       header: 'Prefeituras',
       width: 120,
+      cardHide: true,
       render: (row) => (row.tenantCount === 0 ? 'Nenhuma' : tenantCountLabel(row.tenantCount)),
     },
     {
@@ -98,6 +120,7 @@ export function DepartmentCatalogPage() {
       header: 'Origem',
       width: 160,
       secondary: true,
+      cardHide: true,
       render: (row) =>
         row.origin === 'migration' ? (
           <Badge tone="warning">{ORIGIN_LABELS[row.origin]}</Badge>
@@ -109,6 +132,7 @@ export function DepartmentCatalogPage() {
       key: 'situation',
       header: 'Situação',
       width: 110,
+      cardHide: true,
       render: (row) =>
         row.active ? <Badge tone="success">Ativa</Badge> : <Badge tone="muted">Inativa</Badge>,
     },
@@ -215,6 +239,7 @@ export function DepartmentCatalogPage() {
               rows={rows}
               rowKey={(row) => row.id}
               rowLabel={(row) => row.name}
+              cardMeta={catalogCardMeta}
             />
           )
         ) : (

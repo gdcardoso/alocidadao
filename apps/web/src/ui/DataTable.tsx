@@ -28,6 +28,11 @@ export interface DataTableColumn<T> {
    * `'wide'`: só a partir de 1440 (a 1280 a lista tem 536 e o "Abrir" seria cortado).
    */
   beside?: boolean | 'wide';
+  /**
+   * No cartão (celular e tabela estreita), a coluna sai: o valor já vem na linha de apoio do
+   * título (`cardMeta`), em vez de uma linha "Rótulo: valor" própria.
+   */
+  cardHide?: boolean;
 }
 
 export interface DataTableProps<T> {
@@ -49,6 +54,11 @@ export interface DataTableProps<T> {
    * colunas se espremiam (o "Abrir" cortava o Prazo).
    */
   cards?: boolean;
+  /**
+   * Linha de apoio sob o título, só no cartão ("Nenhuma prefeitura · Lista base · Ativa"): junta
+   * numa leitura as colunas `cardHide`, e o cartão de ~150 px cai para ~70.
+   */
+  cardMeta?: (row: T) => ReactNode;
 }
 
 function cellClass<T>(column: DataTableColumn<T>, besideOnly: boolean): string | undefined {
@@ -56,6 +66,7 @@ function cellClass<T>(column: DataTableColumn<T>, besideOnly: boolean): string |
     column.stickyEnd && styles.stickyEnd,
     column.secondary && styles.secondary,
     column.stacked && styles.stacked,
+    column.cardHide && styles.cardHide,
     besideOnly && !column.beside && styles.besideHide,
     column.beside === 'wide' && styles.besideWide,
   ];
@@ -78,6 +89,7 @@ export function DataTable<T>({
   openLabel = 'Abrir',
   isSelected,
   cards = false,
+  cardMeta,
 }: DataTableProps<T>) {
   // Linha clicável sem coluna de ações: ganha a ação "Abrir" à vista, como a Triagem e a Fila.
   const besideOnly = columns.some((column) => column.beside);
@@ -174,13 +186,16 @@ export function DataTable<T>({
                   : undefined
               }
             >
-              {columns.map((column) => (
+              {columns.map((column, index) => (
                 <td
                   key={column.key}
                   className={cellClass(column, besideOnly)}
                   data-label={column.header}
                 >
                   {column.render(row)}
+                  {index === 0 && cardMeta ? (
+                    <span className={styles.cardMeta}>{cardMeta(row)}</span>
+                  ) : null}
                 </td>
               ))}
               {showOpen ? (

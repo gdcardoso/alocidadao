@@ -40,12 +40,15 @@ describe('DepartmentCatalogPage', () => {
     renderWithBackoffice(<DepartmentCatalogPage />);
     expect(await screen.findByText('Obras')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Secretarias' })).toBeVisible();
-    expect(screen.getByText('3 prefeituras')).toBeVisible();
-    expect(screen.getByText('1 prefeitura')).toBeVisible();
+    // Cada valor aparece duas vezes no DOM: na coluna e na linha de apoio do cartão do celular
+    // (`cardMeta`); o CSS mostra um.
+    expect(screen.getAllByText('3 prefeituras')).toHaveLength(2);
+    expect(screen.getAllByText('1 prefeitura')).toHaveLength(2);
     const table = screen.getByRole('table');
-    expect(within(table).getByText('Migração')).toBeVisible();
-    expect(within(table).getAllByText('Lista base')).toHaveLength(2);
-    expect(within(table).getByText('Inativa')).toBeVisible();
+    expect(within(table).getAllByText('Migração')).toHaveLength(2);
+    expect(within(table).getAllByText('Lista base')).toHaveLength(4);
+    expect(within(table).getAllByText('Inativa')).toHaveLength(2);
+    expect(within(table).getAllByText('Nenhuma prefeitura')).toHaveLength(2);
     expect(screen.getByText(/Só o Admin da equipe altera o catálogo/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Nova secretaria' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Ações de/ })).not.toBeInTheDocument();

@@ -68,3 +68,11 @@
   max-width: 100%;
   font-size: 14px;
 }
+
+/* Celular: o texto de apoio em cima e a ação embaixo; lado a lado, o texto ficava com ~150 px. */
+@media (max-width: 767px) {
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

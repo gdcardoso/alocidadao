@@ -1,3 +1,8 @@
+/* Linha de apoio do título só no cartão (abaixo); na tabela, as colunas dizem o mesmo. */
+.cardMeta {
+  display: none;
+}
+
 .wrap {
   flex: none;
   border: 1px solid var(--border);
@@ -222,6 +227,17 @@
     box-shadow: none;
     background: transparent;
   }
+
+  .table td.cardHide:not(:first-child):not(.stickyEnd) {
+    display: none;
+  }
+
+  .cardMeta {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
 }
 
 /*
@@ -303,6 +319,17 @@
     grid-column: 2;
     box-shadow: none;
     background: transparent;
+  }
+
+  .wrap:not(.cards) .table td.cardHide:not(:first-child):not(.stickyEnd) {
+    display: none;
+  }
+
+  .wrap:not(.cards) .cardMeta {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 13px;
   }
 }
 

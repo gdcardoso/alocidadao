@@ -19,7 +19,7 @@ import type { TenantTabProps } from '../tenant-tabs';
 import { AddStationsDialog } from './AddStationsDialog';
 import styles from './ReadOnlyTab.module.css';
 import { StationDialog } from './StationDialog';
-import { inUseLines } from './station-in-use';
+import { inUseLines, plural } from './station-in-use';
 import tabStyles from './StationsTab.module.css';
 
 type DialogState =
@@ -40,6 +40,19 @@ function inUseFromRow(station: StationRow): StationInUse | null {
     publishedWorkflows: station.publishedWorkflowCount,
   };
   return Object.values(inUse).some((count) => count > 0) ? inUse : null;
+}
+
+/**
+ * Cartão do celular numa linha só: "7 categorias · 2 equipes ativas · 1 gestor · 1 workflow
+ * ativo", no lugar de quatro linhas "Rótulo: n".
+ */
+function stationCardMeta(row: StationRow) {
+  return [
+    plural(row.categoryCount, 'categoria', 'categorias'),
+    plural(row.teamCount, 'equipe ativa', 'equipes ativas'),
+    plural(row.managerCount, 'gestor', 'gestores'),
+    plural(row.publishedWorkflowCount, 'workflow ativo', 'workflows ativos'),
+  ].join(' · ');
 }
 
 /** As contagens da recusa `station_in_use`. */
@@ -178,13 +191,32 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
         </div>
       ),
     },
-    { key: 'categories', header: 'Categorias', width: 110, render: (r) => r.categoryCount },
-    { key: 'teams', header: 'Equipes ativas', width: 120, render: (r) => r.teamCount },
-    { key: 'managers', header: 'Gestores', width: 100, render: (r) => r.managerCount },
+    {
+      key: 'categories',
+      header: 'Categorias',
+      width: 110,
+      cardHide: true,
+      render: (r) => r.categoryCount,
+    },
+    {
+      key: 'teams',
+      header: 'Equipes ativas',
+      width: 120,
+      cardHide: true,
+      render: (r) => r.teamCount,
+    },
+    {
+      key: 'managers',
+      header: 'Gestores',
+      width: 100,
+      cardHide: true,
+      render: (r) => r.managerCount,
+    },
     {
       key: 'workflows',
       header: 'Workflows ativos',
       width: 140,
+      cardHide: true,
       render: (r) => r.publishedWorkflowCount,
     },
     ...(isAdmin
@@ -256,6 +288,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
             rows={rows}
             rowKey={(row) => row.id}
             rowLabel={(row) => row.name}
+            cardMeta={stationCardMeta}
           />
         )
       ) : null}

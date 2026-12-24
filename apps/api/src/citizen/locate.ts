@@ -21,6 +21,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { asActiveUser, enterTenant, INACTIVE } from '../auth/active-user.js';
 import { requireAuth } from '../auth/plugin.js';
+import { clientFeatures, occurrenceStatusForClient } from './client-features.js';
 import type { CitizenDeps } from './routes.js';
 
 const { tenants, categories, municipalities, cityInterest } = schema;
@@ -117,6 +118,7 @@ export function registerLocateRoutes(instance: FastifyInstance, { db }: CitizenD
       const { userId } = request.auth!;
       const { lat, lng, categoryId } = request.query;
       const point = { lat, lng };
+      const features = clientFeatures(request);
       const result = await asActiveUser(db, userId, async (tx) => {
         const tenant = await findActiveTenantAt(tx, point);
         if (!tenant) return NOT_SERVED;
@@ -136,7 +138,7 @@ export function registerLocateRoutes(instance: FastifyInstance, { db }: CitizenD
           iconGroup: category.iconGroup,
           distanceM: row.distanceM,
           reportCount: row.requestCount,
-          status: row.status as 'triage' | 'in_progress',
+          status: occurrenceStatusForClient(row.status, features),
         }));
       });
       if (result === INACTIVE) return reply.code(401).send(unauthorized);

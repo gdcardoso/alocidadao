@@ -217,6 +217,48 @@ describe('GET /citizen/similar', () => {
     expect(res.body).not.toContain('Outro Morador');
   });
 
+  it('similar shows a pending occurrence as pending only to the app that knows it (#14)', async () => {
+    const [category] = await owner.db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação')));
+    const spot = { lat: DEMO_CENTER.lat - 0.021, lng: DEMO_CENTER.lng + 0.021 };
+    await withContext(owner.db, { tenantId: demoTenantId }, async (tx) => {
+      const location = geoPoint(spot);
+      const [occurrence] = await tx
+        .insert(occurrences)
+        .values({
+          tenantId: demoTenantId,
+          categoryId: category!.id,
+          location,
+          status: 'pending_utility',
+        })
+        .returning({ id: occurrences.id });
+      await tx.insert(requests).values({
+        tenantId: demoTenantId,
+        citizenId: await createCitizen({ name: 'Vizinho' }),
+        categoryId: category!.id,
+        occurrenceId: occurrence!.id,
+        status: 'pending_utility',
+        description: 'Poste apagado ao lado do vazamento',
+        location,
+        gpsLocation: location,
+      });
+    });
+    const url = `/citizen/similar?${query({ lat: spot.lat + 0.0001, lng: spot.lng }, { categoryId: category!.id })}`;
+
+    const legacy = await app.inject({ method: 'GET', url, headers });
+    expect(legacy.json<SimilarOccurrence[]>().map((row) => row.status)).toEqual(['in_progress']);
+    const current = await app.inject({
+      method: 'GET',
+      url,
+      headers: { ...headers, 'x-client-features': 'pending-utility' },
+    });
+    expect(current.json<SimilarOccurrence[]>().map((row) => row.status)).toEqual([
+      'pending_utility',
+    ]);
+  });
+
   it('similar outside served tenants is 422', async () => {
     const [category] = await owner.db
       .select({ id: categories.id })

@@ -26,6 +26,12 @@ describe('notificationText', () => {
     ['request_cancelled', 'Relato 2026-000123: cancelado pelo cidadão'],
     ['workflow_step_entered', 'Ocorrência 2026-000123: encaminhada para a sua secretaria'],
     [
+      'request_pending_utility',
+      'Solicitação 2026-000123: aguardando a concessionária de água e esgoto',
+    ],
+    ['request_resumed', 'Solicitação 2026-000123: atendimento retomado'],
+    ['utility_pending_reminder', 'Ocorrência 2026-000123: segue pendente da concessionária'],
+    [
       'field_report_received',
       'Ocorrência 2026-000123: registro de campo chegou depois de a atividade mudar',
     ],
@@ -39,6 +45,18 @@ describe('notificationText', () => {
     expect(
       notificationText('workflow_step_entered', '2026-000123', { stepName: 'Vistoria técnica' }),
     ).toBe('Ocorrência 2026-000123: encaminhada para Vistoria técnica');
+  });
+
+  it('says for how long the occurrence waits for the utility company (#14)', () => {
+    expect(notificationText('utility_pending_reminder', '2026-000123', { daysPending: 15 })).toBe(
+      'Ocorrência 2026-000123: pendente da concessionária há 15 dias',
+    );
+  });
+
+  it('sends the pending and resumed notices to the citizen by push, the reminder to the bell', () => {
+    expect(CITIZEN_PUSH_KINDS).toContain('request_pending_utility');
+    expect(CITIZEN_PUSH_KINDS).toContain('request_resumed');
+    expect(PANEL_NOTIFICATION_KINDS).toContain('utility_pending_reminder');
   });
 
   it('says whether the completed work order has photos', () => {
@@ -74,8 +92,8 @@ describe('push title and completion e-mail', () => {
 });
 
 describe('notification kind groups', () => {
-  it('has the 13 kinds', () => {
-    expect(NOTIFICATION_KINDS).toHaveLength(13);
+  it('has the 16 kinds', () => {
+    expect(NOTIFICATION_KINDS).toHaveLength(16);
   });
 
   it('the field report notice goes to the panel bell (#22)', () => {

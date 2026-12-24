@@ -90,7 +90,13 @@ function renderPage(path = '/mapa') {
 beforeEach(() => {
   vi.resetAllMocks();
   panelNeighborhoods.mockResolvedValue({ items: ['Centro', 'Vila Nova'], source: 'tenant' });
-  panelOccurrenceSummary.mockResolvedValue({ triage: 5, inProgress: 7, dueSoon: 2, overdue: 1 });
+  panelOccurrenceSummary.mockResolvedValue({
+    triage: 5,
+    inProgress: 7,
+    pendingUtility: 0,
+    dueSoon: 2,
+    overdue: 1,
+  });
   panelOccurrences.mockImplementation(async (_tenant, params) => {
     const all = [
       point('11111111-1111-4111-8111-111111111111', lights, 'Iluminação'),
@@ -105,7 +111,9 @@ describe('map page', () => {
   it('shows the subtitle and keeps the filters in the url', async () => {
     const user = renderPage();
     expect(
-      await screen.findByText('2 ocorrências na triagem e em atendimento · todo o período'),
+      await screen.findByText(
+        '2 ocorrências na triagem, em atendimento ou pendentes · todo o período',
+      ),
     ).toBeInTheDocument();
     // Sem filtro fora do padrão, nada a limpar.
     expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument();
@@ -131,7 +139,9 @@ describe('map page', () => {
     expect(screen.queryByText('Nenhuma ocorrência com estes filtros.')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(
-      await screen.findByText('2 ocorrências na triagem e em atendimento · todo o período'),
+      await screen.findByText(
+        '2 ocorrências na triagem, em atendimento ou pendentes · todo o período',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
   });
@@ -148,7 +158,9 @@ describe('map page', () => {
     await user.selectOptions(select, holes);
     expect(await screen.findByText('Categoria: Buraco na via')).toBeInTheDocument();
     expect(
-      await screen.findByText('1 ocorrência na triagem e em atendimento · todo o período'),
+      await screen.findByText(
+        '1 ocorrência na triagem, em atendimento ou pendente · todo o período',
+      ),
     ).toBeInTheDocument();
     // A lista não encolhe com a categoria escolhida.
     expect((select as HTMLSelectElement).options).toHaveLength(3);
@@ -202,7 +214,9 @@ describe('map page', () => {
   it('ignores ?bairro when the tenant has no neighborhoods', async () => {
     panelNeighborhoods.mockResolvedValue({ items: [], source: null });
     renderPage('/mapa?bairro=Centro');
-    await screen.findByText('2 ocorrências na triagem e em atendimento · todo o período');
+    await screen.findByText(
+      '2 ocorrências na triagem, em atendimento ou pendentes · todo o período',
+    );
     for (const call of panelOccurrences.mock.calls) {
       expect(call[1]).not.toHaveProperty('neighborhood');
     }
@@ -211,7 +225,9 @@ describe('map page', () => {
   it('ignores ?bairro not in the tenant list', async () => {
     renderPage('/mapa?bairro=Inexistente');
     const select = (await screen.findByLabelText('Bairro')) as HTMLSelectElement;
-    await screen.findByText('2 ocorrências na triagem e em atendimento · todo o período');
+    await screen.findByText(
+      '2 ocorrências na triagem, em atendimento ou pendentes · todo o período',
+    );
     expect([...select.options].map((o) => o.text)).toEqual([
       'todos',
       'Centro',

@@ -65,18 +65,27 @@ export async function loadPanelContext(
 }
 
 /**
- * Contadores do menu, no alcance: ocorrências em triagem e atividades aguardando revisão ou
- * impedidas (pela categoria da ocorrência).
+ * Contadores do menu, no alcance: ocorrências em triagem e pendentes da concessionária, e
+ * atividades aguardando revisão ou impedidas (pela categoria da ocorrência).
  */
 export async function loadPanelCounts(db: Database, identity: PanelIdentity): Promise<PanelCounts> {
   const { tenantId } = identity;
   const scope = occurrenceDepartmentScope(identity);
   return withContext(db, panelDbContext(identity), async (tx) => {
-    const [triage] = await tx
-      .select({ n: count() })
+    const [byStatus] = await tx
+      .select({
+        triage: sql<number>`count(*) filter (where ${occurrences.status} = 'triage')::int`,
+        utilityPending: sql<number>`count(*) filter (where ${occurrences.status} = 'pending_utility')::int`,
+      })
       .from(occurrences)
       .innerJoin(categories, eq(categories.id, occurrences.categoryId))
-      .where(and(eq(occurrences.tenantId, tenantId), eq(occurrences.status, 'triage'), scope));
+      .where(
+        and(
+          eq(occurrences.tenantId, tenantId),
+          inArray(occurrences.status, ['triage', 'pending_utility']),
+          scope,
+        ),
+      );
     const [orders] = await tx
       .select({
         awaitingReview: sql<number>`count(*) filter (where ${workOrders.status} = 'awaiting_review')`,
@@ -111,10 +120,11 @@ export async function loadPanelCounts(db: Database, identity: PanelIdentity): Pr
         ),
       );
     return {
-      triage: triage!.n,
+      triage: byStatus!.triage,
       awaitingReview: Number(orders!.awaitingReview),
       impeded: Number(orders!.impeded),
       stationQueue: queue!.n,
+      utilityPending: byStatus!.utilityPending,
     };
   });
 }

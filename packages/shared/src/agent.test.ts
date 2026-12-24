@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   agentWorkOrderDetailSchema,
   devManagerActionBodySchema,
+  IMPEDIMENT_REASON_LABELS,
+  impedimentReasonSchema,
   reworkDetailsSchema,
 } from './agent.js';
 
@@ -68,5 +70,12 @@ describe('devManagerActionBodySchema', () => {
     expect(
       devManagerActionBodySchema.safeParse({ action: 'reschedule', dueAt: null }).success,
     ).toBe(true);
+  });
+});
+
+describe('impediment reasons', () => {
+  it('accepts the water or sewage leak reason (#14)', () => {
+    expect(impedimentReasonSchema.parse('utility_leak')).toBe('utility_leak');
+    expect(IMPEDIMENT_REASON_LABELS.utility_leak).toBe('Vazamento de água ou esgoto');
   });
 });

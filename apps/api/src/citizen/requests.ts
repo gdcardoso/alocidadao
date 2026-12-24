@@ -26,7 +26,7 @@ import {
   type RequestStatus,
 } from '@alocidadao/shared';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { asActiveUser, enterTenant, INACTIVE } from '../auth/active-user.js';
@@ -34,6 +34,7 @@ import { requireAuth } from '../auth/plugin.js';
 import { PHOTO_KEY_CONSTRAINT, isUniqueViolation, violatedConstraint } from '../db-errors.js';
 import type { Storage } from '../storage/s3.js';
 import { triggerCitizenWorkflowHook } from '../workflow/engine.js';
+import { clientFeatures, detailForClient, forClient } from './client-features.js';
 import { photosExist } from './create-request.js';
 import type { CitizenDeps } from './routes.js';
 
@@ -277,9 +278,14 @@ async function loadDetail(
     }
   }
 
-  // Só os eventos desta solicitação, sem comentário nem autor.
+  // Só os eventos desta solicitação, sem autor. O comentário só sai na entrada da pendência da
+  // concessionária: é a observação do gestor para quem relatou (#14).
   const events = await tx
-    .select({ status: statusEvents.toStatus, at: statusEvents.createdAt })
+    .select({
+      status: statusEvents.toStatus,
+      at: statusEvents.createdAt,
+      comment: statusEvents.comment,
+    })
     .from(statusEvents)
     .where(eq(statusEvents.requestId, requestId))
     .orderBy(asc(statusEvents.createdAt), asc(statusEvents.id));
@@ -312,6 +318,9 @@ async function loadDetail(
       item: {
         status: event.status as RequestStatus,
         at: event.at.toISOString(),
+        ...(event.status === 'pending_utility' && event.comment
+          ? { publicComment: event.comment }
+          : {}),
       },
     })),
     ...visibleStepEvents.map((event) => ({
@@ -604,13 +613,17 @@ async function performAction(
   }
 }
 
-async function respond(reply: FastifyReply, pending: Promise<PerformOutcome>) {
+async function respond(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  pending: Promise<PerformOutcome>,
+) {
   const outcome = await pending;
   if (outcome === INACTIVE) return reply.code(401).send({ code: 'unauthorized' });
   if (outcome === NOT_FOUND) return reply.code(404).send({ code: 'request_not_found' });
   switch (outcome.kind) {
     case 'ok':
-      return reply.code(200).send(outcome.card);
+      return reply.code(200).send(forClient(outcome.card, clientFeatures(request)));
     case 'invalid_status':
     case 'client_action_conflict':
     case 'photo_already_used':
@@ -649,7 +662,8 @@ export function registerRequestRoutes(instance: FastifyInstance, deps: CitizenDe
         return rows.map((row) => toCard(row, suspended.has(row.tenantId)));
       });
       if (listed === INACTIVE) return reply.code(401).send({ code: 'unauthorized' });
-      return listed;
+      const features = clientFeatures(request);
+      return listed.map((card) => forClient(card, features));
     },
   );
 
@@ -675,7 +689,7 @@ export function registerRequestRoutes(instance: FastifyInstance, deps: CitizenDe
       );
       if (detail === INACTIVE) return reply.code(401).send({ code: 'unauthorized' });
       if (detail === NOT_FOUND) return reply.code(404).send({ code: 'request_not_found' });
-      return detail;
+      return detailForClient(detail, clientFeatures(request));
     },
   );
 
@@ -699,6 +713,7 @@ export function registerRequestRoutes(instance: FastifyInstance, deps: CitizenDe
     },
     (request, reply) =>
       respond(
+        request,
         reply,
         performAction(deps, request.auth!.userId, request.params.id, 'cancel', request.body),
       ),
@@ -711,6 +726,7 @@ export function registerRequestRoutes(instance: FastifyInstance, deps: CitizenDe
     },
     (request, reply) =>
       respond(
+        request,
         reply,
         performAction(deps, request.auth!.userId, request.params.id, 'confirm', request.body),
       ),
@@ -720,6 +736,7 @@ export function registerRequestRoutes(instance: FastifyInstance, deps: CitizenDe
     { preHandler: requireAuth(['app']), schema: { ...actionSchema, body: contestBodySchema } },
     (request, reply) =>
       respond(
+        request,
         reply,
         performAction(deps, request.auth!.userId, request.params.id, 'contest', request.body),
       ),

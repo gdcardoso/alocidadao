@@ -16,6 +16,7 @@ export const IMPEDIMENT_REASONS = [
   'inaccessible',
   'needs_other_team',
   'not_municipal',
+  'utility_leak',
   'other',
 ] as const;
 export const impedimentReasonSchema = z.enum(IMPEDIMENT_REASONS);
@@ -26,6 +27,7 @@ export const IMPEDIMENT_REASON_LABELS: Record<ImpedimentReason, string> = {
   inaccessible: 'Local inacessível',
   needs_other_team: 'Precisa de outra equipe',
   not_municipal: 'Não é da prefeitura',
+  utility_leak: 'Vazamento de água ou esgoto',
   other: 'Outro motivo',
 };
 

@@ -79,7 +79,13 @@ beforeEach(() => {
   vi.resetAllMocks();
   me.mockResolvedValue(meResponse());
   panelContext.mockResolvedValue(context());
-  panelCounts.mockResolvedValue({ triage: 12, awaitingReview: 5, impeded: 2, stationQueue: 15 });
+  panelCounts.mockResolvedValue({
+    triage: 12,
+    awaitingReview: 5,
+    impeded: 2,
+    stationQueue: 15,
+    utilityPending: 0,
+  });
   vi.mocked(api.panelOccurrences).mockResolvedValue({ total: 0, items: [] });
 });
 
@@ -100,7 +106,13 @@ describe('sidebar', () => {
   });
 
   it('zero counters are hidden', async () => {
-    panelCounts.mockResolvedValue({ triage: 0, awaitingReview: 3, impeded: 0, stationQueue: 0 });
+    panelCounts.mockResolvedValue({
+      triage: 0,
+      awaitingReview: 3,
+      impeded: 0,
+      stationQueue: 0,
+      utilityPending: 0,
+    });
     await renderApp();
     const nav = await screen.findByRole('navigation');
     expect(await within(nav).findByRole('link', { name: 'Minha fila' })).toBeInTheDocument();

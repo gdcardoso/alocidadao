@@ -1,4 +1,5 @@
 import { createApiClient } from '@alocidadao/api-client';
+import { APP_CLIENT_FEATURES } from './client-features';
 
 /**
  * Endereço da API, fixado no bundle pelo Metro. Sem padrão: um build sem a variável falharia
@@ -16,4 +17,4 @@ function readApiUrl(): string {
 
 export const API_URL = readApiUrl();
 
-export const api = createApiClient({ baseUrl: API_URL });
+export const api = createApiClient({ baseUrl: API_URL, clientFeatures: APP_CLIENT_FEATURES });

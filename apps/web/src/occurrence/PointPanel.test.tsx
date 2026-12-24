@@ -112,6 +112,7 @@ function detail(overrides: Partial<OccurrenceDetail> = {}): OccurrenceDetail {
         distanceM: 22.2,
         requestCount: 1,
         hasActiveWorkOrder: false,
+        suggestedStays: false,
       },
     ],
     activeWorkOrder: null,
@@ -387,7 +388,11 @@ describe('point panel', () => {
     const base = detail();
     panelOccurrence.mockResolvedValue(
       detail({
-        suggestions: base.suggestions.map((s) => ({ ...s, hasActiveWorkOrder: true })),
+        suggestions: base.suggestions.map((s) => ({
+          ...s,
+          hasActiveWorkOrder: true,
+          suggestedStays: true,
+        })),
       }),
     );
     renderPanel();
@@ -396,6 +401,19 @@ describe('point panel', () => {
       await screen.findByRole('button', { name: 'Levar os relatos para a 2026-000140' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /para cá/ })).not.toBeInTheDocument();
+  });
+
+  it('merge button follows the API when the suggested one stays without an activity (#14)', async () => {
+    const base = detail();
+    panelOccurrence.mockResolvedValue(
+      detail({
+        suggestions: base.suggestions.map((s) => ({ ...s, suggestedStays: true })),
+      }),
+    );
+    renderPanel();
+    expect(
+      await screen.findByRole('button', { name: 'Levar os relatos para a 2026-000140' }),
+    ).toBeInTheDocument();
   });
 
   it('undo during the merge window keeps everything as it was', async () => {

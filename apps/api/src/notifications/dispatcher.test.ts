@@ -187,6 +187,33 @@ describe('dispatchNotifications', () => {
     expect(row.sentAt).not.toBeNull();
   });
 
+  it.each([
+    ['request_pending_utility', 'aguardando a concessionária de água e esgoto'],
+    ['request_resumed', 'atendimento retomado'],
+  ] as const)('dispatches the %s push to the citizen (#14)', async (kind, text) => {
+    const { seed, request } = await citizenRequest();
+    const token = await addDevice(seed.citizenId, 'android');
+    await queue({
+      tenantId: seed.tenantId,
+      userId: seed.citizenId,
+      kind,
+      protocol: request.protocol,
+      requestId: request.id,
+    });
+    const android = fakeSender();
+    expect(await dispatchNotifications(deps({ android: android.sender }))).toBe(1);
+    expect(android.calls).toEqual([
+      {
+        token,
+        message: {
+          title: 'Alô Cidadão',
+          body: `Solicitação ${request.protocol}: ${text}`,
+          data: { kind, tenantId: seed.tenantId, requestId: request.id },
+        },
+      },
+    ]);
+  });
+
   it('processes at most DISPATCH_CONCURRENCY rows at a time', async () => {
     const { seed, request } = await citizenRequest();
     await addDevice(seed.citizenId, 'android');

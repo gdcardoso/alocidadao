@@ -294,7 +294,8 @@ describe('modelo "Buraco na via" (#11)', () => {
       .items.find((item) => item.name === BURACO_TEMPLATE_NAME);
     expect(summary).toMatchObject({
       suggestedCategory: 'Buraco na via',
-      latestVersionNumber: 1,
+      // A 2 traz a pendência da concessionária (#14, migração 0064).
+      latestVersionNumber: 2,
       stationRoles: ['Central', 'Obras'],
     });
 
@@ -332,6 +333,12 @@ describe('modelo "Buraco na via" (#11)', () => {
     expect(stepByKey.get('revisao')?.departmentId).toBe(seed.lightsId);
     expect(stepByKey.get('execucao')?.departmentId).toBe(seed.worksId);
     expect(stepByKey.get('impedimento')?.departmentId).toBe(seed.worksId);
+    // #14: a espera pela concessionária fica com Obras, sem prazo.
+    expect(stepByKey.get('pendente_concessionaria')).toMatchObject({
+      departmentId: seed.worksId,
+      publicStatus: 'pending_utility',
+      slaDays: null,
+    });
     expect(stepByKey.get('confirmacao')?.stepType).toBe('citizen');
     for (const key of ['concluida', 'recusada', 'cancelada'])
       expect(stepByKey.get(key)?.stepType).toBe('final');

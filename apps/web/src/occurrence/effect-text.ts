@@ -129,7 +129,13 @@ export interface TransitionEffectInput {
  */
 export function transitionEffect(input: TransitionEffectInput): string {
   const { activeWorkOrder: wo, to, newTeam, count } = input;
-  const dest = `${to.stepName}${to.departmentName ? ` (${to.departmentName})` : ''}`;
+  // Etapa cujo nome já termina em parênteses ("Pendente (concessionária)") leva a secretaria
+  // depois de um ponto, como na lista de opções, em vez de "(concessionária) (Obras)".
+  const dest = !to.departmentName
+    ? to.stepName
+    : to.stepName.endsWith(')')
+      ? `${to.stepName} · ${to.departmentName}`
+      : `${to.stepName} (${to.departmentName})`;
   let start: string;
   let cancelled = false;
   if (!wo) {

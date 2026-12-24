@@ -689,6 +689,94 @@ describe('POST /citizen/requests/:id actions', () => {
   });
 });
 
+describe('Pendente (concessionária) para o cidadão (#14)', () => {
+  const NOTE = 'Vazamento na rede de água. A concessionária já foi chamada.';
+
+  async function seedPending() {
+    const citizen = await createCitizen();
+    const seeded = await seedOccurrence('pending_utility', [
+      { citizenId: citizen.id, status: 'open' },
+    ]);
+    const requestId = seeded.requestIds[0]!;
+    await withContext(owner.db, { tenantId: demoTenantId }, async (tx) => {
+      await tx
+        .update(requests)
+        .set({ status: 'pending_utility', statusChangedAt: at(40) })
+        .where(eq(requests.id, requestId));
+      await tx.insert(statusEvents).values({
+        tenantId: demoTenantId,
+        occurrenceId: seeded.occurrenceId,
+        requestId,
+        fromStatus: 'open',
+        toStatus: 'pending_utility',
+        comment: NOTE,
+        createdAt: at(40),
+      });
+    });
+    return { citizen, requestId };
+  }
+
+  const withFeature = (citizen: Citizen) => ({
+    ...citizen,
+    headers: { ...citizen.headers, 'x-client-features': 'pending-utility' },
+  });
+
+  it('o app novo vê o status e a observação do gestor no histórico', async () => {
+    const { citizen, requestId } = await seedPending();
+    const current = withFeature(citizen);
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/citizen/requests',
+      headers: current.headers,
+    });
+    expect(
+      requestCardSchema
+        .array()
+        .parse(list.json())
+        .map((card) => card.status),
+    ).toEqual(['pending_utility']);
+
+    const detail = requestDetailSchema.parse((await getDetail(requestId, current)).json());
+    expect(detail.status).toBe('pending_utility');
+    expect(detail.timeline).toEqual([
+      { status: 'open', at: at(0).toISOString() },
+      { status: 'pending_utility', at: at(40).toISOString(), publicComment: NOTE },
+    ]);
+  });
+
+  it('o app antigo, sem o cabeçalho, vê "em atendimento" na lista, no detalhe e nas ações', async () => {
+    const { citizen, requestId } = await seedPending();
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/citizen/requests',
+      headers: citizen.headers,
+    });
+    expect(list.json<RequestCard[]>().map((card) => card.status)).toEqual(['in_progress']);
+
+    const detail = requestDetailSchema.parse((await getDetail(requestId, citizen)).json());
+    expect(detail.status).toBe('in_progress');
+    expect(detail.timeline.map((item) => item.status)).toEqual(['open', 'in_progress']);
+
+    // Cancelar só vale para relato aberto: a recusa responde 409, sem vazar o status novo.
+    const cancel = await act(requestId, 'cancel', citizen);
+    expect(cancel.statusCode).toBe(409);
+    expect(await requestStatus(requestId)).toBe('pending_utility');
+  });
+
+  it('o comentário de outros eventos continua fora do histórico', async () => {
+    const citizen = await createCitizen();
+    const seeded = await seedOccurrence('in_progress', [
+      { citizenId: citizen.id, status: 'in_progress' },
+    ]);
+    const detail = requestDetailSchema.parse(
+      (await getDetail(seeded.requestIds[0]!, withFeature(citizen))).json(),
+    );
+    expect(detail.timeline.every((item) => item.publicComment === undefined)).toBe(true);
+  });
+});
+
 describe('prefeitura suspensa', () => {
   /** Prefeitura própria do teste, para suspender sem afetar os outros casos. */
   async function seedTenant(centralPhone: string | null) {

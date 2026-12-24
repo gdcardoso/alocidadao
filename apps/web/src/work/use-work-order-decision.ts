@@ -55,6 +55,7 @@ export function useWorkOrderDecision(options: { tenantId: string; queueKey: Quer
     void queryClient.invalidateQueries({ queryKey: panelCountsKey(tenantId) });
     void queryClient.invalidateQueries({ queryKey: ['occurrences'] });
     void queryClient.invalidateQueries({ queryKey: ['triage'] });
+    void queryClient.invalidateQueries({ queryKey: ['utility-pending'] });
     return true;
   }
 

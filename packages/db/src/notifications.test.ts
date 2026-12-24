@@ -9,6 +9,7 @@ import {
   cleanupNotifications,
   clearPushToken,
   finishNotification,
+  processPendingUtilityReminders,
 } from './notifications.js';
 import {
   categories,
@@ -362,7 +363,7 @@ async function seedTown(): Promise<Town> {
 const bellRecipients = () => [town.admin, town.manager, town.managerAdmin].toSorted();
 
 async function newOccurrence(
-  status: 'triage' | 'in_progress' | 'awaiting_confirmation' = 'triage',
+  status: 'triage' | 'in_progress' | 'pending_utility' | 'awaiting_confirmation' = 'triage',
 ) {
   const [occurrence] = await owner
     .insert(occurrences)
@@ -379,7 +380,7 @@ async function newOccurrence(
 async function newRequest(
   occurrenceId: string,
   citizenId: string,
-  status: 'open' | 'in_progress' | 'awaiting_confirmation' = 'open',
+  status: 'open' | 'in_progress' | 'pending_utility' | 'awaiting_confirmation' = 'open',
   createdAt = new Date(),
 ) {
   return withContext(owner, { tenantId: town.tenantId }, async (tx) => {
@@ -590,6 +591,75 @@ describe('gatilho dos avisos', () => {
     const rows = await outbox({ requestId: request.id });
     expect(rows.map((row) => [row.userId, row.channel, row.kind])).toEqual([
       [citizen, 'push', 'request_in_progress'],
+    ]);
+  });
+
+  it('entrar na pendência da concessionária avisa o cidadão só por push (#14)', async () => {
+    const citizen = await seedUser('cidada-concessionaria');
+    const occurrenceId = await newOccurrence('pending_utility');
+    const request = await newRequest(occurrenceId, citizen, 'open');
+    await events(
+      {
+        occurrenceId,
+        fromStatus: 'triage',
+        toStatus: 'pending_utility',
+        actorUserId: town.manager,
+      },
+      {
+        occurrenceId,
+        requestId: request.id,
+        fromStatus: 'open',
+        toStatus: 'pending_utility',
+        actorUserId: town.manager,
+        comment: 'Vazamento na rede de água',
+      },
+    );
+    const rows = await outbox({ requestId: request.id });
+    expect(rows.map((row) => [row.userId, row.channel, row.kind, row.protocol])).toEqual([
+      [citizen, 'push', 'request_pending_utility', request.protocol],
+    ]);
+    expect(await bell(occurrenceId)).toEqual([]);
+  });
+
+  it('sair da pendência para a execução ou a triagem avisa "retomado" (#14)', async () => {
+    const citizen = await seedUser('cidadao-retomado');
+    const toWork = await newOccurrence('in_progress');
+    const resumed = await newRequest(toWork, citizen, 'in_progress');
+    await events({
+      occurrenceId: toWork,
+      requestId: resumed.id,
+      fromStatus: 'pending_utility',
+      toStatus: 'in_progress',
+      actorUserId: town.manager,
+    });
+    const toTriage = await newOccurrence('triage');
+    const back = await newRequest(toTriage, citizen, 'open');
+    await events({
+      occurrenceId: toTriage,
+      requestId: back.id,
+      fromStatus: 'pending_utility',
+      toStatus: 'open',
+      actorUserId: town.manager,
+    });
+    // Recusar a partir da pendência segue o aviso de recusa.
+    const refused = await newOccurrence('triage');
+    const rejected = await newRequest(refused, citizen, 'open');
+    await events({
+      occurrenceId: refused,
+      requestId: rejected.id,
+      fromStatus: 'pending_utility',
+      toStatus: 'rejected',
+      actorUserId: town.manager,
+    });
+
+    expect((await outbox({ requestId: resumed.id })).map((row) => row.kind)).toEqual([
+      'request_resumed',
+    ]);
+    expect((await outbox({ requestId: back.id })).map((row) => row.kind)).toEqual([
+      'request_resumed',
+    ]);
+    expect((await outbox({ requestId: rejected.id })).map((row) => row.kind)).toEqual([
+      'request_rejected',
     ]);
   });
 
@@ -1523,5 +1593,83 @@ describe('fila, aparelhos e confirmação automática', () => {
     expect(queue.map((row) => row.id).toSorted()).toEqual(
       [oldPending.id, recentSent.id].toSorted(),
     );
+  });
+});
+
+describe('lembrete da pendência da concessionária (#14)', () => {
+  beforeAll(async () => {
+    town ??= await seedTown();
+  });
+
+  /** Ocorrência pendente, com relato e instância na etapa do Fluxo padrão desde `daysAgo`. */
+  async function pendingSince(daysAgo: number) {
+    const citizen = await seedUser(`cidadao-lembrete-${daysAgo}-${randomUUID().slice(0, 6)}`);
+    const occurrenceId = await newOccurrence('pending_utility');
+    const request = await newRequest(occurrenceId, citizen, 'pending_utility');
+    await owner.execute(sql`
+      INSERT INTO occurrence_workflows
+        (tenant_id, occurrence_id, version_id, current_step_id, current_department_id, entered_at)
+      SELECT ${town.tenantId}, ${occurrenceId}, v.id, s.id, ${town.departmentId},
+        now() - make_interval(days => ${daysAgo})
+      FROM workflow_versions v
+      JOIN workflows w ON w.id = v.workflow_id AND w.is_default
+      JOIN workflow_steps s ON s.version_id = v.id AND s.public_status = 'pending_utility'
+      WHERE v.tenant_id = ${town.tenantId} AND v.status = 'published'
+    `);
+    return { occurrenceId, request };
+  }
+
+  it('lembra os gestores da secretaria e os admins aos 15 dias, sem repetir antes de 30', async () => {
+    const old = await pendingSince(16);
+    const recent = await pendingSince(10);
+
+    // A API chama como app_user. Só esta ocorrência passou dos 15 dias na prefeitura.
+    expect(await processPendingUtilityReminders(app)).toBe(1);
+    const first = await bell(old.occurrenceId, 'utility_pending_reminder');
+    expect(userIds(first)).toEqual(bellRecipients());
+    expect(first[0]).toMatchObject({
+      protocol: old.request.protocol,
+      details: { daysPending: 16 },
+      workOrderId: null,
+    });
+    expect(await bell(recent.occurrenceId, 'utility_pending_reminder')).toEqual([]);
+
+    // De novo logo depois: nada novo.
+    expect(await processPendingUtilityReminders(app)).toBe(0);
+    expect(await bell(old.occurrenceId, 'utility_pending_reminder')).toHaveLength(3);
+
+    // O lembrete anterior ficou com mais de 15 dias: vem o próximo.
+    await owner
+      .update(panelNotifications)
+      .set({ createdAt: new Date(Date.now() - 16 * DAY_MS) })
+      .where(
+        and(
+          eq(panelNotifications.occurrenceId, old.occurrenceId),
+          eq(panelNotifications.kind, 'utility_pending_reminder'),
+        ),
+      );
+    await processPendingUtilityReminders(app);
+    expect(await bell(old.occurrenceId, 'utility_pending_reminder')).toHaveLength(6);
+  });
+
+  it('duas instâncias da API ao mesmo tempo gravam o lembrete uma vez só', async () => {
+    const old = await pendingSince(17);
+    const counts = await Promise.all([
+      processPendingUtilityReminders(app),
+      processPendingUtilityReminders(app),
+    ]);
+    expect(counts.toSorted()).toEqual([0, 1]);
+    expect(await bell(old.occurrenceId, 'utility_pending_reminder')).toHaveLength(3);
+  });
+
+  it('não lembra ocorrência de prefeitura suspensa', async () => {
+    const old = await pendingSince(20);
+    await owner.update(tenants).set({ status: 'suspended' }).where(eq(tenants.id, town.tenantId));
+    try {
+      await processPendingUtilityReminders(app);
+      expect(await bell(old.occurrenceId, 'utility_pending_reminder')).toEqual([]);
+    } finally {
+      await owner.update(tenants).set({ status: 'active' }).where(eq(tenants.id, town.tenantId));
+    }
   });
 });

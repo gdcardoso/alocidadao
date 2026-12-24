@@ -382,8 +382,18 @@ export async function ensureOccurrenceWorkflow(
                 ? 'cancelada'
                 : 'triagem';
 
+  // A pendência da concessionária é reconhecida pelo status público, não pela chave (#14). Num
+  // fluxo personalizado sem etapa de status `pending_utility`, a ocorrência cai na etapa
+  // inicial, como qualquer status sem etapa equivalente; o gestor a move dali.
+  const pendingUtilityStep =
+    occ.status === 'pending_utility'
+      ? steps.find((s) => s.publicStatus === 'pending_utility')
+      : undefined;
   const step =
-    steps.find((s) => s.key === targetKey) ?? steps.find((s) => s.isInitial) ?? steps[0]!;
+    pendingUtilityStep ??
+    steps.find((s) => s.key === targetKey) ??
+    steps.find((s) => s.isInitial) ??
+    steps[0]!;
 
   const currentDepartmentId = step.useCategoryDepartment ? categoryDepartmentId : step.departmentId;
   const closedAt = step.stepType === 'final' ? occ.updatedAt : null;

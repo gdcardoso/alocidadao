@@ -178,7 +178,13 @@ describe('panel member', () => {
     });
     const counts = await get('/panel/counts', headers);
     expect(counts.statusCode).toBe(200);
-    expect(counts.json()).toEqual({ triage: 0, awaitingReview: 0, impeded: 0, stationQueue: 0 });
+    expect(counts.json()).toEqual({
+      triage: 0,
+      awaitingReview: 0,
+      impeded: 0,
+      stationQueue: 0,
+      utilityPending: 0,
+    });
   });
 
   it('field agent is 403 not_a_member on panel routes', async () => {
@@ -276,6 +282,7 @@ describe('panel context and counts', () => {
       awaitingReview: 1,
       impeded: 2,
       stationQueue: 0,
+      utilityPending: 0,
     });
 
     const adminId = await createUser('Admin Contador');
@@ -286,6 +293,7 @@ describe('panel context and counts', () => {
       awaitingReview: 3,
       impeded: 3,
       stationQueue: 0,
+      utilityPending: 0,
     });
 
     const loneId = await newManager(tenantId, 'Gestor Vazio');
@@ -295,6 +303,7 @@ describe('panel context and counts', () => {
       awaitingReview: 0,
       impeded: 0,
       stationQueue: 0,
+      utilityPending: 0,
     });
   });
 });

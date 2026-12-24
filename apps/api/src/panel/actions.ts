@@ -25,9 +25,11 @@ import {
   startOccurrenceWorkflow,
   syncWorkflowTransition,
 } from '../workflow/engine.js';
+import { pendingUtilityNote } from '../workflow/pending-utility.js';
 import { panelTransitionTarget } from '../workflow/panel-target.js';
 import { panelDbContext, type PanelIdentity } from './member.js';
 import { findScopedOccurrence, todayInSaoPaulo, type ScopedOccurrence } from './occurrences.js';
+import { otherOccurrenceStays } from './merge-rule.js';
 
 const {
   occurrences,
@@ -186,6 +188,52 @@ export async function moveRequests(
       requestId: row.id,
       fromStatus: row.status,
       toStatus: transition.to,
+      actorUserId: identity.userId,
+      comment,
+    });
+  }
+}
+
+/**
+ * Na junção, as solicitações ativas (abertas, em atendimento ou pendentes) assumem o status da
+ * ocorrência que ficou, com evento: o gatilho manda o push (em atendimento, pendente ou
+ * retomado). Grava direto, sem a máquina de estados das solicitações: a junção não é uma ação
+ * do gestor sobre o relato, só alinha o status ao da ocorrência, como faz o `syncPublicStatus`
+ * do motor numa transição.
+ */
+async function alignActiveRequests(
+  tx: Transaction,
+  identity: PanelIdentity,
+  occurrenceId: string,
+  to: 'in_progress' | 'pending_utility',
+) {
+  const rows = await tx
+    .select({ id: requests.id, status: requests.status })
+    .from(requests)
+    .where(
+      and(
+        eq(requests.occurrenceId, occurrenceId),
+        inArray(requests.status, ['open', 'in_progress', 'pending_utility']),
+      ),
+    )
+    .orderBy(asc(requests.createdAt), asc(requests.id))
+    .for('update');
+  const now = new Date();
+  // Quem é juntado a uma pendente recebe a observação do gestor, como quem já estava nela.
+  const comment =
+    to === 'pending_utility' ? await pendingUtilityNote(tx, identity.tenantId, occurrenceId) : null;
+  for (const row of rows) {
+    if (row.status === to) continue;
+    await tx
+      .update(requests)
+      .set({ status: to, statusChangedAt: now, updatedAt: now })
+      .where(eq(requests.id, row.id));
+    await tx.insert(statusEvents).values({
+      tenantId: identity.tenantId,
+      occurrenceId,
+      requestId: row.id,
+      fromStatus: row.status,
+      toStatus: to,
       actorUserId: identity.userId,
       comment,
     });
@@ -369,9 +417,9 @@ async function lockPair(tx: Transaction, identity: PanelIdentity, idA: string, i
 
 /**
  * Junta duas ocorrências da mesma categoria. Fica a que tem atividade ativa; sem atividade em
- * nenhuma, a ocorrência aberta no painel (`occurrenceId`). A outra vira `merged` e todas as
- * solicitações dela passam para a que ficou; as abertas levadas a uma ocorrência em
- * atendimento passam a "em atendimento".
+ * nenhuma, a pendente da concessionária (o reparo dela já espera a empresa) e, senão, a aberta
+ * no painel (`occurrenceId`). A outra vira `merged` e todas as solicitações dela passam para a
+ * que ficou; as ativas levadas a uma ocorrência em atendimento ou pendente assumem o status dela.
  */
 export function mergeOccurrences(
   db: Database,
@@ -401,7 +449,13 @@ export function mergeOccurrences(
     if (openedOrder && otherOrder) {
       return { error: { status: 409, code: 'both_have_work_orders' } } as const;
     }
-    const [survivor, absorbed] = otherOrder ? [other, opened] : [opened, other];
+    const otherWins = otherOccurrenceStays({
+      openedHasWorkOrder: !!openedOrder,
+      otherHasWorkOrder: !!otherOrder,
+      openedStatus: opened.status,
+      otherStatus: other.status,
+    });
+    const [survivor, absorbed] = otherWins ? [other, opened] : [opened, other];
 
     await moveOccurrence(tx, identity, absorbed, 'merge', {
       set: { mergedIntoId: survivor.id },
@@ -412,8 +466,8 @@ export function mergeOccurrences(
       .update(requests)
       .set({ occurrenceId: survivor.id, updatedAt: new Date() })
       .where(eq(requests.occurrenceId, absorbed.id));
-    if (survivor.status === 'in_progress') {
-      await moveRequests(tx, identity, survivor.id, 'assign');
+    if (survivor.status === 'in_progress' || survivor.status === 'pending_utility') {
+      await alignActiveRequests(tx, identity, survivor.id, survivor.status);
     }
     return { ok: { survivorId: survivor.id } };
   });

@@ -14,13 +14,13 @@ const context: PanelContext = {
 };
 
 describe('queue tabs', () => {
-  it('shows the four queues with their numbers and marks the open one', () => {
+  it('shows the five queues with their numbers and marks the open one', () => {
     render(
       <PanelValueContext.Provider
         value={{
           tenantId,
           context,
-          counts: { stationQueue: 15, triage: 8, awaitingReview: 2, impeded: 0 },
+          counts: { stationQueue: 15, triage: 8, awaitingReview: 2, impeded: 0, utilityPending: 3 },
           support: null,
         }}
       >
@@ -29,14 +29,25 @@ describe('queue tabs', () => {
         </MemoryRouter>
       </PanelValueContext.Provider>,
     );
-    const tabs = within(screen.getByRole('navigation', { name: 'Filas' })).getAllByRole('link');
-    expect(tabs.map((tab) => [tab.getAttribute('href'), tab.textContent])).toEqual([
-      ['/fila', 'Todas15'],
-      ['/triagem', 'Triagem8'],
-      ['/revisao', 'Revisão2'],
-      // Zero não ganha número.
-      ['/impedimentos', 'Impedimentos'],
+    const nav = within(screen.getByRole('navigation', { name: 'Filas' }));
+    const tabs = nav.getAllByRole('link');
+    expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual([
+      '/fila',
+      '/triagem',
+      '/revisao',
+      '/impedimentos',
+      '/concessionaria',
     ]);
+    // O leitor de tela ouve o nome e o que o número conta; zero não ganha número.
+    for (const name of [
+      'Todas, 15 ocorrências',
+      'Triagem, 8 ocorrências',
+      'Revisão, 2 atividades',
+      'Impedimentos',
+      'Concessionária, 3 ocorrências',
+    ]) {
+      expect(nav.getByRole('link', { name })).toBeInTheDocument();
+    }
     expect(tabs[2]).toHaveAttribute('aria-current', 'page');
   });
 
@@ -46,7 +57,7 @@ describe('queue tabs', () => {
         value={{
           tenantId,
           context,
-          counts: { stationQueue: 15, triage: 8, awaitingReview: 2, impeded: 0 },
+          counts: { stationQueue: 15, triage: 8, awaitingReview: 2, impeded: 0, utilityPending: 3 },
           support: null,
         }}
       >
@@ -55,12 +66,8 @@ describe('queue tabs', () => {
         </MemoryRouter>
       </PanelValueContext.Provider>,
     );
-    const tabs = within(screen.getByRole('navigation', { name: 'Filas' })).getAllByRole('link');
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      'Todas2',
-      'Triagem8',
-      'Revisão2',
-      'Impedimentos',
-    ]);
+    const nav = within(screen.getByRole('navigation', { name: 'Filas' }));
+    expect(nav.getByRole('link', { name: 'Todas, 2 ocorrências' })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'Triagem, 8 ocorrências' })).toBeInTheDocument();
   });
 });

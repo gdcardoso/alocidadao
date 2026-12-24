@@ -2,6 +2,7 @@ import {
   AUTO_CONFIRM_BATCH,
   autoConfirmRequests,
   cleanupNotifications,
+  processPendingUtilityReminders,
   processWorkflowAutoTransitions,
 } from '@alocidadao/db';
 import { dispatchNotifications, type DispatchDeps } from './dispatcher.js';
@@ -116,6 +117,19 @@ export function startScheduler(
         failures.ok('workflow-auto', 'Transições automáticas do workflow');
       } catch (error) {
         failures.failed('workflow-auto', 'Falha nas transições automáticas do workflow', error);
+      }
+      try {
+        const reminded = await processPendingUtilityReminders(db);
+        if (reminded > 0) {
+          log.info({ reminded }, 'Lembretes de ocorrências pendentes da concessionária');
+        }
+        failures.ok('utility-reminder', 'Lembretes da pendência da concessionária');
+      } catch (error) {
+        failures.failed(
+          'utility-reminder',
+          'Falha nos lembretes da pendência da concessionária',
+          error,
+        );
       }
       try {
         await cleanupNotifications(db);

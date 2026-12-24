@@ -249,6 +249,7 @@ describe('findMergeSuggestions', () => {
         requestCount: 2,
         // Sem atividade de equipe: ao juntar, fica a aberta no painel.
         hasActiveWorkOrder: false,
+        status: 'in_progress',
       },
     ]);
   });

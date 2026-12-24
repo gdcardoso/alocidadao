@@ -901,7 +901,7 @@ describe('GET /panel/occurrences/summary', () => {
   it('summary ignores status and deadline filters', async () => {
     const seed = await seedMix();
     const adminId = await fx.newAdmin(seed.tenantId);
-    const expected = { triage: 2, inProgress: 4, dueSoon: 1, overdue: 2 };
+    const expected = { triage: 2, inProgress: 4, pendingUtility: 0, dueSoon: 1, overdue: 2 };
     expect(await summary(adminId, seed.tenantId)).toEqual(expected);
     expect(await summary(adminId, seed.tenantId, '&status=open&deadline=overdue')).toEqual(
       expected,
@@ -914,18 +914,21 @@ describe('GET /panel/occurrences/summary', () => {
     expect(await summary(adminId, seed.tenantId, `&categoryId=${seed.lampId}`)).toEqual({
       triage: 1,
       inProgress: 1,
+      pendingUtility: 0,
       dueSoon: 0,
       overdue: 1,
     });
     expect(await summary(adminId, seed.tenantId, `&neighborhood=${NO_NEIGHBORHOOD}`)).toEqual({
       triage: 2,
       inProgress: 4,
+      pendingUtility: 0,
       dueSoon: 1,
       overdue: 2,
     });
     expect(await summary(adminId, seed.tenantId, '&neighborhood=Inexistente')).toEqual({
       triage: 0,
       inProgress: 0,
+      pendingUtility: 0,
       dueSoon: 0,
       overdue: 0,
     });
@@ -937,6 +940,7 @@ describe('GET /panel/occurrences/summary', () => {
     expect(await summary(lightsManager, seed.tenantId)).toEqual({
       triage: 1,
       inProgress: 1,
+      pendingUtility: 0,
       dueSoon: 0,
       overdue: 1,
     });

@@ -19,6 +19,7 @@ import {
   notServedTexts,
   reportCountLabel,
   draftPlaceText,
+  similarBadgeStatus,
   similarDistanceLabel,
   sendMode,
   type NewRequestDraft,
@@ -267,6 +268,12 @@ describe('texts', () => {
     expect(similarDistanceLabel(14.4)).toBe('Bem perto de você');
     expect(similarDistanceLabel(15)).toBe('A 15 m de você');
     expect(similarDistanceLabel(1240)).toBe('A 1,2 km de você');
+  });
+
+  it('the similar badge shows the status whoever joins will see (#14)', () => {
+    expect(similarBadgeStatus('triage')).toBe('open');
+    expect(similarBadgeStatus('in_progress')).toBe('in_progress');
+    expect(similarBadgeStatus('pending_utility')).toBe('pending_utility');
   });
 });
 

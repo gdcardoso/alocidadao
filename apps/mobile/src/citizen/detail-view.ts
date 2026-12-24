@@ -1,6 +1,7 @@
 import { ApiError, ApiTimeoutError } from '@alocidadao/api-client';
 import {
   AUTO_CONFIRM_AFTER_DAYS,
+  REQUEST_STATUS_LABELS,
   type PhotoView,
   type RequestDetail,
   type RequestStatus,
@@ -11,6 +12,7 @@ import {
   Calendar,
   CircleAlert,
   CircleCheck,
+  CirclePause,
   CircleHelp,
   CircleX,
   HardHat,
@@ -77,7 +79,7 @@ export interface DetailModel {
 /** Hora da última vez em que a solicitação entrou no status. */
 function lastAt(detail: RequestDetail, status: RequestStatus): string | null {
   let at: string | null = null;
-  for (const event of detail.timeline) if (event.status === status) at = event.at;
+  for (const event of statusEvents(detail)) if (event.status === status) at = event.at;
   return at;
 }
 
@@ -85,11 +87,19 @@ function lastAt(detail: RequestDetail, status: RequestStatus): string | null {
 function reopenedAt(detail: RequestDetail): string | null {
   let moved = false;
   let at: string | null = null;
-  for (const event of detail.timeline) {
+  let previous: RequestStatus | null = null;
+  for (const event of statusEvents(detail)) {
     if (event.status !== 'open') moved = true;
-    else if (moved) at = event.at;
+    // Saída da pendência para a triagem é devolução (linha própria), não reabertura.
+    else if (moved && previous !== 'pending_utility') at = event.at;
+    previous = event.status;
   }
   return at;
+}
+
+/** Mudanças de status da solicitação (sem as passagens de posto). */
+function statusEvents(detail: RequestDetail): RequestDetail['timeline'] {
+  return detail.timeline.filter((event) => !event.stationName);
 }
 
 const joinDot = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ');
@@ -142,6 +152,13 @@ function notice(detail: RequestDetail, now: Date, justCreated: boolean): DetailN
         text: `${who} está cuidando da sua solicitação. Você recebe um aviso quando o serviço for concluído.`,
       };
     }
+    case 'pending_utility':
+      return {
+        tone: 'open',
+        icon: CirclePause,
+        title: formatElapsed('pending_utility', detail.statusChangedAt, now),
+        text: 'O reparo depende da concessionária de água e esgoto. Quando ela terminar o conserto da rede, a prefeitura retoma o serviço. Você recebe um aviso quando isso acontecer.',
+      };
     case 'awaiting_confirmation':
       return {
         tone: 'awaiting',
@@ -199,8 +216,55 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
   const { status } = detail;
   const openedAt = reopenedAt(detail) ?? detail.createdAt;
   const at = (s: RequestStatus) => lastAt(detail, s) ?? detail.statusChangedAt;
+
+  // Pendência da concessionária (#14) e devolução para a triagem, depois da (re)abertura, na
+  // ordem em que aconteceram. A observação do gestor vai na linha da pendência.
+  const exceptions: { at: string; step: TimelineStep }[] = [];
+  let previous: RequestStatus | null = null;
+  for (const event of statusEvents(detail)) {
+    if (event.at >= openedAt) {
+      if (event.status === 'pending_utility') {
+        exceptions.push({
+          at: event.at,
+          step: {
+            title: REQUEST_STATUS_LABELS.pending_utility,
+            detail: joinDot(formatDayTime(event.at), event.publicComment ?? null),
+            state: 'done',
+          },
+        });
+      } else if (event.status === 'open' && previous === 'pending_utility') {
+        exceptions.push({
+          at: event.at,
+          step: {
+            title: 'Devolvida para a triagem',
+            detail: formatDayTime(event.at),
+            state: 'done',
+          },
+        });
+      }
+    }
+    previous = event.status;
+  }
+  const lastException = exceptions.at(-1);
+  // A última vira a atual enquanto a solicitação está nela (pendente, ou aberta depois da devolução).
+  if (lastException && (status === 'pending_utility' || status === 'open')) {
+    lastException.step = {
+      ...lastException.step,
+      state: 'current',
+      detail:
+        status === 'open'
+          ? `${lastException.step.detail} · ${formatAgo(lastException.at, now)}`
+          : lastException.step.detail,
+    };
+  }
+  const pendingComments = new Set(
+    statusEvents(detail)
+      .filter((event) => event.status === 'pending_utility')
+      .map((event) => event.publicComment ?? null),
+  );
+
   const opened: TimelineStep =
-    status === 'open'
+    status === 'open' && !lastException
       ? {
           title: 'Aberta',
           detail: `${formatDayTime(openedAt)} · ${formatAgo(openedAt, now)}`,
@@ -212,15 +276,23 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
     .filter((event) => Boolean(event.stationName))
     .map((event) => ({
       title: `Encaminhada para ${event.stationName}`,
-      detail: joinDot(formatDayTime(event.at), event.publicComment ?? null),
+      // Num fluxo que mostra a etapa pendente ao cidadão, a observação já vai na linha do status.
+      detail: joinDot(
+        formatDayTime(event.at),
+        event.status === 'pending_utility' && pendingComments.has(event.publicComment ?? null)
+          ? null
+          : (event.publicComment ?? null),
+      ),
       state: 'done',
     }));
+  const exceptionSteps = exceptions.map((entry) => entry.step);
 
   // Recusada e cancelada terminam ali: as etapas seguintes não acontecem.
   if (status === 'rejected') {
     return [
       opened,
       ...stationSteps,
+      ...exceptionSteps,
       {
         title: 'Recusada',
         detail: formatDayTime(detail.rejection?.at ?? at('rejected')),
@@ -232,26 +304,29 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
     return [
       opened,
       ...stationSteps,
+      ...exceptionSteps,
       { title: 'Cancelada', detail: formatDayTime(at('cancelled')), state: 'rejected' },
     ];
   }
 
   const team = detail.team?.name ?? null;
   const assignedAt = lastAt(detail, 'in_progress');
-  const attended: TimelineStep =
-    status === 'open'
-      ? { title: 'Em atendimento', detail: 'Encaminhamento para uma equipe', state: 'future' }
-      : status === 'in_progress'
-        ? {
-            title: 'Em atendimento',
-            detail: joinDot(team, `desde ${formatDayTime(at('in_progress'))}`),
-            state: 'current',
-          }
-        : {
-            title: 'Em atendimento',
-            detail: joinDot(team, assignedAt ? formatDayTime(assignedAt) : null),
-            state: 'done',
-          };
+  // Atendimento que já aconteceu depois da (re)abertura entra na ordem das exceções; o que ainda
+  // não aconteceu (ou ficou para trás numa devolução) vem como próxima etapa.
+  const attendedHappened = status !== 'open' && assignedAt !== null && assignedAt >= openedAt;
+  const attended: TimelineStep = !attendedHappened
+    ? { title: 'Em atendimento', detail: 'Encaminhamento para uma equipe', state: 'future' }
+    : status === 'in_progress'
+      ? {
+          title: 'Em atendimento',
+          detail: joinDot(team, `desde ${formatDayTime(at('in_progress'))}`),
+          state: 'current',
+        }
+      : {
+          title: 'Em atendimento',
+          detail: joinDot(team, formatDayTime(assignedAt)),
+          state: 'done',
+        };
 
   const finished = status === 'awaiting_confirmation' || status === 'completed';
   const publishedAt = detail.completion?.publishedAt ?? lastAt(detail, 'awaiting_confirmation');
@@ -270,7 +345,13 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
         ? { title: 'Sua confirmação', detail: formatDayTime(at('completed')), state: 'done' }
         : { title: 'Sua confirmação', detail: 'Depois da conclusão', state: 'future' };
 
-  return [opened, ...stationSteps, attended, execution, confirmation];
+  if (!attendedHappened) {
+    return [opened, ...stationSteps, ...exceptionSteps, attended, execution, confirmation];
+  }
+  // Uma linha só de atendimento, na data do último: as exceções antes dela ficam antes.
+  const before = exceptions.filter((entry) => entry.at < assignedAt).map((entry) => entry.step);
+  const after = exceptions.filter((entry) => entry.at >= assignedAt).map((entry) => entry.step);
+  return [opened, ...stationSteps, ...before, attended, ...after, execution, confirmation];
 }
 
 export interface DetailOptions {

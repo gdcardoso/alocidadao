@@ -76,7 +76,7 @@ describe('map query', () => {
 
   it('map subtitle pluralizes and handles all periods', () => {
     expect(mapSubtitle(148, DEFAULT_MAP_QUERY)).toBe(
-      '148 ocorrências na triagem e em atendimento · todo o período',
+      '148 ocorrências na triagem, em atendimento ou pendentes · todo o período',
     );
     expect(mapSubtitle(1, { ...DEFAULT_MAP_QUERY, status: 'open', days: 7 })).toBe(
       '1 ocorrência na triagem · últimos 7 dias',
@@ -85,10 +85,10 @@ describe('map query', () => {
       '0 ocorrências em atendimento · últimos 90 dias',
     );
     expect(mapSubtitle(1, { ...DEFAULT_MAP_QUERY, days: null })).toBe(
-      '1 ocorrência na triagem e em atendimento · todo o período',
+      '1 ocorrência na triagem, em atendimento ou pendente · todo o período',
     );
     expect(mapSubtitle(1234, { ...DEFAULT_MAP_QUERY, days: null })).toBe(
-      '1.234 ocorrências na triagem e em atendimento · todo o período',
+      '1.234 ocorrências na triagem, em atendimento ou pendentes · todo o período',
     );
   });
 });
@@ -144,6 +144,34 @@ describe('map helpers', () => {
       status: 'open',
       deadline: 'overdue',
     });
+  });
+
+  it('the utility pending filter has its own URL and drops the deadline, which it never has (#14)', () => {
+    const state = { ...DEFAULT_MAP_QUERY, status: 'pending_utility' } as const;
+    expect(toSearchParams(state).get('status')).toBe('pendentes-concessionaria');
+    expect(parseMapQuery(new URLSearchParams('status=pendentes-concessionaria')).status).toBe(
+      'pending_utility',
+    );
+    const late = { ...DEFAULT_MAP_QUERY, deadline: 'overdue' } as const;
+    expect(mergeMapPatch(late, { status: 'pending_utility' })).toMatchObject({
+      status: 'pending_utility',
+      deadline: null,
+    });
+    expect(mergeMapPatch(state, { deadline: 'overdue' })).toMatchObject({
+      status: 'open_and_in_progress',
+      deadline: 'overdue',
+    });
+    expect(mapSubtitle(2, state)).toBe(
+      '2 ocorrências pendentes da concessionária · todo o período',
+    );
+    // Link com os dois: vale o prazo.
+    expect(
+      parseMapQuery(new URLSearchParams('status=pendentes-concessionaria&prazo=atrasadas')),
+    ).toMatchObject({ status: 'open_and_in_progress', deadline: 'overdue' });
+    // Com prazo, o subtítulo não promete pendentes.
+    expect(mapSubtitle(3, { ...DEFAULT_MAP_QUERY, deadline: 'overdue' })).toBe(
+      '3 ocorrências na triagem e em atendimento · todo o período',
+    );
   });
 
   it('applySummaryClick follows the click rules and the second click resets', () => {

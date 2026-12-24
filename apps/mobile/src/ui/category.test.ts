@@ -15,6 +15,7 @@ vi.mock('lucide-react-native', () => {
     'CircleEllipsis',
     'Inbox',
     'HardHat',
+    'CirclePause',
     'CircleAlert',
     'CircleCheck',
     'CircleX',
@@ -68,6 +69,12 @@ describe('category', () => {
       icon: 'HardHat',
       bg: 'primarySoft',
       fg: 'primary',
+    });
+    expect(statusBadge('pending_utility')).toEqual({
+      label: 'Pendente (concessionária)',
+      icon: 'CirclePause',
+      bg: 'border',
+      fg: 'textSecondary',
     });
     expect(statusBadge('awaiting_confirmation')).toEqual({
       label: 'Aguardando sua confirmação',

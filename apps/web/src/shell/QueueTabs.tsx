@@ -22,6 +22,7 @@ export function QueueTabs({ countsOverride }: QueueTabsProps = {}) {
         to: tab.to,
         label: tab.label,
         count: countsOverride?.[tab.counter] ?? counts?.[tab.counter],
+        countLabel: (count: number) => `${count} ${count === 1 ? tab.unit[0] : tab.unit[1]}`,
       }))}
     />
   );

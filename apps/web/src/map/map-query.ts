@@ -34,6 +34,7 @@ const STATUS_PARAM: Record<MapStatusFilter, string> = {
   open_and_in_progress: 'abertas-em-atendimento',
   open: 'abertas',
   in_progress: 'em-atendimento',
+  pending_utility: 'pendentes-concessionaria',
 };
 
 /** Valor de `?prazo=` para cada filtro de prazo. */
@@ -80,13 +81,15 @@ export function parseMapQuery(params: URLSearchParams): MapQueryState {
     periodParam !== null && periodParam in PERIOD_PARAM
       ? (PERIOD_PARAM[periodParam] as MapPeriod)
       : DEFAULT_MAP_QUERY.days;
+  const deadline =
+    DEADLINE_FILTERS.find((filter) => DEADLINE_PARAM[filter] === params.get('prazo')) ?? null;
   return {
-    status,
+    // Link com pendência e prazo juntos: vale o prazo, como ao escolher pelos filtros.
+    status: status === 'pending_utility' && deadline ? DEFAULT_MAP_QUERY.status : status,
     categoryId: uuidOrNull(params.get('categoria')),
     neighborhood: neighborhoodOrNull(params.get('bairro')),
     days,
-    deadline:
-      DEADLINE_FILTERS.find((filter) => DEADLINE_PARAM[filter] === params.get('prazo')) ?? null,
+    deadline,
     occurrenceId: uuidOrNull(params.get('ocorrencia')),
   };
 }
@@ -106,16 +109,26 @@ export function toSearchParams(state: MapQueryState): URLSearchParams {
 
 /** Texto do filtro de status, no plural e no singular. */
 const STATUS_WORDS: Record<MapStatusFilter, { one: string; many: string }> = {
-  open_and_in_progress: { one: 'na triagem e em atendimento', many: 'na triagem e em atendimento' },
+  open_and_in_progress: {
+    one: 'na triagem, em atendimento ou pendente',
+    many: 'na triagem, em atendimento ou pendentes',
+  },
   open: { one: 'na triagem', many: 'na triagem' },
   in_progress: { one: 'em atendimento', many: 'em atendimento' },
+  pending_utility: { one: 'pendente da concessionária', many: 'pendentes da concessionária' },
+};
+
+const WITH_DEADLINE_WORDS = {
+  one: 'na triagem e em atendimento',
+  many: 'na triagem e em atendimento',
 };
 
 /** Valor do filtro de status na barra: `Status: abertas, em atendimento`. */
 export const STATUS_FILTER_LABELS: Record<MapStatusFilter, string> = {
-  open_and_in_progress: 'na triagem, em atendimento',
+  open_and_in_progress: 'na triagem, em atendimento, pendentes da concessionária',
   open: 'na triagem',
   in_progress: 'em atendimento',
+  pending_utility: 'pendentes da concessionária',
 };
 
 export function periodLabel(days: MapPeriod): string {
@@ -131,8 +144,15 @@ export function periodPhrase(days: MapPeriod): string {
 }
 
 /** Apoio do título: `148 ocorrências abertas e em atendimento · últimos 30 dias`. */
-export function mapSubtitle(total: number, state: Pick<MapQueryState, 'status' | 'days'>): string {
-  const words = STATUS_WORDS[state.status];
+export function mapSubtitle(
+  total: number,
+  state: Pick<MapQueryState, 'status' | 'days'> & { deadline?: DeadlineFilter | null },
+): string {
+  // Com prazo, as pendentes (sem prazo) não entram: o padrão volta a "na triagem e em atendimento".
+  const words =
+    state.deadline && state.status === 'open_and_in_progress'
+      ? WITH_DEADLINE_WORDS
+      : STATUS_WORDS[state.status];
   const count =
     total === 1
       ? `1 ocorrência ${words.one}`
@@ -198,10 +218,16 @@ export function mapSummaryKey(
 
 /**
  * Aplica uma mudança de filtro. O prazo vale para triagem e atendimento (o prazo da etapa, o
- * relógio único do painel), então status e prazo combinam livremente.
+ * relógio único do painel), que combinam livremente com ele. A pendência da concessionária não
+ * tem prazo: escolher um dos dois tira o outro, em vez de deixar o mapa vazio sem explicação.
  */
 export function mergeMapPatch(state: MapQueryState, patch: Partial<MapQueryState>): MapQueryState {
-  return { ...state, ...patch };
+  const next = { ...state, ...patch };
+  if (patch.status === 'pending_utility') return { ...next, deadline: null };
+  if (patch.deadline && next.status === 'pending_utility') {
+    return { ...next, status: DEFAULT_MAP_QUERY.status };
+  }
+  return next;
 }
 
 export type SummaryKey = 'triage' | 'inProgress' | 'dueSoon' | 'overdue';

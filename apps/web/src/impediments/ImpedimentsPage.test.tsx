@@ -187,7 +187,7 @@ beforeEach(() => {
 /** Botão do rodapé: o rótulo diz o passo escolhido ("Reatribuir à equipe Sul", "Recusar ocorrência"…). */
 const confirm = () =>
   screen.getByRole('button', {
-    name: /^(Confirmar próximo passo|Reatribuir$|Reatribuir à |Reatribuir mesmo assim|Reagendar$|Reagendar para |Recusar ocorrência|Devolver para triagem)/,
+    name: /^(Confirmar próximo passo|Reatribuir$|Reatribuir à |Reatribuir mesmo assim|Reagendar$|Reagendar para |Recusar ocorrência|Devolver para triagem|Pendente da concessionária)/,
   });
 
 describe('ImpedimentsPage', () => {
@@ -480,6 +480,75 @@ describe('ImpedimentsPage', () => {
         comment: 'Não é buraco, é rede de água',
       }),
     );
+  });
+
+  it('vazamento de água ou esgoto põe a pendência da concessionária primeiro, como Sugerido (#14)', async () => {
+    panelImpediment.mockImplementation(async () => detail(hole, { reason: 'utility_leak' }));
+    const pending = {
+      ...transition(
+        'pendente_concessionaria',
+        'Pendente da concessionária',
+        {},
+        'Pendente (concessionária)',
+      ),
+      toPublicStatus: 'pending_utility',
+      visibleToCitizen: true,
+    };
+    panelOccurrenceWorkflow.mockResolvedValue({
+      availableTransitions: [
+        transition('reagendar', 'Reagendar', { dueDate: true }),
+        transition('recusar', 'Recusar', { reason: true }),
+        pending,
+      ],
+    } as unknown as Awaited<ReturnType<typeof api.panelOccurrenceWorkflow>>);
+    panelExecuteWorkflowTransition.mockResolvedValue(
+      {} as Awaited<ReturnType<typeof api.panelExecuteWorkflowTransition>>,
+    );
+    const { user } = renderPage();
+    await screen.findByText('Próximo passo');
+    const radios = await screen.findAllByRole('radio');
+    expect(radios.map((radio) => radio.closest('label')?.textContent)).toEqual([
+      expect.stringMatching(/^Pendente da concessionária, SugeridoLeva para Pendente/),
+      expect.stringMatching(/^Reagendar com a mesma equipe/),
+      expect.stringMatching(/^RecusarVocê escreve/),
+    ]);
+    // Nada vem marcado: o gestor confirma.
+    expect(radios.every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    await user.click(screen.getByRole('radio', { name: /Pendente da concessionária/ }));
+    // A observação é opcional e chega a quem relatou.
+    await user.type(
+      screen.getByLabelText('Observação para quem relatou'),
+      'Protocolo aberto na concessionária',
+    );
+    expect(
+      screen.getByText(
+        /A atividade da equipe Centro é cancelada e a ocorrência vai para Pendente \(concessionária\); os cidadãos passam a ver "Pendente \(concessionária\)"/,
+      ),
+    ).toBeInTheDocument();
+    await user.click(confirm());
+    await waitFor(() =>
+      expect(panelExecuteWorkflowTransition).toHaveBeenCalledWith(tenantId, hole.occurrenceId, {
+        transition: 'pendente_concessionaria',
+        comment: 'Protocolo aberto na concessionária',
+      }),
+    );
+  });
+
+  it('com outro motivo, a pendência fica na ordem do fluxo, sem Sugerido', async () => {
+    panelOccurrenceWorkflow.mockResolvedValue({
+      availableTransitions: [
+        transition('recusar', 'Recusar', { reason: true }),
+        {
+          ...transition('pendente_concessionaria', 'Pendente da concessionária', {}),
+          toPublicStatus: 'pending_utility',
+        },
+      ],
+    } as unknown as Awaited<ReturnType<typeof api.panelOccurrenceWorkflow>>);
+    renderPage();
+    await screen.findByText('Próximo passo');
+    const radios = await screen.findAllByRole('radio');
+    expect(radios[1]!.closest('label')?.textContent).toMatch(/^Pendente da concessionáriaLeva/);
+    expect(screen.queryByText('Sugerido')).not.toBeInTheDocument();
   });
 
   it('a transição do fluxo que exige foto aparece e só confirma com a foto (#11, BUG-03)', async () => {

@@ -377,6 +377,7 @@ describe('triage page', () => {
             requestCount: 2,
             hasRisk: false,
             hasActiveWorkOrder: false,
+            suggestedStays: false,
           },
         ],
       };

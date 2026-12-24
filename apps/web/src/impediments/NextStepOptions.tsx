@@ -133,11 +133,13 @@ function Option(props: {
   title: string;
   subtitle: string;
   danger?: boolean;
+  /** Opção recomendada pelo motivo do impedimento: marca "Sugerido" ao lado do título. */
+  suggested?: boolean;
   /** O que falta na opção marcada, sob os campos dela (junto de onde se resolve). */
   missing?: { id: string; text: string | null };
   children?: ReactNode;
 }) {
-  const { selected, onSelect, icon, title, subtitle, danger, missing, children } = props;
+  const { selected, onSelect, icon, title, subtitle, danger, suggested, missing, children } = props;
   const fieldsRef = useRef<HTMLDivElement>(null);
   // Ao marcar, os campos abrem abaixo do cartão: rola até eles (no tablet e no celular ficavam
   // atrás do rodapé). `?.` porque o jsdom não tem `scrollIntoView`.
@@ -156,7 +158,15 @@ function Option(props: {
         />
         <span className={danger ? styles.dangerIcon : styles.icon}>{icon}</span>
         <span className={styles.optionText}>
-          <span className={danger ? styles.dangerTitle : styles.optionTitle}>{title}</span>
+          <span className={danger ? styles.dangerTitle : styles.optionTitle}>
+            {title}
+            {suggested ? (
+              <>
+                <span className={styles.srOnly}>, </span>
+                <span className={styles.suggested}>Sugerido</span>
+              </>
+            ) : null}
+          </span>
           <span className={styles.optionSubtitle}>{subtitle}</span>
         </span>
       </label>
@@ -203,11 +213,23 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
   });
   const transitions = workflowQuery.data?.availableTransitions ?? null;
   // Ordem e lista do fluxo; sem fluxo (ou sem carregar), as três de sempre.
-  const optionKeys: Kind[] = transitions
+  const flowKeys: Kind[] = transitions
     ? transitions.flatMap((t): Kind[] =>
         KNOWN[t.key] ? [KNOWN[t.key]!] : isSimple(t) ? [`t:${t.key}`] : [],
       )
     : FIXED;
+  // Vazamento de água ou esgoto: a ida para a pendência da concessionária vem primeiro (RF-10).
+  const suggestedKey: Kind | null =
+    impediment.reason === 'utility_leak'
+      ? (flowKeys.find(
+          (key) =>
+            key.startsWith('t:') &&
+            transitions?.find((t) => `t:${t.key}` === key)?.toPublicStatus === 'pending_utility',
+        ) ?? null)
+      : null;
+  const optionKeys = suggestedKey
+    ? [suggestedKey, ...flowKeys.filter((key) => key !== suggestedKey)]
+    : flowKeys;
   const generic = (key: Kind) =>
     key.startsWith('t:') ? transitions?.find((t) => `t:${t.key}` === key) : undefined;
 
@@ -325,7 +347,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         toStepName: t.toStepName,
         toDepartmentName: t.toDepartmentName,
         toPublicStatus: t.toPublicStatus,
-        citizensRead: transitionCitizensRead(t),
+        citizensRead: transitionCitizensRead(t, genericText),
       };
     }
   }
@@ -475,6 +497,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         kind={key}
         selected={kind === key}
         onSelect={() => setKind(key)}
+        suggested={key === suggestedKey}
         icon={<ArrowRightLeft size={18} aria-hidden="true" />}
         title={t.label}
         subtitle={`Leva para ${t.toStepName}${t.toDepartmentName ? ` · ${t.toDepartmentName}` : ''}`}

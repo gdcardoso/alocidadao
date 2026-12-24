@@ -186,6 +186,28 @@ export const inProgressResponseSchema = z.object({
 });
 export type InProgressResponse = z.infer<typeof inProgressResponseSchema>;
 
+/** Aba "Concessionária" (#14): ocorrências pendentes no alcance, mais antigas primeiro. */
+export const utilityPendingItemSchema = z.object({
+  occurrenceId: z.uuid(),
+  protocol: z.string(),
+  categoryId: z.uuid(),
+  categoryName: z.string(),
+  icon: z.string().nullable(),
+  iconGroup: iconGroupSchema,
+  address: z.string().nullable(),
+  departmentName: z.string().nullable(),
+  /** Entrada na etapa da pendência. */
+  pendingSince: z.iso.datetime(),
+  requestCount: z.number().int(),
+});
+export type UtilityPendingItem = z.infer<typeof utilityPendingItemSchema>;
+
+export const utilityPendingResponseSchema = z.object({
+  total: z.number().int(),
+  items: z.array(utilityPendingItemSchema),
+});
+export type UtilityPendingResponse = z.infer<typeof utilityPendingResponseSchema>;
+
 export const requestRowSchema = z.object({
   requestId: z.uuid(),
   occurrenceId: z.uuid(),

@@ -1,7 +1,7 @@
 import type { SimilarOccurrence } from '@alocidadao/shared';
 import { HandHeart, Users } from 'lucide-react-native';
 import { Text, View } from 'react-native';
-import { reportCountLabel, similarDistanceLabel } from '../citizen/new-request';
+import { reportCountLabel, similarBadgeStatus, similarDistanceLabel } from '../citizen/new-request';
 import { PrimaryButton, SecondaryButton } from '../ui/Button';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -44,7 +44,7 @@ export function SimilarPrompt({ similar, onChoose }: SimilarPromptProps) {
             <Users size={16} color={colors.textPrimary} />
             <Text style={styles.reportChipText}>{reportCountLabel(similar.reportCount)}</Text>
           </View>
-          <StatusBadge status={similar.status === 'in_progress' ? 'in_progress' : 'open'} />
+          <StatusBadge status={similarBadgeStatus(similar.status)} />
         </View>
       </View>
       <View style={styles.buttons}>

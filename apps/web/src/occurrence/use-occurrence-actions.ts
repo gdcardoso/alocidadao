@@ -236,6 +236,7 @@ export function useOccurrenceActions(tenantId: string) {
       queryClient.invalidateQueries({ queryKey: ['station-queue'] }),
       queryClient.invalidateQueries({ queryKey: ['triage'] }),
       queryClient.invalidateQueries({ queryKey: ['in-progress'] }),
+      queryClient.invalidateQueries({ queryKey: ['utility-pending'] }),
       queryClient.invalidateQueries({ queryKey: ['requests'] }),
       queryClient.invalidateQueries({ queryKey: panelCountsKey(tenantId) }),
     ]);

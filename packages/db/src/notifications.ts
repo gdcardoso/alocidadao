@@ -139,6 +139,17 @@ export async function processWorkflowAutoTransitions(db: Executor): Promise<numb
   return rows[0]!.moved;
 }
 
+/**
+ * Lembra no sino as ocorrências pendentes da concessionária há 15 dias ou mais sem lembrete nos
+ * últimos 15 (#14). Devolve quantas ocorrências foram lembradas (até 500 por chamada).
+ */
+export async function processPendingUtilityReminders(db: Executor): Promise<number> {
+  const { rows } = await db.execute<{ reminded: number }>(
+    sql`select notify_pending_utility_reminders() as reminded`,
+  );
+  return rows[0]!.reminded;
+}
+
 /** Apaga avisos do sino com mais de 90 dias e linhas finalizadas da fila com mais de 30 dias. */
 export async function cleanupNotifications(db: Executor): Promise<void> {
   await db.execute(sql`select notification_cleanup()`);

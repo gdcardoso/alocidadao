@@ -19,7 +19,7 @@ export interface EmptyQueueProps {
 export function EmptyQueue({ current, text }: EmptyQueueProps) {
   const { counts } = usePanel();
   const next = QUEUE_TABS.filter(
-    (tab) => tab.counter !== current && (counts?.[tab.counter] ?? 0) > 0,
+    (tab) => tab.counter !== current && !tab.waiting && (counts?.[tab.counter] ?? 0) > 0,
   );
 
   return (

@@ -399,10 +399,20 @@ describe('modelo de catálogo "Buraco na via"', () => {
       )
       .where(eq(workflowTemplates.name, BURACO_TEMPLATE_NAME))
       .orderBy(asc(workflowTemplateVersions.versionNumber));
-    expect(rows).toHaveLength(1);
+    // Versão 1 da 0061; a 0064 publica a 2, com a pendência da concessionária (#14).
+    expect(rows.map((row) => row.versionNumber)).toEqual([1, 2]);
     expect(rows[0]!.suggestedCategory).toBe('Buraco na via');
-    expect(rows[0]!.publishedBy).toBeNull();
-    const stored = workflowTemplateDefinitionSchema.parse(rows[0]!.definition);
-    expect(stored).toEqual(workflowTemplateDefinitionSchema.parse(BURACO_TEMPLATE_DEFINITION));
+    expect(rows.every((row) => row.publishedBy === null)).toBe(true);
+    const latest = workflowTemplateDefinitionSchema.parse(rows[1]!.definition);
+    expect(latest).toEqual(workflowTemplateDefinitionSchema.parse(BURACO_TEMPLATE_DEFINITION));
+    // A 1 é a mesma sem a etapa e as transições da pendência.
+    const first = workflowTemplateDefinitionSchema.parse(rows[0]!.definition);
+    expect(first).toEqual({
+      steps: latest.steps.filter((step) => step.key !== 'pendente_concessionaria'),
+      transitions: latest.transitions.filter(
+        (t) =>
+          t.fromStepKey !== 'pendente_concessionaria' && t.toStepKey !== 'pendente_concessionaria',
+      ),
+    });
   });
 });

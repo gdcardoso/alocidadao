@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { REQUEST_STATUSES, applyRequestAction, availableRequestActions } from './request-status.js';
+import { requestFilterStatuses } from './citizen.js';
+import { PANEL_OCCURRENCE_STATUS_LABELS } from './panel.js';
+import {
+  FINAL_REQUEST_STATUSES,
+  REQUEST_STATUSES,
+  REQUEST_STATUS_LABELS,
+  applyRequestAction,
+  availableRequestActions,
+} from './request-status.js';
+import { PUBLIC_STATUS_TO_OCCURRENCE_STATUS } from './workflow.js';
 
 describe('applyRequestAction', () => {
   it('lets a manager assign an open request', () => {
@@ -63,5 +72,31 @@ describe('availableRequestActions', () => {
 describe('REQUEST_STATUSES', () => {
   it('no longer has the duplicate status', () => {
     expect(REQUEST_STATUSES).not.toContain('duplicate');
+  });
+});
+
+describe('pending_utility (#14)', () => {
+  it('is a public status labelled "Pendente (concessionária)" and not final', () => {
+    expect(REQUEST_STATUSES).toContain('pending_utility');
+    expect(REQUEST_STATUS_LABELS.pending_utility).toBe('Pendente (concessionária)');
+    expect(FINAL_REQUEST_STATUSES).not.toContain('pending_utility');
+  });
+
+  it('lets a manager reject it, but not the citizen cancel it', () => {
+    expect(applyRequestAction('pending_utility', 'reject', 'manager')).toEqual({
+      ok: true,
+      to: 'rejected',
+    });
+    expect(applyRequestAction('pending_utility', 'cancel', 'citizen').ok).toBe(false);
+  });
+
+  it('maps to the occurrence status of the same name', () => {
+    expect(PUBLIC_STATUS_TO_OCCURRENCE_STATUS.pending_utility).toBe('pending_utility');
+    expect(PANEL_OCCURRENCE_STATUS_LABELS.pending_utility).toBe('Pendente (concessionária)');
+  });
+
+  it('counts as active in the citizen list', () => {
+    expect(requestFilterStatuses('active')).toContain('pending_utility');
+    expect(requestFilterStatuses('done')).not.toContain('pending_utility');
   });
 });

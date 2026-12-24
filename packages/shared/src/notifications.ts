@@ -6,6 +6,8 @@ export const NOTIFICATION_KINDS = [
   'request_rejected',
   'request_awaiting_confirmation',
   'request_reopened',
+  'request_pending_utility',
+  'request_resumed',
   'work_order_assigned',
   'work_order_rework',
   'work_order_completed',
@@ -14,6 +16,7 @@ export const NOTIFICATION_KINDS = [
   'occurrence_new',
   'request_cancelled',
   'workflow_step_entered',
+  'utility_pending_reminder',
   'field_report_received',
 ] as const;
 
@@ -26,6 +29,8 @@ export const CITIZEN_PUSH_KINDS = [
   'request_rejected',
   'request_awaiting_confirmation',
   'request_reopened',
+  'request_pending_utility',
+  'request_resumed',
 ] as const satisfies readonly NotificationKind[];
 
 /** Avisos por push aos agentes da equipe da atividade. */
@@ -42,17 +47,26 @@ export const PANEL_NOTIFICATION_KINDS = [
   'occurrence_new',
   'request_cancelled',
   'workflow_step_entered',
+  'utility_pending_reminder',
   'field_report_received',
 ] as const satisfies readonly NotificationKind[];
 
 /** Título de todo push. */
 export const PUSH_TITLE = 'Alô Cidadão';
 
-/** Texto do aviso. `details.withPhotos` vale para `work_order_completed`; `stepName` para `workflow_step_entered`. */
+/**
+ * Texto do aviso. `details.withPhotos` vale para `work_order_completed`; `stepName` para
+ * `workflow_step_entered`; `daysPending` para `utility_pending_reminder`.
+ */
 export function notificationText(
   kind: NotificationKind,
   protocol: string,
-  details?: { withPhotos?: boolean; stepName?: string; departmentName?: string },
+  details?: {
+    withPhotos?: boolean;
+    stepName?: string;
+    departmentName?: string;
+    daysPending?: number;
+  },
 ): string {
   switch (kind) {
     case 'request_in_progress':
@@ -63,6 +77,10 @@ export function notificationText(
       return `Solicitação ${protocol}: concluída. Confira as fotos`;
     case 'request_reopened':
       return `Solicitação ${protocol}: voltou para análise`;
+    case 'request_pending_utility':
+      return `Solicitação ${protocol}: aguardando a concessionária de água e esgoto`;
+    case 'request_resumed':
+      return `Solicitação ${protocol}: atendimento retomado`;
     case 'work_order_assigned':
       return `Nova atividade: ${protocol}`;
     case 'work_order_rework':
@@ -85,6 +103,10 @@ export function notificationText(
       return details?.stepName
         ? `Ocorrência ${protocol}: encaminhada para ${details.stepName}`
         : `Ocorrência ${protocol}: encaminhada para a sua secretaria`;
+    case 'utility_pending_reminder':
+      return details?.daysPending
+        ? `Ocorrência ${protocol}: pendente da concessionária há ${details.daysPending} dias`
+        : `Ocorrência ${protocol}: segue pendente da concessionária`;
     case 'field_report_received':
       return `Ocorrência ${protocol}: registro de campo chegou depois de a atividade mudar`;
   }

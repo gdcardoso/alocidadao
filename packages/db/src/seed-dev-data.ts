@@ -804,6 +804,11 @@ interface DemoTriage {
   extraReports?: string[];
   /** Cidadãos do primeiro relato e dos seguintes: índices em [cidadão demo, ...EXTRA_CITIZENS]. */
   citizens: number[];
+  /**
+   * Pendente da concessionária (#14): a ocorrência saiu da triagem há `hoursAgo / 2` horas, com
+   * esta observação para quem relatou. Sem o campo, fica em triagem.
+   */
+  pendingUtilityNote?: string;
 }
 
 // Longe das atividades da demo (todas a menos de 300 m do centro), para as sugestões não se misturarem.
@@ -856,6 +861,17 @@ const DEMO_TRIAGE: DemoTriage[] = [
     extraReports: ['Lixo acumulado na calçada, com mau cheiro'],
     citizens: [0, 2],
   },
+  {
+    // Longe dos outros buracos da triagem (não vira sugestão de junção).
+    description: 'Buraco com água minando sem parar no meio da rua',
+    address: 'Rua 1137, 85',
+    categoryName: CATEGORY_NAME,
+    dLat: 0.002,
+    dLng: 0.004,
+    hoursAgo: 96,
+    citizens: [0],
+    pendingUtilityNote: 'Vazamento na rede de água. Protocolo aberto na concessionária.',
+  },
 ];
 
 /**
@@ -901,7 +917,8 @@ async function seedDemoTriage(
         .select({ total: count() })
         .from(requests)
         .where(eq(requests.occurrenceId, first.occurrenceId));
-      if (occurrence?.status === 'triage' && reports?.total === expected) {
+      const expectedStatus = item.pendingUtilityNote ? 'pending_utility' : 'triage';
+      if (occurrence?.status === expectedStatus && reports?.total === expected) {
         occurrenceIds.push(first.occurrenceId);
         continue;
       }
@@ -951,19 +968,65 @@ async function seedDemoTriage(
       toStatus: 'triage',
       createdAt: reportedAt,
     });
+    if (item.pendingUtilityNote) {
+      await markDemoPendingUtility(tx, ids.tenantId, occurrence!.id, item.pendingUtilityNote, {
+        at: new Date(now - (item.hoursAgo / 2) * HOUR_MS),
+      });
+    }
   }
   return occurrenceIds;
+}
+
+/**
+ * Leva a ocorrência da demo (e seus relatos) para "Pendente (concessionária)", com a observação
+ * nos eventos, como o painel faria. A instância do workflow sai em `ensureDemoWorkflowInstances`.
+ */
+async function markDemoPendingUtility(
+  tx: Transaction,
+  tenantId: string,
+  occurrenceId: string,
+  note: string,
+  { at }: { at: Date },
+): Promise<void> {
+  await tx
+    .update(occurrences)
+    .set({ status: 'pending_utility', updatedAt: at })
+    .where(eq(occurrences.id, occurrenceId));
+  await tx.insert(statusEvents).values({
+    tenantId,
+    occurrenceId,
+    fromStatus: 'triage',
+    toStatus: 'pending_utility',
+    comment: note,
+    createdAt: at,
+  });
+  const reports = await tx
+    .update(requests)
+    .set({ status: 'pending_utility', statusChangedAt: at, updatedAt: at })
+    .where(eq(requests.occurrenceId, occurrenceId))
+    .returning({ id: requests.id });
+  for (const report of reports) {
+    await tx.insert(statusEvents).values({
+      tenantId,
+      occurrenceId,
+      requestId: report.id,
+      fromStatus: 'open',
+      toStatus: 'pending_utility',
+      comment: note,
+      createdAt: at,
+    });
+  }
 }
 
 /** Motivo público das ocorrências que o reset tira do mapa e da triagem (10 a 500 caracteres). */
 export const RESET_REJECTION_REASON = 'Retirada ao reiniciar os dados de demonstração.';
 
 /**
- * Reset: recusa toda ocorrência em triagem ou em atendimento da prefeitura demo que não é uma
- * das fixtures (`keep`), como o painel faria: a atividade ativa é cancelada, as solicitações não
- * finais são recusadas e cada passo ganha o evento. Limpa o que sobrou de junções, separações e
- * atribuições feitas no painel, as ocorrências de resets antigos (o mesmo buraco várias vezes no
- * mesmo ponto) e os relatos de teste feitos pelo app.
+ * Reset: recusa toda ocorrência em triagem, em atendimento ou pendente da concessionária da
+ * prefeitura demo que não é uma das fixtures (`keep`), como o painel faria: a atividade ativa é
+ * cancelada, as solicitações não finais são recusadas e cada passo ganha o evento. Limpa o que
+ * sobrou de junções, separações e atribuições feitas no painel, as ocorrências de resets antigos
+ * (o mesmo buraco várias vezes no mesmo ponto) e os relatos de teste feitos pelo app.
  */
 async function retireStrayOccurrences(
   tx: Transaction,
@@ -976,7 +1039,7 @@ async function retireStrayOccurrences(
     .where(
       and(
         eq(occurrences.tenantId, ids.tenantId),
-        inArray(occurrences.status, ['triage', 'in_progress']),
+        inArray(occurrences.status, ['triage', 'in_progress', 'pending_utility']),
         keep.length > 0 ? notInArray(occurrences.id, keep) : undefined,
       ),
     )
@@ -1015,7 +1078,7 @@ async function retireStrayOccurrences(
       .where(
         and(
           eq(requests.occurrenceId, occurrence.id),
-          inArray(requests.status, ['open', 'in_progress']),
+          inArray(requests.status, ['open', 'in_progress', 'pending_utility']),
         ),
       );
     for (const request of pending) {
@@ -1143,6 +1206,7 @@ async function ensureDemoWorkflowInstances(tx: Transaction, tenantId: string): P
             WHEN 'impeded' THEN 'impedimento'
             ELSE 'execucao'
           END
+        WHEN 'pending_utility' THEN 'pendente_concessionaria'
         WHEN 'awaiting_confirmation' THEN 'confirmacao'
         WHEN 'completed' THEN 'concluida'
         WHEN 'rejected' THEN 'recusada'

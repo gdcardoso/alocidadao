@@ -23,6 +23,7 @@ import { CategoriesTab } from './tabs/CategoriesTab';
 import { CitizensTab } from './tabs/CitizensTab';
 import { ContractTab } from './tabs/ContractTab';
 import { ManagersTab } from './tabs/ManagersTab';
+import { ParametersTab } from './tabs/ParametersTab';
 import { StationsTab } from './tabs/StationsTab';
 import { TeamsTab } from './tabs/TeamsTab';
 import { WorkflowsTab } from './tabs/WorkflowsTab';
@@ -217,6 +218,7 @@ export function TenantDetailPage() {
         {activeTab === 'categories' ? (
           <CategoriesTab tenant={tenant} isAdmin={isAdmin} onOpenPanel={enterAt} />
         ) : null}
+        {activeTab === 'parameters' ? <ParametersTab tenant={tenant} isAdmin={isAdmin} /> : null}
         {activeTab === 'citizens' ? <CitizensTab tenant={tenant} isAdmin={isAdmin} /> : null}
         {activeTab === 'audit' ? <AuditTab tenant={tenant} isAdmin={isAdmin} /> : null}
         {activeTab === 'overview' ? (

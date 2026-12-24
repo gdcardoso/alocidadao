@@ -93,7 +93,11 @@ type AuditEvent = {
   targetType: string | null;
   targetId: string | null;
   /** Só ids e rotas: a gestão da prefeitura lê esta tabela. */
-  details?: { route: string } | { sourceWorkflowId: string; sourceVersionId: string } | null;
+  details?:
+    | { route: string }
+    | { sourceWorkflowId: string; sourceVersionId: string }
+    | { fromRadiusM: number; toRadiusM: number }
+    | null;
 };
 
 /**

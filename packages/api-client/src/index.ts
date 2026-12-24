@@ -120,6 +120,7 @@ import {
   type CategoryRow,
   type CategoryUpdateBody,
   type CategoryWorkflowUpdateBody,
+  type CategoryClusterRadiusUpdateBody,
   type DepartmentsResponse,
   type ImpedimentDetail,
   type InProgressQuery,
@@ -988,6 +989,22 @@ export function createApiClient({
         await send(
           'PATCH',
           tenantPath(tenantId, `categories/${encodeURIComponent(categoryId)}/workflow`),
+          body,
+          options,
+        ),
+      ),
+
+    /** Raio de duplicidade da categoria (só o Admin da plataforma; #12). */
+    backofficeUpdateCategoryClusterRadius: async (
+      tenantId: string,
+      categoryId: string,
+      body: CategoryClusterRadiusUpdateBody,
+      options?: RequestOptions,
+    ): Promise<CategoryRow> =>
+      categoryRowSchema.parse(
+        await send(
+          'PATCH',
+          tenantPath(tenantId, `categories/${encodeURIComponent(categoryId)}/cluster-radius`),
           body,
           options,
         ),

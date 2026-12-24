@@ -1,7 +1,6 @@
 import {
   CATEGORY_ICON_OPTIONS,
   CATEGORY_NAME_MAX,
-  CLUSTER_RADIUS_MAX_M,
   DEADLINE_DAYS_MAX,
   DEFAULT_CLUSTER_RADIUS_M,
   ICON_GROUP_LABELS,
@@ -52,9 +51,8 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
   // O prazo ao atribuir vem do prazo da etapa no fluxo; o da categoria só vale sem fluxo
   // (legado) e não aparece mais na tela: o editor mantém o valor que já existe.
   const [deadline] = useState(String(category?.defaultDeadlineDays ?? 7));
-  const [radius, setRadius] = useState(
-    String(category?.clusterRadiusM ?? DEFAULT_CLUSTER_RADIUS_M),
-  );
+  // O raio de duplicidade é parâmetro da prefeitura definido no backoffice (#12): aqui só aparece.
+  const radius = category?.clusterRadiusM ?? DEFAULT_CLUSTER_RADIUS_M;
   const [nameError, setNameError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
 
@@ -68,26 +66,20 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
     name !== (category?.name ?? '') ||
     icon !== (category?.icon ?? 'circle-ellipsis') ||
     iconGroup !== (category?.iconGroup ?? 'public_services') ||
-    departmentId !== (category?.departmentId ?? '') ||
-    radius !== String(category?.clusterRadiusM ?? DEFAULT_CLUSTER_RADIUS_M);
+    departmentId !== (category?.departmentId ?? '');
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const deadlineNumber = Number(deadline);
-  const radiusNumber = Number(radius);
   const valid =
     name.trim().length >= NAME_MIN &&
     departmentId !== '' &&
     deadline !== '' &&
     Number.isInteger(deadlineNumber) &&
     deadlineNumber >= 1 &&
-    deadlineNumber <= DEADLINE_DAYS_MAX &&
-    radius !== '' &&
-    Number.isInteger(radiusNumber) &&
-    radiusNumber >= 1 &&
-    radiusNumber <= CLUSTER_RADIUS_MAX_M;
+    deadlineNumber <= DEADLINE_DAYS_MAX;
 
   const save = useMutation({
     mutationFn: () => {
@@ -97,7 +89,6 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
         iconGroup,
         departmentId,
         defaultDeadlineDays: deadlineNumber,
-        clusterRadiusM: radiusNumber,
         active: true,
       };
       if (!category) return session.withAuth(() => api.panelCreateCategory(tenantId, full));
@@ -109,9 +100,6 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
       if (full.departmentId !== category.departmentId) changes.departmentId = full.departmentId;
       if (full.defaultDeadlineDays !== category.defaultDeadlineDays) {
         changes.defaultDeadlineDays = full.defaultDeadlineDays;
-      }
-      if (full.clusterRadiusM !== category.clusterRadiusM) {
-        changes.clusterRadiusM = full.clusterRadiusM;
       }
       return session.withAuth(() => api.panelUpdateCategory(tenantId, category.id, changes));
     },
@@ -235,30 +223,13 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
           </select>
         </div>
 
+        {/* Texto, não campo: o raio muda só no backoffice. Rótulo e valor são lidos em sequência. */}
         <div className={fields.field}>
-          <label htmlFor={`${ids}-radius`} className={fields.label}>
-            Raio para juntar relatos
-          </label>
-          <div className={styles.withUnit}>
-            <input
-              id={`${ids}-radius`}
-              type="number"
-              min={1}
-              max={CLUSTER_RADIUS_MAX_M}
-              step={1}
-              className={fields.input}
-              value={radius}
-              aria-describedby={`${ids}-radius-help`}
-              onChange={(event) => setRadius(event.target.value)}
-            />
-            <span className={styles.unit} aria-hidden="true">
-              metros
-            </span>
-          </div>
-          <p id={`${ids}-radius-help`} className={fields.hint}>
-            {radius === ''
-              ? 'Relatos desta categoria dentro do raio são sugeridos como a mesma ocorrência.'
-              : `Relatos desta categoria a até ${radius} m são sugeridos como a mesma ocorrência.`}
+          <span className={fields.label}>Raio para juntar relatos</span>
+          <p className={fields.readonly}>{radius} metros</p>
+          <p className={fields.help}>
+            Relatos desta categoria a até {radius} m são sugeridos como a mesma ocorrência. Quem
+            define o raio é a equipe Alô Cidadão.
           </p>
         </div>
       </div>

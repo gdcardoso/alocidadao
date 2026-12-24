@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   agentCreateBodySchema,
   agentUpdateBodySchema,
+  categoryClusterRadiusUpdateBodySchema,
   categoryCreateBodySchema,
   categoryUpdateBodySchema,
   managerCreateBodySchema,
@@ -116,6 +117,19 @@ describe('manager bodies', () => {
   });
 });
 
+describe('category cluster radius body (backoffice)', () => {
+  it('accepts whole meters from 1 to 500', () => {
+    const parse = (clusterRadiusM: unknown) =>
+      categoryClusterRadiusUpdateBodySchema.safeParse({ clusterRadiusM }).success;
+    expect(parse(1)).toBe(true);
+    expect(parse(500)).toBe(true);
+    expect(parse(0)).toBe(false);
+    expect(parse(501)).toBe(false);
+    expect(parse(20.5)).toBe(false);
+    expect(parse('30')).toBe(false);
+  });
+});
+
 describe('category bodies', () => {
   const base = {
     name: 'Buraco',
@@ -123,20 +137,16 @@ describe('category bodies', () => {
     iconGroup: 'infrastructure',
     departmentId: ID,
     defaultDeadlineDays: 7,
-    clusterRadiusM: 20,
     active: true,
   };
 
-  it('category body rejects an icon outside the options and a radius of 501', () => {
+  it('category body rejects an icon outside the options and has no radius (backoffice only)', () => {
     expect(categoryCreateBodySchema.safeParse(base).success).toBe(true);
     expect(categoryCreateBodySchema.safeParse({ ...base, icon: 'rocket' }).success).toBe(false);
-    expect(categoryCreateBodySchema.safeParse({ ...base, clusterRadiusM: 501 }).success).toBe(
-      false,
+    expect(categoryCreateBodySchema.parse({ ...base, clusterRadiusM: 40 })).not.toHaveProperty(
+      'clusterRadiusM',
     );
-    expect(categoryCreateBodySchema.safeParse({ ...base, clusterRadiusM: 500 }).success).toBe(true);
-    expect(categoryCreateBodySchema.safeParse({ ...base, clusterRadiusM: 20.5 }).success).toBe(
-      false,
-    );
+    expect(categoryUpdateBodySchema.safeParse({ clusterRadiusM: 40 }).success).toBe(false);
     expect(categoryCreateBodySchema.safeParse({ ...base, defaultDeadlineDays: 7.5 }).success).toBe(
       false,
     );

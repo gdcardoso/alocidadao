@@ -118,7 +118,7 @@ describe('CategoriesPage', () => {
     expect(on).toBeChecked();
   });
 
-  it('category editor creates with the defaults and shows the radius help with the typed value', async () => {
+  it('category editor creates with the defaults and shows the radius as read-only', async () => {
     createCategory.mockResolvedValue(category({ name: 'Semáforo' }));
     const user = renderAdminPage(<CategoriesPage />, '/categorias');
     await user.click(await screen.findByRole('button', { name: 'Nova categoria' }));
@@ -126,35 +126,15 @@ describe('CategoriesPage', () => {
     expect(within(panel).getByLabelText('Ícone')).toHaveValue('circle-ellipsis');
     expect(within(panel).getByLabelText('Cor do ícone')).toHaveValue('public_services');
     expect(within(panel).queryByLabelText('Prazo padrão')).not.toBeInTheDocument();
-    expect(within(panel).getByLabelText('Raio para juntar relatos')).toHaveValue(20);
+    // O raio é do backoffice (#12): aparece como texto, sem campo, com o padrão de categoria nova.
+    expect(within(panel).queryByLabelText('Raio para juntar relatos')).not.toBeInTheDocument();
+    expect(within(panel).getByText('20 metros')).toBeInTheDocument();
     expect(
-      within(panel).getByText(
-        'Relatos desta categoria a até 20 m são sugeridos como a mesma ocorrência.',
-      ),
+      within(panel).getByText(/Quem define o raio é a equipe Alô Cidadão/),
     ).toBeInTheDocument();
     await user.type(within(panel).getByLabelText('Nome no app'), 'Semáforo');
     await user.selectOptions(within(panel).getByLabelText('Secretaria responsável'), 'Obras');
     await user.selectOptions(within(panel).getByLabelText('Ícone'), 'Lâmpada');
-    const radius = within(panel).getByLabelText('Raio para juntar relatos');
-    const saveButton = within(panel).getByRole('button', { name: 'Salvar' });
-    // Vazio: a ajuda fica sem o número e não dá para salvar.
-    await user.clear(radius);
-    expect(
-      within(panel).getByText(
-        'Relatos desta categoria dentro do raio são sugeridos como a mesma ocorrência.',
-      ),
-    ).toBeInTheDocument();
-    expect(saveButton).toBeDisabled();
-    // Só metros inteiros.
-    await user.type(radius, '20.5');
-    expect(saveButton).toBeDisabled();
-    await user.clear(radius);
-    await user.type(radius, '35');
-    expect(
-      within(panel).getByText(
-        'Relatos desta categoria a até 35 m são sugeridos como a mesma ocorrência.',
-      ),
-    ).toBeInTheDocument();
     await user.click(within(panel).getByRole('button', { name: 'Salvar' }));
     expect(createCategory).toHaveBeenCalledWith(tenantId, {
       name: 'Semáforo',
@@ -162,23 +142,23 @@ describe('CategoriesPage', () => {
       iconGroup: 'public_services',
       departmentId: deptObras,
       defaultDeadlineDays: 7,
-      clusterRadiusM: 35,
       active: true,
     });
     expect(await screen.findByText('Categoria criada.')).toBeInTheDocument();
   });
 
-  it('clicking a row opens the editor with the title and saves only the changes', async () => {
+  it('clicking a row opens the editor with the title, shows the radius and saves only the changes', async () => {
     updateCategory.mockResolvedValue(buraco);
     const user = renderAdminPage(<CategoriesPage />, '/categorias');
     await user.click(await screen.findByRole('row', { name: 'Editar Buraco na via' }));
     const panel = await screen.findByRole('complementary', { name: 'Editar: Buraco na via' });
     expect(within(panel).getByLabelText('Nome no app')).toHaveValue('Buraco na via');
-    const radius = within(panel).getByLabelText('Raio para juntar relatos');
-    await user.clear(radius);
-    await user.type(radius, '40');
+    expect(within(panel).getByText(`${buraco.clusterRadiusM} metros`)).toBeInTheDocument();
+    await user.type(within(panel).getByLabelText('Nome no app'), ' grande');
     await user.click(within(panel).getByRole('button', { name: 'Salvar' }));
-    expect(updateCategory).toHaveBeenCalledWith(tenantId, buraco.id, { clusterRadiusM: 40 });
+    expect(updateCategory).toHaveBeenCalledWith(tenantId, buraco.id, {
+      name: 'Buraco na via grande',
+    });
     expect(await screen.findByText('Categoria salva.')).toBeInTheDocument();
   });
 

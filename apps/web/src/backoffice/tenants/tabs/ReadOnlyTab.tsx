@@ -27,6 +27,8 @@ export interface ReadOnlyTabProps<T> {
   create?: { label: string; emptyText: string };
   /** Texto extra acima da tabela (contagem, por exemplo). */
   children?: ReactNode;
+  /** Linha de apoio do cartão do celular (`DataTable cardMeta`). */
+  cardMeta?: (row: T) => ReactNode;
 }
 
 /** Lista só leitura de uma aba da P3: carrega, mostra a tabela e leva ao painel. */
@@ -44,6 +46,7 @@ export function ReadOnlyTab<T>({
   onOpenPanel,
   create,
   children,
+  cardMeta,
 }: ReadOnlyTabProps<T>) {
   const { session } = useSession();
   const query = useQuery({
@@ -96,7 +99,13 @@ export function ReadOnlyTab<T>({
         </div>
       ) : null}
       {rows.length > 0 ? (
-        <DataTable columns={columns} rows={rows} rowKey={rowKey} rowLabel={rowLabel} />
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={rowKey}
+          rowLabel={rowLabel}
+          cardMeta={cardMeta}
+        />
       ) : null}
     </div>
   );

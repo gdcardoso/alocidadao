@@ -58,8 +58,8 @@ describe('TeamsTab', () => {
     const onOpenPanel = renderTab();
 
     expect(await screen.findByText('Turno A')).toBeInTheDocument();
-    expect(screen.getByText('Obras')).toBeInTheDocument();
-    expect(screen.getByText('2 ativos de 3')).toBeInTheDocument();
+    expect(screen.getAllByText('Obras')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('2 ativos de 3')[0]).toBeInTheDocument();
     expect(load).toHaveBeenCalledWith(tenant.id);
     expect(screen.queryByRole('button', { name: /⋯|menu|editar/i })).toBeNull();
 
@@ -99,10 +99,10 @@ describe('TeamsTab', () => {
     renderTab();
     expect(await screen.findByRole('columnheader', { name: 'Situação' })).toBeInTheDocument();
     const rows = screen.getAllByRole('row').slice(1);
-    expect(within(rows[0]!).getByText('Nova')).toBeInTheDocument();
-    expect(within(rows[0]!).getByText('Ativa')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('Antiga')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('Desativada')).toBeInTheDocument();
+    expect(within(rows[0]!).getAllByText('Nova')[0]).toBeInTheDocument();
+    expect(within(rows[0]!).getAllByText('Ativa')[0]).toBeInTheDocument();
+    expect(within(rows[1]!).getAllByText('Antiga')[0]).toBeInTheDocument();
+    expect(within(rows[1]!).getAllByText('Desativada')[0]).toBeInTheDocument();
   });
 
   it('shows an alert when loading fails', async () => {
@@ -155,7 +155,7 @@ describe('TeamsTab', () => {
   it('while loading, Cadastrar equipe is not shown yet', () => {
     load.mockReturnValue(new Promise(() => {}));
     renderTab();
-    expect(screen.getByText('Carregando…')).toBeInTheDocument();
+    expect(screen.getAllByText('Carregando…')[0]).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cadastrar equipe' })).toBeNull();
   });
 

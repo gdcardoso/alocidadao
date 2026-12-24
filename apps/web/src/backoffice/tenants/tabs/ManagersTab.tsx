@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../../api';
 import { useSession } from '../../../session/SessionProvider';
+import { CardMeta } from '../../../ui/CardMeta';
 import type { DataTableColumn } from '../../../ui/DataTable';
 import { inviteErrorMessage, inviteSentMessage } from '../../../ui/invite-errors';
 import { RowMenu } from '../../../ui/RowMenu';
@@ -11,29 +12,42 @@ import type { ReadOnlyTabProps } from '../tenant-tabs';
 import { ReadOnlyTab } from './ReadOnlyTab';
 import styles from './ReadOnlyTab.module.css';
 
+const roleLabel = (row: StaffManagerRow) =>
+  row.status === 'inactive' ? 'Desativado' : row.role === 'tenant_admin' ? 'Admin' : 'Gestor';
+
 const baseColumns: DataTableColumn<StaffManagerRow>[] = [
   {
     key: 'name',
     header: 'Nome',
     width: 230,
     render: (row) => (
-      <span className={row.status === 'inactive' ? styles.off : ''}>{row.name}</span>
+      <span className={`${styles.title} ${row.status === 'inactive' ? styles.off : ''}`}>
+        {row.name}
+      </span>
     ),
   },
   {
     key: 'cpf',
     header: 'CPF',
     width: 150,
+    cardHide: true,
     render: (row) => <span className={styles.muted}>{row.cpfMasked ?? '—'}</span>,
   },
-  { key: 'email', header: 'E-mail', width: 270, render: (row) => row.emailMasked ?? '—' },
+  {
+    key: 'email',
+    header: 'E-mail',
+    cardHide: true,
+    width: 270,
+    render: (row) => row.emailMasked ?? '—',
+  },
   {
     key: 'departments',
     header: 'Secretarias',
     width: 200,
+    cardHide: true,
     render: (row) =>
       row.role === 'tenant_admin'
-        ? 'Todos'
+        ? 'Todas'
         : row.departments.length === 0
           ? '—'
           : row.departments.map((department) => department.name).join(', '),
@@ -42,10 +56,25 @@ const baseColumns: DataTableColumn<StaffManagerRow>[] = [
     key: 'role',
     header: 'Papel',
     width: 130,
-    render: (row) =>
-      row.status === 'inactive' ? 'Desativado' : row.role === 'tenant_admin' ? 'Admin' : 'Gestor',
+    cardHide: true,
+    render: roleLabel,
   },
 ];
+
+/** Cartão do celular: "Admin · Todas as secretarias · e-mail"; o CPF fica na tabela. */
+function managerCardMeta(row: StaffManagerRow) {
+  return (
+    <CardMeta
+      items={[
+        roleLabel(row),
+        row.role === 'tenant_admin'
+          ? 'Todas as secretarias'
+          : row.departments.map((department) => department.name).join(', ') || null,
+        row.emailMasked,
+      ]}
+    />
+  );
+}
 
 /** Aba Gestores da P3: lista com CPF e e-mail mascarados; o menu só reenvia o convite. */
 export function ManagersTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
@@ -94,6 +123,7 @@ export function ManagersTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
       columns={columns}
       rowKey={(row) => row.userId}
       rowLabel={(row) => row.name}
+      cardMeta={managerCardMeta}
       hint="Gestores e admins da prefeitura, com as secretarias de cada um."
       emptyText="Nenhum gestor cadastrado."
       create={{

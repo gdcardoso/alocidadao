@@ -86,8 +86,8 @@ describe('ParametersTab', () => {
     renderTab(false);
     expect(screen.getByRole('heading', { name: 'Raio de duplicidade' })).toBeInTheDocument();
     const row = await screen.findByRole('row', { name: /Buraco na via/ });
-    expect(within(row).getByText('30 m')).toBeInTheDocument();
-    expect(within(row).getByText('Obras')).toBeInTheDocument();
+    expect(within(row).getAllByText('30 m')[0]).toBeInTheDocument();
+    expect(within(row).getAllByText('Obras')[0]).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Editar o raio/ })).not.toBeInTheDocument();
     expect(screen.getByText(/Só o Admin da equipe Alô Cidadão altera/)).toBeInTheDocument();
   });
@@ -107,7 +107,7 @@ describe('ParametersTab', () => {
     await user.type(field, '600');
     await user.click(save);
     expect(
-      within(dialog).getByText('Use um número inteiro de 1 a 500 metros.'),
+      within(dialog).getAllByText('Use um número inteiro de 1 a 500 metros.')[0],
     ).toBeInTheDocument();
     expect(field).toHaveAttribute('aria-invalid', 'true');
     // O foco volta ao campo, que anuncia o limite e o erro.
@@ -129,7 +129,7 @@ describe('ParametersTab', () => {
     expect(await screen.findByText('Buraco na via: raio de 40 m.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const row = await screen.findByRole('row', { name: /Buraco na via/ });
-    expect(await within(row).findByText('40 m')).toBeInTheDocument();
+    expect((await within(row).findAllByText('40 m'))[0]).toBeInTheDocument();
   });
 
   it('erro da API aparece no rodapé do diálogo, que continua aberto', async () => {
@@ -155,7 +155,9 @@ describe('ParametersTab', () => {
     load.mockRejectedValueOnce(new Error('falhou'));
     renderTab(false);
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText('Não foi possível carregar as categorias.')).toBeInTheDocument();
+    expect(
+      within(alert).getAllByText('Não foi possível carregar as categorias.')[0],
+    ).toBeInTheDocument();
     expect(within(alert).getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
   });
 });

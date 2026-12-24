@@ -23,7 +23,7 @@ import {
 } from './AgentDialog';
 import { AgentAppNotice } from './AgentAppNotice';
 import { AgentsTable, type AgentAction } from './AgentsTable';
-import { generalErrorMessage, OUT_OF_SCOPE_MESSAGE, teamsLabel } from './team-errors';
+import { generalErrorMessage, OUT_OF_SCOPE_MESSAGE, teamRef, teamsLabel } from './team-errors';
 import { agentsKey, teamsKey } from './team-keys';
 import { TeamDialog } from './TeamDialog';
 import { TeamHistory } from './TeamHistory';
@@ -183,7 +183,7 @@ export function TeamsPage() {
       ),
     onSuccess: async (_row, input) => {
       await queryClient.invalidateQueries({ queryKey: teamsKey(tenantId) });
-      toast.show(`${input.agent.name} removido da equipe ${input.team.name}.`);
+      toast.show(`${input.agent.name} removido da ${teamRef(input.team.name)}.`);
       setDialog(null);
     },
     onError: (error, input) => {
@@ -441,8 +441,8 @@ export function TeamsPage() {
       ) : null}
       {dialog?.kind === 'remove-team' ? (
         <ConfirmDialog
-          title={`Remover ${dialog.agent.name} da equipe ${dialog.team.name}?`}
-          text={`Ele deixa de ver as atividades da ${dialog.team.name} e continua na ${teamsLabel(
+          title={`Remover ${dialog.agent.name} da ${teamRef(dialog.team.name)}?`}
+          text={`Ele deixa de ver as atividades da ${teamRef(dialog.team.name)} e continua na ${teamsLabel(
             dialog.agent.teams
               .filter((team) => team.id !== dialog.team.id)
               .map((team) => team.name),

@@ -582,7 +582,7 @@ describe('TeamsPage', () => {
     });
     expect(
       within(dialog).getByText(
-        'Ele deixa de ver as atividades da Obras · Centro e continua na equipe Obras · Zona Norte.',
+        'Ele deixa de ver as atividades da equipe Obras · Centro e continua na equipe Obras · Zona Norte.',
       ),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Remover' }));
@@ -828,7 +828,7 @@ describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
     await user.click(within(edit).getByRole('button', { name: 'Continuar' }));
 
     let confirm = await screen.findByRole('dialog', {
-      name: 'Mudar Obras · Centro de secretaria?',
+      name: 'Mudar a equipe Obras · Centro de secretaria?',
     });
     // Foco no resumo (não no botão de confirmar); "Voltar" devolve ao campo da secretaria.
     await waitFor(() =>
@@ -839,7 +839,7 @@ describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
     await waitFor(() => expect(within(again).getByLabelText('Secretaria')).toHaveFocus());
     await user.click(within(again).getByRole('button', { name: 'Continuar' }));
     confirm = await screen.findByRole('dialog', {
-      name: 'Mudar Obras · Centro de secretaria?',
+      name: 'Mudar a equipe Obras · Centro de secretaria?',
     });
     expect(confirm).toHaveTextContent('A equipe passa de Obras para Limpeza Urbana.');
     expect(confirm).toHaveTextContent('Os agentes vão junto, sem novo convite.');

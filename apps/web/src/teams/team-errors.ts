@@ -16,8 +16,28 @@ export function generalErrorMessage(error: unknown): string {
 
 /** "equipe X" ou "equipes X e Y". */
 export function teamsLabel(names: readonly string[]): string {
-  if (names.length === 1) return `equipe ${names[0]}`;
-  return `equipes ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(names)}`;
+  if (names.length === 1) return teamRef(names[0]!);
+  // "equipes Obras – Centro e Obras – Norte", não "equipes Equipe Obras – Centro e Equipe…".
+  const bare = names.every((name) => TEAM_PREFIX.test(name))
+    ? names.map((name) => name.replace(TEAM_PREFIX, ''))
+    : names;
+  return `equipes ${new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(bare)}`;
+}
+
+const TEAM_PREFIX = /^equipe\s+/i;
+
+/**
+ * A equipe pelo nome, para entrar numa frase ("Desativar a {teamRef}?", "removido da {teamRef}"):
+ * "equipe Obras · Centro", ou o próprio nome quando ele já começa por "Equipe" ("Equipe Obras –
+ * Centro"), sem "a equipe Equipe…" (A52). No começo da frase, `capitalize`.
+ */
+export function teamRef(name: string): string {
+  return TEAM_PREFIX.test(name) ? name : `equipe ${name}`;
+}
+
+/** Primeira letra maiúscula (início de frase: "Equipe Obras · Centro desativada."). */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Recusa de desativar, reativar ou cadastrar de novo quem tem equipe fora do alcance. */

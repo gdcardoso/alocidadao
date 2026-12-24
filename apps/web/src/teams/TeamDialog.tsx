@@ -27,6 +27,7 @@ import {
   TEAM_INACTIVE_MESSAGE,
   TEAM_NAME_TAKEN_INACTIVE_MESSAGE,
   TEAM_NAME_TAKEN_MESSAGE,
+  teamRef,
   type TeamActiveWork,
 } from './team-errors';
 import styles from './Teams.module.css';
@@ -165,7 +166,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
   if (confirming && team) {
     return (
       <Dialog
-        title={`Mudar ${team.name} de secretaria?`}
+        title={`Mudar a ${teamRef(team.name)} de secretaria?`}
         onClose={onClose}
         footer={
           <>

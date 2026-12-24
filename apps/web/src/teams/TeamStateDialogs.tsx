@@ -14,10 +14,12 @@ import { useToast } from '../ui/Toast';
 import { ActiveWorkRefusal } from './ActiveWorkRefusal';
 import {
   activeWorkFromError,
+  capitalize,
   generalErrorMessage,
   isDepartmentInactiveError,
   TEAM_ALREADY_ACTIVE_MESSAGE,
   TEAM_GONE_MESSAGE,
+  teamRef,
   type TeamActiveWork,
 } from './team-errors';
 import { teamsKey } from './team-keys';
@@ -69,7 +71,7 @@ export function DeactivateTeamDialog({
     mutationFn: () => session.withAuth(() => api.panelDeactivateTeam(tenantId, team.id)),
     onSuccess: async () => {
       await invalidate();
-      toast.show(`Equipe ${team.name} desativada.`);
+      toast.show(`${capitalize(teamRef(team.name))} desativada.`);
       onClose();
     },
     onError: (failure) => {
@@ -103,7 +105,7 @@ export function DeactivateTeamDialog({
 
   return (
     <ConfirmDialog
-      title={`Desativar a equipe ${team.name}?`}
+      title={`Desativar a ${teamRef(team.name)}?`}
       text="Ela sai das opções de atribuição e não recebe novas atividades. Os agentes e o histórico ficam, e dá para reativar depois."
       confirmLabel="Desativar equipe"
       tone="danger"
@@ -169,8 +171,8 @@ export function ReactivateTeamDialog({
       await invalidate();
       toast.show(
         saved.departmentId === team.departmentId
-          ? `Equipe ${team.name} reativada.`
-          : `Equipe ${team.name} reativada em ${saved.departmentName}.`,
+          ? `${capitalize(teamRef(team.name))} reativada.`
+          : `${capitalize(teamRef(team.name))} reativada em ${saved.departmentName}.`,
       );
       onClose();
     },
@@ -201,7 +203,7 @@ export function ReactivateTeamDialog({
 
   return (
     <ConfirmDialog
-      title={`Reativar a equipe ${team.name}?`}
+      title={`Reativar a ${teamRef(team.name)}?`}
       text={text}
       confirmLabel="Reativar"
       tone="primary"

@@ -177,7 +177,9 @@ beforeEach(() => {
   validateWorkflow.mockResolvedValue({ valid: true, issues: [] });
 });
 
-describe('WorkflowEditorPage: foco ao digitar (#16)', () => {
+// Cada tecla redesenha a página inteira com o diagrama: no CI, digitar uma palavra passa dos 5 s
+// padrão (aqui leva ~0,2 s).
+describe('WorkflowEditorPage: foco ao digitar (#16)', { timeout: 20_000 }, () => {
   it('digitar o nome de uma etapa nova mantém o mesmo campo focado e o texto completo', async () => {
     const user = renderEditor();
     await user.click(await screen.findByRole('button', { name: 'Adicionar etapa' }));

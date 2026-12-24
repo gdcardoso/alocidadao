@@ -86,14 +86,14 @@ describe('CityInterestPage', () => {
       screen.getByText('Moradores que tocaram em "Quero o Alô Cidadão aqui"'),
     ).toBeInTheDocument();
     const row = (await screen.findByText('Campinas — SP')).closest('tr')!;
-    expect(within(row).getByText('1')).toBeInTheDocument();
-    expect(within(row).getByText('812')).toBeInTheDocument();
-    expect(within(row).getByText('+214')).toBeInTheDocument();
-    expect(within(row).getByText('12/08/2026')).toBeInTheDocument();
-    expect(within(row).getByText('Em negociação')).toBeInTheDocument();
-    expect(within(row).getByText('Já é cliente')).toBeInTheDocument();
+    expect(within(row).getAllByText('1')[0]).toBeInTheDocument();
+    expect(within(row).getAllByText('812')[0]).toBeInTheDocument();
+    expect(within(row).getAllByText('+214')[0]).toBeInTheDocument();
+    expect(within(row).getAllByText('12/08/2026')[0]).toBeInTheDocument();
+    expect(within(row).getAllByText('Em negociação')[0]).toBeInTheDocument();
+    expect(within(row).getAllByText('Já é cliente')[0]).toBeInTheDocument();
     const other = screen.getByText('Bauru — SP').closest('tr')!;
-    expect(within(other).getByText('Sem contato')).toBeInTheDocument();
+    expect(within(other).getAllByText('Sem contato')[0]).toBeInTheDocument();
     expect(within(other).queryByText('Já é cliente')).not.toBeInTheDocument();
     expect(
       screen.getByText(
@@ -124,7 +124,9 @@ describe('CityInterestPage', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Proposta enviada' }));
 
     expect(setStatus).toHaveBeenCalledWith('3506003', 'proposal_sent');
-    await waitFor(() => expect(within(row).getByText('Proposta enviada')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(within(row).getAllByText('Proposta enviada')[0]).toBeInTheDocument(),
+    );
   });
 
   it('export downloads interesse-por-cidade.csv', async () => {

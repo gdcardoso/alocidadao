@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { api } from '../../api';
 import { useSession } from '../../session/SessionProvider';
 import { Button } from '../../ui/Button';
+import { CardMeta } from '../../ui/CardMeta';
 import { DataTable, type DataTableColumn } from '../../ui/DataTable';
 import { TopBar } from '../../ui/TopBar';
 import { useBackofficeContext } from '../use-backoffice-context';
@@ -46,6 +47,33 @@ export function TenantsPage() {
 
   const openTenant = (row: TenantSummary) => void navigate(`/backoffice/prefeituras/${row.id}`);
 
+  /**
+   * Cartão do celular: "Completo · 3 cidadãos · 15 em aberto", com o selo só quando a prefeitura
+   * não está ativa, e o alerta numa linha própria, em destaque.
+   */
+  const tenantCardMeta = (row: TenantSummary) => {
+    const alert = tenantAlert(row);
+    const AlertIcon = alert?.tone === 'warning' ? TriangleAlert : Info;
+    return (
+      <>
+        <CardMeta
+          items={[
+            row.status === 'active' ? null : <TenantStatusBadge key="status" status={row.status} />,
+            row.plan ? PLAN_LABELS[row.plan] : null,
+            `${formatCount(row.citizenCount)} ${row.citizenCount === 1 ? 'cidadão' : 'cidadãos'}`,
+            `${formatCount(row.openCount)} em aberto`,
+          ]}
+        />
+        {alert ? (
+          <span className={`${styles.alert} ${styles.cardAlert} ${styles[alert.tone]}`}>
+            <AlertIcon size={14} aria-hidden />
+            {alert.text}
+          </span>
+        ) : null}
+      </>
+    );
+  };
+
   const columns: DataTableColumn<TenantSummary>[] = [
     {
       key: 'name',
@@ -60,12 +88,14 @@ export function TenantsPage() {
     },
     {
       key: 'status',
+      cardHide: true,
       header: 'Status',
       width: 120,
       render: (row) => <TenantStatusBadge status={row.status} />,
     },
     {
       key: 'plan',
+      cardHide: true,
       header: 'Plano',
       width: 120,
       // Sai no tablet (768–1279) para a tabela caber sem a coluna presa cobrir os Alertas.
@@ -74,13 +104,21 @@ export function TenantsPage() {
     },
     {
       key: 'citizens',
+      cardHide: true,
       header: 'Cidadãos',
       width: 100,
       render: (row) => formatCount(row.citizenCount),
     },
-    { key: 'open', header: 'Em aberto', width: 90, render: (row) => formatCount(row.openCount) },
+    {
+      key: 'open',
+      header: 'Em aberto',
+      width: 90,
+      cardHide: true,
+      render: (row) => formatCount(row.openCount),
+    },
     {
       key: 'avg',
+      cardHide: true,
       header: 'Tempo médio',
       width: 110,
       secondary: true,
@@ -88,6 +126,7 @@ export function TenantsPage() {
     },
     {
       key: 'alert',
+      cardHide: true,
       header: 'Alertas',
       width: 250,
       render: (row) => {
@@ -179,6 +218,7 @@ export function TenantsPage() {
                 rowKey={(row) => row.id}
                 rowLabel={(row) => `Abrir ${row.displayName}`}
                 onRowClick={openTenant}
+                cardMeta={tenantCardMeta}
               />
             )}
           </>

@@ -56,7 +56,7 @@ describe('AuditTab', () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText('Lucas Prado')).toBeInTheDocument();
+    expect(await screen.findByText('Lucas Prado', { selector: 'td' })).toBeInTheDocument();
     expect(audit).toHaveBeenCalledWith({ page: 1, tenantId });
     expect(tenants).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Prefeitura/ })).toBeNull();

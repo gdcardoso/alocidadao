@@ -67,14 +67,6 @@
   gap: 12px;
 }
 
-/* Linha de apoio do cartão do celular: texto e selos na mesma linha. */
-.cardMeta {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-}
-
 @media (max-width: 767px) {
   .page {
     padding: 16px;

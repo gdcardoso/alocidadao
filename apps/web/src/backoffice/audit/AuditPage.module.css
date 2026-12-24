@@ -70,3 +70,10 @@
   flex-direction: column;
   gap: 12px;
 }
+
+/* No cartão do celular, a ação é o título. */
+@media (max-width: 767px) {
+  .action {
+    font-weight: 600;
+  }
+}

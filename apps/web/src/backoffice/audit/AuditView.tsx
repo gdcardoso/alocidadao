@@ -12,6 +12,7 @@ import { formatNumericDateTime } from '../../format/date';
 import { FilterSelect } from '../../map/MapFilters';
 import { useSession } from '../../session/SessionProvider';
 import { Button } from '../../ui/Button';
+import { CardMeta } from '../../ui/CardMeta';
 import { DataTable, type DataTableColumn } from '../../ui/DataTable';
 import { STAFF_KEY } from '../staff/staff-keys';
 import styles from './AuditPage.module.css';
@@ -42,15 +43,51 @@ const allColumns: DataTableColumn<AuditRow>[] = [
     key: 'at',
     header: 'Quando',
     width: 170,
+    cardHide: true,
     render: (row) => (
       <span className={styles.muted}>{formatNumericDateTime(new Date(row.at))}</span>
     ),
   },
-  { key: 'staff', header: 'Pessoa', width: 180, render: (row) => row.staffName },
-  { key: 'tenant', header: 'Prefeitura', width: 220, render: (row) => row.tenantName ?? '—' },
-  { key: 'action', header: 'Ação', width: 280, render: (row) => actionLabel(row.action) },
-  { key: 'target', header: 'Alvo', width: 220, render: (row) => row.targetLabel || '—' },
+  { key: 'staff', header: 'Pessoa', width: 180, cardHide: true, render: (row) => row.staffName },
+  {
+    key: 'tenant',
+    header: 'Prefeitura',
+    width: 220,
+    cardHide: true,
+    render: (row) => row.tenantName ?? '—',
+  },
+  {
+    key: 'action',
+    header: 'Ação',
+    width: 280,
+    render: (row) => <span className={styles.action}>{actionLabel(row.action)}</span>,
+  },
+  {
+    key: 'target',
+    header: 'Alvo',
+    width: 220,
+    cardHide: true,
+    render: (row) => row.targetLabel || '—',
+  },
 ];
+
+/**
+ * Cartão do celular: a ação como título ("Consultou os cidadãos"), e embaixo quem, onde, o alvo e
+ * quando, numa linha só.
+ */
+function auditCardMeta(row: AuditRow, fixedTenant: boolean) {
+  return (
+    <CardMeta
+      items={[
+        row.staffName,
+        fixedTenant ? null : row.tenantName,
+        // O alvo some quando é a própria prefeitura (já dita antes).
+        row.targetLabel && row.targetLabel !== row.tenantName ? row.targetLabel : null,
+        formatNumericDateTime(new Date(row.at)),
+      ]}
+    />
+  );
+}
 
 export interface AuditViewProps {
   /** Só quem é Admin consulta; a tela e a aba já conferem o papel. */
@@ -223,6 +260,7 @@ export function AuditView({
             rows={rows}
             rowKey={(row) => row.id}
             rowLabel={(row) => `${row.staffName}, ${actionLabel(row.action)}`}
+            cardMeta={(row) => auditCardMeta(row, fixed)}
           />
           <div className={styles.footer}>
             <span>

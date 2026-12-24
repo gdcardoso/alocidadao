@@ -9,6 +9,7 @@ import { useDeferredValue, useState } from 'react';
 import { FilterSelect } from '../../map/MapFilters';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
+import { CardMeta } from '../../ui/CardMeta';
 import { DataTable, type DataTableColumn } from '../../ui/DataTable';
 import { RowMenu } from '../../ui/RowMenu';
 import { useToast } from '../../ui/Toast';
@@ -29,18 +30,23 @@ const ALL = '';
  */
 function catalogCardMeta(row: CatalogEntry) {
   return (
-    <span className={styles.cardMeta}>
-      <span>
-        {row.tenantCount === 0 ? 'Nenhuma prefeitura' : tenantCountLabel(row.tenantCount)}
-      </span>
-      <span aria-hidden="true">·</span>
-      {row.origin === 'migration' ? (
-        <Badge tone="warning">{ORIGIN_LABELS[row.origin]}</Badge>
-      ) : (
-        <span>{ORIGIN_LABELS[row.origin]}</span>
-      )}
-      {row.active ? null : <Badge tone="muted">Inativa</Badge>}
-    </span>
+    <CardMeta
+      items={[
+        row.tenantCount === 0 ? 'Nenhuma prefeitura' : tenantCountLabel(row.tenantCount),
+        row.origin === 'migration' ? (
+          <Badge key="origin" tone="warning">
+            {ORIGIN_LABELS[row.origin]}
+          </Badge>
+        ) : (
+          ORIGIN_LABELS[row.origin]
+        ),
+        row.active ? null : (
+          <Badge key="inactive" tone="muted">
+            Inativa
+          </Badge>
+        ),
+      ]}
+    />
   );
 }
 

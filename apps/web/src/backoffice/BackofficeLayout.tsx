@@ -65,7 +65,7 @@ export function BackofficeLayout() {
       <div className={styles.shell}>
         <BackofficeSidebar context={query.data} onSignOut={() => void signOut()} />
         {/* Cada página do backoffice já tem o seu <main>; aqui só o destino do link de pulo. */}
-        <div id={CONTENT_ID} tabIndex={-1} className={styles.main}>
+        <div id={CONTENT_ID} tabIndex={-1} className={`${styles.main} ${styles.bottomNav}`}>
           <Outlet />
         </div>
       </div>

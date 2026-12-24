@@ -187,3 +187,148 @@
     font-size: 11px;
   }
 }
+
+/* Só no celular: rótulo curto da barra inferior e o botão "Mais". */
+.shortLabel,
+.more {
+  display: none;
+}
+
+/*
+ * Celular: o trilho escuro de 72 px (que deixava ~318 px de conteúdo) vira barra inferior fixa
+ * de 64, escura como o menu, com Prefeituras, Secretarias, Templates, Interesse e "Mais" (o resto,
+ * quem está logado, Sair e os termos), como a barra do painel.
+ */
+@media (max-width: 767px) {
+  .sidebar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    width: auto;
+    height: 64px;
+    padding: 0 4px;
+    box-shadow: 0 -4px 16px #0f172a29;
+  }
+
+  .nav {
+    flex: 1;
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .item[data-mobile='more'],
+  .brand,
+  .spacer,
+  .user,
+  .legal {
+    display: none;
+  }
+
+  .item {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: 100%;
+    padding: 0 2px;
+    border-radius: 0;
+    color: var(--sidebar-dark-muted);
+  }
+
+  .active {
+    background: transparent;
+    color: #ffffff;
+  }
+
+  .active .itemIcon {
+    color: #ffffff;
+  }
+
+  .active .shortLabel {
+    font-weight: 700;
+  }
+
+  .shortLabel {
+    display: block;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .more {
+    position: relative;
+    display: flex;
+    flex: none;
+  }
+
+  .moreButton {
+    width: 64px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .moreSheet {
+    position: fixed;
+    right: 8px;
+    bottom: 72px;
+    left: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: calc(100vh - 96px);
+    max-height: calc(100dvh - 96px);
+    padding: 12px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 8px 32px #0f172a2e;
+  }
+
+  .moreWho {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 8px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .moreWho span {
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .moreLink {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .moreLink:hover {
+    background: var(--bg);
+  }
+
+  .moreSheet > :last-child {
+    padding: 12px 8px 4px;
+    border-top: 1px solid var(--border);
+  }
+}

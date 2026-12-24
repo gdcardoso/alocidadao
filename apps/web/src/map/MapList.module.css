@@ -142,3 +142,11 @@
     height: 44px;
   }
 }
+
+/* Categoria e, quando há, o selo "Risco" (#11) na mesma linha. */
+.titleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}

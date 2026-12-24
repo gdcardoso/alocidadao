@@ -283,6 +283,28 @@ describe('WorkflowEditorPage: ação do painel', () => {
     expect(lastSaveBody().transitions[1]).toMatchObject({ key: 'atribuir' });
   });
 
+  it('ligada a uma ação do painel, a transição não exige foto (#11, BUG-02)', async () => {
+    const user = renderEditor();
+    const card = await createExit(user, 'Triagem', 'Concluída');
+    const photo = within(card).getByLabelText('Foto');
+    await user.click(photo);
+    expect(photo).toBeChecked();
+
+    await user.selectOptions(within(card).getByLabelText('Ação do painel'), 'atribuir');
+    // Marcada antes de ligar: continua desmarcável, com o porquê.
+    expect(photo).toBeEnabled();
+    expect(photo).toHaveAccessibleDescription(
+      'Sem foto: o botão Atribuir equipe do painel não pede foto.',
+    );
+    await user.click(photo);
+    expect(photo).not.toBeChecked();
+    expect(photo).toBeDisabled();
+
+    await user.selectOptions(within(card).getByLabelText('Ação do painel'), '');
+    expect(photo).toBeEnabled();
+    expect(photo).not.toHaveAccessibleDescription();
+  });
+
   it('transição salva mostra a ação como texto, sem seletor', async () => {
     const user = renderEditor();
     const card = await openItem(user, 'Concluir');

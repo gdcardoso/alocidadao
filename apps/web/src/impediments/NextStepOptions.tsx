@@ -22,6 +22,8 @@ import { NoTeams, TeamOptions, TeamsLoadError } from '../occurrence/TeamOptions'
 import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
 import { MISSING_DUE, MISSING_TEAM, teamsUnavailable } from '../occurrence/effect-text';
+import { PhotoPicker } from '../occurrence/PhotoPicker';
+import { photoMissing, photoState, type PhotoItem } from '../occurrence/photo-upload';
 import { TransitionTextFields } from '../occurrence/TransitionTextFields';
 import {
   EMPTY_TRANSITION_TEXTS,
@@ -57,7 +59,7 @@ export type NextStep =
       toStepName: string;
       toPublicStatus: RequestStatus | null;
       /** Os textos, como o diálogo da gaveta manda (comentário, mensagem pública, motivo). */
-      body: Pick<WorkflowTransitionBody, 'comment' | 'publicNote' | 'reason'>;
+      body: Pick<WorkflowTransitionBody, 'comment' | 'publicNote' | 'reason' | 'photoKeys'>;
     };
 
 /**
@@ -96,10 +98,13 @@ const KNOWN: Record<string, 'reassign' | 'reschedule' | 'reject'> = {
 };
 const FIXED: ('reassign' | 'reschedule' | 'reject')[] = ['reassign', 'reschedule', 'reject'];
 
-/** Outra transição cabe num cartão genérico quando só pede comentário e/ou motivo. */
+/**
+ * Outra transição cabe num cartão genérico quando só pede comentário, motivo e/ou foto (a foto
+ * entrou no #11: antes, a transição que exigia foto sumia daqui sem aviso).
+ */
 function isSimple(t: AvailableWorkflowTransition): boolean {
   const r = t.requirements;
-  return !r.team && !r.dueDate && !r.photo && t.toStepType !== 'field';
+  return !r.team && !r.dueDate && t.toStepType !== 'field';
 }
 
 export interface NextStepOptionsProps {
@@ -187,6 +192,9 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
   const [reason, setReason] = useState('');
   const [genericText, setGenericText] = useState<TransitionTexts>(EMPTY_TRANSITION_TEXTS);
   const genericId = useId();
+  // Fotos da transição genérica (#11), como no diálogo da gaveta.
+  const [photoItems, setPhotoItems] = useState<PhotoItem[]>([]);
+  const photos = photoState(photoItems);
 
   const workflowQuery = useQuery({
     queryKey: occurrenceWorkflowKey(impediment.occurrenceId),
@@ -246,15 +254,23 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
     step = { kind, reason: trimmedReason };
   } else if (kind?.startsWith('t:')) {
     const t = generic(kind);
-    // As mesmas regras do diálogo da gaveta (mínimo do motivo, mensagem na etapa do cidadão).
-    if (t && !transitionTextMissing(t, genericText)) {
+    // As mesmas regras do diálogo da gaveta (mínimo do motivo, mensagem na etapa do cidadão,
+    // fotos enviadas e, quando a transição exige, ao menos uma).
+    if (
+      t &&
+      !transitionTextMissing(t, genericText) &&
+      !photoMissing(t.requirements.photo, photos)
+    ) {
       step = {
         kind: 'transition',
         transition: t.key,
         label: t.label,
         toStepName: t.toStepName,
         toPublicStatus: t.toPublicStatus,
-        body: transitionTextBody(t, genericText),
+        body: {
+          ...transitionTextBody(t, genericText),
+          ...(photos.keys.length > 0 ? { photoKeys: photos.keys } : {}),
+        },
       };
     }
   }
@@ -282,7 +298,10 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
           : `Escreva pelo menos ${REJECT_REASON_MIN} caracteres no motivo.`;
     } else {
       const t = generic(kind);
-      missing = t ? (transitionTextMissing(t, genericText)?.text ?? null) : null;
+      missing = t
+        ? (transitionTextMissing(t, genericText)?.text ??
+          photoMissing(t.requirements.photo, photos))
+        : null;
     }
   }
 
@@ -470,6 +489,18 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
             id: missingId,
             key: kind === key ? (transitionTextMissing(t, genericText)?.key ?? null) : null,
             text: kind === key ? missing : null,
+          }}
+        />
+        <PhotoPicker
+          items={photoItems}
+          onItemsChange={setPhotoItems}
+          required={t.requirements.photo}
+          missing={{
+            id: missingId,
+            text:
+              kind === key && !transitionTextMissing(t, genericText)
+                ? photoMissing(t.requirements.photo, photos)
+                : null,
           }}
         />
       </Option>

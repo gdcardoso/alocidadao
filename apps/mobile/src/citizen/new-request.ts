@@ -8,6 +8,7 @@ import {
 } from '@alocidadao/shared';
 import type { CreateRequestPayload } from '../offline/outbox';
 import { formatDistance } from '../ui/format';
+import { answersPayload, keepAnswers, unansweredQuestions, type DraftAnswers } from './questions';
 
 // Regras da Nova solicitação (telas 5, 5b e 5c), sem nada nativo (testável em Node).
 
@@ -22,13 +23,20 @@ export interface NewRequestDraft {
   /** Endereço do aparelho; `null` enquanto busca ou sem endereço (ver `draftPlaceText`). */
   address: string | null;
   description: string;
+  /** Sim ou Não de cada pergunta do tipo (#11), pelo id da pergunta. */
+  answers: DraftAnswers;
 }
 
 export const MAX_DESCRIPTION_LENGTH = 2000;
 
-/** Pelo menos uma foto, um tipo escolhido e o local lido. */
+/** Pelo menos uma foto, um tipo escolhido, o local lido e todas as perguntas respondidas. */
 export function canSubmit(draft: NewRequestDraft): boolean {
-  return draft.photos.length >= 1 && draft.category !== null && draft.location !== null;
+  return (
+    draft.photos.length >= 1 &&
+    draft.category !== null &&
+    draft.location !== null &&
+    unansweredQuestions(draft.category, draft.answers).length === 0
+  );
 }
 
 /** Algo que se perderia ao fechar a tela. */
@@ -45,6 +53,7 @@ export function buildCreateInput(
   const { category, gps, location } = draft;
   if (!category || !gps || !location) throw new Error('Rascunho incompleto');
   const description = draft.description.trim().slice(0, MAX_DESCRIPTION_LENGTH);
+  const answers = answersPayload(category, draft.answers);
   return {
     clientActionId: ids.clientActionId,
     categoryId: category.id,
@@ -54,6 +63,7 @@ export function buildCreateInput(
     ...(draft.address ? { address: draft.address.slice(0, 300) } : {}),
     ...(description ? { description } : {}),
     ...(ids.occurrenceId ? { occurrenceId: ids.occurrenceId } : {}),
+    ...(answers ? { answers } : {}),
     display: { categoryName: category.name, icon: category.icon, iconGroup: category.iconGroup },
   };
 }
@@ -149,6 +159,26 @@ export function categoryAfterLocate(
   categories: readonly CategoryOption[],
 ): CategoryOption | null {
   return categories.find((c) => c.id === chosen.id) ?? null;
+}
+
+/**
+ * O rascunho diante dos tipos que o `locate` do envio trouxe: o tipo como esta prefeitura o
+ * descreve agora, com as respostas que ainda valem. `category_unavailable`: a prefeitura não
+ * oferece o tipo (o cidadão escolhe outro). `questions_changed`: há pergunta nova sem resposta
+ * (o cidadão responde antes de enviar). `ok`: pode enviar com `draft`.
+ */
+export function checkAfterLocate(
+  draft: NewRequestDraft,
+  categories: readonly CategoryOption[],
+): { kind: 'ok' | 'category_unavailable' | 'questions_changed'; draft: NewRequestDraft } {
+  if (!draft.category) return { kind: 'category_unavailable', draft };
+  const category = categoryAfterLocate(draft.category, categories);
+  const next = { ...draft, category, answers: keepAnswers(category, draft.answers) };
+  if (!category) return { kind: 'category_unavailable', draft: next };
+  if (unansweredQuestions(category, next.answers).length > 0) {
+    return { kind: 'questions_changed', draft: next };
+  }
+  return { kind: 'ok', draft: next };
 }
 
 /** A ocorrência parecida mais perto (a que a 5b mostra). */

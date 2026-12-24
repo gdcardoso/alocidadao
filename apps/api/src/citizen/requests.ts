@@ -210,6 +210,7 @@ async function loadDetail(
     .select({
       ...cardColumns,
       description: requests.description,
+      extra: requests.extra,
       location: requests.location,
       occurrenceId: requests.occurrenceId,
       rejectionReason: occurrences.rejectionReason,
@@ -340,6 +341,9 @@ async function loadDetail(
     ...toCard(row, serviceEnded !== null),
     serviceEnded,
     description: row.description,
+    answers:
+      row.extra.answers?.map(({ questionId, text, answer }) => ({ questionId, text, answer })) ??
+      null,
     // geometry em modo xy: x = longitude, y = latitude.
     location: { lat: row.location.y, lng: row.location.x },
     photos: await photoViews(storage, ownPhotos, (photo) =>

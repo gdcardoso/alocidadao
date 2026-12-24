@@ -9,6 +9,7 @@ vi.mock('lucide-react-native', () => {
     'Calendar',
     'CircleAlert',
     'CircleCheck',
+    'CircleHelp',
     'CircleX',
     'HardHat',
     'Hourglass',
@@ -51,6 +52,7 @@ const detail = (over: Partial<RequestDetail> = {}): RequestDetail => ({
   team: null,
   completion: null,
   rejection: null,
+  answers: null,
   timeline: [{ status: 'open', at: OPENED }],
   ...over,
 });
@@ -105,6 +107,34 @@ describe('toDetailModel', () => {
       { title: 'Conclusão pela equipe', detail: 'Execução do serviço', state: 'future' },
       { title: 'Sua confirmação', detail: 'Depois da conclusão', state: 'future' },
     ]);
+  });
+
+  it('as respostas da abertura entram em "Sua solicitação", depois da observação', () => {
+    const model = toDetailModel(
+      detail({
+        answers: [
+          {
+            questionId: '88888888-8888-4888-8888-888888888888',
+            text: 'No meio da pista?',
+            answer: true,
+          },
+          {
+            questionId: '99999999-9999-4999-8999-999999999999',
+            text: 'Já causou acidente?',
+            answer: false,
+          },
+        ],
+      }),
+      NOW,
+    );
+    expect(model.facts.map(({ label, value }) => [label, value])).toEqual([
+      ['Local', 'Rua das Flores, 120 — Centro'],
+      ['Sua observação', 'Buraco grande perto da faixa de pedestres'],
+      ['No meio da pista?', 'Sim'],
+      ['Já causou acidente?', 'Não'],
+      ['Aberta em', '20 out 2026, 08:12'],
+    ]);
+    expect(model.facts[2]!.icon).toBe('CircleHelp');
   });
 
   it('reopened request dates the open step from the reopening', () => {

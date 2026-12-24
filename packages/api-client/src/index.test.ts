@@ -664,6 +664,7 @@ describe('backoffice calls', () => {
       defaultDeadlineDays: 7,
       clusterRadiusM: 40,
       active: true,
+      questions: [],
     };
     const { calls, fakeFetch } = recorder(() => Response.json(row));
     const api = createApiClient({ baseUrl: 'http://api', fetch: fakeFetch });

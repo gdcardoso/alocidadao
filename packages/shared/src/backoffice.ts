@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BURACO_SUGGESTED_QUESTIONS, type CategoryQuestion } from './category-questions.js';
 import { cpfSchema } from './cpf.js';
 import {
   COMMERCIAL_STATUSES,
@@ -109,6 +110,7 @@ export const STAFF_AUDIT_ACTIONS = [
   'workflow_template.version_publish',
   'category.workflow_update',
   'category.cluster_radius_update',
+  'category.questions_update',
   'occurrence.transition',
   'occurrence.reclassify',
 ] as const;
@@ -181,6 +183,7 @@ export const STAFF_AUDIT_ACTION_LABELS: Record<StaffAuditAction, string> = {
   'workflow_template.version_publish': 'Publicou versão de template',
   'category.workflow_update': 'Alterou o workflow de uma categoria',
   'category.cluster_radius_update': 'Alterou o raio de duplicidade de uma categoria',
+  'category.questions_update': 'Alterou as perguntas de uma categoria',
   'occurrence.transition': 'Executou transição de workflow',
   'occurrence.reclassify': 'Reclassificou uma ocorrência',
 };
@@ -193,6 +196,8 @@ export const DEFAULT_CATALOG: readonly {
   clusterRadiusM: number;
   defaultDeadlineDays: number;
   department: 'Obras' | 'Meio Ambiente' | 'Serviços Públicos';
+  /** Perguntas da abertura sugeridas (#11); os ids são gerados ao criar a prefeitura. */
+  questions?: readonly Omit<CategoryQuestion, 'id'>[];
 }[] = [
   {
     name: 'Buraco na via',
@@ -201,6 +206,7 @@ export const DEFAULT_CATALOG: readonly {
     clusterRadiusM: 30,
     defaultDeadlineDays: 7,
     department: 'Obras',
+    questions: BURACO_SUGGESTED_QUESTIONS,
   },
   {
     name: 'Iluminação',

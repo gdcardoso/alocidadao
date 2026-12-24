@@ -86,7 +86,13 @@ export function notificationText(
   }
 }
 
-/** E-mail da conclusão (só texto). */
+/** Texto alternativo da foto do serviço no e-mail de conclusão (#11). */
+export const COMPLETION_PHOTO_ALT = 'Foto do serviço concluído';
+
+/** Rótulo do botão que abre a solicitação no app, no e-mail de conclusão (#11). */
+export const COMPLETION_OPEN_LABEL = 'Abrir a solicitação no app';
+
+/** E-mail da conclusão: assunto e texto (o HTML com a foto é montado na API). */
 export function completionEmail(protocol: string): { subject: string; text: string } {
   return {
     subject: `Solicitação ${protocol}: concluída`,

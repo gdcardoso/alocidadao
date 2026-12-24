@@ -127,3 +127,24 @@
     border-left: 0;
   }
 }
+
+/* Perguntas da abertura (#11): só leitura no painel; quem edita é a equipe Alô Cidadão. */
+.questions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.riskNote {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.questionsTitle {
+  margin: 0;
+}

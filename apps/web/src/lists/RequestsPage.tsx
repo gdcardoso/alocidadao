@@ -22,6 +22,7 @@ import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
+import { RiskBadge } from '../ui/RiskBadge';
 import { Button } from '../ui/Button';
 import { statusTone } from '../ui/status-tone';
 import { CategorySquare } from '../ui/CategorySquare';
@@ -66,6 +67,8 @@ const columns: DataTableColumn<RequestRow>[] = [
       <div className={styles.cell}>
         <CategorySquare icon={row.icon ?? 'circle-ellipsis'} iconGroup={row.iconGroup} size={32} />
         <span className={styles.name}>{row.categoryName}</span>
+        {/* Relato cancelado não leva o selo: a mesma regra do risco da ocorrência (#11). */}
+        {row.hasRisk && row.status !== 'cancelled' ? <RiskBadge /> : null}
       </div>
     ),
   },

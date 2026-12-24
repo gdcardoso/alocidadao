@@ -33,7 +33,7 @@ import {
   MAX_DESCRIPTION_LENGTH,
   buildCreateInput,
   canSubmit,
-  categoryAfterLocate,
+  checkAfterLocate,
   closestSimilar,
   decideFlow,
   formatAddress,
@@ -43,6 +43,7 @@ import {
   type NewRequestDraft,
 } from '../../citizen/new-request';
 import { PlaceCache, placeFromLocate } from '../../citizen/place-cache';
+import { QUESTIONS_CHANGED, keepAnswers, questionsOf } from '../../citizen/questions';
 import { requestHref } from '../../citizen/requests-view';
 import { PhotoCapture } from '../../components/photo-capture';
 import { getCurrentPoint } from '../../lib/location';
@@ -67,6 +68,7 @@ import { TextField } from '../../ui/TextField';
 import { fonts, radius, space, makeStyles, useColors } from '../../ui/theme';
 import { useFontScale } from '../../ui/use-font-scale';
 import { useKeyboardHeight } from '../../ui/use-keyboard-height';
+import { YesNoQuestion } from '../../ui/YesNoQuestion';
 
 const PERMISSION_ROUTE = '/(app)/permissao-local';
 const NOT_SERVED_ROUTE = '/(app)/nao-atende';
@@ -87,6 +89,12 @@ const LARGE_FONT_SCALE = 1.25;
 type LocationPhase = 'locating' | 'ready' | 'unavailable';
 type CategoriesState =
   { phase: 'loading' } | { phase: 'ready'; list: Category[] } | { phase: 'missing' };
+
+/**
+ * Momento do relato, lido no envio. Fica no módulo porque o lint `react(purity)` confunde o
+ * handler `send` com código de render e acusa o `new Date()` dentro dele.
+ */
+const reportTime = () => new Date();
 
 /** Sem rede, o geocodificador do Android pode não responder nunca: depois disto, desiste. */
 const ADDRESS_TIMEOUT_MS = 8000;
@@ -126,6 +134,7 @@ export default function NovaSolicitacao() {
     location: null,
     address: null,
     description: '',
+    answers: {},
   });
   const [locationPhase, setLocationPhase] = useState<LocationPhase>('locating');
   // Ponto cuja busca de endereço já terminou (com ou sem endereço).
@@ -322,8 +331,13 @@ export default function NovaSolicitacao() {
   };
 
   /** Guarda na fila e, com rede e o local conferido, envia na hora. */
-  const send = async (flow: 'submit' | 'queue', online: boolean, occurrenceId?: string) => {
-    const payload = buildCreateInput(draft, new Date(), {
+  const send = async (
+    current: NewRequestDraft,
+    flow: 'submit' | 'queue',
+    online: boolean,
+    occurrenceId?: string,
+  ) => {
+    const payload = buildCreateInput(current, reportTime(), {
       clientActionId: randomUUID(),
       ...(occurrenceId ? { occurrenceId } : {}),
     });
@@ -332,7 +346,7 @@ export default function NovaSolicitacao() {
     const { outcome } = await submitCreateRequest({
       userId,
       payload,
-      photoUris: draft.photos,
+      photoUris: current.photos,
       online: mode.online,
       sendNow: mode.sendNow,
     });
@@ -353,11 +367,47 @@ export default function NovaSolicitacao() {
       goNotServed(outcome.rejection.municipality ?? null);
       return;
     }
+    if (outcome.kind === 'rejected' && outcome.rejection.code === 'invalid_answers') {
+      // As perguntas mudaram desde que a tela abriu: recarrega e o cidadão confere.
+      const refreshed = await refreshQuestions(current);
+      setError(
+        refreshed === 'category_unavailable'
+          ? CATEGORY_UNAVAILABLE
+          : refreshed === 'failed'
+            ? SEND_ERROR
+            : QUESTIONS_CHANGED,
+      );
+      return;
+    }
     setError(
       outcome.kind === 'rejected' && outcome.rejection.code === 'category_unavailable'
         ? CATEGORY_UNAVAILABLE
         : SEND_ERROR,
     );
+  };
+
+  /** A grade passa a ser a da prefeitura que o `locate` achou (e fica guardada para sem rede). */
+  const showServed = (served: Extract<LocateResponse, { status: 'served' }>) => {
+    setCategories({ phase: 'ready', list: served.categories });
+    void openAppDatabase()
+      .then((db) => new PlaceCache(db).save(placeFromLocate(served, Date.now())))
+      .catch(() => undefined);
+  };
+
+  /**
+   * Recarrega os tipos do ponto e põe no rascunho as perguntas de agora, com as respostas que
+   * ainda valem. `failed`: não deu para recarregar (sem resposta ou fora de prefeitura).
+   */
+  const refreshQuestions = async (
+    current: NewRequestDraft,
+  ): Promise<ReturnType<typeof checkAfterLocate>['kind'] | 'failed'> => {
+    if (!current.location) return 'failed';
+    const located = await sessionApi.locate(current.location).catch(() => null);
+    if (located?.status !== 'served') return 'failed';
+    showServed(located);
+    const checked = checkAfterLocate(current, located.categories);
+    setDraft((d) => ({ ...d, category: checked.draft.category, answers: checked.draft.answers }));
+    return checked.kind;
   };
 
   const submit = async () => {
@@ -368,24 +418,23 @@ export default function NovaSolicitacao() {
       const online = await isOnline();
       let located: LocateResponse | null = null;
       let found: SimilarOccurrence[] = [];
+      let current = draft;
       if (online) {
         try {
           located = await sessionApi.locate(draft.location);
           if (located.status === 'served') {
-            // A grade pode ter vindo da última prefeitura guardada: passa a ser a desta.
-            const served = located;
-            setCategories({ phase: 'ready', list: served.categories });
-            void openAppDatabase()
-              .then((db) => new PlaceCache(db).save(placeFromLocate(served, Date.now())))
-              .catch(() => undefined);
-            const kept = categoryAfterLocate(draft.category, served.categories);
-            if (!kept) {
-              // Esta prefeitura não tem o tipo escolhido: o cidadão escolhe outro na grade nova.
-              setDraft((d) => ({ ...d, category: null }));
-              setError(CATEGORY_UNAVAILABLE);
+            // A grade pode ter vindo da última prefeitura guardada: passa a ser a desta, com o
+            // tipo e as perguntas como ela os descreve agora.
+            showServed(located);
+            const checked = checkAfterLocate(draft, located.categories);
+            current = checked.draft;
+            setDraft((d) => ({ ...d, category: current.category, answers: current.answers }));
+            if (checked.kind !== 'ok') {
+              setError(
+                checked.kind === 'questions_changed' ? QUESTIONS_CHANGED : CATEGORY_UNAVAILABLE,
+              );
               return;
             }
-            setDraft((d) => ({ ...d, category: kept }));
             found = await sessionApi
               .similar({ ...draft.location, categoryId: draft.category.id })
               .catch(() => []);
@@ -408,7 +457,7 @@ export default function NovaSolicitacao() {
           setSimilar(closest);
         }
       } else {
-        await send(flow === 'submit' ? 'submit' : 'queue', online);
+        await send(current, flow === 'submit' ? 'submit' : 'queue', online);
       }
     } catch (e) {
       console.warn('Falha ao registrar a solicitação', e);
@@ -422,7 +471,7 @@ export default function NovaSolicitacao() {
     setSending(true);
     setError(null);
     try {
-      await send('submit', true, support ? chosen.occurrenceId : undefined);
+      await send(draft, 'submit', true, support ? chosen.occurrenceId : undefined);
     } catch (e) {
       console.warn('Falha ao registrar a solicitação', e);
       setError(SEND_ERROR);
@@ -596,7 +645,12 @@ export default function NovaSolicitacao() {
                         group={c.iconGroup}
                         selected={draft.category?.id === c.id}
                         onPress={() => {
-                          setDraft((d) => ({ ...d, category: c }));
+                          // Trocar de tipo troca as perguntas: só ficam respostas que ainda valem.
+                          setDraft((d) => ({
+                            ...d,
+                            category: c,
+                            answers: keepAnswers(c, d.answers),
+                          }));
                           // Escolheu de novo depois do tipo indisponível: o aviso sai.
                           setError((e) => (e === CATEGORY_UNAVAILABLE ? null : e));
                         }}
@@ -610,6 +664,24 @@ export default function NovaSolicitacao() {
               </View>
             )}
           </View>
+
+          {/* 2b. Perguntas do tipo (#11): Sim ou Não em cada uma; o envio espera todas. */}
+          {questionsOf(draft.category).length > 0 ? (
+            <View style={styles.questions}>
+              <FieldLabel label="Sobre o problema" requirement="required" section />
+              {questionsOf(draft.category).map((question) => (
+                <YesNoQuestion
+                  key={question.id}
+                  text={question.text}
+                  answer={draft.answers[question.id]}
+                  onAnswer={(answer) => {
+                    setDraft((d) => ({ ...d, answers: { ...d.answers, [question.id]: answer } }));
+                    setError((e) => (e === QUESTIONS_CHANGED ? null : e));
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
 
           {/* 3. Observação opcional. */}
           {noteOpen ? (
@@ -772,6 +844,7 @@ const useStyles = makeStyles((colors) => ({
   },
   adjustText: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.primary },
   section: { gap: 12 },
+  questions: { gap: 20 },
   grid: { gap: 12 },
   gridRow: { flexDirection: 'row', gap: 12 },
   notice: { fontFamily: fonts.body, fontSize: 16, color: colors.textSecondary },

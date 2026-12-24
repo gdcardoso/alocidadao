@@ -10,6 +10,7 @@ import type { ExpressionSpecification, FilterSpecification, LayerSpecification }
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 export const SOURCE_ID = 'occurrences';
 export const PIN_LAYER_ID = 'occurrence-pins';
+export const RISK_RING_LAYER_ID = 'occurrence-risk-ring';
 
 /** O MapLibre não lê variáveis CSS: estas cores repetem `--primary`, `--warning` e `--danger`. */
 export const PIN_COLORS = { primary: '#0057B8', warning: '#A14A08', danger: '#B91C1C' } as const;
@@ -47,7 +48,16 @@ export const DEADLINE_WEIGHT: Record<DeadlineStatus, number> = {
 /** Guarda o pior prazo de cada grupo em `worstDeadline` (máximo do peso). */
 export const CLUSTER_PROPERTIES = {
   worstDeadline: ['max', ['get', 'deadlineWeight']],
+  // Algum ponto do grupo com risco (#11): 1 ou 0.
+  anyRisk: ['max', ['get', 'risk']],
 } as const;
+
+/** O ponto (`risk`) ou algum ponto do grupo (`anyRisk`) indicou risco nas perguntas (#11). */
+export const RISK_FILTER: FilterSpecification = [
+  '==',
+  ['coalesce', ['get', 'anyRisk'], ['get', 'risk']],
+  1,
+];
 
 /** Peso do grupo (`worstDeadline`) ou do ponto sozinho (`deadlineWeight`). */
 const DEADLINE_WEIGHT_OF: ExpressionSpecification = [
@@ -146,6 +156,20 @@ export function clusterLayers(selectedId: string | null = null): LayerSpecificat
       },
     },
     {
+      // Risco (#11): anel `--danger` por fora do pino (e do anel do grupo). A gaveta e a lista
+      // dizem "Risco" em texto; aqui é o sinal de relance, explicado na legenda.
+      id: RISK_RING_LAYER_ID,
+      type: 'circle',
+      source: SOURCE_ID,
+      filter: RISK_FILTER,
+      paint: {
+        'circle-radius': ['case', ['has', 'point_count'], ['+', radius, 9], ['+', radius, 6]],
+        'circle-color': 'rgba(0, 0, 0, 0)',
+        'circle-stroke-color': PIN_COLORS.danger,
+        'circle-stroke-width': 3,
+      },
+    },
+    {
       id: 'occurrence-selected-ring',
       type: 'circle',
       source: SOURCE_ID,
@@ -181,7 +205,7 @@ export interface PointFeatureCollection {
   features: {
     type: 'Feature';
     geometry: { type: 'Point'; coordinates: [number, number] };
-    properties: { id: string; requestCount: number; deadlineWeight: number };
+    properties: { id: string; requestCount: number; deadlineWeight: number; risk: 0 | 1 };
   }[];
 }
 
@@ -195,6 +219,7 @@ export function pointsToGeoJson(items: readonly OccurrencePoint[]): PointFeature
         id: item.id,
         requestCount: item.requestCount,
         deadlineWeight: DEADLINE_WEIGHT[item.deadlineStatus],
+        risk: item.hasRisk ? 1 : 0,
       },
     })),
   };

@@ -89,6 +89,18 @@ export async function finishNotification(
   `);
 }
 
+/**
+ * Chave da primeira foto publicada do serviço concluído da solicitação (#11), para a push e o
+ * e-mail de "aguardando sua confirmação". Sem foto publicada: `null`. A função é SECURITY
+ * DEFINER: o dispatcher roda sem contexto de prefeitura.
+ */
+export async function completionPhotoKey(db: Executor, requestId: string): Promise<string | null> {
+  const result = await db.execute<{ key: string | null }>(
+    sql`select notification_completion_photo(${requestId}::uuid) as key`,
+  );
+  return result.rows[0]?.key ?? null;
+}
+
 /** Token recusado pelo provedor (inválido ou desinstalado): sai de todos os aparelhos. */
 export async function clearPushToken(db: Executor, token: string): Promise<void> {
   await db.execute(sql`select device_clear_push_token(${token})`);

@@ -152,8 +152,9 @@ export function submitCreateRequest(
     if (sendNow) {
       try {
         const transport = await createSessionTransport();
+        // Na tela, quem trata `invalid_answers` é ela (recarrega as perguntas), não a fila.
         outcome = await processOutboxItem(
-          { store, transport, connection, device: deviceInfo },
+          { store, transport, connection, device: deviceInfo, interactive: true },
           item,
         );
         // Enviada ou recusada na hora: a tela mostra o resultado e o item sai da fila.

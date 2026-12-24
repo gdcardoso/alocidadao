@@ -89,7 +89,10 @@ describe('backoffice contracts', () => {
       'Alterou o raio de duplicidade de uma categoria',
     );
     expect(STAFF_AUDIT_ACTION_LABELS['team.move']).toBe('Mudou a secretaria de uma equipe');
-    expect(STAFF_AUDIT_ACTIONS).toHaveLength(68);
+    expect(STAFF_AUDIT_ACTIONS).toHaveLength(69);
+    expect(STAFF_AUDIT_ACTION_LABELS['category.questions_update']).toBe(
+      'Alterou as perguntas de uma categoria',
+    );
   });
 
   it('every commercial status and staff audit action has a label', () => {

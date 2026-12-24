@@ -325,6 +325,7 @@ async function createTenant(
         iconGroup: c.iconGroup,
         clusterRadiusM: c.clusterRadiusM,
         defaultDeadlineDays: c.defaultDeadlineDays,
+        extraFields: (c.questions ?? []).map((question) => ({ ...question, id: randomUUID() })),
       })),
     );
   }

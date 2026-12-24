@@ -59,6 +59,7 @@ const rows: TriageRow[] = [
     departmentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     departmentName: 'Iluminação',
     requestCount: 1,
+    hasRisk: false,
     suggestionCount: 0,
     statusSince: hoursAgo(80),
     // Prazo da etapa vencido há 10 dias: faixa vermelha.
@@ -75,6 +76,7 @@ const rows: TriageRow[] = [
     departmentId: obrasId,
     departmentName: 'Obras',
     requestCount: 6,
+    hasRisk: false,
     suggestionCount: 2,
     statusSince: hoursAgo(5),
     dueAt: new Date(Date.now() + 30 * 3_600_000).toISOString(),
@@ -90,6 +92,7 @@ const rows: TriageRow[] = [
     departmentId: obrasId,
     departmentName: 'Obras',
     requestCount: 1,
+    hasRisk: false,
     suggestionCount: 0,
     statusSince: hoursAgo(2),
     dueAt: null,
@@ -110,6 +113,7 @@ function occurrenceDetail(): OccurrenceDetail {
       defaultDeadlineDays: 5,
       departmentId: '55555555-5555-4555-8555-555555555555',
       departmentName: 'Obras',
+      hasQuestions: false,
     },
     address: 'Rua das Flores, 120',
     location: { lat: -23.55, lng: -46.63 },
@@ -122,6 +126,7 @@ function occurrenceDetail(): OccurrenceDetail {
         createdAt: '2026-10-20T15:00:00.000Z',
         distanceM: 0,
         photoUrl: null,
+        answers: null,
       },
     ],
     cancelledRequests: [],
@@ -197,6 +202,18 @@ describe('triage page', () => {
         '12 ocorrências novas nas categorias das suas secretarias · 1 atrasada, a mais atrasada há 10 dias',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('a linha com risco mostra o selo "Risco"; as outras, não (a ordem não muda)', async () => {
+    panelTriage.mockResolvedValue({
+      total: 2,
+      items: [rows[0]!, { ...rows[1]!, hasRisk: true }],
+    });
+    renderPage();
+    const table = await screen.findByRole('table');
+    const [, first, second] = within(table).getAllByRole('row');
+    expect(within(first!).queryByText('Risco')).toBeNull();
+    expect(within(second!).getByText('Risco')).toBeInTheDocument();
   });
 
   it('only-suggestions toggle filters through the api', async () => {
@@ -355,6 +372,7 @@ describe('triage page', () => {
             description: null,
             distanceM: 8,
             requestCount: 2,
+            hasRisk: false,
             hasActiveWorkOrder: false,
           },
         ],

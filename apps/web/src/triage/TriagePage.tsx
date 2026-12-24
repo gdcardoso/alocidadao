@@ -14,6 +14,7 @@ import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { CategorySquare } from '../ui/CategorySquare';
+import { RiskBadge } from '../ui/RiskBadge';
 import { Checkbox } from '../ui/Checkbox';
 import { EmptyQueue } from '../ui/EmptyQueue';
 import { lateSummary, queueBands } from '../ui/late-band';
@@ -295,7 +296,10 @@ export function TriagePage() {
                                 />
                               </span>
                               <div className={styles.requestText}>
-                                <strong>{row.categoryName}</strong>
+                                <span className={styles.titleLine}>
+                                  <strong>{row.categoryName}</strong>
+                                  {row.hasRisk ? <RiskBadge /> : null}
+                                </span>
                                 <span className={styles.protocol}>{row.protocol}</span>
                                 {/* Tablet (768–1279): Relatos e Secretaria saem das colunas e vêm aqui,
                                     para o Local caber. */}

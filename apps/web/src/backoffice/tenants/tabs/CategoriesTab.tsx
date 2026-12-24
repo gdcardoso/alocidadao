@@ -11,6 +11,7 @@ import { DataTable, type DataTableColumn } from '../../../ui/DataTable';
 import fields from '../../../ui/Field.module.css';
 import { useToast } from '../../../ui/Toast';
 import type { ReadOnlyTabProps } from '../tenant-tabs';
+import { CategoryQuestionsDialog } from './CategoryQuestionsDialog';
 import styles from './ReadOnlyTab.module.css';
 
 /** Aba Categorias da P3: consulta categorias e permite ao platform_admin vincular o workflow. */
@@ -36,6 +37,8 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
   const [pending, setPending] = useState<{ row: CategoryRow; workflowId: string | null } | null>(
     null,
   );
+  // Perguntas da abertura (#11): só o Admin edita.
+  const [editingQuestions, setEditingQuestions] = useState<CategoryRow | null>(null);
   const workflowLabel = (workflowId: string | null) =>
     workflowId === null
       ? 'o fluxo padrão'
@@ -99,6 +102,27 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
         ),
     },
     {
+      key: 'questions',
+      header: 'Perguntas',
+      width: 150,
+      render: (row) => {
+        const count = row.questions.length;
+        const label = count === 0 ? 'Nenhuma' : count === 1 ? '1 pergunta' : `${count} perguntas`;
+        return isAdmin ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={`Perguntas de ${row.name}: ${label}. Editar`}
+            onClick={() => setEditingQuestions(row)}
+          >
+            {label}
+          </Button>
+        ) : (
+          <span>{label}</span>
+        );
+      },
+    },
+    {
       key: 'radius',
       header: 'Raio',
       width: 90,
@@ -113,8 +137,8 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
     <div className={styles.column}>
       <div className={styles.header}>
         <p className={styles.hint}>
-          Categorias que o cidadão vê no app. O vínculo de workflow é definido pela equipe Alô
-          Cidadão.
+          Categorias que o cidadão vê no app. O workflow e as perguntas da abertura são definidos
+          pela equipe Alô Cidadão.
         </p>
         {tenant.status !== 'suspended' ? (
           <Button variant="secondary" size="sm" onClick={() => onOpenPanel('/categorias')}>
@@ -141,6 +165,21 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
             rowLabel={(row) => row.name}
           />
         )
+      ) : null}
+
+      {editingQuestions ? (
+        <CategoryQuestionsDialog
+          tenantId={tenant.id}
+          category={editingQuestions}
+          onSaved={async (updated) => {
+            await queryClient.invalidateQueries({
+              queryKey: ['backoffice', 'tenant', tenant.id, 'categories'],
+            });
+            setEditingQuestions(null);
+            toast.show(`Perguntas de ${updated.name} salvas.`);
+          }}
+          onClose={() => setEditingQuestions(null)}
+        />
       ) : null}
 
       {pending ? (

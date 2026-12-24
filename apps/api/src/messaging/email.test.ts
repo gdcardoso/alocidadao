@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { createResendEmailSender } from './email.js';
+import { COMPLETION_PHOTO_ALT, completionEmail } from '@alocidadao/shared';
+import { describe, expect, it, vi } from 'vitest';
+import { completionEmailMessage, createLogEmailSender, createResendEmailSender } from './email.js';
 
 describe('createResendEmailSender', () => {
   it('posts the message to Resend', async () => {
@@ -88,5 +89,61 @@ describe('createResendEmailSender', () => {
     expect(bodies[0]!.from).toBe(
       '"Alô Cidadão · Prefeitura de Silva, \\"Sul\\"" <nao-responda@alocidadao.com.br>',
     );
+  });
+});
+
+describe('e-mail de conclusão com a foto do serviço (#11)', () => {
+  const photo = { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), contentType: 'image/jpeg' };
+  const requestId = '11111111-1111-4111-8111-111111111111';
+
+  it('o Resend recebe o anexo embutido em base64 com o content_id', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fakeFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(init!.body as string));
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+    const sender = createResendEmailSender({
+      apiKey: 're_test',
+      from: 'x@y.com',
+      fetch: fakeFetch,
+    });
+    await sender.send(completionEmailMessage('a@b.com', '2026-000123', { requestId, photo }));
+    expect(bodies[0]!.attachments).toEqual([
+      {
+        filename: 'foto-servico.jpg',
+        content: Buffer.from(photo.bytes).toString('base64'),
+        content_type: 'image/jpeg',
+        content_id: 'foto-servico',
+      },
+    ]);
+    expect(bodies[0]!.html).toContain('src="cid:foto-servico"');
+  });
+
+  it('com foto: o texto continua, o HTML embute a foto com texto alternativo e o link do app', () => {
+    const message = completionEmailMessage('a@b.com', '2026-000123', { requestId, photo });
+    const { subject, text } = completionEmail('2026-000123');
+    expect(message).toMatchObject({ to: 'a@b.com', subject, text });
+    expect(message.html).toContain(`alt="${COMPLETION_PHOTO_ALT}"`);
+    expect(message.html).toContain(`href="alocidadao://solicitacao/${requestId}"`);
+    expect(message.html).toContain('Abrir a solicitação no app');
+    expect(message.attachments).toHaveLength(1);
+  });
+
+  it('sem foto: o HTML sai sem imagem e sem anexo, ainda com o texto e o link', () => {
+    const message = completionEmailMessage('a@b.com', '2026-000123', { requestId });
+    expect(message.html).not.toContain('<img');
+    expect(message.html).toContain('alocidadao://solicitacao/');
+    expect(message).not.toHaveProperty('attachments');
+  });
+
+  it('o envio pelo log não grava os bytes do anexo', async () => {
+    const info = vi.fn();
+    const log = { info } as unknown as Parameters<typeof createLogEmailSender>[0];
+    await createLogEmailSender(log).send(
+      completionEmailMessage('a@b.com', '2026-000123', { requestId, photo }),
+    );
+    expect(info.mock.calls[0]![0].attachments).toEqual([
+      { filename: 'foto-servico.jpg', bytes: 4 },
+    ]);
   });
 });

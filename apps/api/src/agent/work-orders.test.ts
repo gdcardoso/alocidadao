@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { createDatabase, geoPoint, schema, withContext } from '@alocidadao/db';
 import { seedDev } from '@alocidadao/db/seed';
 import {
   agentWorkOrderCardSchema,
   agentWorkOrderDetailSchema,
+  type AnswerSnapshot,
   type ReworkDetails,
   type WorkOrderStatus,
 } from '@alocidadao/shared';
@@ -60,6 +62,8 @@ interface ReportInput {
   citizen?: number;
   /** Minutos depois do primeiro relato. */
   minutesAfter?: number;
+  /** Respostas da abertura (#11). */
+  answers?: AnswerSnapshot[] | null;
 }
 
 interface WorkOrderInput {
@@ -108,6 +112,7 @@ async function newWorkOrder({
           location,
           gpsLocation: location,
           createdAt: new Date(base + (report.minutesAfter ?? index) * 60_000),
+          ...(report.answers !== undefined ? { extra: { answers: report.answers } } : {}),
         })
         .returning({ id: requests.id, protocol: requests.protocol });
       created.push(row!);
@@ -435,6 +440,27 @@ describe('GET /agent/work-orders/:id', () => {
       expect(res.statusCode).toBe(404);
       expect(res.json()).toEqual({ code: 'work_order_not_found' });
     }
+  });
+
+  it('o detalhe mostra as respostas da abertura de cada relato, com o risco (#11)', async () => {
+    const answers = [
+      {
+        questionId: randomUUID(),
+        text: 'O buraco está no meio da pista?',
+        risk: true,
+        answer: true,
+      },
+      { questionId: randomUUID(), text: 'Tem sinalização?', risk: false, answer: false },
+    ];
+    const order = await newWorkOrder({
+      reports: [
+        { description: 'Com respostas', answers },
+        { description: 'App antigo', answers: null },
+        { description: 'Antes das perguntas' },
+      ],
+    });
+    const { parsed } = await detail(order.id);
+    expect(parsed.reports.map((report) => report.answers)).toEqual([answers, null, null]);
   });
 
   it('detail exposes reports and photos without citizen identity', async () => {

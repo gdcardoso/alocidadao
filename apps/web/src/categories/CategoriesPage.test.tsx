@@ -38,6 +38,7 @@ function category(overrides: Partial<CategoryRow>): CategoryRow {
     defaultDeadlineDays: 3,
     clusterRadiusM: 15,
     active: true,
+    questions: [],
     ...overrides,
   };
 }
@@ -160,6 +161,46 @@ describe('CategoriesPage', () => {
       name: 'Buraco na via grande',
     });
     expect(await screen.findByText('Categoria salva.')).toBeInTheDocument();
+  });
+
+  it('o editor mostra as perguntas da abertura só para leitura e não as envia', async () => {
+    const withQuestions = category({
+      questions: [
+        { id: 'b1111111-1111-4111-8111-111111111111', text: 'Está no meio da pista?', risk: true },
+        { id: 'b2222222-2222-4222-8222-222222222222', text: 'Tem sinalização?', risk: false },
+      ],
+    });
+    categories.mockResolvedValue({ items: [withQuestions, animal] });
+    updateCategory.mockResolvedValue(withQuestions);
+    const user = renderAdminPage(<CategoriesPage />, '/categorias');
+    await user.click(await screen.findByRole('row', { name: 'Editar Buraco na via' }));
+    const panel = await screen.findByRole('complementary', { name: 'Editar: Buraco na via' });
+    const list = within(panel).getByRole('list', { name: 'Perguntas na abertura' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Está no meio da pista? · Sim indica risco',
+      'Tem sinalização?',
+    ]);
+    expect(within(panel).queryByRole('textbox', { name: /Está no meio/ })).toBeNull();
+    expect(within(panel).getByText(/fale com a equipe Alô Cidadão/)).toBeInTheDocument();
+
+    // Salvar outro campo não manda as perguntas (só a equipe Alô Cidadão as grava).
+    await user.type(within(panel).getByLabelText('Nome no app'), ' grande');
+    await user.click(within(panel).getByRole('button', { name: 'Salvar' }));
+    expect(updateCategory).toHaveBeenCalledWith(tenantId, buraco.id, {
+      name: 'Buraco na via grande',
+    });
+  });
+
+  it('categoria sem perguntas diz que não há nenhuma; a nova não mostra a seção', async () => {
+    const user = renderAdminPage(<CategoriesPage />, '/categorias');
+    await user.click(await screen.findByRole('row', { name: 'Editar Buraco na via' }));
+    const panel = await screen.findByRole('complementary', { name: 'Editar: Buraco na via' });
+    expect(within(panel).getByText('Nenhuma pergunta nesta categoria.')).toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Nova categoria' }));
+    const fresh = await screen.findByRole('complementary', { name: 'Nova categoria' });
+    expect(within(fresh).queryByText('Perguntas na abertura')).toBeNull();
   });
 
   it('unsaved changes ask before being discarded, on close and on another row', async () => {

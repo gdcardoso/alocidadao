@@ -17,6 +17,7 @@ import { catalogErrorMessage, isStaleCatalogRefusal } from './catalog-errors';
 import { ORIGIN_LABELS, tenantCountLabel } from './catalog-labels';
 import { useDepartmentCatalog, useSaveCatalogEntry } from './catalog-queries';
 import { CatalogEntryDialog } from './CatalogEntryDialog';
+import styles from './DepartmentCatalogPage.module.css';
 
 const ALL = '';
 
@@ -122,12 +123,10 @@ export function DepartmentCatalogPage() {
   ];
 
   return (
-    <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className={styles.page}>
       <header className={sharedTabStyles.header}>
         <div>
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, fontWeight: 600 }}>
-            Secretarias
-          </h1>
+          <h1 className={styles.title}>Secretarias</h1>
           <p className={sharedTabStyles.hint}>
             Catálogo de onde saem as secretarias de cada prefeitura. O nome vale para todas as
             prefeituras que usam a secretaria.

@@ -7,7 +7,9 @@ import { departmentsKey } from '../managers/managers-keys';
 import { errorCode } from '../occurrence/use-occurrence-actions';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
+import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Dialog } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
 import { ActiveWorkRefusal } from './ActiveWorkRefusal';
 import {
@@ -19,6 +21,7 @@ import {
   type TeamActiveWork,
 } from './team-errors';
 import { teamsKey } from './team-keys';
+import { useTeamActiveWork } from './use-team-active-work';
 import styles from './Teams.module.css';
 
 /** Atribuição e contagens por secretaria mudam quando a equipe entra ou sai de uso. */
@@ -42,8 +45,9 @@ function useFocusOnMount() {
 }
 
 /**
- * Desativar equipe (#23): explica o efeito; com atividade em andamento, a recusa lista as
- * atividades dentro do próprio diálogo.
+ * Desativar equipe (#23): explica o efeito. Com atividade em andamento, abre já como recusa, com a
+ * lista e só "Entendi"; se a atividade surgir depois de aberto, a recusa do servidor aparece no
+ * próprio diálogo.
  */
 export function DeactivateTeamDialog({
   team,
@@ -59,6 +63,7 @@ export function DeactivateTeamDialog({
   const [activeWork, setActiveWork] = useState<TeamActiveWork | null>(null);
   const [error, setError] = useState<string | null>(null);
   const focusOnMount = useFocusOnMount();
+  const { blocked, checking } = useTeamActiveWork(team);
 
   const deactivate = useMutation({
     mutationFn: () => session.withAuth(() => api.panelDeactivateTeam(tenantId, team.id)),
@@ -80,13 +85,29 @@ export function DeactivateTeamDialog({
     },
   });
 
+  if (blocked) {
+    return (
+      <Dialog
+        title={`Não dá para desativar ${team.name}`}
+        onClose={onClose}
+        footer={
+          <Button size="sm" onClick={onClose}>
+            Entendi
+          </Button>
+        }
+      >
+        <ActiveWorkRefusal ref={focusOnMount} work={blocked} action="desativar" />
+      </Dialog>
+    );
+  }
+
   return (
     <ConfirmDialog
       title={`Desativar a equipe ${team.name}?`}
       text="Ela sai das opções de atribuição e não recebe novas atividades. Os agentes e o histórico ficam, e dá para reativar depois."
       confirmLabel="Desativar equipe"
       tone="danger"
-      pending={deactivate.isPending}
+      pending={deactivate.isPending || checking}
       onConfirm={() => {
         setActiveWork(null);
         setError(null);

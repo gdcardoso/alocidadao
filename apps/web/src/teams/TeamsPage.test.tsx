@@ -26,6 +26,7 @@ vi.mock('../api', () => ({
     panelDeactivateTeam: vi.fn(),
     panelReactivateTeam: vi.fn(),
     panelTeamEvents: vi.fn(),
+    panelTeamActiveWork: vi.fn(),
   },
 }));
 // O MapLibre precisa de WebGL: o mapa vira um botão que "clica" num ponto fixo.
@@ -56,6 +57,7 @@ const departments = vi.mocked(api.panelDepartments);
 const deactivateTeam = vi.mocked(api.panelDeactivateTeam);
 const reactivateTeam = vi.mocked(api.panelReactivateTeam);
 const teamEvents = vi.mocked(api.panelTeamEvents);
+const activeWork = vi.mocked(api.panelTeamActiveWork);
 
 const tenantId = '3f2b8c1e-5a4d-4e6f-8a7b-9c0d1e2f3a4b';
 const deptObras = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -158,6 +160,8 @@ function renderPage(
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // A contagem da lista pode estar velha: sem atividade de fato, segue a confirmação.
+  activeWork.mockResolvedValue({ count: 0, items: [] });
   vi.mocked(api.publicAgentApp).mockResolvedValue({
     androidUrl: 'https://homolog.test/app/alocidadao-homolog.apk',
     androidIsApk: true,
@@ -1173,6 +1177,33 @@ describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
     expect(alert).toHaveTextContent('Esta equipe não está mais disponível para você.');
     expect(alert).toHaveFocus();
     await waitFor(() => expect(teamsList.mock.calls.length).toBeGreaterThan(calls));
+  });
+
+  it('com atividade em andamento, desativar abre já como recusa, com a lista e sem o botão de confirmar', async () => {
+    activeWork.mockResolvedValue({
+      count: 4,
+      items: [
+        {
+          occurrenceId: '99999999-9999-4999-8999-999999999991',
+          protocol: '2026-000123',
+          title: 'Buraco na via · Rua A, 10',
+        },
+      ],
+    });
+    const user = renderPage('manager', `/equipes?equipe=${teamA}`);
+    await user.click(await screen.findByRole('button', { name: 'Desativar equipe' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Não dá para desativar Obras · Centro',
+    });
+    expect(activeWork).toHaveBeenCalledWith(tenantId, teamA);
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Esta equipe tem 4 atividades em andamento. Conclua ou reatribua essas atividades antes de desativar a equipe.',
+    );
+    expect(within(dialog).getByRole('link', { name: '2026-000123' })).toBeInTheDocument();
+    expect(within(dialog).getByText('E mais 3 atividades.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Desativar equipe' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Entendi' }));
+    expect(deactivateTeam).not.toHaveBeenCalled();
   });
 
   it('desativar recusado por atividade leva o foco à recusa', async () => {

@@ -711,13 +711,17 @@ describe('point panel', () => {
     expect(screen.queryByText('Não foi possível concluir. Tente de novo.')).not.toBeInTheDocument();
   });
 
-  it('other load errors keep the generic message', async () => {
-    panelOccurrence.mockRejectedValue(new ApiError(500, { code: 'internal' }));
+  it('other load errors keep the generic message and offer to try again', async () => {
+    panelOccurrence
+      .mockRejectedValueOnce(new ApiError(500, { code: 'internal' }))
+      .mockResolvedValue(detail());
     const { onClose } = renderPanel();
     expect(
       await screen.findByText('Não foi possível concluir. Tente de novo.'),
     ).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('heading', { level: 2 })).toBeInTheDocument();
   });
 
   it('occurrence merged by someone else closes the panel after the stale action', async () => {

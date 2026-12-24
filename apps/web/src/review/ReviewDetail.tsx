@@ -24,6 +24,7 @@ import { ReworkDialog } from './ReworkDialog';
 import { clearReviewDraft, loadReviewDraft, saveReviewDraft } from './review-draft';
 import { reviewQueueKey } from './review-keys';
 import { focusAndFlash } from '../ui/focus-and-flash';
+import { LoadError } from '../ui/LoadError';
 import styles from './ReviewDetail.module.css';
 import { withTeam } from '../format/team';
 import { MissingLink } from '../ui/MissingNote';
@@ -56,9 +57,14 @@ export function ReviewDetailView({ workOrderId }: { workOrderId: string }) {
   });
   if (query.error) {
     return (
-      <p className={styles.state}>
-        {query.error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE}
-      </p>
+      <div className={styles.state}>
+        <LoadError
+          message={
+            query.error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE
+          }
+          onRetry={() => void query.refetch()}
+        />
+      </div>
     );
   }
   if (!query.data) return null;

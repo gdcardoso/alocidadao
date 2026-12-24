@@ -48,6 +48,7 @@ import { deadlineFor } from '../format/owned-deadline';
 import { lateBand } from '../ui/late-band';
 import { REASON_ICONS } from '../ui/reason-icons';
 import { useToast } from '../ui/Toast';
+import { LoadError } from '../ui/LoadError';
 import styles from './PointPanel.module.css';
 import { ActivityCard } from './ActivityCard';
 import { AssignDialog } from './AssignDialog';
@@ -238,7 +239,16 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
     return (
       <aside className={styles.panel} aria-label="Painel da ocorrência" aria-busy={!message}>
         <div className={styles.loadingHeader}>{closeButton}</div>
-        {message ? <p className={styles.state}>{message}</p> : null}
+        {message ? (
+          gone ? (
+            // A ocorrência mudou (juntada, separada): tentar de novo não a traz de volta.
+            <p className={styles.state}>{message}</p>
+          ) : (
+            <div className={styles.state}>
+              <LoadError message={message} onRetry={() => void query.refetch()} />
+            </div>
+          )
+        ) : null}
       </aside>
     );
   }

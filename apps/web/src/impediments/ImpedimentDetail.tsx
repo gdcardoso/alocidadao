@@ -17,6 +17,7 @@ import { WorkOrderHeader } from '../work/WorkOrderHeader';
 import { impedimentKey, impedimentQueueKey } from './impediment-keys';
 import { rejectEffect, rejectHelp } from '../occurrence/reject-help';
 import { assignEffect, rescheduleEffect, transitionEffect } from '../occurrence/effect-text';
+import { LoadError } from '../ui/LoadError';
 import styles from './ImpedimentDetail.module.css';
 import { NextStepOptions, type NextStep, type NextStepPreview } from './NextStepOptions';
 import { focusAndFlash } from '../ui/focus-and-flash';
@@ -144,9 +145,14 @@ export function ImpedimentDetailView({ workOrderId }: { workOrderId: string }) {
   });
   if (query.error) {
     return (
-      <p className={styles.state}>
-        {query.error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE}
-      </p>
+      <div className={styles.state}>
+        <LoadError
+          message={
+            query.error instanceof ApiError ? UNEXPECTED_ERROR_MESSAGE : NETWORK_ERROR_MESSAGE
+          }
+          onRetry={() => void query.refetch()}
+        />
+      </div>
     );
   }
   if (!query.data) return null;

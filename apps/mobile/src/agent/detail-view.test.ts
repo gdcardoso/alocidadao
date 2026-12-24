@@ -171,6 +171,40 @@ describe('agent detail', () => {
     expect(queued.readOnlyNote).toBe('Enviado ao gestor. Aguardando a revisão.');
   });
 
+  it('avisos dos envios desta atividade que o servidor não aplicou (#22)', () => {
+    const delivered = makeItem({
+      id: 'a',
+      workOrderId: wo(1),
+      status: 'conflict',
+      fieldReportId: 'fr-1',
+      createdAt: 1,
+    });
+    const retryable = makeItem({
+      id: 'b',
+      workOrderId: wo(1),
+      status: 'failed',
+      retryable: true,
+      createdAt: 2,
+    });
+    const other = makeItem({ id: 'c', workOrderId: wo(2), status: 'failed', createdAt: 3 });
+    const pending = makeItem({ id: 'd', workOrderId: wo(1), action: 'start', createdAt: 4 });
+    const view = toAgentDetail(
+      makeDetail({ id: wo(1), status: 'assigned' }),
+      context({ queue: [other, retryable, delivered, pending] }),
+    );
+    expect(view.notices.map((n) => [n.itemId, n.shortText, n.actions.map((a) => a.label)])).toEqual(
+      [
+        [
+          'a',
+          'Esta atividade mudou antes do envio. O que você registrou foi entregue ao gestor.',
+          ['Ok, entendi'],
+        ],
+        ['b', 'Não foi possível enviar. Tente de novo.', ['Tentar de novo', 'Remover envio']],
+      ],
+    );
+    expect(toAgentDetail(makeDetail({ id: wo(1) }), context()).notices).toEqual([]);
+  });
+
   it('reports show three, an empty one as Sem observação, and the more link', () => {
     const reports = [
       report('Buraco grande perto da faixa de pedestres', '2026-10-20T11:12:00.000Z'),
@@ -283,6 +317,35 @@ describe('agent detail', () => {
       context({ queue: [{ ...start, status: 'conflict' }] }),
     );
     expect(conflict.footer).toBe('start');
+  });
+
+  it('foto guardada no aparelho vale sobre a URL, na capa e na galeria (#22)', () => {
+    const view = toAgentDetail(
+      makeDetail({
+        photos: [
+          {
+            id: 'p1',
+            url: 'https://s/1.jpg',
+            takenAt: '2026-10-20T11:12:00.000Z',
+            purpose: 'report',
+          },
+          {
+            id: 'p2',
+            url: 'https://s/2.jpg',
+            takenAt: '2026-10-21T10:05:00.000Z',
+            purpose: 'report',
+          },
+          { url: 'https://s/3.jpg', takenAt: '2026-10-21T10:05:00.000Z', purpose: 'report' },
+        ],
+      }),
+      context({ localPhotos: new Map([['p1', 'file:///agent-photos/w/p1.jpg']]) }),
+    );
+    expect(view.photos.cover).toBe('file:///agent-photos/w/p1.jpg');
+    expect(view.photos.gallery.map((p) => p.url)).toEqual([
+      'file:///agent-photos/w/p1.jpg',
+      'https://s/2.jpg',
+      'https://s/3.jpg',
+    ]);
   });
 
   it('photos go to the gallery with the date and place', () => {

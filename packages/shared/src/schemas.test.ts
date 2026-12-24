@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createRequestInputSchema, workOrderActionInputSchema } from './schemas.js';
+import {
+  createRequestInputSchema,
+  workOrderActionInputSchema,
+  workOrderUnavailableSchema,
+} from './schemas.js';
 
 const gps = { lat: -23.5505, lng: -46.6333 };
 // 1 grau de latitude ~ 111 195 m
@@ -134,5 +138,40 @@ describe('workOrderActionInputSchema', () => {
       location: { ...gps, accuracyM: 12 },
     });
     expect(withLocation.location?.accuracyM).toBe(12);
+  });
+});
+
+describe('offline no app de campo (#22)', () => {
+  const start = {
+    clientActionId: base.clientActionId,
+    action: 'start',
+    occurredAt: base.occurredAt,
+    photoKeys: [] as string[],
+    connection: { ...base.connection, sentOffline: true },
+  };
+
+  it('sentAt é opcional (app antigo) e, quando vem, precisa ser data ISO', () => {
+    expect(workOrderActionInputSchema.safeParse(start).success).toBe(true);
+    const parsed = workOrderActionInputSchema.parse({
+      ...start,
+      sentAt: '2026-10-23T18:00:00.000Z',
+    });
+    expect(parsed.sentAt).toBe('2026-10-23T18:00:00.000Z');
+    expect(workOrderActionInputSchema.safeParse({ ...start, sentAt: 'ontem' }).success).toBe(false);
+  });
+
+  it('o 409 de atividade indisponível pode trazer o id do registro de campo', () => {
+    const body = {
+      code: 'work_order_unavailable',
+      message: 'A atividade mudou',
+      status: 'cancelled',
+      fieldReportId: '6f1c1c1e-0000-4000-8000-000000000009',
+    };
+    expect(workOrderUnavailableSchema.parse(body)).toMatchObject({ status: 'cancelled' });
+    const { fieldReportId: _omit, ...legacy } = body;
+    expect(workOrderUnavailableSchema.safeParse(legacy).success).toBe(true);
+    expect(workOrderUnavailableSchema.safeParse({ ...body, fieldReportId: 'x' }).success).toBe(
+      false,
+    );
   });
 });

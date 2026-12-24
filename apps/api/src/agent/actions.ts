@@ -7,11 +7,12 @@ import {
   workOrderActionInputSchema,
   workOrderActionResultSchema,
   workOrderStatusSchema,
+  workOrderUnavailableSchema,
   type WorkOrderActionInput,
   type WorkOrderActionResult,
   type WorkOrderStatus,
 } from '@alocidadao/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -20,9 +21,12 @@ import { requireTenantMember } from '../auth/tenant-context.js';
 import { PHOTO_KEY_CONSTRAINT, isUniqueViolation, violatedConstraint } from '../db-errors.js';
 import type { Storage } from '../storage/s3.js';
 import { triggerFieldWorkflowHook } from '../workflow/engine.js';
+import { statusChangedSql, statusEventAtSql } from '../status-event-time.js';
+import { resolveFieldTime, type FieldTime } from './field-time.js';
 import type { AgentDeps } from './routes.js';
 
-const { workOrders, occurrences, teamMembers, statusEvents, clientActions, photos } = schema;
+const { workOrders, occurrences, teamMembers, statusEvents, clientActions, photos, fieldReports } =
+  schema;
 
 /** Quem age: o agente da sessão e a prefeitura conferida pelo vínculo. */
 interface AgentIdentity {
@@ -32,19 +36,29 @@ interface AgentIdentity {
 
 const idParams = z.object({ id: z.uuid() });
 
-/** 409 da atividade indisponível traz o status atual. */
-const conflictSchema = apiErrorSchema.extend({ status: workOrderStatusSchema.optional() });
 /** 422 da foto inválida traz a chave recusada. */
 const photoInvalidSchema = apiErrorSchema.extend({ key: z.string().optional() });
 
+/** O que a ação aplicada gravou de hora, para o log. */
+interface AppliedFieldTime extends FieldTime {
+  receivedAt: Date;
+}
+
 type Outcome =
-  | { kind: 'ok'; result: WorkOrderActionResult }
+  | { kind: 'ok'; result: WorkOrderActionResult; fieldTime?: AppliedFieldTime }
   | { kind: 'not_found' }
   | { kind: 'client_action_conflict' }
   | { kind: 'photo_already_used' }
-  | { kind: 'unavailable'; status: WorkOrderStatus }
+  | { kind: 'unavailable'; status: WorkOrderStatus; fieldReportId?: string; duplicate?: boolean }
   | { kind: 'photo_invalid'; key: string }
   | { kind: 'storage_not_configured' };
+
+/** Resposta guardada em `client_actions` quando a ação virou registro de campo (#22). */
+const storedConflictSchema = z.object({
+  outcome: z.literal('unavailable'),
+  status: workOrderStatusSchema,
+  fieldReportId: z.uuid(),
+});
 
 /**
  * Procura a ação já gravada. Só vale como repetição se for da mesma pessoa, da mesma atividade
@@ -73,6 +87,16 @@ async function findStoredAction(
   ) {
     return { kind: 'client_action_conflict' as const };
   }
+  // Conflito guardado (#22): a repetição devolve o mesmo 409, com o mesmo registro de campo.
+  const conflict = storedConflictSchema.safeParse(stored.response);
+  if (conflict.success) {
+    return {
+      kind: 'unavailable' as const,
+      status: conflict.data.status,
+      fieldReportId: conflict.data.fieldReportId,
+      duplicate: true,
+    };
+  }
   const parsed = workOrderActionResultSchema.parse(stored.response);
   return { kind: 'ok' as const, result: { ...parsed, duplicate: true } };
 }
@@ -85,6 +109,90 @@ async function checkPhotos(storage: Storage, tenantId: string, keys: string[]) {
     if (!head || head.bytes > PHOTO_MAX_BYTES || head.contentType !== 'image/jpeg') return key;
   }
   return undefined;
+}
+
+/** `connection` do app mais os dados crus do relógio, guardados para auditoria (#22). */
+function fieldConnection(input: WorkOrderActionInput, fieldTime: FieldTime) {
+  return {
+    ...input.connection,
+    deviceOccurredAt: input.occurredAt,
+    deviceSentAt: input.sentAt ?? null,
+    skewMs: fieldTime.skewMs,
+    fieldTimeAdjusted: fieldTime.adjusted,
+  };
+}
+
+/** A chegada ao servidor: o now() da transação, o mesmo valor de `created_at` nas inserções. */
+async function transactionNow(tx: Transaction): Promise<Date> {
+  const { rows } = await tx.execute<{ now: string | Date }>(sql`select now() as now`);
+  return new Date(rows[0]!.now);
+}
+
+/**
+ * Guarda o trabalho de campo que chegou depois de a atividade mudar (#22): o registro, as fotos
+ * vinculadas a ele e a resposta para a repetição devolver o mesmo 409. Não muda o status; o
+ * gatilho do banco avisa o gestor no sino.
+ */
+async function saveFieldReport(
+  tx: Transaction,
+  { tenantId, userId }: AgentIdentity,
+  order: {
+    id: string;
+    status: WorkOrderStatus;
+    teamId: string;
+    occurrenceId: string;
+    createdAt: Date;
+  },
+  input: WorkOrderActionInput,
+): Promise<string> {
+  // O piso é a criação da atividade, não o último evento: a mudança do gestor (cancelar,
+  // reatribuir) costuma ser posterior ao trabalho de campo.
+  const fieldTime = resolveFieldTime({
+    occurredAt: new Date(input.occurredAt),
+    sentAt: input.sentAt ? new Date(input.sentAt) : null,
+    receivedAt: await transactionNow(tx),
+    previousEventAt: order.createdAt,
+  });
+  const isImpediment = input.action === 'report_impediment';
+  const [report] = await tx
+    .insert(fieldReports)
+    .values({
+      tenantId,
+      occurrenceId: order.occurrenceId,
+      workOrderId: order.id,
+      teamId: order.teamId,
+      agentUserId: userId,
+      action: input.action,
+      note: input.note ?? null,
+      impedimentReason: isImpediment ? (input.impedimentReason ?? null) : null,
+      occurredAt: fieldTime.at,
+      workOrderStatus: order.status,
+      location: input.location ?? null,
+      connection: fieldConnection(input, fieldTime),
+    })
+    .returning({ id: fieldReports.id });
+  if (input.photoKeys.length > 0) {
+    await tx.insert(photos).values(
+      input.photoKeys.map((storageKey) => ({
+        tenantId,
+        workOrderId: order.id,
+        fieldReportId: report!.id,
+        storageKey,
+        uploadedBy: userId,
+        review: 'pending' as const,
+        purpose: isImpediment ? ('impediment' as const) : ('completion' as const),
+      })),
+    );
+  }
+  await tx.insert(clientActions).values({
+    id: input.clientActionId,
+    tenantId,
+    userId,
+    kind: `work_order.${input.action}`,
+    targetId: order.id,
+    response: { outcome: 'unavailable', status: order.status, fieldReportId: report!.id },
+  });
+  return report!.id;
 }
 
 async function applyAction(
@@ -120,6 +228,7 @@ async function applyAction(
         status: workOrders.status,
         teamId: workOrders.teamId,
         occurrenceId: workOrders.occurrenceId,
+        createdAt: workOrders.createdAt,
         location: occurrences.location,
       })
       .from(workOrders)
@@ -139,8 +248,31 @@ async function applyAction(
     if (stored) return stored;
 
     const transition = applyWorkOrderAction(order.status, input.action, 'field_agent');
-    if (!transition.ok) return { kind: 'unavailable', status: order.status };
+    if (!transition.ok) {
+      // A atividade mudou antes de a ação chegar (cancelada, reatribuída, outro colega agiu).
+      // Iniciar não traz trabalho a guardar; concluir e impedimento viram registro de campo.
+      if (input.action === 'start') return { kind: 'unavailable', status: order.status };
+      const fieldReportId = await saveFieldReport(tx, identity, order, input);
+      return { kind: 'unavailable', status: order.status, fieldReportId };
+    }
     const target = transition.to;
+
+    // Hora do campo (#22): relógio do aparelho corrigido e nunca antes do último evento que
+    // mudou o status. O agregado sem group by sempre devolve uma linha (null sem evento).
+    const receivedAt = await transactionNow(tx);
+    const [previous] = await tx
+      .select({
+        // max() do drizzle devolve texto: o mapWith converte para Date.
+        at: sql<Date | null>`max(${statusEventAtSql()})`.mapWith(statusEvents.createdAt),
+      })
+      .from(statusEvents)
+      .where(and(eq(statusEvents.workOrderId, order.id), statusChangedSql()));
+    const fieldTime = resolveFieldTime({
+      occurredAt: new Date(input.occurredAt),
+      sentAt: input.sentAt ? new Date(input.sentAt) : null,
+      receivedAt,
+      previousEventAt: previous?.at ?? null,
+    });
 
     const isComplete = input.action === 'complete';
     const isImpediment = input.action === 'report_impediment';
@@ -148,10 +280,8 @@ async function applyAction(
       .update(workOrders)
       .set({
         status: target,
-        updatedAt: new Date(),
-        ...(isComplete
-          ? { agentNote: input.note ?? null, completedAt: new Date(input.occurredAt) }
-          : {}),
+        updatedAt: receivedAt,
+        ...(isComplete ? { agentNote: input.note ?? null, completedAt: fieldTime.at } : {}),
         ...(isImpediment ? { impedimentReason: input.impedimentReason ?? null } : {}),
       })
       .where(eq(workOrders.id, order.id));
@@ -179,7 +309,9 @@ async function applyAction(
       toStatus: target,
       actorUserId: userId,
       comment: input.note ?? null,
-      connection: input.connection,
+      occurredAt: fieldTime.at,
+      // Dados crus do relógio guardados para auditoria; created_at continua sendo a chegada.
+      connection: fieldConnection(input, fieldTime),
       details: {
         ...(isImpediment ? { reason: input.impedimentReason } : {}),
         location: input.location,
@@ -210,7 +342,7 @@ async function applyAction(
       targetId: order.id,
       response: result,
     });
-    return { kind: 'ok', result };
+    return { kind: 'ok', result, fieldTime: { ...fieldTime, receivedAt } };
   });
 }
 
@@ -249,7 +381,7 @@ export function registerAgentActionRoutes(instance: FastifyInstance, { db, stora
           401: apiErrorSchema,
           403: apiErrorSchema,
           404: apiErrorSchema,
-          409: conflictSchema,
+          409: workOrderUnavailableSchema,
           422: photoInvalidSchema,
           503: apiErrorSchema,
         },
@@ -272,6 +404,20 @@ export function registerAgentActionRoutes(instance: FastifyInstance, { db, stora
 
       switch (outcome.kind) {
         case 'ok':
+          if (outcome.fieldTime) {
+            const { at, adjusted, skewMs, receivedAt } = outcome.fieldTime;
+            request.log.info(
+              {
+                workOrderId: id,
+                action: input.action,
+                skewMs,
+                fieldTimeAdjusted: adjusted,
+                sentOffline: input.connection.sentOffline,
+                delayMs: receivedAt.getTime() - at.getTime(),
+              },
+              'ação de campo aplicada',
+            );
+          }
           return outcome.result;
         case 'not_found':
           return reply.code(404).send({ code: 'work_order_not_found' });
@@ -280,7 +426,22 @@ export function registerAgentActionRoutes(instance: FastifyInstance, { db, stora
         case 'photo_already_used':
           return reply.code(409).send({ code: 'photo_already_used' });
         case 'unavailable':
-          return reply.code(409).send({ code: 'work_order_unavailable', status: outcome.status });
+          if (outcome.fieldReportId && !outcome.duplicate) {
+            request.log.warn(
+              {
+                workOrderId: id,
+                action: input.action,
+                workOrderStatus: outcome.status,
+                fieldReportId: outcome.fieldReportId,
+              },
+              'registro de campo após mudança',
+            );
+          }
+          return reply.code(409).send({
+            code: 'work_order_unavailable',
+            status: outcome.status,
+            ...(outcome.fieldReportId ? { fieldReportId: outcome.fieldReportId } : {}),
+          });
         case 'photo_invalid':
           return reply.code(422).send({ code: 'photo_invalid', key: outcome.key });
         case 'storage_not_configured':

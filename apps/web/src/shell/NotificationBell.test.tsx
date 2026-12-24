@@ -111,6 +111,7 @@ describe('NotificationBell', () => {
     ['occurrence_new', {}, `/triagem?ocorrencia=${occurrenceId}`],
     ['request_contested', {}, `/solicitacoes?ocorrencia=${occurrenceId}`],
     ['request_cancelled', {}, `/solicitacoes?ocorrencia=${occurrenceId}`],
+    ['field_report_received', { workOrderId }, `/mapa?ocorrencia=${occurrenceId}`],
   ] as const)(
     'clicking an item marks it read and navigates to its place (%s)',
     async (kind, extra, path) => {

@@ -1,7 +1,7 @@
 {
   "name": "@alocidadao/mobile",
   "version": "0.0.0",
-  "main": "expo-router/entry",
+  "main": "./index.ts",
   "dependencies": {
     "@alocidadao/api-client": "workspace:*",
     "@alocidadao/shared": "workspace:*",
@@ -11,6 +11,7 @@
     "@react-native-community/netinfo": "12.0.1",
     "@react-native-segmented-control/segmented-control": "2.5.7",
     "expo": "~58.0.17",
+    "expo-background-task": "~58.0.16",
     "expo-camera": "~58.0.12",
     "expo-constants": "~58.0.13",
     "expo-crypto": "~58.0.7",
@@ -30,6 +31,7 @@
     "expo-status-bar": "~58.0.3",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.6",
+    "expo-task-manager": "~58.0.17",
     "lucide-react-native": "^1.61.0",
     "react": "19.3.0",
     "react-native": "0.88.0",

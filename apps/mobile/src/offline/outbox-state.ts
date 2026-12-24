@@ -14,9 +14,17 @@ export interface OutboxSnapshot {
   sent: SentRequest[];
   syncing: boolean;
   lastSyncError: string | null;
+  /** A fila já foi lida do banco ao menos uma vez (antes disso, `items` vazio não quer dizer nada). */
+  loaded: boolean;
 }
 
-const EMPTY: OutboxSnapshot = { items: [], sent: [], syncing: false, lastSyncError: null };
+const EMPTY: OutboxSnapshot = {
+  items: [],
+  sent: [],
+  syncing: false,
+  lastSyncError: null,
+  loaded: false,
+};
 
 let snapshot: OutboxSnapshot = EMPTY;
 const listeners = new Set<() => void>();
@@ -34,7 +42,7 @@ export function subscribeOutbox(listener: () => void): () => void {
 export const getOutboxSnapshot = (): OutboxSnapshot => snapshot;
 
 export function setOutboxItems(items: OutboxItem[]): void {
-  emitOutbox({ items });
+  emitOutbox({ items, loaded: true });
 }
 
 export function rememberSentRequests(sent: readonly SentRequest[]): void {

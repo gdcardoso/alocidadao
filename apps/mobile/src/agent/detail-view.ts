@@ -15,7 +15,13 @@ import {
   formatDayTime,
   formatDistance,
 } from '../ui/format';
-import { agentItems, effectiveStatus, plural } from './agent-view';
+import {
+  agentItems,
+  agentNotices,
+  effectiveStatus,
+  plural,
+  type AgentQueueNotice,
+} from './agent-view';
 
 // Modelo do detalhe da atividade do agente (A2 e A5), puro: detalhe do cache + fila + posição.
 
@@ -24,6 +30,8 @@ export interface AgentDetailContext {
   here: GeoPoint | null;
   queue: readonly OutboxItem[];
   now: Date;
+  /** Fotos do cidadão guardadas no aparelho (id da foto → URI local), para abrir sem internet. */
+  localPhotos?: ReadonlyMap<string, string>;
 }
 
 /** Cartão do topo: instruções (A2, azul) ou pedido de ajuste (A5, âmbar). */
@@ -68,6 +76,8 @@ export interface AgentDetailView {
   footer: AgentDetailFooter;
   primaryLabel: string | null;
   readOnlyNote: string | null;
+  /** Envios desta atividade que o servidor não aplicou, do mais antigo para o mais novo. */
+  notices: AgentQueueNotice[];
 }
 
 const SHOWN_REPORTS = 3;
@@ -130,7 +140,7 @@ function footerFor(status: WorkOrderStatus): AgentDetailFooter {
 /** A2/A5: o que a tela mostra, contando o envio do agente que ainda está na fila. */
 export function toAgentDetail(
   detail: AgentWorkOrderDetail,
-  { here, queue, now }: AgentDetailContext,
+  { here, queue, now, localPhotos }: AgentDetailContext,
 ): AgentDetailView {
   const items = agentItems(queue).filter((item) => item.payload.workOrderId === detail.id);
   const { status } = effectiveStatus(detail, items);
@@ -150,6 +160,10 @@ export function toAgentDetail(
       : 'Concluir atendimento';
 
   const address = detail.address ?? formatCoordinates(detail.location);
+  // A foto guardada no aparelho vale sobre a URL (que vence e precisa de internet).
+  const photoUris = detail.photos.map(
+    (photo) => (photo.id ? localPhotos?.get(photo.id) : undefined) ?? photo.url,
+  );
   const reports = detail.reports.map((report): ReportView => ({
     text: report.description.trim() || 'Sem observação',
     empty: !report.description.trim(),
@@ -172,10 +186,10 @@ export function toAgentDetail(
       distance: here ? `A ${formatDistance(distanceMeters(here, detail.location))} de você` : null,
     },
     photos: {
-      cover: detail.photos[0]?.url ?? null,
+      cover: photoUris[0] ?? null,
       count: detail.photos.length,
-      gallery: detail.photos.map((photo) => ({
-        url: photo.url,
+      gallery: detail.photos.map((photo, index) => ({
+        url: photoUris[index] ?? photo.url,
         caption: 'Foto do cidadão',
         meta: `${formatDateTime(photo.takenAt)} · ${address}`,
       })),
@@ -188,6 +202,7 @@ export function toAgentDetail(
     footer,
     primaryLabel,
     readOnlyNote: READ_ONLY_NOTES[status] ?? null,
+    notices: agentNotices(items, () => detail),
   };
 }
 

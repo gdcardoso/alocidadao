@@ -20,6 +20,7 @@ import {
   WORKFLOW_VERSION_STATUSES,
 } from '@alocidadao/shared';
 import type {
+  AgentFieldAction,
   AnswerSnapshot,
   AppDevice,
   CategoryQuestion,
@@ -945,6 +946,12 @@ export const statusEvents = pgTable(
     connection: jsonb('connection'),
     /** Dados do evento além do comentário: motivos da devolução, fotos descartadas. */
     details: jsonb('details'),
+    /**
+     * Hora do campo das ações do agente (#22): `occurredAt` do aparelho corrigido pela diferença de
+     * relógio e validado. Nula nos demais eventos; quem lê usa `coalesce(occurred_at, created_at)`.
+     * `createdAt` continua sendo a chegada ao servidor.
+     */
+    occurredAt: timestamp('occurred_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -962,6 +969,70 @@ export const statusEvents = pgTable(
     }),
     index().on(t.requestId, t.createdAt),
     index().on(t.occurrenceId, t.createdAt),
+  ],
+);
+
+/**
+ * Registro de campo que chegou quando a atividade já tinha mudado (#22): cancelada, reatribuída ou
+ * em status que não aceitava a ação. Não muda o status; o gestor vê na ocorrência e dispensa.
+ * O app de painel só altera `dismissedAt`/`dismissedBy` (GRANT por coluna).
+ */
+export const fieldReports = pgTable(
+  'field_reports',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    occurrenceId: uuid('occurrence_id').notNull(),
+    workOrderId: uuid('work_order_id').notNull(),
+    teamId: uuid('team_id').notNull(),
+    agentUserId: uuid('agent_user_id')
+      .notNull()
+      .references(() => users.id),
+    /** `start`, `complete` ou `report_impediment` (CHECK no banco). */
+    action: text('action').$type<AgentFieldAction>().notNull(),
+    note: text('note'),
+    impedimentReason: text('impediment_reason'),
+    /** Hora do campo já resolvida, como em `status_events.occurred_at`. */
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
+    /** Status da atividade quando o registro chegou. */
+    workOrderStatus: workOrderStatus('work_order_status').notNull(),
+    location: jsonb('location'),
+    connection: jsonb('connection'),
+    createdAt: createdAt(),
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
+    dismissedBy: uuid('dismissed_by').references(() => users.id),
+  },
+  (t) => [
+    unique('field_reports_tenant_id_id_unique').on(t.tenantId, t.id),
+    // Alvo da FK das fotos: foto e registro da mesma atividade.
+    unique('field_reports_tenant_work_order_id_unique').on(t.tenantId, t.workOrderId, t.id),
+    foreignKey({
+      name: 'field_reports_occurrence_fk',
+      columns: [t.tenantId, t.occurrenceId],
+      foreignColumns: [occurrences.tenantId, occurrences.id],
+    }),
+    foreignKey({
+      name: 'field_reports_work_order_fk',
+      columns: [t.tenantId, t.workOrderId],
+      foreignColumns: [workOrders.tenantId, workOrders.id],
+    }),
+    foreignKey({
+      name: 'field_reports_team_fk',
+      columns: [t.tenantId, t.teamId],
+      foreignColumns: [teams.tenantId, teams.id],
+    }),
+    index('field_reports_pending_idx')
+      .on(t.tenantId, t.occurrenceId)
+      .where(sql`${t.dismissedAt} is null`),
+    index('field_reports_work_order_idx').on(t.tenantId, t.workOrderId),
+    check(
+      'field_reports_action_check',
+      sql`${t.action} in ('start', 'complete', 'report_impediment')`,
+    ),
+    check(
+      'field_reports_dismissed_check',
+      sql`(${t.dismissedAt} is null) = (${t.dismissedBy} is null)`,
+    ),
   ],
 );
 
@@ -989,6 +1060,8 @@ export const photos = pgTable(
      * `transition` é do painel, no evento de etapa.
      */
     purpose: photoPurpose('purpose').notNull(),
+    /** Foto de um registro de campo (#22); continua com `workOrderId`. */
+    fieldReportId: uuid('field_report_id'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1018,6 +1091,18 @@ export const photos = pgTable(
       sql`(${t.purpose}::text = 'transition') = (${t.stepEventId} is not null)`,
     ),
     check('photos_review_check', sql`(${t.workOrderId} is null) = (${t.review} is null)`),
+    foreignKey({
+      name: 'photos_field_report_fk',
+      columns: [t.tenantId, t.workOrderId, t.fieldReportId],
+      foreignColumns: [fieldReports.tenantId, fieldReports.workOrderId, fieldReports.id],
+    }),
+    index('photos_field_report_id_index')
+      .on(t.fieldReportId)
+      .where(sql`${t.fieldReportId} is not null`),
+    check(
+      'photos_field_report_check',
+      sql`${t.fieldReportId} is null or ${t.workOrderId} is not null`,
+    ),
     check(
       'photos_purpose_check',
       sql`(${t.purpose} in ('report', 'contest')) = (${t.requestId} is not null)`,

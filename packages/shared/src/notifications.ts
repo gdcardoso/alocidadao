@@ -14,6 +14,7 @@ export const NOTIFICATION_KINDS = [
   'occurrence_new',
   'request_cancelled',
   'workflow_step_entered',
+  'field_report_received',
 ] as const;
 
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
@@ -41,6 +42,7 @@ export const PANEL_NOTIFICATION_KINDS = [
   'occurrence_new',
   'request_cancelled',
   'workflow_step_entered',
+  'field_report_received',
 ] as const satisfies readonly NotificationKind[];
 
 /** Título de todo push. */
@@ -83,6 +85,8 @@ export function notificationText(
       return details?.stepName
         ? `Ocorrência ${protocol}: encaminhada para ${details.stepName}`
         : `Ocorrência ${protocol}: encaminhada para a sua secretaria`;
+    case 'field_report_received':
+      return `Ocorrência ${protocol}: registro de campo chegou depois de a atividade mudar`;
   }
 }
 

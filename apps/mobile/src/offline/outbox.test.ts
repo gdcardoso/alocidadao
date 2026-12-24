@@ -9,6 +9,7 @@ import {
   enqueueWorkOrderAction,
   processOutbox,
   processOutboxItem,
+  retryItem,
 } from './outbox';
 import { mapActionResponse, mapCreateRequestResponse } from './http-mapping';
 import {
@@ -97,9 +98,23 @@ describe('processOutbox', () => {
         note: 'Serviço feito',
         location: null,
         photoKeys: ['k1'],
+        sentAt: new Date(clock.now).toISOString(),
       },
     });
     expect(transport.uploadTenants).toEqual([TENANT_ID]);
+  });
+
+  it('sentAt é a hora do aparelho em cada tentativa, não a de enfileirar (#22)', async () => {
+    await store.add(makeItem({ photoPaths: [], photoKeys: [] }));
+    transport.failNextSendWith(new NetworkError());
+    await processOutbox(deps());
+    clock.advance(backoffMs(1) + 60_000);
+    await processOutbox(deps());
+    expect(transport.sent).toHaveLength(1);
+    const [sent] = transport.sent;
+    expect(sent?.input.sentAt).toBe(new Date(clock.now).toISOString());
+    // A hora da ação não muda: só a do envio.
+    expect(sent?.input.occurredAt).toBe('2026-10-22T10:00:00.000Z');
   });
 
   it('sends the impediment reason and the device location', async () => {
@@ -200,17 +215,33 @@ describe('processOutbox', () => {
     transport.resultNext({ kind: 'conflict', status: 'cancelled' });
     const result = await processOutbox(deps());
     expect(result).toMatchObject({ conflicts: 1, sent: 1 });
-    expect((await store.get('a')).status).toBe('conflict');
+    expect(await store.get('a')).toMatchObject({ status: 'conflict', fieldReportId: null });
     expect((await store.get('b')).status).toBe('done');
+  });
+
+  it('conflito com registro de campo guarda o id no item (#22)', async () => {
+    await store.add(makeItem({ photoPaths: [], photoKeys: [] }));
+    transport.resultNext({ kind: 'conflict', status: 'completed', fieldReportId: 'fr-1' });
+    await processOutbox(deps());
+    expect(await store.get(makeItem().id)).toMatchObject({
+      status: 'conflict',
+      lastError: 'completed',
+      fieldReportId: 'fr-1',
+      retryable: false,
+    });
   });
 
   it('marks rejected items as failed with the code and keeps going', async () => {
     await store.add(makeItem({ id: 'a', createdAt: 1, photoPaths: [], photoKeys: [] }));
     await store.add(makeItem({ id: 'b', createdAt: 2, photoPaths: [], photoKeys: [] }));
-    transport.resultNext({ kind: 'rejected', code: 'photo_invalid' });
+    transport.resultNext({ kind: 'rejected', code: 'not_allowed' });
     const result = await processOutbox(deps());
     expect(result).toMatchObject({ failed: 1, sent: 1 });
-    expect(await store.get('a')).toMatchObject({ status: 'failed', lastError: 'photo_invalid' });
+    expect(await store.get('a')).toMatchObject({
+      status: 'failed',
+      lastError: 'not_allowed',
+      retryable: false,
+    });
   });
 
   it('stops at the first network error', async () => {
@@ -290,6 +321,81 @@ describe('processOutbox', () => {
     await store.add(makeItem({ photoPaths: ['/a.jpg', '/b.jpg'], photoKeys: [null, null] }));
     await processOutbox(deps());
     expect(calls).toEqual([{ uploadDurationMs: 200, sentOffline: false }]);
+  });
+});
+
+describe('retryItem (#22)', () => {
+  it('foto inválida: fica recuperável e a nova tentativa sobe só aquela foto de novo', async () => {
+    const item = makeItem({ photoPaths: ['/a.jpg', '/b.jpg'], photoKeys: [null, null] });
+    await store.add(item);
+    transport.resultNext({ kind: 'rejected', code: 'photo_invalid', key: 'k2' });
+    await processOutbox(deps());
+    expect(await store.get(item.id)).toMatchObject({
+      status: 'failed',
+      lastError: 'photo_invalid',
+      retryable: true,
+      photoKeys: ['k1', null],
+    });
+
+    clock.advance(1_000);
+    expect(await retryItem(store, item.id, () => clock.now)).toBe(true);
+    expect(await store.get(item.id)).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      nextAttemptAt: clock.now,
+      lastError: null,
+      retryable: false,
+    });
+    await processOutbox(deps());
+    expect(transport.uploads).toEqual(['/a.jpg', '/b.jpg', '/b.jpg']);
+    expect(transport.sent.at(-1)?.input.photoKeys).toEqual(['k1', 'k3']);
+    expect((await store.get(item.id)).status).toBe('done');
+  });
+
+  it('foto inválida sem a chave na resposta: sobem todas de novo', async () => {
+    const item = makeItem({ photoPaths: ['/a.jpg', '/b.jpg'], photoKeys: [null, null] });
+    await store.add(item);
+    transport.resultNext({ kind: 'rejected', code: 'photo_invalid' });
+    await processOutbox(deps());
+    expect((await store.get(item.id)).photoKeys).toEqual([null, null]);
+  });
+
+  it('foto inválida com uma chave que o item não tem: sobem todas de novo', async () => {
+    const item = makeItem({ photoPaths: ['/a.jpg', '/b.jpg'], photoKeys: [null, null] });
+    await store.add(item);
+    transport.resultNext({ kind: 'rejected', code: 'photo_invalid', key: 'outra' });
+    await processOutbox(deps());
+    expect((await store.get(item.id)).photoKeys).toEqual([null, null]);
+  });
+
+  it('erro inesperado com as tentativas esgotadas fica recuperável', async () => {
+    await store.add(
+      makeItem({ photoPaths: [], photoKeys: [], attempts: MAX_UNEXPECTED_ATTEMPTS - 1 }),
+    );
+    transport.failNextSendWith(new SyntaxError('html'));
+    await processOutbox(deps());
+    const id = makeItem().id;
+    expect(await store.get(id)).toMatchObject({ status: 'failed', retryable: true });
+    expect(await retryItem(store, id, () => clock.now)).toBe(true);
+    await processOutbox(deps());
+    expect((await store.get(id)).status).toBe('done');
+  });
+
+  it('recusas definitivas, foto que sumiu e conflito não voltam para a fila', async () => {
+    const missing = makeItem({ id: 'missing' });
+    await store.add(missing);
+    transport.failUploadWith(missing.photoPaths[0]!, new PhotoMissingError('sumiu'));
+    await processOutbox(deps());
+    expect(await store.get('missing')).toMatchObject({ status: 'failed', retryable: false });
+
+    await store.add(makeItem({ id: 'rejected', status: 'rejected', lastError: 'not_a_member' }));
+    await store.add(makeItem({ id: 'conflict', status: 'conflict', lastError: 'completed' }));
+    await store.add(makeItem({ id: 'pending' }));
+    for (const id of ['missing', 'rejected', 'conflict', 'pending', 'nope']) {
+      expect(await retryItem(store, id, () => clock.now)).toBe(false);
+    }
+    expect((await store.get('missing')).status).toBe('failed');
+    expect((await store.get('rejected')).status).toBe('rejected');
   });
 });
 

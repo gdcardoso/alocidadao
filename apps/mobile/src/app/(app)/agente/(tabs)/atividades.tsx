@@ -1,18 +1,19 @@
 import { router, type Href } from 'expo-router';
-import { CircleAlert, List, Map as MapIcon } from 'lucide-react-native';
+import { Clock, List, Map as MapIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
-import type { AgentQueueNotice } from '../../../../agent/agent-view';
+import { runNoticeAction } from '../../../../agent/notice-actions';
 import { useAgentWorkOrders } from '../../../../agent/use-agent-work-orders';
 import { useSession } from '../../../../auth/use-session';
-import { SecondaryButton, TextButton } from '../../../../ui/Button';
+import { SecondaryButton } from '../../../../ui/Button';
 import { ModePill } from '../../../../ui/ModePill';
 import { OfflineBanner } from '../../../../ui/agent/OfflineBanner';
+import { QueueNotice } from '../../../../ui/agent/QueueNotice';
 import { ChoiceBar, type Choice } from '../../../../ui/ChoiceBar';
 import { WorkOrderCard } from '../../../../ui/agent/WorkOrderCard';
 import { WorkOrderMap } from '../../../../ui/agent/WorkOrderMap';
 import { Screen } from '../../../../ui/Screen';
-import { fonts, radius, space, makeStyles, useColors } from '../../../../ui/theme';
+import { fonts, space, makeStyles, useColors } from '../../../../ui/theme';
 
 type DisplayMode = 'list' | 'map';
 
@@ -28,7 +29,7 @@ export default function MinhasAtividades() {
   const styles = useStyles();
   const colors = useColors();
   const { setMode } = useSession();
-  const { list, phase, refreshing, refresh, online, here, banner, team, removeSend } =
+  const { list, phase, refreshing, refresh, online, here, banner, team, stalled } =
     useAgentWorkOrders();
   const [view, setView] = useState<DisplayMode>('list');
 
@@ -36,10 +37,11 @@ export default function MinhasAtividades() {
     list.notices.length > 0 ? (
       <View style={styles.notices}>
         {list.notices.map((notice) => (
-          <Notice
+          <QueueNotice
             key={notice.itemId}
             notice={notice}
-            onRemove={() => void removeSend(notice.itemId)}
+            variant="list"
+            onAction={(action) => runNoticeAction(action, notice)}
           />
         ))}
       </View>
@@ -67,7 +69,12 @@ export default function MinhasAtividades() {
 
   return (
     <Screen>
-      {banner ? <OfflineBanner text={banner} /> : null}
+      {/* Uma faixa só: envios parados vale sobre "sem conexão" (já diz para procurar internet). */}
+      {stalled ? (
+        <OfflineBanner text={stalled} icon={Clock} />
+      ) : banner ? (
+        <OfflineBanner text={banner} />
+      ) : null}
       <View style={styles.header}>
         <View style={styles.texts}>
           {team ? <Text style={styles.team}>{team}</Text> : null}
@@ -131,26 +138,6 @@ export default function MinhasAtividades() {
   );
 }
 
-/** Envio que o servidor não aplicou: aviso `danger-soft` com "Remover envio". */
-function Notice({ notice, onRemove }: { notice: AgentQueueNotice; onRemove: () => void }) {
-  const styles = useStyles();
-  const colors = useColors();
-  return (
-    <View style={styles.notice}>
-      <View style={styles.noticeRow} accessible accessibilityRole="alert">
-        <CircleAlert size={20} color={colors.danger} />
-        <Text style={styles.noticeText}>{notice.text}</Text>
-      </View>
-      <TextButton
-        label={notice.actionLabel}
-        variant="danger"
-        onPress={onRemove}
-        style={styles.noticeButton}
-      />
-    </View>
-  );
-}
-
 function Separator() {
   const styles = useStyles();
   return <View style={styles.separator} />;
@@ -178,16 +165,6 @@ const useStyles = makeStyles((colors) => ({
   mapMode: { flex: 1 },
   mapNotices: { paddingHorizontal: space.gutter, paddingBottom: 14 },
   notices: { gap: 10 },
-  notice: {
-    padding: 14,
-    paddingBottom: 4,
-    gap: 4,
-    borderRadius: radius.card,
-    backgroundColor: colors.dangerSoft,
-  },
-  noticeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  noticeText: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
-  noticeButton: { alignSelf: 'flex-end' },
   state: { paddingHorizontal: space.gutter, paddingTop: 32, gap: 8, alignItems: 'center' },
   stateTitle: {
     fontFamily: fonts.heading,

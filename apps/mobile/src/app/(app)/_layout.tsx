@@ -1,6 +1,8 @@
 import { Stack } from 'expo-router';
 import { needsTermsAcceptance } from '../../legal/terms-route';
 import { useSession } from '../../auth/use-session';
+import { hasAgentRole } from '../../auth/app-mode';
+import { useBackgroundSync } from '../../offline/use-background-sync';
 import { useOutboxSync } from '../../offline/use-outbox-sync';
 import { useColors } from '../../ui/theme';
 import { stackHeaderOptions } from '../../ui/stack-header-options';
@@ -23,6 +25,12 @@ export default function AppLayout() {
   // A fila offline sai sozinha enquanto a pessoa está logada (rede, primeiro plano, espera),
   // menos antes do aceite dos Termos: a API recusaria tudo.
   useOutboxSync(!mustAccept);
+  // E também com o app fechado, quando o Android deixar (#22).
+  // Sem `me` (aberto sem rede), o modo agente já diz que é agente; no cidadão, não se sabe.
+  useBackgroundSync({
+    enabled: !mustAccept,
+    isAgent: me ? hasAgentRole(me) : mode === 'agent' ? true : null,
+  });
   return (
     <Stack
       screenOptions={{

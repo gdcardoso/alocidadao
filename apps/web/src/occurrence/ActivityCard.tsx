@@ -7,6 +7,7 @@ import {
 import { formatDayMonth } from '../format/date';
 import { formatElapsed } from '../format/elapsed';
 import { Badge } from '../ui/Badge';
+import { OfflineSeal } from '../ui/OfflineSeal';
 import { expiredText } from '../ui/late-band';
 import { workOrderTone } from '../ui/status-tone';
 import styles from './ActivityCard.module.css';
@@ -61,6 +62,12 @@ export function ActivityCard({ workOrder, now }: { workOrder: ActiveWorkOrder; n
           {expired ? <span className={styles.expired}> · {expired}</span> : null}
         </span>
       </p>
+      {/* A ação que levou ao status atual foi feita sem internet e chegou depois (#22). */}
+      {workOrder.offline ? (
+        <p className={styles.offline}>
+          <OfflineSeal offline={workOrder.offline} />
+        </p>
+      ) : null}
       {note ? (
         <div className={styles.note}>
           <p className={styles.label}>{noteTitle(workOrder, now)}</p>

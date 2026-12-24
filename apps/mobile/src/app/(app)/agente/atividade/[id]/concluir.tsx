@@ -22,6 +22,7 @@ import {
   OfflineHint,
   SectionLabel,
   SectionLabelWithHint,
+  StorageNote,
 } from '../../../../../ui/agent/FinishForm';
 import { LocationBand } from '../../../../../ui/agent/LocationBand';
 import { PhotoThumbs } from '../../../../../ui/agent/PhotoThumbs';
@@ -69,6 +70,7 @@ export default function ConcluirAtendimento() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
+          {form.storageWarning ? <StorageNote text={form.storageWarning} /> : null}
           <View style={styles.section}>
             <SectionLabelWithHint
               label="Fotos do serviço feito"

@@ -1,0 +1,81 @@
+.hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* Cada registro separado por uma linha fina, como as notas do cartão da atividade. */
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.reportTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.facts div {
+  display: flex;
+  gap: 4px;
+}
+
+.facts dt {
+  color: var(--text-secondary);
+}
+
+.facts dt::after {
+  content: ':';
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.text {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photoLink {
+  display: block;
+  border-radius: 10px;
+}
+
+.photo {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  /* Cor do marcador de foto enquanto a imagem carrega (ou se falhar). */
+  background: #cbd5e1;
+  object-fit: cover;
+}

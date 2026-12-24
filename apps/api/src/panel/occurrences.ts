@@ -30,7 +30,9 @@ import {
 import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
 import { panelTransitionTarget } from '../workflow/panel-target.js';
+import { loadFieldReports } from './field-reports.js';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
+import { offlineOf, statusChangedSql, statusEventAtSql } from '../status-event-time.js';
 import { parseImpedimentReason, workOrderStatusSinceSql } from './work-order-sql.js';
 
 const {
@@ -545,29 +547,37 @@ export async function loadOccurrenceDetail(
       )
       .limit(1);
 
-    // Em "Ajuste pedido" e "Impedida", o evento que levou à situação atual traz o que foi dito
-    // (a mensagem do gestor e os motivos, ou a nota do agente) e quem disse.
-    const [statusNote] =
-      activeWorkOrder &&
-      (activeWorkOrder.status === 'rework_requested' || activeWorkOrder.status === 'impeded')
-        ? await tx
-            .select({
-              comment: statusEvents.comment,
-              details: statusEvents.details,
-              authorName: users.name,
-              at: statusEvents.createdAt,
-            })
-            .from(statusEvents)
-            .leftJoin(users, eq(users.id, statusEvents.actorUserId))
-            .where(
-              and(
-                eq(statusEvents.workOrderId, activeWorkOrder.id),
-                eq(statusEvents.toStatus, activeWorkOrder.status),
-              ),
-            )
-            .orderBy(desc(statusEvents.createdAt))
-            .limit(1)
-        : [];
+    // O evento que levou a atividade ao status atual. Em "Ajuste pedido" e "Impedida", traz o que
+    // foi dito (a mensagem do gestor e os motivos, ou a nota do agente) e quem disse; em todos,
+    // o selo "Registrado sem internet" (#22). Mudar só o prazo não conta.
+    const [statusEvent] = activeWorkOrder
+      ? await tx
+          .select({
+            comment: statusEvents.comment,
+            details: statusEvents.details,
+            authorName: users.name,
+            at: statusEventAtSql(),
+            connection: statusEvents.connection,
+            receivedAt: statusEvents.createdAt,
+          })
+          .from(statusEvents)
+          .leftJoin(users, eq(users.id, statusEvents.actorUserId))
+          .where(
+            and(
+              eq(statusEvents.workOrderId, activeWorkOrder.id),
+              eq(statusEvents.toStatus, activeWorkOrder.status),
+              statusChangedSql(),
+            ),
+          )
+          .orderBy(desc(statusEventAtSql()), desc(statusEvents.id))
+          .limit(1)
+      : [];
+    const statusNote =
+      activeWorkOrder?.status === 'rework_requested' || activeWorkOrder?.status === 'impeded'
+        ? statusEvent
+        : undefined;
+
+    const fieldReports = await loadFieldReports(tx, occurrenceId, storage);
 
     return {
       occurrence,
@@ -577,11 +587,22 @@ export async function loadOccurrenceDetail(
       suggestions,
       activeWorkOrder: activeWorkOrder ?? null,
       statusNote: statusNote ?? null,
+      statusEvent: statusEvent ?? null,
+      fieldReports,
     };
   });
   if (!loaded) return undefined;
-  const { occurrence, hasQuestions, reports, cancelled, suggestions, activeWorkOrder, statusNote } =
-    loaded;
+  const {
+    occurrence,
+    hasQuestions,
+    reports,
+    cancelled,
+    suggestions,
+    activeWorkOrder,
+    statusNote,
+    statusEvent,
+    fieldReports,
+  } = loaded;
 
   return {
     id: occurrence.id,
@@ -628,6 +649,7 @@ export async function loadOccurrenceDetail(
           managerInstructions: activeWorkOrder.managerInstructions?.trim()
             ? activeWorkOrder.managerInstructions
             : null,
+          offline: statusEvent ? offlineOf(statusEvent.connection, statusEvent.receivedAt) : null,
           statusNote: statusNote
             ? {
                 text: statusNote.comment?.trim() ? statusNote.comment : null,
@@ -638,6 +660,7 @@ export async function loadOccurrenceDetail(
             : null,
         }
       : null,
+    fieldReports,
   };
 }
 

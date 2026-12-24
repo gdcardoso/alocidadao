@@ -2,9 +2,12 @@ import { ApiError } from '@alocidadao/api-client';
 import type { MeResponse, SessionTokens } from '@alocidadao/shared';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { nativePhotoFiles } from '../agent/native-photo-files';
+import { SqliteAgentPhotoCache } from '../agent/photo-cache';
 import { AgentWorkOrderStore } from '../agent/work-order-store';
 import { registerDevice } from '../lib/register-device';
 import { secureStore } from '../lib/secure-store';
+import { setBackgroundSync } from '../offline/background-sync';
 import { removeOutboxItemsWhere } from '../offline/outbox-service';
 import { clearOfflineData, openAppDatabase } from '../offline/sqlite-outbox-store';
 import {
@@ -138,6 +141,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         onError: (error) => console.warn('Falha ao limpar os dados do aparelho na saída', error),
       });
     } finally {
+      // Sem sessão não há o que enviar nem atualizar com o app fechado.
+      void setBackgroundSync(false).catch((error: unknown) =>
+        console.warn('Falha ao cancelar o envio em segundo plano', error),
+      );
       setMe(null);
       setStatus('signedOut');
     }
@@ -151,7 +158,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (me) {
       const tenantIds = me.agentTenants.map((tenant) => tenant.tenantId);
       void openAppDatabase()
-        .then((db) => new AgentWorkOrderStore(db).keepOnlyAgentTenants(tenantIds))
+        .then((db) =>
+          // Com as fotos guardadas: as das atividades que saem vão junto.
+          new AgentWorkOrderStore(
+            db,
+            Date.now,
+            new SqliteAgentPhotoCache(db, nativePhotoFiles),
+          ).keepOnlyAgentTenants(tenantIds),
+        )
         .catch((error: unknown) =>
           console.warn('Falha ao apagar as atividades de prefeituras encerradas', error),
         );

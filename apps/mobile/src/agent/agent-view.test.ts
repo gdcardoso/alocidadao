@@ -15,6 +15,8 @@ const HERE: GeoPoint = { lat: -23.55, lng: -46.63 };
 /** Ponto a `m` metros ao norte de `HERE`. */
 const north = (m: number): GeoPoint => ({ lat: HERE.lat + m / 111_195.08, lng: HERE.lng });
 
+const REMOVE = { kind: 'remove', label: 'Remover envio' };
+
 const list = (over: Partial<AgentListInput>) =>
   toAgentList({ cards: [], queue: [], seen: new Set(), here: HERE, now: NOW, ...over });
 
@@ -162,6 +164,61 @@ describe('agent list', () => {
     );
   });
 
+  it('conflito com registro de campo: entregue ao gestor, com "Ok, entendi" (#22)', () => {
+    const conflict = makeItem({
+      workOrderId: wo(1),
+      status: 'conflict',
+      lastError: 'completed',
+      fieldReportId: 'fr-1',
+    });
+    expect(list({ cards: [makeCard({ id: wo(1) })], queue: [conflict] }).notices).toEqual([
+      expect.objectContaining({
+        text: 'Buraco na via · Rua das Flores, 120: esta atividade mudou antes do envio. O que você registrou foi entregue ao gestor.',
+        shortText:
+          'Esta atividade mudou antes do envio. O que você registrou foi entregue ao gestor.',
+        tone: 'delivered',
+        actions: [{ kind: 'dismiss', label: 'Ok, entendi' }],
+      }),
+    ]);
+  });
+
+  it('iniciar e concluir sem internet numa atividade que mudou: um aviso só, que leva os dois (#22)', () => {
+    const start = makeItem({
+      id: 's1',
+      workOrderId: wo(1),
+      action: 'start',
+      status: 'conflict',
+      lastError: 'cancelled',
+    });
+    const complete = makeItem({
+      id: 'c1',
+      workOrderId: wo(1),
+      status: 'conflict',
+      lastError: 'cancelled',
+      fieldReportId: 'fr-1',
+    });
+    const other = makeItem({ id: 'o1', workOrderId: wo(2), status: 'conflict', lastError: 'x' });
+    const notices = list({
+      cards: [makeCard({ id: wo(1) }), makeCard({ id: wo(2) })],
+      queue: [start, complete, other],
+    }).notices;
+    expect(notices).toEqual([
+      expect.objectContaining({ itemId: 'c1', alsoClears: ['s1'], tone: 'delivered' }),
+      expect.objectContaining({ itemId: 'o1', alsoClears: [], tone: 'problem' }),
+    ]);
+  });
+
+  it('falha recuperável: "Tentar de novo" e "Remover envio" (#22)', () => {
+    const failed = makeItem({ workOrderId: wo(1), status: 'failed', retryable: true });
+    expect(list({ cards: [makeCard({ id: wo(1) })], queue: [failed] }).notices).toEqual([
+      expect.objectContaining({
+        text: 'Buraco na via · Rua das Flores, 120: não foi possível enviar. Tente de novo.',
+        tone: 'problem',
+        actions: [{ kind: 'retry', label: 'Tentar de novo' }, REMOVE],
+      }),
+    ]);
+  });
+
   it('conflicting agent action shows the notice and removal deletes its photos', async () => {
     const deletePhotos = vi.fn();
     const db = nodeDb();
@@ -192,21 +249,30 @@ describe('agent list', () => {
     expect(before.notices).toEqual([
       {
         itemId: 'q1',
+        alsoClears: [],
         workOrderId: wo(1),
         text: 'Buraco na via · Rua das Flores, 120: o gestor mudou esta atividade e seu envio não foi aplicado.',
-        actionLabel: 'Remover envio',
+        shortText: 'O gestor mudou esta atividade e seu envio não foi aplicado.',
+        tone: 'problem',
+        actions: [REMOVE],
       },
       {
         itemId: 'q2',
+        alsoClears: [],
         workOrderId: wo(9),
         text: 'Iluminação: não foi possível enviar. Remova o envio e faça de novo.',
-        actionLabel: 'Remover envio',
+        shortText: 'Não foi possível enviar. Remova o envio e faça de novo.',
+        tone: 'problem',
+        actions: [REMOVE],
       },
       {
         itemId: 'q3',
+        alsoClears: [],
         workOrderId: wo(8),
         text: 'Atividade: o gestor mudou esta atividade e seu envio não foi aplicado.',
-        actionLabel: 'Remover envio',
+        shortText: 'O gestor mudou esta atividade e seu envio não foi aplicado.',
+        tone: 'problem',
+        actions: [REMOVE],
       },
     ]);
     // O envio que não foi aplicado não muda o status do cartão.

@@ -6,13 +6,15 @@ const { workOrders } = schema;
 
 /**
  * Desde quando a atividade (a tabela `work_orders`, sem apelido, na consulta) está no status
- * atual: o `created_at` do evento mais recente dela com `to_status` igual ao status atual.
+ * atual: a hora do evento mais recente dela com `to_status` igual ao status atual (a hora do
+ * campo nas ações do agente, #22; senão a chegada).
  * Sem evento, `work_orders.updated_at`.
  */
 export function workOrderStatusSinceSql(): SQL<Date> {
   return sql<Date>`coalesce(
     (
-      select max(se.created_at)
+      -- Mesma regra de statusEventAtSql() (status-event-time.ts), com o apelido da subconsulta.
+      select max(coalesce(se.occurred_at, se.created_at))
       from status_events se
       where se.tenant_id = work_orders.tenant_id
         and se.work_order_id = work_orders.id

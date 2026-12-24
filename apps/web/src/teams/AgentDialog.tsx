@@ -18,7 +18,12 @@ import { Dialog } from '../ui/Dialog';
 import { inviteErrorMessage } from '../ui/invite-errors';
 import { useToast } from '../ui/Toast';
 import { errorCode } from '../occurrence/use-occurrence-actions';
-import { generalErrorMessage, OUT_OF_SCOPE_MESSAGE, teamsLabel } from './team-errors';
+import {
+  teamsLabel,
+  generalErrorMessage,
+  OUT_OF_SCOPE_MESSAGE,
+  TEAM_DEACTIVATED_NO_AGENT_MESSAGE,
+} from './team-errors';
 import { teamsKey } from './team-keys';
 import styles from './Teams.module.css';
 
@@ -199,6 +204,10 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
         );
       } else if (code === 'staff_email_not_allowed') {
         setEmailError('Este e-mail é de alguém da equipe Alô Cidadão. Use outro e-mail.');
+      } else if (code === 'team_not_eligible') {
+        // Desativada com o diálogo aberto (#23).
+        setGeneralError(TEAM_DEACTIVATED_NO_AGENT_MESSAGE);
+        void refresh();
       } else {
         setGeneralError(generalErrorMessage(error));
       }
@@ -456,9 +465,10 @@ export function AddToTeamDialog({ agent, teams, onClose }: AddToTeamDialogProps)
     },
     onError: (failure) => {
       const code = errorCode(failure);
+      if (code === 'team_not_eligible') void refresh();
       setError(
         code === 'team_not_eligible'
-          ? 'Esta equipe não está disponível para você.'
+          ? 'Esta equipe foi desativada ou não está disponível para você.'
           : code === 'agent_already_in_team'
             ? 'Este agente já está nesta equipe.'
             : generalErrorMessage(failure),

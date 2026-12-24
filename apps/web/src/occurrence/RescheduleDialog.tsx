@@ -5,6 +5,7 @@ import { formatDayMonth } from '../format/date';
 import { addDays, suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import { Button } from '../ui/Button';
+import { expiredText } from '../ui/late-band';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import { DueDateField } from './DueDateField';
 import { MISSING_DUE, MISSING_NEW_DUE, rescheduleEffect } from './effect-text';
@@ -49,7 +50,14 @@ export function RescheduleDialog({
   const subtitle = [
     workOrder.teamName,
     current
-      ? `prazo combinado ${formatDayMonth(new Date(workOrder.dueAt!))}`
+      ? [
+          // A data não quebra entre o dia e o mês ("4 / nov" no celular).
+          `prazo combinado ${formatDayMonth(new Date(workOrder.dueAt!)).replace(' ', '\u00a0')}`,
+          // Quem muda o prazo precisa saber se o atual já passou (o cabeçalho da gaveta fica atrás).
+          expiredText(workOrder.dueAt, now),
+        ]
+          .filter(Boolean)
+          .join(' · ')
       : 'sem prazo combinado',
     occurrence.category.name,
   ].join(' · ');

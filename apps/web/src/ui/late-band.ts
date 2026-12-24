@@ -1,5 +1,15 @@
 import { daysLate, lateDaysText } from '@alocidadao/shared';
 
+/**
+ * "venceu há 50 dias" / "venceu hoje" para um prazo que já passou; `null` em dia. A mesma conta
+ * de dias da etiqueta "Atrasada há N dias": quem lê a data não precisa compará-la com hoje.
+ */
+export function expiredText(dueAt: string | null, now: Date): string | null {
+  if (!dueAt || new Date(dueAt).getTime() >= now.getTime()) return null;
+  const days = lateDaysText(dueAt, now);
+  return days === 'hoje' ? 'venceu hoje' : `venceu há\u00a0${days}`;
+}
+
 /** Quantas atrasadas de uma fila levam o marcador "Mais atrasada": as que mais passaram do prazo. */
 export const WORST_COUNT = 3;
 

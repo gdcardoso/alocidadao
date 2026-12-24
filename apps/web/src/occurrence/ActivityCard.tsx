@@ -7,6 +7,7 @@ import {
 import { formatDayMonth } from '../format/date';
 import { formatElapsed } from '../format/elapsed';
 import { Badge } from '../ui/Badge';
+import { expiredText } from '../ui/late-band';
 import { workOrderTone } from '../ui/status-tone';
 import styles from './ActivityCard.module.css';
 import wfStyles from './WorkflowSection.module.css';
@@ -36,6 +37,7 @@ function noteTitle(workOrder: ActiveWorkOrder, now: Date): string {
  */
 export function ActivityCard({ workOrder, now }: { workOrder: ActiveWorkOrder; now: Date }) {
   const note = workOrder.statusNote;
+  const expired = workOrder.status === 'impeded' ? null : expiredText(workOrder.dueAt, now);
   return (
     <section className={wfStyles.box} aria-label="Atividade da equipe">
       <div className={wfStyles.top}>
@@ -47,13 +49,17 @@ export function ActivityCard({ workOrder, now }: { workOrder: ActiveWorkOrder; n
           {WORK_ORDER_STATUS_LABELS[workOrder.status]}
         </Badge>
       </div>
-      {/* Só a data: a etiqueta de atraso, com dono, está no cabeçalho da gaveta. Impedida, a
-          data é a que a equipe tinha (o prazo que conta agora é o da decisão). */}
+      {/* A data e, vencida, há quanto tempo: o cabeçalho da gaveta mostra o prazo da etapa, que
+          pode não ser o combinado com a equipe. Impedida, a data é a que a equipe tinha (o prazo
+          que conta agora é o da decisão) e não ganha o "venceu". */}
       <p className={styles.due}>
         <span className={styles.label}>
           {workOrder.status === 'impeded' ? 'Prazo combinado com a equipe era' : 'Prazo combinado'}
         </span>
-        <span>{workOrder.dueAt ? formatDayMonth(new Date(workOrder.dueAt)) : 'Sem prazo'}</span>
+        <span>
+          {workOrder.dueAt ? formatDayMonth(new Date(workOrder.dueAt)) : 'Sem prazo'}
+          {expired ? <span className={styles.expired}> · {expired}</span> : null}
+        </span>
       </p>
       {note ? (
         <div className={styles.note}>

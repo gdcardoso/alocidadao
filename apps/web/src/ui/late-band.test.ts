@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { lateBand, lateSummary, queueBands, SEVERE_LATE_DAYS, WORST_COUNT } from './late-band';
+import {
+  expiredText,
+  lateBand,
+  lateSummary,
+  queueBands,
+  SEVERE_LATE_DAYS,
+  WORST_COUNT,
+} from './late-band';
 
 const now = new Date('2026-12-15T12:00:00Z');
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
@@ -104,6 +111,14 @@ describe('late band', () => {
     expect(lateSummary(1, '2026-12-15T11:00:00Z', now)).toBe(
       '1 atrasada, a mais atrasada venceu hoje',
     );
+  });
+
+  it('says how long ago a past deadline expired, with the row day count', () => {
+    expect(expiredText(null, now)).toBeNull();
+    expect(expiredText(new Date(now.getTime() + 3_600_000).toISOString(), now)).toBeNull();
+    // Mesma conta da etiqueta: 23h de 13/12 em Brasília, agora 9h de 15/12 → 2 dias.
+    expect(expiredText('2026-12-14T02:00:00Z', now)).toBe('venceu há\u00a02\u00a0dias');
+    expect(expiredText('2026-12-15T11:00:00Z', now)).toBe('venceu hoje');
   });
 
   it('says the size of the queue when not everything is late', () => {

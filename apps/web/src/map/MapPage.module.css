@@ -115,6 +115,31 @@
   transform: translateX(-50%);
 }
 
+/* Falha ao carregar os pontos: no lugar do cartão de vazio, com "Tentar de novo". */
+.errorCard {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  transform: translateX(-50%);
+}
+
+/* No celular, à direita dos botões de zoom (que o cartão centralizado cobria). */
+@media (max-width: 767px) {
+  .errorCard {
+    right: 16px;
+    left: 72px;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+}
+
 /* Filtros (32, raio 8) */
 
 .filter {

@@ -8,6 +8,9 @@ import { PointPanel } from '../occurrence/PointPanel';
 import type { OccurrenceActionResult } from '../occurrence/use-occurrence-actions';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
+import { ApiError } from '@alocidadao/api-client';
+import { NETWORK_ERROR_MESSAGE } from '../auth/login-errors';
+import { LoadError } from '../ui/LoadError';
 import { TopBar } from '../ui/TopBar';
 import { filterSummary, neighborhoodLabel } from '../ui/filter-summary';
 import { MapFilters } from './MapFilters';
@@ -181,6 +184,19 @@ export function MapPage() {
               selectedId={state.occurrenceId}
               onSelect={(occurrenceId) => update({ occurrenceId })}
             />
+          ) : null}
+          {mapQuery.isError ? (
+            // Sem isto, a falha parecia um mapa sem ocorrências, com o resumo ainda cheio.
+            <div className={styles.errorCard}>
+              <LoadError
+                message={
+                  mapQuery.error instanceof ApiError
+                    ? 'Não foi possível carregar os pontos do mapa.'
+                    : NETWORK_ERROR_MESSAGE
+                }
+                onRetry={() => void mapQuery.refetch()}
+              />
+            </div>
           ) : null}
           {empty ? (
             <p className={styles.emptyCard} role="status">

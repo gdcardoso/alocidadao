@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@alocidadao/api-client';
 import { api } from '../api';
 import { createPanelSession } from '../session/panel-session';
 import { SessionProvider } from '../session/SessionProvider';
@@ -118,6 +119,20 @@ describe('map page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^$/);
+  });
+
+  it('a failed load says so on the map and the retry brings the points', async () => {
+    panelOccurrences.mockRejectedValueOnce(new ApiError(500, { code: 'internal' }));
+    const user = renderPage();
+    expect(
+      await screen.findByText('Não foi possível carregar os pontos do mapa.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma ocorrência com estes filtros.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(
+      await screen.findByText('2 ocorrências na triagem e em atendimento · todo o período'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
   });
 
   it('category options come from the map without the category filter', async () => {

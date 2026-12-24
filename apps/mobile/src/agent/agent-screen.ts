@@ -45,6 +45,7 @@ export function workOrderCardLabel(view: AgentCardView): string {
     view.badge.label,
     view.reportsLabel,
     view.timeLabel,
+    view.offlineNote,
   ]
     .filter(Boolean)
     .join(', ');

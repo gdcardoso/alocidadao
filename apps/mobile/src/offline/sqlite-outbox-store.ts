@@ -2,6 +2,8 @@ import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { OUTBOX_OWNER_KEY } from '../auth/login-flow';
+import { deleteAllAgentPhotos } from '../agent/native-photo-files';
+import { bumpPhotoGeneration } from '../agent/photo-cache';
 import { PlaceCache } from '../citizen/place-cache';
 import { secureStore } from '../lib/secure-store';
 import {
@@ -84,6 +86,8 @@ export function clearOfflineData(): Promise<void> {
 }
 
 async function wipeOfflineData(): Promise<void> {
+  // Downloads de fotos em andamento (atualização, detalhe aberto) não gravam depois daqui.
+  bumpPhotoGeneration();
   const db = await openAppDatabase();
   // Garante a tabela do cache, que só existe depois do primeiro uso.
   const places = new PlaceCache(db);
@@ -94,7 +98,10 @@ async function wipeOfflineData(): Promise<void> {
     // Cache das atividades do agente e as que ele já abriu (tabelas da versão 3).
     await db.runAsync('DELETE FROM agent_work_orders');
     await db.runAsync('DELETE FROM agent_seen');
+    // Fotos do cidadão guardadas (versão 4); a pasta sai logo abaixo.
+    await db.runAsync('DELETE FROM agent_photos');
   });
+  deleteAllAgentPhotos();
   const photos = outboxRoot();
   if (photos.exists) photos.delete();
   clearDraftPhotos();

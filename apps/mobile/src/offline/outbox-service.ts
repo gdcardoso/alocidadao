@@ -9,6 +9,7 @@ import { secureStore } from '../lib/secure-store';
 import {
   processOutbox,
   processOutboxItem,
+  retryItem,
   type CreatedRequest,
   type ItemOutcome,
   type OutboxItem,
@@ -196,6 +197,22 @@ export function removeOutboxItem(id: string): Promise<void> {
     await store.remove(id);
     await refreshOutbox();
   });
+}
+
+/**
+ * "Tentar de novo" (#22): a falha recuperável volta para a fila e a fila sai em seguida. Sem
+ * rede, o item espera o sinal como os outros.
+ */
+export async function retryOutboxItem(id: string): Promise<void> {
+  // Fora da vez da passada: com sinal fraco ela demora minutos, e o toque ficaria sem resposta.
+  // É seguro: o item `failed` não está na lista que a passada em andamento já leu.
+  const retried = await besideSyncPass(async () => {
+    const store = await openOutboxStore();
+    const ok = await retryItem(store, id);
+    if (ok) await refreshOutbox();
+    return ok;
+  });
+  if (retried) void syncOutbox();
 }
 
 /** Tira da fila os itens que `pick` escolhe na lista atual (e as fotos guardadas deles). */

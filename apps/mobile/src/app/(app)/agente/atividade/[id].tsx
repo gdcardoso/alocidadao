@@ -3,6 +3,7 @@ import { Camera, CircleCheck, Info, OctagonAlert, Play } from 'lucide-react-nati
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { toAgentDetail, type AgentDetailView } from '../../../../agent/detail-view';
+import { runNoticeAction } from '../../../../agent/notice-actions';
 import { useAgentWorkOrder } from '../../../../agent/use-agent-work-order';
 import { homeFor } from '../../../../auth/app-mode';
 import { OUTBOX_OWNER_KEY } from '../../../../auth/login-flow';
@@ -20,6 +21,7 @@ import { PhotoStack } from '../../../../ui/PhotoStack';
 import { Screen } from '../../../../ui/Screen';
 import { LocationCard } from '../../../../ui/agent/LocationCard';
 import { ManagerCard } from '../../../../ui/agent/ManagerCard';
+import { QueueNotice } from '../../../../ui/agent/QueueNotice';
 import { ReportList } from '../../../../ui/agent/ReportList';
 import { WorkOrderUnavailable } from '../../../../ui/agent/WorkOrderUnavailable';
 import { fonts, space, makeStyles, useColors } from '../../../../ui/theme';
@@ -39,7 +41,7 @@ export default function DetalheAtividade() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { me } = useSession();
   const { items: queue } = useOutbox();
-  const { state, here, now, reload } = useAgentWorkOrder(id);
+  const { state, here, now, localPhotos, reload } = useAgentWorkOrder(id);
   const [starting, setStarting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   // Toque duplo em "Iniciar atendimento" não enfileira duas vezes.
@@ -47,8 +49,8 @@ export default function DetalheAtividade() {
 
   const detail = state.phase === 'ready' ? state.detail : null;
   const view = useMemo(
-    () => (detail ? toAgentDetail(detail, { here, queue, now }) : null),
-    [detail, here, queue, now],
+    () => (detail ? toAgentDetail(detail, { here, queue, now, localPhotos }) : null),
+    [detail, here, queue, now, localPhotos],
   );
 
   if (!detail || !view) {
@@ -106,6 +108,14 @@ export default function DetalheAtividade() {
     <Screen>
       <ScreenHeader title={view.title} subtitle={view.subtitle} fallbackHref={HOME_ROUTE as Href} />
       <ScrollView contentContainerStyle={styles.content}>
+        {view.notices.map((notice) => (
+          <QueueNotice
+            key={notice.itemId}
+            notice={notice}
+            variant="detail"
+            onAction={(action) => runNoticeAction(action, notice)}
+          />
+        ))}
         {view.readOnlyNote ? (
           <View style={styles.note} accessible accessibilityRole="text">
             <Info size={18} color={colors.textSecondary} />

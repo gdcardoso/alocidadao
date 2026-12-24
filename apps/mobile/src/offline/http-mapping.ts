@@ -36,6 +36,8 @@ export function mapActionResponse(status: number, bodyText: string): SendActionR
   const body = (typeof json === 'object' && json !== null ? json : {}) as {
     code?: string;
     status?: string;
+    fieldReportId?: unknown;
+    key?: unknown;
   };
   if (status === 200) {
     // Portal cativo ou proxy devolvem 200 com HTML: não é confirmação do servidor.
@@ -45,7 +47,14 @@ export function mapActionResponse(status: number, bodyText: string): SendActionR
     return { kind: 'ok' };
   }
   if (status === 409 && body.code === 'work_order_unavailable') {
-    return { kind: 'conflict', status: body.status ?? 'unknown' };
+    // Com `fieldReportId`, o servidor guardou o que o agente registrou para o gestor (#22).
+    const fieldReportId = typeof body.fieldReportId === 'string' ? body.fieldReportId : null;
+    return { kind: 'conflict', status: body.status ?? 'unknown', fieldReportId };
+  }
+  if (status === 422 && body.code === 'photo_invalid') {
+    return typeof body.key === 'string'
+      ? { kind: 'rejected', code: body.code, key: body.key }
+      : { kind: 'rejected', code: body.code };
   }
   // Token recusado (vencido ou sessão encerrada): o item espera um novo login na fila.
   if (status === 401) throw new NetworkError('unauthorized');

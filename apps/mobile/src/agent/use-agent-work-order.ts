@@ -7,7 +7,7 @@ import { sessionApi } from '../auth/native-session';
 import { useSession } from '../auth/use-session';
 import { getCurrentPoint, getLastKnownPoint } from '../lib/location';
 import { isOnline } from '../lib/net-info';
-import { openAgentStore } from './use-agent-work-orders';
+import { openAgentStore, openPhotoCache } from './use-agent-work-orders';
 
 // Detalhe da atividade do agente (A2/A5): abre do cache (sem rede também) e atualiza com rede.
 
@@ -28,6 +28,8 @@ export interface AgentWorkOrderResult {
   here: GeoPoint | null;
   /** Referência dos tempos relativos ("devolvido há 20 min"), renovada a cada leitura. */
   now: Date;
+  /** Fotos do cidadão guardadas no aparelho (id → URI local), para abrir sem internet. */
+  localPhotos: ReadonlyMap<string, string>;
   reload(): Promise<void>;
 }
 
@@ -43,6 +45,7 @@ export function useAgentWorkOrder(id: string): AgentWorkOrderResult {
   const [state, setState] = useState<AgentWorkOrderState>({ phase: 'loading' });
   const [here, setHere] = useState<GeoPoint | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const [localPhotos, setLocalPhotos] = useState<ReadonlyMap<string, string>>(() => new Map());
   const latest = useRef(0);
   const tenantsRef = useRef<string[]>([]);
   const refreshMeRef = useRef(refreshMe);
@@ -56,7 +59,10 @@ export function useAgentWorkOrder(id: string): AgentWorkOrderResult {
     const current = () => call === latest.current;
     setNow(new Date());
     const store = await openAgentStore();
+    const photos = await openPhotoCache();
     const cached = await store.detail(id);
+    const saved = await photos.localUris(id);
+    if (current()) setLocalPhotos(saved);
     if (cached && current()) {
       setState({ phase: 'ready', detail: cached });
       // Aberta: deixa de ser "Nova" (até ser reagendada).
@@ -73,6 +79,14 @@ export function useAgentWorkOrder(id: string): AgentWorkOrderResult {
         await store.saveDetail(fresh);
         await store.markSeen(fresh.id, fresh.assignedAt);
         if (current()) setState({ phase: 'ready', detail: fresh });
+        // Aproveita a rede para deixar a atividade pronta para abrir sem internet.
+        void photos
+          .sync(fresh)
+          .then(async () => {
+            const updated = await photos.localUris(id);
+            if (current()) setLocalPhotos(updated);
+          })
+          .catch((cause: unknown) => console.warn('Falha ao guardar as fotos', cause));
         return;
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
@@ -134,5 +148,5 @@ export function useAgentWorkOrder(id: string): AgentWorkOrderResult {
     })().catch(() => undefined);
   }, []);
 
-  return { state, here, now, reload };
+  return { state, here, now, localPhotos, reload };
 }

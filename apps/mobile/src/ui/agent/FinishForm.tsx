@@ -1,7 +1,7 @@
-import { Info, WifiOff } from 'lucide-react-native';
+import { HardDrive, Info, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
-import { fonts, makeStyles, useColors } from '../theme';
+import { fonts, radius, makeStyles, useColors } from '../theme';
 
 // Peças comuns da A3 e da A4.
 
@@ -91,6 +91,26 @@ export function InfoNote({ text }: { text: string }) {
   );
 }
 
+/**
+ * Pouco espaço no celular (#22): avisa sem impedir a foto. Anunciado pelo leitor de tela quando
+ * aparece.
+ */
+export function StorageNote({ text }: { text: string }) {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View
+      style={styles.storage}
+      accessible
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
+      <HardDrive size={18} color={colors.warning} style={styles.infoIcon} />
+      <Text style={styles.infoText}>{text}</Text>
+    </View>
+  );
+}
+
 /** Aviso do rodapé das telas de envio do agente. */
 export function OfflineHint() {
   const styles = useStyles();
@@ -124,6 +144,14 @@ const useStyles = makeStyles((colors) => ({
     padding: 0,
   },
   info: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  storage: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 14,
+    borderRadius: radius.field,
+    backgroundColor: colors.warningSoft,
+  },
   infoIcon: { marginTop: 2 },
   infoText: {
     flex: 1,

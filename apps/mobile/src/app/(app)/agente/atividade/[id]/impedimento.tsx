@@ -15,7 +15,13 @@ import { Footer } from '../../../../../ui/Footer';
 import { FormError } from '../../../../../ui/FormLayout';
 import { ScreenHeader } from '../../../../../ui/ScreenHeader';
 import { Screen } from '../../../../../ui/Screen';
-import { InfoNote, NoteField, OfflineHint, SectionLabel } from '../../../../../ui/agent/FinishForm';
+import {
+  InfoNote,
+  NoteField,
+  OfflineHint,
+  SectionLabel,
+  StorageNote,
+} from '../../../../../ui/agent/FinishForm';
 import { PhotoThumbs } from '../../../../../ui/agent/PhotoThumbs';
 import { ReasonOption } from '../../../../../ui/agent/ReasonOption';
 import { WorkOrderUnavailable } from '../../../../../ui/agent/WorkOrderUnavailable';
@@ -98,6 +104,7 @@ export default function NaoConsigoResolver() {
               editable={!form.sending}
             />
           </View>
+          {form.storageWarning ? <StorageNote text={form.storageWarning} /> : null}
           <View style={styles.section}>
             <SectionLabel label="Foto" requirement="optional" />
             {form.photos.length > 0 ? (

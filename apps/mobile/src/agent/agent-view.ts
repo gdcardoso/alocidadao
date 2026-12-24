@@ -40,15 +40,38 @@ export interface AgentCardView {
   queued: boolean;
   /** Equipe da atividade, só quando a lista tem mais de uma (com uma, ela está no cabeçalho). */
   teamName: string | null;
+  /** "Ainda não disponível sem internet": falta o detalhe ou alguma foto no aparelho (#22). */
+  offlineNote: string | null;
 }
 
-/** Envio do agente que o servidor não aplicou: aviso no topo da A1 com "Remover envio". */
+/**
+ * Botão do aviso. `remove` e `dismiss` tiram o item da fila e as fotos dele (`removeOutboxItem`);
+ * `retry` põe a falha recuperável de volta na fila (`retryOutboxItem`).
+ */
+export type AgentNoticeAction =
+  | { kind: 'retry'; label: 'Tentar de novo' }
+  | { kind: 'remove'; label: 'Remover envio' }
+  | { kind: 'dismiss'; label: 'Ok, entendi' };
+
+/**
+ * Envio do agente que o servidor não aplicou: aviso no topo da A1 e no detalhe. `delivered`: a
+ * atividade mudou, mas o que o agente registrou chegou ao gestor (aviso informativo, não erro).
+ */
 export interface AgentQueueNotice {
-  /** Id do item na fila (`removeOutboxItem` tira o item e as fotos dele). */
+  /** Id do item na fila. */
   itemId: string;
+  /**
+   * Outros envios da mesma atividade que este aviso resume e que saem junto com ele (o "Iniciar"
+   * recusado quando o "Concluir" virou registro de campo).
+   */
+  alsoClears: string[];
   workOrderId: string;
+  /** Com a atividade (`{Categoria} · {endereço}: …`), para a lista. */
   text: string;
-  actionLabel: 'Remover envio';
+  /** Sem a atividade, para o detalhe (que já mostra qual é). */
+  shortText: string;
+  tone: 'delivered' | 'problem';
+  actions: AgentNoticeAction[];
 }
 
 export interface AgentListInput {
@@ -59,6 +82,8 @@ export interface AgentListInput {
   /** Posição do aparelho; `null` sem localização. */
   here: GeoPoint | null;
   now: Date;
+  /** Atividades prontas para abrir sem internet; ausente, nenhuma leva o aviso. */
+  ready?: ReadonlySet<string>;
 }
 
 export interface AgentList {
@@ -178,29 +203,104 @@ function byDistance(a: Row, b: Row): number {
   return diff !== 0 ? diff : Date.parse(a.card.assignedAt) - Date.parse(b.card.assignedAt);
 }
 
+const RETRY: AgentNoticeAction = { kind: 'retry', label: 'Tentar de novo' };
+const REMOVE: AgentNoticeAction = { kind: 'remove', label: 'Remover envio' };
+const DISMISS: AgentNoticeAction = { kind: 'dismiss', label: 'Ok, entendi' };
+
+/** Envios que o servidor não aplicou (conflito, falha ou recusa). */
+export const notApplied = (item: OutboxItem) => NOT_APPLIED_STATUSES.includes(item.status);
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
- * Texto do aviso: `{Categoria} · {endereço}`, do cache ou do que o item guardou. Conflito e
- * recusa: o gestor mudou a atividade; falha (foto inválida, erro inesperado…): enviar de novo.
+ * Avisos dos envios não aplicados. Quando a atividade mudou e o registro chegou ao gestor, os
+ * outros conflitos da mesma atividade (o "Iniciar" feito sem internet antes do "Concluir") não
+ * viram um segundo aviso dizendo o contrário: saem junto com o "Ok, entendi" do registro.
  */
-function noticeText(card: AgentWorkOrderCard | undefined, item: ActionItem) {
+export function agentNotices(
+  items: readonly ActionItem[],
+  workOrderOf: (
+    workOrderId: string,
+  ) => Pick<AgentWorkOrderCard, 'categoryName' | 'address'> | undefined,
+): AgentQueueNotice[] {
+  const pending = items.filter(notApplied);
+  const delivered = new Map<string, AgentQueueNotice>();
+  for (const item of pending) {
+    if (item.status !== 'conflict' || !item.fieldReportId) continue;
+    if (delivered.has(item.payload.workOrderId)) continue;
+    delivered.set(
+      item.payload.workOrderId,
+      queueNotice(workOrderOf(item.payload.workOrderId), item),
+    );
+  }
+  const notices: AgentQueueNotice[] = [];
+  for (const item of pending) {
+    const summary = delivered.get(item.payload.workOrderId);
+    if (summary?.itemId === item.id) {
+      notices.push(summary);
+    } else if (summary && item.status === 'conflict') {
+      summary.alsoClears.push(item.id);
+    } else {
+      notices.push(queueNotice(workOrderOf(item.payload.workOrderId), item));
+    }
+  }
+  return notices;
+}
+
+/**
+ * Aviso do envio que o servidor não aplicou. Conflito com registro de campo (#22): o trabalho
+ * chegou ao gestor, basta o agente saber. Falha recuperável: "Tentar de novo". Conflito sem
+ * registro (servidor antigo), recusa e falha definitiva: refazer, se ainda fizer sentido.
+ * `{Categoria} · {endereço}` vem do cache ou do que o item guardou.
+ */
+export function queueNotice(
+  workOrder: Pick<AgentWorkOrderCard, 'categoryName' | 'address'> | undefined,
+  item: ActionItem,
+): AgentQueueNotice {
   const { payload } = item;
-  const categoryName = card?.categoryName ?? payload.display?.categoryName ?? 'Atividade';
-  const address = card ? card.address : (payload.display?.address ?? null);
+  const categoryName = workOrder?.categoryName ?? payload.display?.categoryName ?? 'Atividade';
+  const address = workOrder ? workOrder.address : (payload.display?.address ?? null);
   const place = address ? `${categoryName} · ${address}` : categoryName;
-  if (item.status === 'failed')
-    return `${place}: não foi possível enviar. Remova o envio e faça de novo.`;
-  return `${place}: o gestor mudou esta atividade e seu envio não foi aplicado.`;
+
+  let body: string;
+  let tone: AgentQueueNotice['tone'] = 'problem';
+  let actions: AgentNoticeAction[];
+  if (item.status === 'conflict' && item.fieldReportId) {
+    body = 'esta atividade mudou antes do envio. O que você registrou foi entregue ao gestor.';
+    tone = 'delivered';
+    actions = [DISMISS];
+  } else if (item.status === 'failed' && item.retryable) {
+    body = 'não foi possível enviar. Tente de novo.';
+    actions = [RETRY, REMOVE];
+  } else if (item.status === 'failed') {
+    body = 'não foi possível enviar. Remova o envio e faça de novo.';
+    actions = [REMOVE];
+  } else {
+    body = 'o gestor mudou esta atividade e seu envio não foi aplicado.';
+    actions = [REMOVE];
+  }
+  return {
+    itemId: item.id,
+    alsoClears: [],
+    workOrderId: payload.workOrderId,
+    text: `${place}: ${body}`,
+    shortText: capitalize(body),
+    tone,
+    actions,
+  };
 }
 
 /** A mesma equipe: nome dentro da prefeitura (o agente pode estar em várias, de uma ou mais). */
 const teamKey = (card: AgentWorkOrderCard) => `${card.tenantId}:${card.teamName}`;
+
+const NOT_OFFLINE_READY = 'Ainda não disponível sem internet';
 
 /**
  * Lista da A1: primeiro as que pedem ação (pela distância; sem posição, pelo prazo), depois as
  * só de leitura (a mudança mais recente primeiro). Envios do agente que o servidor não aplicou
  * (conflito, falha ou recusa) viram avisos.
  */
-export function toAgentList({ cards, queue, seen, here, now }: AgentListInput): AgentList {
+export function toAgentList({ cards, queue, seen, here, now, ready }: AgentListInput): AgentList {
   const items = agentItems(queue);
   const byWorkOrder = new Map<string, ActionItem[]>();
   for (const item of items) {
@@ -237,6 +337,7 @@ export function toAgentList({ cards, queue, seen, here, now }: AgentListInput): 
         status: effective.status,
         queued: effective.queued,
         teamName: manyTeams ? card.teamName : null,
+        offlineNote: ready && !ready.has(card.id) ? NOT_OFFLINE_READY : null,
       },
     };
   });
@@ -249,14 +350,7 @@ export function toAgentList({ cards, queue, seen, here, now }: AgentListInput): 
   readOnly.sort((a, b) => b.changedAt - a.changedAt);
 
   const cardById = new Map(cards.map((card) => [card.id, card]));
-  const notices = items
-    .filter((item) => NOT_APPLIED_STATUSES.includes(item.status))
-    .map((item): AgentQueueNotice => ({
-      itemId: item.id,
-      workOrderId: item.payload.workOrderId,
-      text: noticeText(cardById.get(item.payload.workOrderId), item),
-      actionLabel: 'Remover envio',
-    }));
+  const notices = agentNotices(items, (id) => cardById.get(id));
 
   return {
     summary: `${plural(cards.length, 'atividade', 'atividades')} · ordenadas ${

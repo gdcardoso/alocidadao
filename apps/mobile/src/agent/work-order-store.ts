@@ -1,6 +1,10 @@
 import type { AgentWorkOrderCard, AgentWorkOrderDetail } from '@alocidadao/shared';
 import type { AppDb } from '../offline/outbox-schema';
 import { seenKey } from './agent-view';
+import { isOfflineReady, type SqliteAgentPhotoCache } from './photo-cache';
+
+/** O que o cache das atividades usa das fotos guardadas. */
+export type StoredPhotos = Pick<SqliteAgentPhotoCache, 'keepOnly' | 'savedIds' | 'clear'>;
 
 // Cache das atividades do agente no SQLite (tabelas da versão 3 do banco), sem nada nativo.
 
@@ -24,10 +28,19 @@ function parse<T>(json: string | null): T | null {
 
 /** Atividades do agente (de todas as prefeituras) e as que ele já abriu neste aparelho. */
 export class AgentWorkOrderStore {
+  /** `photos`: as fotos do cidadão guardadas, que saem junto com a atividade (#22). */
   constructor(
     private readonly db: AppDb,
     private readonly now: () => number = Date.now,
+    private readonly photos: StoredPhotos | null = null,
   ) {}
+
+  /** As fotos guardadas acompanham o cache: as das atividades que saíram são apagadas. */
+  private async prunePhotos(): Promise<void> {
+    if (!this.photos) return;
+    const rows = await this.db.getAllAsync<{ id: string }>('SELECT id FROM agent_work_orders', []);
+    await this.photos.keepOnly(rows.map((row) => row.id));
+  }
 
   /**
    * Troca os cartões da prefeitura pelos da lista do servidor. O detalhe já baixado de uma
@@ -53,6 +66,7 @@ export class AgentWorkOrderStore {
         );
       }
     });
+    await this.prunePhotos();
   }
 
   /**
@@ -71,6 +85,7 @@ export class AgentWorkOrderStore {
       `DELETE FROM agent_work_orders WHERE tenant_id NOT IN (${tenantIds.map(() => '?').join(', ')})`,
       [...tenantIds],
     );
+    await this.prunePhotos();
   }
 
   async list(): Promise<AgentWorkOrderCard[]> {
@@ -124,6 +139,28 @@ export class AgentWorkOrderStore {
   /** Tira a atividade do cache (ex.: o detalhe deu 404: concluída, cancelada ou de outra equipe). */
   async remove(id: string): Promise<void> {
     await this.db.runAsync('DELETE FROM agent_work_orders WHERE id = ?', [id]);
+    await this.prunePhotos();
+  }
+
+  /**
+   * Atividades prontas para abrir sem internet: com o detalhe e todas as fotos dele guardadas
+   * (#22). Sem o cache de fotos, só as que não têm foto.
+   */
+  async offlineReadyIds(): Promise<Set<string>> {
+    const [rows, saved] = await Promise.all([
+      this.db.getAllAsync<{ id: string; detail_json: string | null }>(
+        'SELECT id, detail_json FROM agent_work_orders WHERE detail_json IS NOT NULL',
+        [],
+      ),
+      this.photos ? this.photos.savedIds() : Promise.resolve(new Map<string, Set<string>>()),
+    ]);
+    return new Set(
+      rows
+        .filter((row) =>
+          isOfflineReady(parse<AgentWorkOrderDetail>(row.detail_json), saved.get(row.id)),
+        )
+        .map((row) => row.id),
+    );
   }
 
   /** O agente abriu a atividade com esta atribuição: ela deixa de ser "Nova". */
@@ -144,5 +181,6 @@ export class AgentWorkOrderStore {
       await this.db.runAsync('DELETE FROM agent_work_orders', []);
       await this.db.runAsync('DELETE FROM agent_seen', []);
     });
+    await this.photos?.clear();
   }
 }

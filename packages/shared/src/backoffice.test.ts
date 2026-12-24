@@ -35,7 +35,7 @@ describe('backoffice contracts', () => {
       new Set(['Obras', 'Meio Ambiente', 'Serviços Públicos']),
     );
     expect(Object.fromEntries(DEFAULT_CATALOG.map((c) => [c.name, c.clusterRadiusM]))).toEqual({
-      'Buraco na via': 15,
+      'Buraco na via': 30,
       Iluminação: 25,
       'Lixo e entulho': 30,
       'Poda de árvore': 20,

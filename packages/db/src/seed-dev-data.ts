@@ -81,7 +81,7 @@ const DEMO_CATALOG: ReadonlyArray<{
   iconGroup: IconGroup;
   clusterRadiusM: number;
 }> = [
-  { name: CATEGORY_NAME, icon: 'construction', iconGroup: 'infrastructure', clusterRadiusM: 15 },
+  { name: CATEGORY_NAME, icon: 'construction', iconGroup: 'infrastructure', clusterRadiusM: 30 },
   { name: 'Iluminação', icon: 'lightbulb', iconGroup: 'infrastructure', clusterRadiusM: 25 },
   { name: 'Lixo e entulho', icon: 'trash-2', iconGroup: 'environment', clusterRadiusM: 30 },
   { name: 'Poda de árvore', icon: 'trees', iconGroup: 'environment', clusterRadiusM: 20 },
@@ -202,7 +202,7 @@ interface DemoQueueItem {
   /** Descrição do primeiro relato; é por ela que a segunda execução reencontra a atividade. */
   description: string;
   address: string;
-  /** Deslocamento fixo em graus, longe das outras atividades da demo (raio de 15 m do tipo). */
+  /** Deslocamento fixo em graus, longe das outras atividades da demo (raio de 30 m do tipo). */
   dLat: number;
   dLng: number;
   /** Onde a atividade está na fila do painel. */
@@ -819,7 +819,7 @@ const DEMO_TRIAGE: DemoTriage[] = [
     citizens: [0, 1, 2],
   },
   {
-    // A 10 m da anterior, dentro do raio de 15 m do tipo: vira sugestão de junção.
+    // A 10 m da anterior, dentro do raio de 30 m do tipo: vira sugestão de junção.
     description: 'Buraco pequeno perto do bueiro',
     address: 'Rua 4, 910',
     categoryName: CATEGORY_NAME,

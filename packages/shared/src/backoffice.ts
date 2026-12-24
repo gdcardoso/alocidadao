@@ -190,7 +190,7 @@ export const DEFAULT_CATALOG: readonly {
     name: 'Buraco na via',
     icon: 'construction',
     iconGroup: 'infrastructure',
-    clusterRadiusM: 15,
+    clusterRadiusM: 30,
     defaultDeadlineDays: 7,
     department: 'Obras',
   },

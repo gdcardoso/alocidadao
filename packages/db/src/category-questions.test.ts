@@ -399,7 +399,7 @@ describe('modelo de catálogo "Buraco na via"', () => {
       )
       .where(eq(workflowTemplates.name, BURACO_TEMPLATE_NAME))
       .orderBy(asc(workflowTemplateVersions.versionNumber));
-    // Versão 1 da 0061; a 0063 publica a 2, com a pendência da concessionária (#14).
+    // Versão 1 da 0061; a 0064 publica a 2, com a pendência da concessionária (#14).
     expect(rows.map((row) => row.versionNumber)).toEqual([1, 2]);
     expect(rows[0]!.suggestedCategory).toBe('Buraco na via');
     expect(rows.every((row) => row.publishedBy === null)).toBe(true);

@@ -8,6 +8,7 @@ import { errorCode } from '../../../occurrence/use-occurrence-actions';
 import { useSession } from '../../../session/SessionProvider';
 import { generalErrorMessage } from '../../../teams/team-errors';
 import { Badge } from '../../../ui/Badge';
+import { CardMeta } from '../../../ui/CardMeta';
 import { Button } from '../../../ui/Button';
 import { ConfirmDialog } from '../../../ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '../../../ui/DataTable';
@@ -47,12 +48,16 @@ function inUseFromRow(station: StationRow): StationInUse | null {
  * ativo", no lugar de quatro linhas "Rótulo: n".
  */
 function stationCardMeta(row: StationRow) {
-  return [
-    plural(row.categoryCount, 'categoria', 'categorias'),
-    plural(row.teamCount, 'equipe ativa', 'equipes ativas'),
-    plural(row.managerCount, 'gestor', 'gestores'),
-    plural(row.publishedWorkflowCount, 'workflow ativo', 'workflows ativos'),
-  ].join(' · ');
+  return (
+    <CardMeta
+      items={[
+        plural(row.categoryCount, 'categoria', 'categorias'),
+        plural(row.teamCount, 'equipe ativa', 'equipes ativas'),
+        plural(row.managerCount, 'gestor', 'gestores'),
+        plural(row.publishedWorkflowCount, 'workflow ativo', 'workflows ativos'),
+      ]}
+    />
+  );
 }
 
 /** As contagens da recusa `station_in_use`. */

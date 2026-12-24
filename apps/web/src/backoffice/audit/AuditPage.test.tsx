@@ -116,16 +116,18 @@ describe('AuditPage', () => {
     });
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Auditoria' })).toBeInTheDocument();
-    const first = (
-      await screen.findByText('Prefeitura de Atibaia', { selector: 'td *, td' })
-    ).closest('tr')!;
-    expect(within(first).getByText('21/10/2026, 15:40')).toBeInTheDocument();
-    expect(within(first).getByText('Lucas Prado')).toBeInTheDocument();
-    expect(within(first).getByText('Entrou no painel (suporte)')).toBeInTheDocument();
-    expect(within(first).getByText('—')).toBeInTheDocument();
-    const second = screen.getByText('Marina Dias', { selector: 'td *, td' }).closest('tr')!;
-    expect(within(second).getByText('Trocou o papel de uma pessoa da equipe')).toBeInTheDocument();
-    expect(within(second).getByText('Bia Lima')).toBeInTheDocument();
+    const first = (await screen.findByText('Prefeitura de Atibaia', { selector: 'td' })).closest(
+      'tr',
+    )!;
+    expect(within(first).getAllByText('21/10/2026, 15:40')[0]).toBeInTheDocument();
+    expect(within(first).getAllByText('Lucas Prado')[0]).toBeInTheDocument();
+    expect(within(first).getAllByText('Entrou no painel (suporte)')[0]).toBeInTheDocument();
+    expect(within(first).getAllByText('—')[0]).toBeInTheDocument();
+    const second = screen.getByText('Marina Dias', { selector: 'td' }).closest('tr')!;
+    expect(
+      within(second).getAllByText('Trocou o papel de uma pessoa da equipe')[0],
+    ).toBeInTheDocument();
+    expect(within(second).getAllByText('Bia Lima')[0]).toBeInTheDocument();
     // Sem prefeitura e com alvo: só o traço da prefeitura.
     expect(within(second).getAllByText('—')).toHaveLength(1);
     expect(audit).toHaveBeenCalledWith({ page: 1 });
@@ -145,7 +147,7 @@ describe('AuditPage', () => {
   it('filters by tenant, person and period and resets to page 1', async () => {
     audit.mockResolvedValue({ items: [row()], total: 120, page: 3, pageSize: 50 });
     const user = renderPage('/backoffice/auditoria?pagina=3');
-    await screen.findByText('Prefeitura de Atibaia', { selector: 'td *, td' });
+    await screen.findByText('Prefeitura de Atibaia', { selector: 'td' });
     expect(audit).toHaveBeenLastCalledWith({ page: 3 });
 
     await user.selectOptions(screen.getByLabelText('Prefeitura'), tenantId);
@@ -210,7 +212,7 @@ describe('AuditPage', () => {
     expect(await screen.findByText('Não foi possível carregar a auditoria.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(
-      await screen.findByText('Prefeitura de Atibaia', { selector: 'td *, td' }),
+      await screen.findByText('Prefeitura de Atibaia', { selector: 'td' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Não foi possível carregar a auditoria.')).not.toBeInTheDocument();
   });
@@ -241,7 +243,7 @@ describe('AuditPage', () => {
 
   it('ignores invalid url params', async () => {
     renderPage('/backoffice/auditoria?prefeitura=x&pessoa=y&de=2026-13-45&ate=ontem');
-    await screen.findByText('Prefeitura de Atibaia', { selector: 'td *, td' });
+    await screen.findByText('Prefeitura de Atibaia', { selector: 'td' });
     expect(audit).toHaveBeenCalledWith({ page: 1 });
     expect(audit).toHaveBeenCalledTimes(1);
   });

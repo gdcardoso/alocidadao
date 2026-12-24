@@ -5,7 +5,18 @@ import { DEADLINE_FILTERS, DEADLINE_STATUSES } from './deadline.js';
 import { ICON_GROUPS } from './enums.js';
 import { geoPointSchema } from './geo.js';
 import { occurrenceStatusSchema, type OccurrenceStatus } from './occurrence-status.js';
+import { agentFieldActionSchema } from './schemas.js';
 import { workOrderStatusSchema } from './work-order-status.js';
+
+/**
+ * Ação do agente registrada sem internet (#22): quando chegou ao servidor e se a hora do celular
+ * foi desconsiderada (no futuro ou antes do evento anterior), caso em que vale a chegada.
+ */
+export const workOrderOfflineSchema = z.object({
+  receivedAt: z.iso.datetime(),
+  fieldTimeAdjusted: z.boolean(),
+});
+export type WorkOrderOffline = z.infer<typeof workOrderOfflineSchema>;
 
 export const PANEL_ROLES = ['manager', 'tenant_admin'] as const;
 export type PanelRole = (typeof PANEL_ROLES)[number];
@@ -172,6 +183,40 @@ export type PanelSearchResult = z.infer<typeof panelSearchResultSchema>;
 export const panelSearchResponseSchema = z.object({ items: z.array(panelSearchResultSchema) });
 export type PanelSearchResponse = z.infer<typeof panelSearchResponseSchema>;
 
+/**
+ * Registro de campo que chegou depois de a atividade mudar (#22): cancelada, reatribuída ou em
+ * status que não aceitava a ação. Não mudou o status; o gestor vê e dispensa.
+ */
+export const fieldReportViewSchema = z.object({
+  id: z.uuid(),
+  workOrderId: z.uuid(),
+  action: agentFieldActionSchema,
+  note: z.string().nullable(),
+  impedimentReason: impedimentReasonSchema.nullable(),
+  /** Hora do campo (corrigida pela diferença de relógio do aparelho). */
+  occurredAt: z.iso.datetime(),
+  receivedAt: z.iso.datetime(),
+  /**
+   * A hora do aparelho não servia (no futuro, antes da criação da atividade, ou inválida): vale a
+   * chegada. A tela avisa, como no selo "Registrado sem internet".
+   */
+  fieldTimeAdjusted: z.boolean().default(false),
+  agentName: z.string(),
+  teamName: z.string(),
+  /** Status da atividade quando o registro chegou. */
+  workOrderStatus: workOrderStatusSchema,
+  /** Fotos do registro (conclusão ou impedimento), com link assinado de 15 min. */
+  photos: z.array(z.object({ id: z.uuid(), url: z.string(), takenAt: z.iso.datetime() })),
+});
+export type FieldReportView = z.infer<typeof fieldReportViewSchema>;
+
+/** Resposta de dispensar um registro de campo; repetir devolve a mesma dispensa. */
+export const fieldReportDismissResultSchema = z.object({
+  id: z.uuid(),
+  dismissedAt: z.iso.datetime(),
+});
+export type FieldReportDismissResult = z.infer<typeof fieldReportDismissResultSchema>;
+
 export const occurrenceDetailSchema = z.object({
   id: z.uuid(),
   status: occurrenceStatusSchema,
@@ -245,6 +290,8 @@ export const occurrenceDetailSchema = z.object({
       impedimentReason: impedimentReasonSchema.nullable(),
       /** Orientações do gestor para a equipe, dadas ao atribuir ou reatribuir. */
       managerInstructions: z.string().nullable(),
+      /** Selo "Registrado sem internet" da ação que levou ao status atual (#22). */
+      offline: workOrderOfflineSchema.nullable().optional(),
       /**
        * O que levou a atividade à situação atual, só em "Ajuste pedido" (a mensagem e os motivos
        * do gestor) e "Impedida" (a nota do agente): quem escreveu, quando e o texto.
@@ -259,6 +306,8 @@ export const occurrenceDetailSchema = z.object({
         .nullable(),
     })
     .nullable(),
+  /** Registros de campo não dispensados, do mais recente para o mais antigo (#22). */
+  fieldReports: z.array(fieldReportViewSchema).default([]),
 });
 export type OccurrenceDetail = z.infer<typeof occurrenceDetailSchema>;
 

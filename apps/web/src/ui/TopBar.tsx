@@ -13,6 +13,11 @@ export interface TopBarProps {
   subtitleShort?: string;
   /** Botão à direita do título. */
   actions?: ReactNode;
+  /**
+   * Ação principal curta que fica na linha do título também no celular (onde `actions` desce
+   * para a linha de baixo). No desktop, vai depois de `actions`, à direita.
+   */
+  titleAction?: ReactNode;
   /** Linha de filtros (W1/W2/W5). Com ela, a barra fica na variante "com filtros". */
   filters?: ReactNode;
   /** Seta de voltar à esquerda do título (P2). */
@@ -42,6 +47,7 @@ export function TopBar({
   subtitle,
   subtitleShort,
   actions,
+  titleAction,
   filters,
   onBack,
   tabs,
@@ -52,7 +58,7 @@ export function TopBar({
   const filtersId = useId();
   const summaryId = useId();
   const collapsible = activeFilters !== undefined;
-  const titles = (
+  const titleBlock = (
     <div className={styles.titles}>
       <h1 className={styles.title}>{title}</h1>
       {subtitle ? (
@@ -70,6 +76,14 @@ export function TopBar({
         </p>
       ) : null}
     </div>
+  );
+  const titles = titleAction ? (
+    <div className={styles.titleLine}>
+      {titleBlock}
+      <div className={styles.titleAction}>{titleAction}</div>
+    </div>
+  ) : (
+    titleBlock
   );
 
   if (onBack) {

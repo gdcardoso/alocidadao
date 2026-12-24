@@ -30,7 +30,8 @@ export interface DataTableColumn<T> {
   beside?: boolean | 'wide';
   /**
    * No cartão (celular e tabela estreita), a coluna sai: o valor já vem na linha de apoio do
-   * título (`cardMeta`), em vez de uma linha "Rótulo: valor" própria.
+   * título (`cardMeta`), em vez de uma linha "Rótulo: valor" própria. O título do cartão é a
+   * primeira coluna sem `cardHide`.
    */
   cardHide?: boolean;
 }
@@ -94,6 +95,11 @@ export function DataTable<T>({
   // Linha clicável sem coluna de ações: ganha a ação "Abrir" à vista, como a Triagem e a Fila.
   const besideOnly = columns.some((column) => column.beside);
   const showOpen = Boolean(onRowClick) && !columns.some((column) => column.stickyEnd);
+  // Título do cartão: a primeira coluna que fica no cartão (o "#" de Interesse sai com `cardHide`).
+  const titleIndex = Math.max(
+    0,
+    columns.findIndex((column) => !column.cardHide),
+  );
   // As larguras do desenho viram proporções: a tabela ocupa a largura disponível e as colunas
   // apertam juntas. Abaixo de 70% da soma, ela para de apertar e rola de lado.
   const total =
@@ -189,11 +195,15 @@ export function DataTable<T>({
               {columns.map((column, index) => (
                 <td
                   key={column.key}
-                  className={cellClass(column, besideOnly)}
+                  className={
+                    [cellClass(column, besideOnly), index === titleIndex && styles.cardTitle]
+                      .filter(Boolean)
+                      .join(' ') || undefined
+                  }
                   data-label={column.header}
                 >
                   {column.render(row)}
-                  {index === 0 && cardMeta ? (
+                  {index === titleIndex && cardMeta ? (
                     <span className={styles.cardMeta}>{cardMeta(row)}</span>
                   ) : null}
                 </td>

@@ -130,6 +130,7 @@ function occurrenceDetail(): OccurrenceDetail {
       },
     ],
     cancelledRequests: [],
+    fieldReports: [],
     suggestions: [],
     activeWorkOrder: null,
   };
@@ -357,6 +358,7 @@ describe('triage page', () => {
           status: 'in_progress',
           address: 'Rua das Flores, 130',
           cancelledRequests: [],
+          fieldReports: [],
           suggestions: [],
         };
       }
@@ -364,6 +366,7 @@ describe('triage page', () => {
       return {
         ...occurrenceDetail(),
         cancelledRequests: [],
+        fieldReports: [],
         suggestions: [
           {
             occurrenceId: busyHoleId,

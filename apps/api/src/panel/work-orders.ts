@@ -6,10 +6,11 @@ import {
   type WorkOrderHeader,
   type WorkQueueResponse,
 } from '@alocidadao/shared';
-import { and, asc, count, desc, eq, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
 import { currentDueAtSql } from './occurrences.js';
+import { offlineOf, statusChangedSql, statusEventAtSql } from '../status-event-time.js';
 import { parseImpedimentReason, workOrderStatusSinceSql } from './work-order-sql.js';
 
 const {
@@ -157,14 +158,22 @@ export async function loadWorkOrderHeader(
 ): Promise<WorkOrderHeader> {
   const [event] = await tx
     .select({
-      createdAt: statusEvents.createdAt,
+      at: statusEventAtSql(),
+      receivedAt: statusEvents.createdAt,
+      connection: statusEvents.connection,
       distanceM: sql<string | null>`${statusEvents.details}->>'distanceM'`,
       agentName: users.name,
     })
     .from(statusEvents)
     .leftJoin(users, eq(users.id, statusEvents.actorUserId))
-    .where(and(eq(statusEvents.workOrderId, order.id), eq(statusEvents.toStatus, order.status)))
-    .orderBy(desc(statusEvents.createdAt), desc(statusEvents.id))
+    .where(
+      and(
+        eq(statusEvents.workOrderId, order.id),
+        eq(statusEvents.toStatus, order.status),
+        statusChangedSql(),
+      ),
+    )
+    .orderBy(desc(statusEventAtSql()), desc(statusEvents.id))
     .limit(1);
   const [place] = await tx
     .select({ address: firstAddressSql() })
@@ -188,11 +197,13 @@ export async function loadWorkOrderHeader(
     teamId: order.teamId,
     teamName: order.teamName,
     agentName: event?.agentName ?? null,
-    eventAt: (event?.createdAt ?? order.statusSince).toISOString(),
+    // Hora do campo da ação (#22), ou a chegada nos eventos sem ela.
+    eventAt: (event?.at ?? order.statusSince).toISOString(),
     distanceM:
       event?.distanceM === null || event?.distanceM === undefined ? null : Number(event.distanceM),
     activeRequestCount: active!.n,
     managerInstructions: order.managerInstructions,
+    offline: event ? offlineOf(event.connection, event.receivedAt) : null,
   };
 }
 
@@ -221,6 +232,8 @@ export async function loadReviewDetail(
           eq(photos.workOrderId, order.id),
           eq(photos.purpose, 'completion'),
           eq(photos.review, 'pending'),
+          // Fotos de registro de campo (#22) aparecem na ocorrência, não na revisão.
+          isNull(photos.fieldReportId),
         ),
       )
       .orderBy(asc(photos.createdAt), asc(photos.id));
@@ -302,12 +315,18 @@ export async function loadImpedimentDetail(
       .select({ comment: statusEvents.comment })
       .from(statusEvents)
       .where(and(eq(statusEvents.workOrderId, order.id), eq(statusEvents.toStatus, 'impeded')))
-      .orderBy(desc(statusEvents.createdAt), desc(statusEvents.id))
+      .orderBy(desc(statusEventAtSql()), desc(statusEvents.id))
       .limit(1);
     const [photo] = await tx
       .select({ storageKey: photos.storageKey })
       .from(photos)
-      .where(and(eq(photos.workOrderId, order.id), eq(photos.purpose, 'impediment')))
+      .where(
+        and(
+          eq(photos.workOrderId, order.id),
+          eq(photos.purpose, 'impediment'),
+          isNull(photos.fieldReportId),
+        ),
+      )
       .orderBy(desc(photos.createdAt), desc(photos.id))
       .limit(1);
     const citizen = await loadCitizenReports(tx, order.occurrenceId);

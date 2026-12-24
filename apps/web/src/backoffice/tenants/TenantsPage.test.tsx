@@ -171,20 +171,20 @@ describe('TenantsPage', () => {
     } as never);
     renderPage();
     const rows = (await screen.findAllByRole('row')).slice(1);
-    expect(rows.map((r) => within(r).getAllByRole('cell')[0]?.textContent)).toEqual([
+    expect(rows.map((r) => within(r).getAllByRole('cell')[0]?.firstChild?.textContent)).toEqual([
       'Prefeitura de JundiaíSP',
       'Prefeitura de SantosSP',
       'Prefeitura de SorocabaSP',
       'Prefeitura de BauruSP',
     ]);
-    expect(within(rows[0]!).getByText('Ativa')).toBeInTheDocument();
-    expect(within(rows[0]!).getByText('5 aguardando revisão há +1 dia')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('1 impedimento parado')).toBeInTheDocument();
-    expect(within(rows[2]!).getByText('Em implantação')).toBeInTheDocument();
-    expect(within(rows[2]!).getByText('Completo')).toBeInTheDocument();
-    expect(within(rows[2]!).getByText('Sem categorias configuradas')).toBeInTheDocument();
-    expect(within(rows[3]!).getByText('Suspensa')).toBeInTheDocument();
-    expect(within(rows[3]!).getByText('Essencial')).toBeInTheDocument();
+    expect(within(rows[0]!).getAllByText('Ativa')[0]).toBeInTheDocument();
+    expect(within(rows[0]!).getAllByText('5 aguardando revisão há +1 dia')[0]).toBeInTheDocument();
+    expect(within(rows[1]!).getAllByText('1 impedimento parado')[0]).toBeInTheDocument();
+    expect(within(rows[2]!).getAllByText('Em implantação')[0]).toBeInTheDocument();
+    expect(within(rows[2]!).getAllByText('Completo')[0]).toBeInTheDocument();
+    expect(within(rows[2]!).getAllByText('Sem categorias configuradas')[0]).toBeInTheDocument();
+    expect(within(rows[3]!).getAllByText('Suspensa')[0]).toBeInTheDocument();
+    expect(within(rows[3]!).getAllByText('Essencial')[0]).toBeInTheDocument();
 
     await userEvent.setup({ advanceTimers: () => undefined }).click(rows[0]!);
     expect(rows[0]).toHaveAccessibleName('Abrir Prefeitura de Jundiaí');

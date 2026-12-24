@@ -45,6 +45,8 @@ export interface AgentRefreshDeps {
   refreshMe(): Promise<void>;
   /** Cartões gravados: a tela relê o cache antes dos detalhes. */
   onListsSaved?(): Promise<void>;
+  /** Guarda as fotos do cidadão do detalhe, para abrir sem internet (#22). */
+  syncPhotos?(detail: AgentWorkOrderDetail): Promise<unknown>;
 }
 
 /** Ações do agente enviadas (`done`) nesta prefeitura. */
@@ -89,12 +91,22 @@ export async function refreshAgentWorkOrders(deps: AgentRefreshDeps): Promise<{ 
   await deps.onListsSaved?.();
 
   await eachLimited(fetched, DETAIL_CONCURRENCY, async (card) => {
+    let detail: AgentWorkOrderDetail;
     try {
-      await store.saveDetail(await deps.fetchDetail(card.tenantId, card.id));
+      detail = await deps.fetchDetail(card.tenantId, card.id);
+      await store.saveDetail(detail);
     } catch (cause) {
       // Concluída ou cancelada no meio do caminho: sai do cache (não é erro).
       if (isGone(cause)) await store.remove(card.id);
       else if (needsMe(cause)) meStale = true;
+      return;
+    }
+    // As fotos vêm logo depois, na mesma vez do detalhe. Falha aqui não derruba a atualização:
+    // a atividade só fica "Ainda não disponível sem internet" até a próxima.
+    try {
+      await deps.syncPhotos?.(detail);
+    } catch (cause) {
+      console.warn('Falha ao guardar as fotos da atividade', card.id, cause);
     }
   });
 

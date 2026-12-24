@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { impedimentReasonSchema, reworkReasonSchema, type ReworkReason } from './agent.js';
 import { ICON_GROUPS } from './enums.js';
 import { requestStatusSchema } from './request-status.js';
-import { assignBodySchema, mapDaysSchema, neighborhoodFilterSchema } from './panel.js';
+import {
+  assignBodySchema,
+  mapDaysSchema,
+  neighborhoodFilterSchema,
+  workOrderOfflineSchema,
+} from './panel.js';
 import { ACTIVE_WORK_ORDER_STATUSES, workOrderStatusSchema } from './work-order-status.js';
 
 /** Itens da fila de revisão e de impedimentos. */
@@ -65,6 +70,8 @@ export const workOrderHeaderSchema = z.object({
   distanceM: z.number().nullable(),
   activeRequestCount: z.number().int(),
   managerInstructions: z.string().nullable(),
+  /** Selo "Registrado sem internet"; null quando a ação chegou na hora. */
+  offline: workOrderOfflineSchema.nullable().optional(),
 });
 export type WorkOrderHeader = z.infer<typeof workOrderHeaderSchema>;
 

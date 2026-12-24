@@ -89,6 +89,17 @@ describe('BackofficeLayout', () => {
     await waitFor(() => expect(document.getElementById('backoffice-mais')).toBeNull());
   });
 
+  it('celular: Esc fecha o "Mais"', async () => {
+    const user = userEvent.setup();
+    renderApp('/backoffice/prefeituras');
+    const more = await screen.findByRole('button', { name: 'Mais' });
+    await user.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('{Escape}');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(document.getElementById('backoffice-mais')).toBeNull();
+  });
+
   it('support role shows the support label and logout goes to the login', async () => {
     backofficeContext.mockResolvedValue({
       user: { id: userId, name: 'Rafa Souza' },

@@ -16,9 +16,10 @@ export interface AppDb {
 /**
  * Versão atual do banco do app (`PRAGMA user_version`). 1: fila com `kind`; 2: ação do agente
  * com a prefeitura no item e sem o cache de atividades do Laboratório; 3: cache das atividades
- * do agente e as atividades que ele já abriu.
+ * do agente e as atividades que ele já abriu; 4: registro de campo e falha recuperável no
+ * item (`field_report_id`, `retryable`) e as fotos do cidadão guardadas (`agent_photos`).
  */
-export const OUTBOX_SCHEMA_VERSION = 3;
+export const OUTBOX_SCHEMA_VERSION = 4;
 
 const CREATE_OUTBOX_V1 = (table: string) => `
   CREATE TABLE ${table} (
@@ -55,6 +56,8 @@ export interface OutboxRow {
   next_attempt_at: number;
   last_error: string | null;
   created_at: number;
+  field_report_id: string | null;
+  retryable: number;
 }
 
 /** Coluna de cada campo do item. */
@@ -72,6 +75,8 @@ export const OUTBOX_COLUMNS: Record<keyof OutboxItem, keyof OutboxRow> = {
   nextAttemptAt: 'next_attempt_at',
   lastError: 'last_error',
   createdAt: 'created_at',
+  fieldReportId: 'field_report_id',
+  retryable: 'retryable',
 };
 
 /** Valor gravado na coluna para um campo do item. */
@@ -80,7 +85,7 @@ export function toColumnValue<K extends keyof OutboxItem>(key: K, value: OutboxI
     return JSON.stringify(value);
   }
   if (key === 'rejection') return value === null ? null : JSON.stringify(value);
-  if (key === 'createdOffline') return value ? 1 : 0;
+  if (key === 'createdOffline' || key === 'retryable') return value ? 1 : 0;
   return value as Bind;
 }
 
@@ -107,6 +112,8 @@ export function fromOutboxRow(row: OutboxRow): OutboxItem {
     nextAttemptAt: row.next_attempt_at,
     lastError: row.last_error,
     createdAt: row.created_at,
+    fieldReportId: row.field_report_id ?? null,
+    retryable: row.retryable === 1,
   };
 }
 
@@ -157,16 +164,36 @@ export function itemFromV0(row: OutboxRowV0, owner: string): OutboxItem {
     nextAttemptAt: row.next_attempt_at,
     lastError: row.last_error,
     createdAt: row.created_at,
+    fieldReportId: null,
+    retryable: false,
   };
 }
 
-async function insertItem(db: AppDb, table: string, item: OutboxItem): Promise<void> {
-  const row = toOutboxRow(item);
+/** Colunas que só existem a partir da versão 4. */
+const V4_COLUMNS: readonly (keyof OutboxRow)[] = ['field_report_id', 'retryable'];
+
+/** Grava a linha na tabela. */
+async function insertRow(
+  db: AppDb,
+  table: string,
+  row: Partial<Record<keyof OutboxRow, Bind>>,
+): Promise<void> {
   const columns = Object.keys(row);
   await db.runAsync(
     `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
     Object.values(row),
   );
+}
+
+async function insertItem(db: AppDb, table: string, item: OutboxItem): Promise<void> {
+  await insertRow(db, table, toOutboxRow(item));
+}
+
+/** Linha da tabela das versões 1 a 3, sem as colunas da versão 4. */
+function toRowUntilV3(item: OutboxItem): Partial<Record<keyof OutboxRow, Bind>> {
+  const row: Partial<Record<keyof OutboxRow, Bind>> = toOutboxRow(item);
+  for (const column of V4_COLUMNS) delete row[column];
+  return row;
 }
 
 /**
@@ -183,6 +210,7 @@ export async function migrateOutbox(
   if (version < 1) await migrateToV1(db, getOwner);
   if (version < 2) await migrateToV2(db);
   if (version < 3) await migrateToV3(db);
+  if (version < 4) await migrateToV4(db);
 }
 
 /**
@@ -201,7 +229,9 @@ async function migrateToV1(db: AppDb, getOwner: () => Promise<string | null>): P
 
   await db.withTransactionAsync(async () => {
     await db.execAsync(CREATE_OUTBOX_V1('outbox_v1'));
-    for (const row of legacyRows) await insertItem(db, 'outbox_v1', itemFromV0(row, owner));
+    for (const row of legacyRows) {
+      await insertRow(db, 'outbox_v1', toRowUntilV3(itemFromV0(row, owner)));
+    }
     if (existing) await db.execAsync('DROP TABLE outbox');
     await db.execAsync('ALTER TABLE outbox_v1 RENAME TO outbox');
     await db.execAsync(CREATE_OUTBOX_INDEX);
@@ -268,6 +298,30 @@ async function migrateToV3(db: AppDb): Promise<void> {
     );
     await db.execAsync('CREATE TABLE IF NOT EXISTS agent_seen (key TEXT PRIMARY KEY NOT NULL)');
     await db.execAsync('PRAGMA user_version = 3');
+  });
+}
+
+/**
+ * Versão 4 (#22): no item, o registro de campo que o servidor guardou num conflito e se a falha
+ * pode ser tentada de novo; e as fotos do cidadão guardadas para abrir a atividade sem internet.
+ */
+async function migrateToV4(db: AppDb): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await db.execAsync('ALTER TABLE outbox ADD COLUMN field_report_id TEXT');
+    await db.execAsync('ALTER TABLE outbox ADD COLUMN retryable INTEGER NOT NULL DEFAULT 0');
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS agent_photos (
+        photo_id TEXT PRIMARY KEY NOT NULL,
+        work_order_id TEXT NOT NULL,
+        path TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        saved_at INTEGER NOT NULL
+      )
+    `);
+    await db.execAsync(
+      'CREATE INDEX IF NOT EXISTS agent_photos_work_order ON agent_photos (work_order_id)',
+    );
+    await db.execAsync('PRAGMA user_version = 4');
   });
 }
 

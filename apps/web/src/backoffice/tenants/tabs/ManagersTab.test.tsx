@@ -60,8 +60,8 @@ describe('ManagersTab', () => {
     const onOpenPanel = renderTab();
 
     expect(await screen.findByText('Gestora de Obras')).toBeInTheDocument();
-    expect(screen.getByText('g•••@exemplo.com')).toBeInTheDocument();
-    expect(screen.getByText('•••.982.247-••')).toBeInTheDocument();
+    expect(screen.getAllByText('g•••@exemplo.com')[0]).toBeInTheDocument();
+    expect(screen.getAllByText('•••.982.247-••')[0]).toBeInTheDocument();
     expect(load).toHaveBeenCalledWith(tenant.id);
     expect(screen.queryByRole('button', { name: /editar/i })).toBeNull();
 
@@ -170,7 +170,7 @@ describe('ManagersTab', () => {
   it('while loading, Cadastrar gestor is not shown yet', () => {
     load.mockReturnValue(new Promise(() => {}));
     renderTab();
-    expect(screen.getByText('Carregando…')).toBeInTheDocument();
+    expect(screen.getAllByText('Carregando…')[0]).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cadastrar gestor' })).toBeNull();
   });
 });

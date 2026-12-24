@@ -1,4 +1,4 @@
--- Etapa "Pendente (concessionária)" no Fluxo padrão (#14). Usa o valor criado na 0062, que fecha
+-- Etapa "Pendente (concessionária)" no Fluxo padrão (#14). Usa o valor criado na 0063, que fecha
 -- um lote no executor de migrações. Ver tasks/prd-pendente-concessionaria/techspec.md.
 
 -- Acrescenta a etapa e suas transições a uma versão que tenha as etapas de base do Fluxo padrão

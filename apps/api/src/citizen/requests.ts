@@ -25,7 +25,7 @@ import {
   type RequestDetail,
   type RequestStatus,
 } from '@alocidadao/shared';
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -266,6 +266,7 @@ async function loadDetail(
             eq(photos.workOrderId, order.id),
             eq(photos.purpose, 'completion'),
             eq(photos.review, 'published'),
+            isNull(photos.fieldReportId),
           ),
         )
         .orderBy(asc(photos.createdAt), asc(photos.id));

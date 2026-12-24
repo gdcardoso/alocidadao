@@ -10,6 +10,7 @@ import { api } from '../../api';
 import { formatNumericDate } from '../../format/date';
 import { useSession } from '../../session/SessionProvider';
 import { Badge, type BadgeTone } from '../../ui/Badge';
+import { CardMeta } from '../../ui/CardMeta';
 import { Button } from '../../ui/Button';
 import { DataTable, type DataTableColumn } from '../../ui/DataTable';
 import { RowMenu } from '../../ui/RowMenu';
@@ -34,6 +35,21 @@ const STATUS_TONE: Record<CityInterestRow['commercialStatus'], BadgeTone> = {
 const cityLabel = (row: CityInterestRow) => `${row.name} — ${row.state}`;
 
 /** P5 · Interesse por cidade: ranking do comercial. Admin e Suporte. */
+/** Cartão do celular: "3 pedidos · +0 em 30 dias" e a situação comercial. */
+function interestCardMeta(row: CityInterestRow) {
+  return (
+    <CardMeta
+      items={[
+        `${row.requestCount} ${row.requestCount === 1 ? 'pedido' : 'pedidos'}`,
+        `+${row.last30Days} em 30 dias`,
+        <Badge key="status" tone={STATUS_TONE[row.commercialStatus]}>
+          {COMMERCIAL_STATUS_LABELS[row.commercialStatus]}
+        </Badge>,
+      ]}
+    />
+  );
+}
+
 export function CityInterestPage() {
   const { session } = useSession();
   const queryClient = useQueryClient();
@@ -78,6 +94,7 @@ export function CityInterestPage() {
       key: 'position',
       header: '#',
       width: 50,
+      cardHide: true,
       render: (row) => (
         <span className={styles.muted}>{(query.data?.items.indexOf(row) ?? 0) + 1}</span>
       ),
@@ -97,18 +114,21 @@ export function CityInterestPage() {
       key: 'requests',
       header: 'Pedidos',
       width: 120,
+      cardHide: true,
       render: (row) => <span className={styles.count}>{row.requestCount}</span>,
     },
     {
       key: 'recent',
       header: 'Últimos 30 dias',
       width: 150,
+      cardHide: true,
       render: (row) => <span className={styles.recent}>+{row.last30Days}</span>,
     },
     {
       key: 'first',
       header: 'Primeiro pedido',
       width: 160,
+      cardHide: true,
       render: (row) => (
         <span className={styles.muted}>{formatNumericDate(new Date(row.firstAt))}</span>
       ),
@@ -117,6 +137,7 @@ export function CityInterestPage() {
       key: 'status',
       header: 'Situação comercial',
       width: 220,
+      cardHide: true,
       render: (row) => (
         <Badge tone={STATUS_TONE[row.commercialStatus]}>
           {COMMERCIAL_STATUS_LABELS[row.commercialStatus]}
@@ -188,6 +209,7 @@ export function CityInterestPage() {
               rows={query.data.items}
               rowKey={(row) => row.ibgeCode}
               rowLabel={cityLabel}
+              cardMeta={interestCardMeta}
             />
             <p className={styles.note}>
               Cada pessoa conta uma vez por município. Não guardamos o local exato, só o município.

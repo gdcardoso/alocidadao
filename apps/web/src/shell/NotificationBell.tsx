@@ -28,6 +28,9 @@ function destinationOf(item: PanelNotification): string {
       return `/fila?ocorrencia=${item.occurrenceId}`;
     case 'utility_pending_reminder':
       return `/concessionaria?ocorrencia=${item.occurrenceId}`;
+    // Registro de campo depois de a atividade mudar (#22): a gaveta da ocorrência mostra o registro.
+    case 'field_report_received':
+      return `/mapa?ocorrencia=${item.occurrenceId}`;
   }
 }
 

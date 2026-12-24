@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { api } from '../../../api';
 import { useSession } from '../../../session/SessionProvider';
 import { generalErrorMessage } from '../../../teams/team-errors';
+import { Badge } from '../../../ui/Badge';
 import { Button } from '../../../ui/Button';
+import { CardMeta } from '../../../ui/CardMeta';
 import { ConfirmDialog } from '../../../ui/ConfirmDialog';
 import { CategorySquare } from '../../../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../../../ui/DataTable';
@@ -15,6 +17,23 @@ import { CategoryQuestionsDialog } from './CategoryQuestionsDialog';
 import styles from './ReadOnlyTab.module.css';
 
 /** Aba Categorias da P3: consulta categorias e permite ao platform_admin vincular o workflow. */
+/** Cartão do celular: "Obras · raio de 30 m", e o selo quando a categoria está fora do app. */
+function categoryCardMeta(row: CategoryRow) {
+  return (
+    <CardMeta
+      items={[
+        row.departmentName,
+        `raio de ${row.clusterRadiusM} m`,
+        row.active ? null : (
+          <Badge key="off" tone="muted">
+            Fora do app
+          </Badge>
+        ),
+      ]}
+    />
+  );
+}
+
 export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps) {
   const { session } = useSession();
   const queryClient = useQueryClient();
@@ -70,11 +89,17 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
       render: (row) => (
         <span className={styles.cell}>
           <CategorySquare icon={row.icon ?? ''} iconGroup={row.iconGroup} size={32} />
-          <span className={row.active ? '' : styles.off}>{row.name}</span>
+          <span className={`${styles.title} ${row.active ? '' : styles.off}`}>{row.name}</span>
         </span>
       ),
     },
-    { key: 'department', header: 'Secretaria', width: 180, render: (r) => r.departmentName },
+    {
+      key: 'department',
+      header: 'Secretaria',
+      cardHide: true,
+      width: 180,
+      render: (r) => r.departmentName,
+    },
     {
       key: 'workflow',
       header: 'Workflow',
@@ -126,9 +151,16 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
       key: 'radius',
       header: 'Raio',
       width: 90,
+      cardHide: true,
       render: (r) => `${r.clusterRadiusM} m`,
     },
-    { key: 'active', header: 'No app', width: 80, render: (r) => (r.active ? 'Sim' : 'Não') },
+    {
+      key: 'active',
+      header: 'No app',
+      cardHide: true,
+      width: 80,
+      render: (r) => (r.active ? 'Sim' : 'Não'),
+    },
   ];
 
   const rows = categoriesQuery.data?.items ?? [];
@@ -163,6 +195,7 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
             rows={rows}
             rowKey={(row) => row.id}
             rowLabel={(row) => row.name}
+            cardMeta={categoryCardMeta}
           />
         )
       ) : null}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fieldReportViewSchema } from './panel.js';
 import {
   inProgressQuerySchema,
   isReviewLate,
@@ -7,6 +8,7 @@ import {
   requestListQuerySchema,
   reworkBodySchema,
   utilityPendingResponseSchema,
+  workOrderHeaderSchema,
 } from './panel-work.js';
 
 const ID_A = '11111111-1111-4111-8111-111111111111';
@@ -107,5 +109,52 @@ describe('utilityPendingResponseSchema (#14)', () => {
       total: 1,
       items: [item],
     });
+  });
+});
+
+describe('offline no painel (#22)', () => {
+  const header = {
+    workOrderId: ID_A,
+    occurrenceId: ID_A,
+    status: 'awaiting_review',
+    categoryName: 'Buraco',
+    icon: null,
+    iconGroup: 'infrastructure',
+    categoryId: ID_A,
+    departmentName: 'Obras',
+    defaultDeadlineDays: 5,
+    address: null,
+    teamId: ID_A,
+    teamName: 'Asfalto',
+    agentName: 'Ana',
+    eventAt: '2026-12-20T12:00:00.000Z',
+    distanceM: null,
+    activeRequestCount: 1,
+    managerInstructions: null,
+  };
+
+  it('o cabeçalho aceita o selo offline e também a ausência dele', () => {
+    expect(workOrderHeaderSchema.safeParse(header).success).toBe(true);
+    expect(workOrderHeaderSchema.safeParse({ ...header, offline: null }).success).toBe(true);
+    const offline = { receivedAt: '2026-12-20T21:00:00.000Z', fieldTimeAdjusted: false };
+    expect(workOrderHeaderSchema.parse({ ...header, offline }).offline).toEqual(offline);
+  });
+
+  it('registro de campo tem ação do agente, horas e fotos com id', () => {
+    const report = {
+      id: ID_A,
+      workOrderId: ID_A,
+      action: 'complete',
+      note: 'Tapado',
+      impedimentReason: null,
+      occurredAt: '2026-12-20T12:00:00.000Z',
+      receivedAt: '2026-12-20T21:00:00.000Z',
+      agentName: 'Ana',
+      teamName: 'Asfalto',
+      workOrderStatus: 'cancelled',
+      photos: [{ id: ID_A, url: 'https://x/a.jpg', takenAt: '2026-12-20T12:00:00.000Z' }],
+    };
+    expect(fieldReportViewSchema.safeParse(report).success).toBe(true);
+    expect(fieldReportViewSchema.safeParse({ ...report, action: 'cancel' }).success).toBe(false);
   });
 });

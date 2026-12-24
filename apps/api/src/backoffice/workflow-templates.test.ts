@@ -294,7 +294,7 @@ describe('modelo "Buraco na via" (#11)', () => {
       .items.find((item) => item.name === BURACO_TEMPLATE_NAME);
     expect(summary).toMatchObject({
       suggestedCategory: 'Buraco na via',
-      // A 2 traz a pendência da concessionária (#14, migração 0063).
+      // A 2 traz a pendência da concessionária (#14, migração 0064).
       latestVersionNumber: 2,
       stationRoles: ['Central', 'Obras'],
     });

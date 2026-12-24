@@ -57,6 +57,7 @@ function detail(): OccurrenceDetail {
     cancelledRequests: [],
     suggestions: [],
     activeWorkOrder: null,
+    fieldReports: [],
   };
 }
 

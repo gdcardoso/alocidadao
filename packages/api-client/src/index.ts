@@ -84,6 +84,7 @@ import {
   teamSummarySchema,
   teamsResponseSchema,
   workOrderResultSchema,
+  fieldReportDismissResultSchema,
   workQueueResponseSchema,
   assignResponseSchema,
   agentWorkOrderDetailSchema,
@@ -185,6 +186,7 @@ import {
   type TeamUpdateBody,
   type TeamsResponse,
   type WorkOrderResult,
+  type FieldReportDismissResult,
   type WorkQueueResponse,
   type AgentWorkOrderDetail,
   type AssignBody,
@@ -1389,6 +1391,19 @@ export function createApiClient({
     ): Promise<WorkOrderResult> =>
       workOrderResultSchema.parse(
         await send('POST', workOrderPath(id, 'publish'), body, { ...options, tenantId }),
+      ),
+
+    /** Dispensa o registro de campo que chegou depois de a atividade mudar (#22). */
+    panelDismissFieldReport: async (
+      tenantId: string,
+      id: string,
+      options?: RequestOptions,
+    ): Promise<FieldReportDismissResult> =>
+      fieldReportDismissResultSchema.parse(
+        await send('POST', `/panel/field-reports/${encodeURIComponent(id)}/dismiss`, undefined, {
+          ...options,
+          tenantId,
+        }),
       ),
 
     panelRework: async (

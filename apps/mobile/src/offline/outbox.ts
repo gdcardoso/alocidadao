@@ -44,6 +44,13 @@ export interface OutboxItem {
   nextAttemptAt: number;
   lastError: string | null;
   createdAt: number;
+  /**
+   * Conflito (#22): a atividade mudou antes do envio e o servidor guardou o que o agente
+   * registrou para o gestor ver. `null` sem registro (servidor antigo ou sem conflito).
+   */
+  fieldReportId: string | null;
+  /** Falha que vale tentar de novo ("Tentar de novo"): foto inválida, erro inesperado. */
+  retryable: boolean;
 }
 
 export type WorkOrderAction = WorkOrderActionInput['action'];
@@ -103,7 +110,11 @@ export interface OutboxStore {
 }
 
 export type SendActionResult =
-  { kind: 'ok' } | { kind: 'conflict'; status: string } | { kind: 'rejected'; code: string };
+  | { kind: 'ok' }
+  /** `fieldReportId`: o servidor guardou o registro de campo para o gestor (#22). */
+  | { kind: 'conflict'; status: string; fieldReportId?: string | null }
+  /** `key`: a chave da foto recusada (`photo_invalid`). */
+  | { kind: 'rejected'; code: string; key?: string };
 
 export type SendCreateRequestResult =
   | { kind: 'ok'; result: CreateRequestResponse }
@@ -270,6 +281,9 @@ async function sendWorkOrderAction(
     clientActionId: item.id,
     action: payload.action,
     occurredAt: payload.occurredAt,
+    // Hora do aparelho nesta tentativa (não na hora de enfileirar): com ela o servidor mede a
+    // diferença de relógio e corrige `occurredAt` (#22).
+    sentAt: new Date((deps.now ?? Date.now)()).toISOString(),
     ...(payload.note ? { note: payload.note } : {}),
     ...(payload.impedimentReason ? { impedimentReason: payload.impedimentReason } : {}),
     location: payload.location ?? null,
@@ -282,11 +296,30 @@ async function sendWorkOrderAction(
     return { kind: 'sent' };
   }
   if (outcome.kind === 'conflict') {
-    await deps.store.update(item.id, { status: 'conflict', lastError: outcome.status });
+    await deps.store.update(item.id, {
+      status: 'conflict',
+      lastError: outcome.status,
+      fieldReportId: outcome.fieldReportId ?? null,
+    });
     return { kind: 'conflict' };
   }
   if (ACTION_REJECTION_CODES.includes(outcome.code)) {
     return rejectItem(deps.store, item.id, outcome.code);
+  }
+  if (outcome.code === 'photo_invalid') {
+    // A foto subiu mas o servidor não a aceitou (sumiu do armazenamento, tipo errado). Aqui todas
+    // as fotos já subiram (`photoKeys` tem uma chave por foto, na mesma ordem): sem a chave
+    // recusada, a nova tentativa sobe aquela foto de novo; sem chave na resposta, ou com uma que o
+    // item não tem, sobem todas.
+    const known = outcome.key !== undefined && photoKeys.includes(outcome.key);
+    const keys = photoKeys.map((key) => (known && key !== outcome.key ? key : null));
+    await deps.store.update(item.id, {
+      status: 'failed',
+      lastError: outcome.code,
+      photoKeys: keys,
+      retryable: true,
+    });
+    return { kind: 'failed', code: outcome.code };
   }
   await deps.store.update(item.id, { status: 'failed', lastError: outcome.code });
   return { kind: 'failed', code: outcome.code };
@@ -391,7 +424,13 @@ export async function processOutboxItem(
     const attempts = item.attempts + 1;
     const detail = `unexpected_error: ${error instanceof Error ? error.message : String(error)}`;
     if (attempts >= MAX_UNEXPECTED_ATTEMPTS) {
-      await store.update(item.id, { status: 'failed', attempts, lastError: detail });
+      // Paciência esgotada, mas o problema pode passar: o agente pode tentar de novo.
+      await store.update(item.id, {
+        status: 'failed',
+        attempts,
+        lastError: detail,
+        retryable: true,
+      });
       return { kind: 'failed', code: detail };
     }
     await store.update(item.id, {
@@ -402,6 +441,28 @@ export async function processOutboxItem(
     });
     return { kind: 'retry', error: detail };
   }
+}
+
+/**
+ * "Tentar de novo" (#22): a falha recuperável volta para a fila, do começo (sem espera nem
+ * tentativas contadas). Devolve `false` quando o item não existe ou não é recuperável (recusa
+ * definitiva, foto que sumiu do aparelho). Quem chama dispara o envio.
+ */
+export async function retryItem(
+  store: OutboxStore,
+  id: string,
+  now: () => number = Date.now,
+): Promise<boolean> {
+  const item = (await store.list()).find((candidate) => candidate.id === id);
+  if (!item || item.status !== 'failed' || !item.retryable) return false;
+  await store.update(id, {
+    status: 'pending',
+    attempts: 0,
+    nextAttemptAt: now(),
+    lastError: null,
+    retryable: false,
+  });
+  return true;
 }
 
 export async function processOutbox(deps: ProcessOutboxDeps): Promise<ProcessOutboxResult> {
@@ -478,6 +539,8 @@ async function enqueue(
     nextAttemptAt: 0,
     lastError: null,
     createdAt: base.createdAt,
+    fieldReportId: null,
+    retryable: false,
   };
   await store.add(item);
   return item;

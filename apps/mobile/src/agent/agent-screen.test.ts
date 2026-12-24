@@ -18,6 +18,7 @@ const view = (over: Partial<AgentCardView> = {}): AgentCardView => ({
   status: 'assigned',
   queued: false,
   teamName: null,
+  offlineNote: null,
   ...over,
 });
 

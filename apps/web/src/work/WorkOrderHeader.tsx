@@ -3,6 +3,7 @@ import { Clock3, HardHat, MapPin, MapPinCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatDateTime } from '../format/date';
 import { formatDistance } from '../format/distance';
+import { OfflineSeal } from '../ui/OfflineSeal';
 import styles from './WorkOrderHeader.module.css';
 
 export interface WorkOrderHeaderProps {
@@ -51,6 +52,7 @@ export function WorkOrderHeader({ header, dateLabel, lastItem }: WorkOrderHeader
           <Clock3 size={16} aria-hidden="true" />
           {dateLabel} {formatDateTime(new Date(header.eventAt))}
         </span>
+        {header.offline ? <OfflineSeal offline={header.offline} /> : null}
         <Distance meters={header.distanceM} />
         <span className={`${styles.item} ${styles.muted}`}>{lastItem}</span>
       </div>

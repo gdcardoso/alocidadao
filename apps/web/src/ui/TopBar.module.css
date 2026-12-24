@@ -74,6 +74,16 @@
   cursor: pointer;
 }
 
+/* No desktop, a ação do título vira mais um item da linha, depois das `actions`. */
+.titleLine {
+  display: contents;
+}
+
+.titleAction {
+  flex: none;
+  order: 1;
+}
+
 .filtersToggle,
 .filtersBar {
   display: none;
@@ -129,6 +139,19 @@
 
   .titles {
     flex-basis: 100%;
+  }
+
+  /* Celular: título e ação principal na mesma linha; o resto desce. */
+  .titleLine {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .titleLine .titles {
+    flex-basis: auto;
   }
 }
 

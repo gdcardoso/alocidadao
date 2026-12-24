@@ -1176,7 +1176,7 @@ const BURACO_STATION_ROLES: Record<string, string | null> = {
 /**
  * Definição do modelo "Buraco na via": as etapas e transições do Fluxo padrão, com a análise na
  * central, o serviço em Obras e a conclusão em campo exigindo foto do serviço. A migração 0061
- * gravou a versão 1 (sem a pendência da concessionária); a 0063 publica a versão 2, com ela (#14).
+ * gravou a versão 1 (sem a pendência da concessionária); a 0064 publica a versão 2, com ela (#14).
  * O teste do banco compara a última versão com este conteúdo.
  */
 export const BURACO_TEMPLATE_DEFINITION: WorkflowTemplateDefinition = {

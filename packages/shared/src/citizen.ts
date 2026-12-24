@@ -139,6 +139,8 @@ export const requestCardSchema = z.object({
 export type RequestCard = z.infer<typeof requestCardSchema>;
 
 export const photoViewSchema = z.object({
+  /** Id estável da foto (a URL assinada muda a cada pedido): o app guarda a foto por ele (#22). */
+  id: z.uuid().optional(),
   url: z.string(),
   takenAt: z.iso.datetime(),
   /** Para o app legendar a foto da contestação. */

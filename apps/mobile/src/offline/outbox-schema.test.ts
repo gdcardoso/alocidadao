@@ -104,6 +104,8 @@ describe('outbox migrations', () => {
         nextAttemptAt: 500,
         lastError: 'missing_tenant',
         createdAt: 10,
+        fieldReportId: null,
+        retryable: false,
       },
       expect.objectContaining({
         id: 'item-2',
@@ -186,8 +188,9 @@ const V1_TABLE = `
   PRAGMA user_version = 1;
 `;
 
+/** Grava o item na tabela da versão 1 a 3, que ainda não tem as colunas da versão 4. */
 async function insertRow(db: AppDb, item: OutboxItem): Promise<void> {
-  const row = toOutboxRow(item);
+  const { field_report_id: _fieldReportId, retryable: _retryable, ...row } = toOutboxRow(item);
   const columns = Object.keys(row);
   await db.runAsync(
     `INSERT INTO outbox (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
@@ -283,16 +286,80 @@ describe('outbox schema version 3', () => {
     const db = nodeDb();
     db.raw.exec(V1_TABLE);
     await migrateOutbox(db, async () => null);
-    expect(userVersion(db)).toBe(3);
+    expect(userVersion(db)).toBe(OUTBOX_SCHEMA_VERSION);
     const tables = db.raw
       .prepare(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'agent_%' ORDER BY name",
       )
       .all();
-    expect(tables).toEqual([{ name: 'agent_seen' }, { name: 'agent_work_orders' }]);
+    expect(tables).toEqual([
+      { name: 'agent_photos' },
+      { name: 'agent_seen' },
+      { name: 'agent_work_orders' },
+    ]);
     // Rodar de novo não faz nada.
     await migrateOutbox(db, async () => null);
-    expect(userVersion(db)).toBe(3);
+    expect(userVersion(db)).toBe(OUTBOX_SCHEMA_VERSION);
+  });
+});
+
+/** Banco na versão 3, com um item gravado como ela gravava. */
+async function v3Db(item: OutboxItem) {
+  const db = nodeDb();
+  db.raw.exec(V1_TABLE);
+  await insertRow(db, item);
+  db.raw.exec('PRAGMA user_version = 2');
+  // Leva só até a 3: a 4 ainda não existe neste banco.
+  db.raw.exec(`
+    CREATE TABLE agent_work_orders (
+      id TEXT PRIMARY KEY NOT NULL, tenant_id TEXT NOT NULL, card_json TEXT NOT NULL,
+      detail_json TEXT, updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE agent_seen (key TEXT PRIMARY KEY NOT NULL);
+    DROP TABLE IF EXISTS work_orders_cache;
+    PRAGMA user_version = 3;
+  `);
+  return db;
+}
+
+describe('outbox schema version 4 (#22)', () => {
+  it('v3 → v4: os itens seguem, sem registro de campo e sem falha recuperável', async () => {
+    const failed = makeItem({ id: 'a', status: 'failed', lastError: 'photo_invalid' });
+    const db = await v3Db(failed);
+
+    await migrateOutbox(db, async () => null);
+
+    expect(userVersion(db)).toBe(OUTBOX_SCHEMA_VERSION);
+    expect(await listItems(db)).toEqual([{ ...failed, fieldReportId: null, retryable: false }]);
+    const columns = db.raw.prepare('PRAGMA table_info(agent_photos)').all() as {
+      name: string;
+      notnull: number;
+      pk: number;
+    }[];
+    expect(columns.map((c) => [c.name, c.notnull, c.pk])).toEqual([
+      ['photo_id', 1, 1],
+      ['work_order_id', 1, 0],
+      ['path', 1, 0],
+      ['bytes', 1, 0],
+      ['saved_at', 1, 0],
+    ]);
+  });
+
+  it('grava e lê o registro de campo e a falha recuperável do item', async () => {
+    const db = nodeDb();
+    await migrateOutbox(db, async () => null);
+    const store = new SqliteOutboxStore(db, () => {});
+    await store.add(makeItem({ id: 'a' }));
+    await store.update('a', { status: 'conflict', fieldReportId: 'fr-1' });
+    await store.add(makeItem({ id: 'b', createdAt: 2 }));
+    await store.update('b', { status: 'failed', retryable: true });
+
+    const [a, b] = await store.list();
+    expect([a?.fieldReportId, a?.retryable]).toEqual(['fr-1', false]);
+    expect([b?.fieldReportId, b?.retryable]).toEqual([null, true]);
+    expect(db.raw.prepare("SELECT retryable FROM outbox WHERE id = 'b'").get()).toEqual({
+      retryable: 1,
+    });
   });
 });
 

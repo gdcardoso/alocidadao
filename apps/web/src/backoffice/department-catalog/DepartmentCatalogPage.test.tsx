@@ -73,6 +73,9 @@ describe('DepartmentCatalogPage', () => {
     await user.clear(screen.getByRole('searchbox', { name: 'Buscar secretaria' }));
     await user.type(screen.getByRole('searchbox', { name: 'Buscar secretaria' }), 'xyz');
     expect(await screen.findByText('Nenhuma secretaria com "xyz".')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Limpar busca' }));
+    expect(await screen.findByText('Obras')).toBeVisible();
+    expect(screen.getByRole('searchbox', { name: 'Buscar secretaria' })).toHaveValue('');
   });
 
   it('Admin cria uma secretaria no catálogo', async () => {

@@ -48,3 +48,7 @@
   font-weight: 600;
   list-style: none;
 }
+
+.offline {
+  margin: 0;
+}

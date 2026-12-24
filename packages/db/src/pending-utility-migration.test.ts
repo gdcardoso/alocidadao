@@ -8,11 +8,11 @@ import { MIGRATIONS_FOLDER, runMigrations } from './migrator.js';
 import { TEST_OWNER_URL } from './test/urls.js';
 import { resetTestDatabase } from './testing.js';
 
-// Banco próprio: aplica as migrações até a 0061, monta prefeituras com o Fluxo padrão publicado e
-// rascunhos, e só então aplica o resto (0062 e 0063), como acontece num banco que já tinha
+// Banco próprio: aplica as migrações até a 0062, monta prefeituras com o Fluxo padrão publicado e
+// rascunhos, e só então aplica o resto (0063 e 0064), como acontece num banco que já tinha
 // prefeituras (#14).
 
-const LAST_BEFORE_PENDING = '0061_category_questions';
+const LAST_BEFORE_PENDING = '0062_offline_field_time_and_reports';
 
 function databaseUrl(name: string): string {
   const url = new URL(TEST_OWNER_URL);
@@ -237,7 +237,7 @@ describe('migração da etapa Pendente (concessionária)', () => {
     }
 
     await runMigrations(url);
-    // Rodar de novo não muda nada (o journal já registra a 0063).
+    // Rodar de novo não muda nada (o journal já registra a 0064).
     await runMigrations(url);
 
     const after = new pg.Client({ connectionString: url });

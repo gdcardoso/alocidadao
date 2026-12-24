@@ -9,6 +9,7 @@ import { useDeferredValue, useState } from 'react';
 import { FilterSelect } from '../../map/MapFilters';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
+import { CardMeta } from '../../ui/CardMeta';
 import { DataTable, type DataTableColumn } from '../../ui/DataTable';
 import { RowMenu } from '../../ui/RowMenu';
 import { useToast } from '../../ui/Toast';
@@ -29,18 +30,23 @@ const ALL = '';
  */
 function catalogCardMeta(row: CatalogEntry) {
   return (
-    <span className={styles.cardMeta}>
-      <span>
-        {row.tenantCount === 0 ? 'Nenhuma prefeitura' : tenantCountLabel(row.tenantCount)}
-      </span>
-      <span aria-hidden="true">·</span>
-      {row.origin === 'migration' ? (
-        <Badge tone="warning">{ORIGIN_LABELS[row.origin]}</Badge>
-      ) : (
-        <span>{ORIGIN_LABELS[row.origin]}</span>
-      )}
-      {row.active ? null : <Badge tone="muted">Inativa</Badge>}
-    </span>
+    <CardMeta
+      items={[
+        row.tenantCount === 0 ? 'Nenhuma prefeitura' : tenantCountLabel(row.tenantCount),
+        row.origin === 'migration' ? (
+          <Badge key="origin" tone="warning">
+            {ORIGIN_LABELS[row.origin]}
+          </Badge>
+        ) : (
+          ORIGIN_LABELS[row.origin]
+        ),
+        row.active ? null : (
+          <Badge key="inactive" tone="muted">
+            Inativa
+          </Badge>
+        ),
+      ]}
+    />
   );
 }
 
@@ -168,6 +174,8 @@ export function DepartmentCatalogPage() {
       <TopBar
         title="Secretarias"
         subtitle={subtitle}
+        // A busca e a Origem ficam na mesma linha (no celular, embaixo do título), e "Nova
+        // secretaria" ao lado do título: o cabeçalho fixo não toma a tela da lista.
         actions={
           <div className={styles.actions}>
             <div className={styles.search}>
@@ -181,32 +189,32 @@ export function DepartmentCatalogPage() {
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
-            {isAdmin ? (
-              <Button
-                size="md"
-                icon={<Plus size={16} aria-hidden="true" />}
-                onClick={() => setDialog({ kind: 'create' })}
-              >
-                Nova secretaria
-              </Button>
+            {query.data ? (
+              <FilterSelect
+                name="Origem"
+                valueLabel={origin === ALL ? 'todas' : ORIGIN_LABELS[origin]}
+                value={origin}
+                options={[
+                  { value: ALL, label: 'todas' },
+                  ...DEPARTMENT_CATALOG_ORIGINS.map((value) => ({
+                    value,
+                    label: ORIGIN_LABELS[value],
+                  })),
+                ]}
+                onChange={(value) => setOrigin(value as DepartmentCatalogOrigin | typeof ALL)}
+              />
             ) : null}
           </div>
         }
-        filters={
-          query.data ? (
-            <FilterSelect
-              name="Origem"
-              valueLabel={origin === ALL ? 'todas' : ORIGIN_LABELS[origin]}
-              value={origin}
-              options={[
-                { value: ALL, label: 'todas' },
-                ...DEPARTMENT_CATALOG_ORIGINS.map((value) => ({
-                  value,
-                  label: ORIGIN_LABELS[value],
-                })),
-              ]}
-              onChange={(value) => setOrigin(value as DepartmentCatalogOrigin | typeof ALL)}
-            />
+        titleAction={
+          isAdmin ? (
+            <Button
+              size="md"
+              icon={<Plus size={16} aria-hidden="true" />}
+              onClick={() => setDialog({ kind: 'create' })}
+            >
+              Nova secretaria
+            </Button>
           ) : undefined
         }
       />
@@ -226,13 +234,24 @@ export function DepartmentCatalogPage() {
           </div>
         ) : query.data ? (
           rows.length === 0 ? (
-            <p className={sharedTabStyles.state}>
-              {items.length === 0
-                ? 'Nenhuma secretaria no catálogo.'
-                : searchKey !== ''
-                  ? `Nenhuma secretaria com "${search.trim()}".`
-                  : 'Nenhuma secretaria com esta origem.'}
-            </p>
+            <div className={`${sharedTabStyles.state} ${styles.empty}`}>
+              <p>
+                {items.length === 0
+                  ? 'Nenhuma secretaria no catálogo.'
+                  : searchKey !== ''
+                    ? `Nenhuma secretaria com "${search.trim()}"${origin === ALL ? '' : ' nesta origem'}.`
+                    : 'Nenhuma secretaria com esta origem.'}
+              </p>
+              {items.length === 0 ? null : searchKey !== '' ? (
+                <Button variant="secondary" size="sm" onClick={() => setSearch('')}>
+                  Limpar busca
+                </Button>
+              ) : (
+                <Button variant="secondary" size="sm" onClick={() => setOrigin(ALL)}>
+                  Ver todas as origens
+                </Button>
+              )}
+            </div>
           ) : (
             <DataTable
               columns={columns}

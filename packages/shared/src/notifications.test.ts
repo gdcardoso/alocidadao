@@ -31,6 +31,10 @@ describe('notificationText', () => {
     ],
     ['request_resumed', 'Solicitação 2026-000123: atendimento retomado'],
     ['utility_pending_reminder', 'Ocorrência 2026-000123: segue pendente da concessionária'],
+    [
+      'field_report_received',
+      'Ocorrência 2026-000123: registro de campo chegou depois de a atividade mudar',
+    ],
   ];
 
   it.each(cases)('returns the text of %s', (kind, text) => {
@@ -88,8 +92,12 @@ describe('push title and completion e-mail', () => {
 });
 
 describe('notification kind groups', () => {
-  it('has the 15 kinds', () => {
-    expect(NOTIFICATION_KINDS).toHaveLength(15);
+  it('has the 16 kinds', () => {
+    expect(NOTIFICATION_KINDS).toHaveLength(16);
+  });
+
+  it('the field report notice goes to the panel bell (#22)', () => {
+    expect(PANEL_NOTIFICATION_KINDS).toContain('field_report_received');
   });
 
   it('splits the kinds into three groups without overlap', () => {

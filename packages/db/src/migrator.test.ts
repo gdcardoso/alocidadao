@@ -45,8 +45,8 @@ describe('migrationBatches', () => {
   });
 });
 
-// Banco próprio, como um banco que já existe (homologação): migra até a 0061 e só depois aplica o
-// resto, mais uma migração de teste que usa o valor de enum criado pela 0062. Num banco vazio o
+// Banco próprio, como um banco que já existe (homologação): migra até a 0062 e só depois aplica o
+// resto, mais uma migração de teste que usa o valor de enum criado pela 0063. Num banco vazio o
 // Postgres aceitaria mesmo sem lote, porque o tipo nasce na mesma transação.
 
 function databaseUrl(name: string): string {
@@ -62,7 +62,7 @@ const folders: string[] = [];
 async function folderWithUsage(keepMarker: boolean): Promise<string> {
   const dir = await copyOfMigrations();
   if (!keepMarker) {
-    const path = join(dir, '0062_pending_utility_enum.sql');
+    const path = join(dir, '0063_pending_utility_enum.sql');
     const sql = await readFile(path, 'utf8');
     await writeFile(path, sql.replace(COMMIT_AFTER_MARKER, '-- sem marcador'));
   }
@@ -87,12 +87,12 @@ async function copyOfMigrations(): Promise<string> {
   return dir;
 }
 
-/** Banco migrado até a 0061, com o tipo `request_status` já existente e commitado. */
-async function databaseBefore0062(): Promise<void> {
+/** Banco migrado até a 0062, com o tipo `request_status` já existente e commitado. */
+async function databaseBefore0063(): Promise<void> {
   const dir = await copyOfMigrations();
   const journalPath = join(dir, 'meta', '_journal.json');
   const journal = JSON.parse(await readFile(journalPath, 'utf8')) as MigrationJournal;
-  const last = journal.entries.findIndex((e) => e.tag === '0061_category_questions');
+  const last = journal.entries.findIndex((e) => e.tag === '0062_offline_field_time_and_reports');
   journal.entries = journal.entries.slice(0, last + 1);
   await writeFile(journalPath, JSON.stringify(journal));
   await resetTestDatabase(url, dir);
@@ -111,7 +111,7 @@ afterAll(async () => {
 
 describe('runMigrations in batches', () => {
   it('lets a later migration use the enum value added by a marked migration', async () => {
-    await databaseBefore0062();
+    await databaseBefore0063();
     await runMigrations(url, await folderWithUsage(true));
 
     const client = new pg.Client({ connectionString: url });
@@ -129,7 +129,7 @@ describe('runMigrations in batches', () => {
   });
 
   it('fails the same migrations without the marker (the reason the batches exist)', async () => {
-    await databaseBefore0062();
+    await databaseBefore0063();
     const error = await runMigrations(url, await folderWithUsage(false)).then(
       () => null,
       (e: unknown) => e as { cause?: { message?: string } },

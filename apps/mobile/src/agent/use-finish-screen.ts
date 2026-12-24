@@ -1,6 +1,7 @@
 import type { AgentWorkOrderDetail, DeviceLocation, ImpedimentReason } from '@alocidadao/shared';
 import { router, useNavigation, usePreventRemove, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { homeFor } from '../auth/app-mode';
 import { OUTBOX_OWNER_KEY } from '../auth/login-flow';
 import { useSession } from '../auth/use-session';
@@ -10,8 +11,10 @@ import { getCurrentPoint } from '../lib/location';
 import { isOnline } from '../lib/net-info';
 import { deleteFile } from '../lib/photo-native';
 import { secureStore } from '../lib/secure-store';
+import { availableDiskBytes } from '../offline/disk-space';
 import { submitWorkOrderAction } from '../offline/outbox-service';
 import { clearDraftPhotos, keepDraftPhoto } from '../offline/sqlite-outbox-store';
+import { lowStorageWarning } from '../offline/storage-health';
 import { useOutbox } from '../offline/use-outbox-sync';
 import { toAgentDetail, type AgentDetailView } from './detail-view';
 import { closeDecision, finishIsReadOnly, hasDraft, type LocationReading } from './finish-form';
@@ -51,7 +54,10 @@ export interface FinishScreen {
   reason: ImpedimentReason | null;
   setReason(reason: ImpedimentReason): void;
   cameraOpen: boolean;
+  /** Abrir a câmera relê o espaço livre (`storageWarning`). */
   setCameraOpen(open: boolean): void;
+  /** Pouco espaço no celular: aviso que não impede tirar a foto (#22). */
+  storageWarning: string | null;
   sending: boolean;
   /** Foto sendo guardada: enviar e fechar esperam a cópia terminar. */
   addingPhoto: boolean;
@@ -84,7 +90,19 @@ export function useFinishScreen(id: string, { prefillNote }: { prefillNote: bool
   // `null`: a pessoa ainda não mexeu no relato (vale o preenchido).
   const [editedNote, setEditedNote] = useState<string | null>(null);
   const [reason, setReasonState] = useState<ImpedimentReason | null>(null);
-  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraOpen, setCameraOpenState] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(() =>
+    lowStorageWarning(availableDiskBytes()),
+  );
+  const setCameraOpen = useCallback((open: boolean) => {
+    if (open) {
+      const warning = lowStorageWarning(availableDiskBytes());
+      setStorageWarning(warning);
+      // A câmera cobre a tela: o leitor de tela anuncia o aviso agora (Android e iOS).
+      if (warning) AccessibilityInfo.announceForAccessibility(warning);
+    }
+    setCameraOpenState(open);
+  }, []);
   const [sending, setSending] = useState(false);
   const [addingPhoto, setAddingPhoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -251,6 +269,7 @@ export function useFinishScreen(id: string, { prefillNote }: { prefillNote: bool
     },
     cameraOpen,
     setCameraOpen,
+    storageWarning,
     sending,
     addingPhoto,
     readOnly,

@@ -76,3 +76,10 @@
     align-items: flex-start;
   }
 }
+
+/* Nome da linha: no cartão do celular é o título, em negrito como nas outras listas. */
+@media (max-width: 767px) {
+  .title {
+    font-weight: 600;
+  }
+}

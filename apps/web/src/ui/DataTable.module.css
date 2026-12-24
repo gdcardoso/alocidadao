@@ -197,12 +197,12 @@
     font-size: 14px;
   }
 
-  .table td:first-child {
+  .table td.cardTitle {
     grid-column: 1;
   }
 
   /* Rótulo e valor na mesma linha (o valor pode ser um ícone com texto). */
-  .table td:not(:first-child):not(.stickyEnd) {
+  .table td:not(.cardTitle):not(.stickyEnd) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -210,11 +210,11 @@
   }
 
   /* Valor de várias linhas: o rótulo na altura da primeira (pela linha de base). */
-  .table td.stacked:not(:first-child):not(.stickyEnd) {
+  .table td.stacked:not(.cardTitle):not(.stickyEnd) {
     align-items: baseline;
   }
 
-  .table td:not(:first-child):not(.stickyEnd)[data-label]:not([data-label=''])::before {
+  .table td:not(.cardTitle):not(.stickyEnd)[data-label]:not([data-label=''])::before {
     content: attr(data-label) ':';
     color: var(--text-secondary);
     font-size: 13px;
@@ -228,7 +228,7 @@
     background: transparent;
   }
 
-  .table td.cardHide:not(:first-child):not(.stickyEnd) {
+  .table td.cardHide:not(.cardTitle):not(.stickyEnd) {
     display: none;
   }
 
@@ -288,12 +288,12 @@
     font-size: 14px;
   }
 
-  .wrap:not(.cards) .table td:first-child {
+  .wrap:not(.cards) .table td.cardTitle {
     grid-column: 1;
   }
 
   /* Rótulo e valor na mesma linha (o valor pode ser um ícone com texto). */
-  .wrap:not(.cards) .table td:not(:first-child):not(.stickyEnd) {
+  .wrap:not(.cards) .table td:not(.cardTitle):not(.stickyEnd) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -301,13 +301,13 @@
   }
 
   /* Valor de várias linhas: o rótulo na altura da primeira (pela linha de base). */
-  .wrap:not(.cards) .table td.stacked:not(:first-child):not(.stickyEnd) {
+  .wrap:not(.cards) .table td.stacked:not(.cardTitle):not(.stickyEnd) {
     align-items: baseline;
   }
 
   .wrap:not(.cards)
     .table
-    td:not(:first-child):not(.stickyEnd)[data-label]:not([data-label=''])::before {
+    td:not(.cardTitle):not(.stickyEnd)[data-label]:not([data-label=''])::before {
     content: attr(data-label) ':';
     color: var(--text-secondary);
     font-size: 13px;
@@ -321,7 +321,7 @@
     background: transparent;
   }
 
-  .wrap:not(.cards) .table td.cardHide:not(:first-child):not(.stickyEnd) {
+  .wrap:not(.cards) .table td.cardHide:not(.cardTitle):not(.stickyEnd) {
     display: none;
   }
 

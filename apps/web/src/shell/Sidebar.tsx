@@ -1,6 +1,6 @@
 import type { PanelContext, PanelCounts } from '@alocidadao/shared';
 import { Ellipsis, LogOut } from 'lucide-react';
-import { useState, type SyntheticEvent } from 'react';
+import { useEffect, useState, type SyntheticEvent } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import simbolo from '../assets/simbolo.png';
 import { LegalLinks } from '../legal/LegalLinks';
@@ -34,10 +34,24 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
   // Guarda a rota em que "Mais" abriu: ao navegar, a rota muda e o painel fecha sozinho.
   const [moreOpenAt, setMoreOpenAt] = useState<string | null>(null);
   const moreOpen = moreOpenAt === pathname;
+  // Esc fecha o "Mais", como os outros painéis.
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpenAt(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
   const visible = (item: (typeof MENU_GROUPS)[number]['items'][number]) =>
     !item.adminOnly || context.role === 'tenant_admin';
   const moreItems = MENU_GROUPS.flatMap((group) => group.items).filter(
     (item) => visible(item) && !item.shortLabel,
+  );
+  // A rota atual mora no "Mais" (Auditoria, Site, Configuração…): o botão fica marcado, senão
+  // nenhum item da barra diz onde a pessoa está.
+  const inMore = moreItems.some(
+    (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
   );
   return (
     <aside className={styles.sidebar} onPointerOver={placeTip} onFocus={placeTip}>
@@ -89,7 +103,7 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
       <div className={styles.more}>
         <button
           type="button"
-          className={`${styles.item} ${styles.moreButton}`}
+          className={`${styles.item} ${styles.moreButton} ${inMore ? styles.active : ''}`}
           aria-expanded={moreOpen}
           aria-controls="menu-mais"
           onClick={() => setMoreOpenAt(moreOpen ? null : pathname)}
@@ -97,6 +111,14 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
           <Ellipsis size={20} className={styles.itemIcon} />
           <span className={styles.shortLabel}>Mais</span>
         </button>
+        {moreOpen ? (
+          // Fundo escurecido: a folha se destaca da página, e tocar fora fecha.
+          <div
+            className={styles.moreScrim}
+            aria-hidden="true"
+            onClick={() => setMoreOpenAt(null)}
+          />
+        ) : null}
         {moreOpen ? (
           <div id="menu-mais" className={styles.moreSheet}>
             <p className={styles.moreWho}>

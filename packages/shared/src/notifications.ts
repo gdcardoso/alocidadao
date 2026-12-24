@@ -17,6 +17,7 @@ export const NOTIFICATION_KINDS = [
   'request_cancelled',
   'workflow_step_entered',
   'utility_pending_reminder',
+  'field_report_received',
 ] as const;
 
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
@@ -47,6 +48,7 @@ export const PANEL_NOTIFICATION_KINDS = [
   'request_cancelled',
   'workflow_step_entered',
   'utility_pending_reminder',
+  'field_report_received',
 ] as const satisfies readonly NotificationKind[];
 
 /** Título de todo push. */
@@ -105,6 +107,8 @@ export function notificationText(
       return details?.daysPending
         ? `Ocorrência ${protocol}: pendente da concessionária há ${details.daysPending} dias`
         : `Ocorrência ${protocol}: segue pendente da concessionária`;
+    case 'field_report_received':
+      return `Ocorrência ${protocol}: registro de campo chegou depois de a atividade mudar`;
   }
 }
 

@@ -20,7 +20,7 @@ import { daysAgo, metersNorth, panelFixtures } from '../test/panel-fixtures.js';
 import { appAuthHeader, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 
-// Cartão #14: "Pendente (concessionária)". A etapa vem do Fluxo padrão (migração 0063) e o motor
+// Cartão #14: "Pendente (concessionária)". A etapa vem do Fluxo padrão (migração 0064) e o motor
 // leva a ocorrência e os relatos para o status `pending_utility`, sem prazo.
 
 const { occurrenceWorkflows, occurrences, requests, statusEvents, workOrders } = schema;

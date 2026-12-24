@@ -407,6 +407,13 @@
     cursor: pointer;
   }
 
+  /* Fundo da folha "Mais": escurece a página acima da barra (a barra segue à vista). */
+  .moreScrim {
+    position: fixed;
+    inset: 0 0 64px;
+    background: #0f172a66;
+  }
+
   .moreSheet {
     position: fixed;
     right: 8px;

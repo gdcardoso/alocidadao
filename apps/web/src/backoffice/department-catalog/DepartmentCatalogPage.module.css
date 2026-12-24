@@ -59,12 +59,12 @@
   color: var(--text-placeholder);
 }
 
-/* Linha de apoio do cartão do celular: texto e selos na mesma linha. */
-.cardMeta {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
+/* Vazio da busca ou do filtro: o que aconteceu e o botão que desfaz. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 @media (max-width: 767px) {
@@ -72,10 +72,16 @@
     padding: 16px;
   }
 
-  .actions,
-  .search {
+  /* Busca e Origem dividem a linha embaixo do título. */
+  .actions {
     flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+
+  .search {
+    flex: 1;
     width: auto;
+    min-width: 0;
   }
 }
 

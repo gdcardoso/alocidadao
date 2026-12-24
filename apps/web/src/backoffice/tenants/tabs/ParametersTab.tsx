@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 import { api } from '../../../api';
 import { useSession } from '../../../session/SessionProvider';
 import { Button } from '../../../ui/Button';
+import { CardMeta } from '../../../ui/CardMeta';
 import { CategorySquare } from '../../../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../../../ui/DataTable';
 import cardStyles from '../NewTenantPage.module.css';
@@ -16,6 +17,11 @@ import styles from './ReadOnlyTab.module.css';
  * Aba Parâmetros da P3: configurações da prefeitura que a equipe Alô Cidadão define e o painel só
  * mostra. Hoje, o raio de duplicidade de cada categoria (#12); o Admin edita, o suporte consulta.
  */
+/** Cartão do celular: "Obras · 30 m"; o Editar fica à direita. */
+function parameterCardMeta(row: CategoryRow) {
+  return <CardMeta items={[row.departmentName, `${row.clusterRadiusM} m`]} />;
+}
+
 export function ParametersTab({ tenant, isAdmin }: TenantTabProps) {
   const { session } = useSession();
   const [editing, setEditing] = useState<CategoryRow | null>(null);
@@ -36,15 +42,22 @@ export function ParametersTab({ tenant, isAdmin }: TenantTabProps) {
       render: (row) => (
         <span className={styles.cell}>
           <CategorySquare icon={row.icon ?? ''} iconGroup={row.iconGroup} size={32} />
-          <span className={row.active ? '' : styles.off}>{row.name}</span>
+          <span className={`${styles.title} ${row.active ? '' : styles.off}`}>{row.name}</span>
         </span>
       ),
     },
-    { key: 'department', header: 'Secretaria', width: 180, render: (r) => r.departmentName },
+    {
+      key: 'department',
+      header: 'Secretaria',
+      cardHide: true,
+      width: 180,
+      render: (r) => r.departmentName,
+    },
     {
       key: 'radius',
       header: 'Raio',
       width: 100,
+      cardHide: true,
       render: (r) => `${r.clusterRadiusM} m`,
     },
     ...(isAdmin
@@ -101,6 +114,7 @@ export function ParametersTab({ tenant, isAdmin }: TenantTabProps) {
               rows={rows}
               rowKey={(row) => row.id}
               rowLabel={(row) => row.name}
+              cardMeta={parameterCardMeta}
             />
           )
         ) : (

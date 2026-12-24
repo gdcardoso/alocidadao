@@ -8,6 +8,8 @@ import {
   PIN_COLORS,
   PIN_LAYER_ID,
   pointsToGeoJson,
+  RISK_FILTER,
+  RISK_RING_LAYER_ID,
   selectionFilter,
 } from './map-style';
 
@@ -65,6 +67,7 @@ describe('map style', () => {
       iconGroup: 'infrastructure',
       status: 'triage',
       requestCount: 6,
+      hasRisk: false,
       address: null,
       statusSince: '2026-10-20T12:00:00.000Z',
       deadlineStatus: 'none',
@@ -76,9 +79,35 @@ describe('map style', () => {
         {
           type: 'Feature',
           geometry: { type: 'Point', coordinates: [-46.6, -23.5] },
-          properties: { id: 'p1', requestCount: 6, deadlineWeight: 0 },
+          properties: { id: 'p1', requestCount: 6, deadlineWeight: 0, risk: 0 },
         },
       ],
+    });
+  });
+
+  it('risco (#11): o ponto leva risk 1, o grupo guarda o maior, e o anel vermelho só casa com eles', () => {
+    const point = {
+      id: 'p2',
+      location: { lat: -23.5, lng: -46.6 },
+      categoryId: 'c1',
+      categoryName: 'Buraco na via',
+      icon: 'construction',
+      iconGroup: 'infrastructure',
+      status: 'triage',
+      requestCount: 1,
+      hasRisk: true,
+      address: null,
+      statusSince: '2026-10-20T12:00:00.000Z',
+      deadlineStatus: 'none',
+      dueAt: null,
+    } satisfies OccurrencePoint;
+    expect(pointsToGeoJson([point]).features[0]!.properties.risk).toBe(1);
+    expect(CLUSTER_PROPERTIES.anyRisk).toEqual(['max', ['get', 'risk']]);
+    const ring = clusterLayers().find((candidate) => candidate.id === RISK_RING_LAYER_ID);
+    expect(ring).toMatchObject({
+      type: 'circle',
+      filter: RISK_FILTER,
+      paint: { 'circle-stroke-color': PIN_COLORS.danger, 'circle-stroke-width': 3 },
     });
   });
 

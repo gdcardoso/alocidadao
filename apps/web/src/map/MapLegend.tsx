@@ -1,4 +1,4 @@
-import { DEADLINE_PIN_COLORS } from './map-style';
+import { DEADLINE_PIN_COLORS, PIN_COLORS } from './map-style';
 import styles from './MapPage.module.css';
 
 const ITEMS = [
@@ -29,6 +29,10 @@ export function MapLegend() {
       </ul>
       <p className={styles.legendNote}>Número no pino: relatos da ocorrência</p>
       <p className={styles.legendNote}>Com anel: grupo, número de ocorrências</p>
+      <p className={styles.legendNote}>
+        <span className={styles.legendRiskRing} style={{ borderColor: PIN_COLORS.danger }} />
+        Anel vermelho: algum relato indicou risco
+      </p>
     </details>
   );
 }

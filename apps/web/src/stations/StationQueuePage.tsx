@@ -15,6 +15,7 @@ import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
 import styles from '../triage/TriagePage.module.css';
 import { CategorySquare } from '../ui/CategorySquare';
+import { RiskBadge } from '../ui/RiskBadge';
 import { EmptyQueue } from '../ui/EmptyQueue';
 import { lateSummary, queueBands } from '../ui/late-band';
 import { deadlineFor } from '../format/owned-deadline';
@@ -404,7 +405,10 @@ export function StationQueuePage() {
                               size={36}
                             />
                             <div className={styles.requestText}>
-                              <strong>{row.categoryName}</strong>
+                              <span className={styles.titleLine}>
+                                <strong>{row.categoryName}</strong>
+                                {row.hasRisk ? <RiskBadge /> : null}
+                              </span>
                               <span className={own.meta}>
                                 <span className={styles.protocol}>{row.protocol}</span>
                                 <span className={own.reports}>

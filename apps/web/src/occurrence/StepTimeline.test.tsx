@@ -18,6 +18,7 @@ const event = (extra: Partial<OccurrenceStepEventRow>): OccurrenceStepEventRow =
   comment: null,
   visibleToCitizen: true,
   opening: 'citizen',
+  photoUrls: [],
   createdAt: '2026-12-20T13:05:00.000Z',
   ...extra,
 });
@@ -64,5 +65,28 @@ describe('StepTimeline', () => {
     expect(item).toHaveTextContent(/^Aberta/);
     expect(item).not.toHaveTextContent('Concluída');
     expect(item).not.toHaveTextContent('cidadão');
+  });
+
+  it('as fotos da transição aparecem como links para a imagem (#11)', () => {
+    render(
+      <StepTimeline
+        history={[
+          event({
+            eventKind: 'transition',
+            opening: null,
+            transitionLabel: 'Encaminhar para Obras',
+            toStepName: 'Parecer',
+            photoUrls: ['https://storage.test/a.jpg', 'https://storage.test/b.jpg'],
+          }),
+        ]}
+      />,
+    );
+    const list = screen.getByRole('list', { name: 'Fotos da transição' });
+    const links = within(list).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://storage.test/a.jpg',
+      'https://storage.test/b.jpg',
+    ]);
+    expect(within(list).getByAltText('Foto 1 da transição (abre em nova aba)')).toBeInTheDocument();
   });
 });

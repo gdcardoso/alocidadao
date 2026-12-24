@@ -263,6 +263,10 @@ export function useOccurrenceActions(tenantId: string) {
         toast.show('Você não tem permissão para executar esta transição nesta secretaria.');
         return { status: 'failed' };
       }
+      if (code === 'photo_not_found') {
+        toast.show('Uma das fotos não chegou ao servidor. Remova e anexe de novo.');
+        return { status: 'failed' };
+      }
       if (code === 'both_have_work_orders') {
         toast.show(BOTH_HAVE_WORK_ORDERS_MESSAGE);
         return { status: 'failed' };

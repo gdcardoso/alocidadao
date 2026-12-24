@@ -12,7 +12,7 @@ import {
 import type { FieldContext } from '../../workflow/builder/FlowBuilder';
 import type { FormItem } from '../workflows/editor-form';
 import { FieldProblem } from '../workflows/FieldProblem';
-import { REQUIREMENT_LABELS } from '../workflows/field-rules';
+import { RequirementChecks } from '../workflows/RequirementChecks';
 import { KeyInfo } from '../workflows/KeyInfo';
 import { PanelActionField } from '../workflows/PanelActionField';
 import { useFieldProblems } from '../workflows/use-field-problem';
@@ -149,21 +149,11 @@ export function TemplateTransitionFields({
       <fieldset className={styles.checkGroup}>
         <legend className={styles.fieldLabel}>Exigências na transição</legend>
         <div className={styles.checksRow}>
-          {REQUIREMENT_LABELS.map((req) => (
-            <label key={req.key} className={styles.checkLabel}>
-              <input
-                type="checkbox"
-                checked={t.requirements[req.key]}
-                disabled={!editable}
-                onChange={() =>
-                  onChange({
-                    requirements: { ...t.requirements, [req.key]: !t.requirements[req.key] },
-                  })
-                }
-              />
-              {req.label}
-            </label>
-          ))}
+          <RequirementChecks
+            transition={t}
+            editable={editable}
+            onChange={(requirements) => onChange({ requirements })}
+          />
         </div>
       </fieldset>
     </>

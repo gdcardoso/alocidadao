@@ -348,6 +348,8 @@ export function RequestsPage() {
               className={styles.results}
             >
               <DataTable
+                // Com a gaveta aberta ao lado, cartões: as colunas não cabem no que sobra.
+                cards={Boolean(occurrenceParam)}
                 columns={columns}
                 rows={rows}
                 rowKey={(row) => row.requestId}
@@ -381,7 +383,7 @@ export function RequestsPage() {
             </section>
           ) : null}
         </div>
-        <OccurrenceDrawer tenantId={tenantId} />
+        <OccurrenceDrawer tenantId={tenantId} beside />
       </div>
     </div>
   );

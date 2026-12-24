@@ -263,6 +263,8 @@ export function InProgressPage() {
           {rows.length > 0 ? (
             <>
               <DataTable
+                // Com a gaveta aberta ao lado, cartões: as colunas não cabem no que sobra.
+                cards={Boolean(occurrenceId)}
                 columns={columns}
                 rows={rows}
                 rowKey={(row) => row.occurrenceId}
@@ -285,7 +287,7 @@ export function InProgressPage() {
             </>
           ) : null}
         </div>
-        <OccurrenceDrawer tenantId={tenantId} />
+        <OccurrenceDrawer tenantId={tenantId} beside />
       </div>
     </div>
   );

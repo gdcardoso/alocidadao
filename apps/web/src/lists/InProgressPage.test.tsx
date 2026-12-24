@@ -140,6 +140,11 @@ describe('in progress page', () => {
       await screen.findByRole('complementary', { name: 'Painel da ocorrência' }),
     ).toBeVisible();
     expect(panelOccurrence).toHaveBeenCalledWith(tenantId, holeId);
+    // A gaveta fica ao lado da lista, que vira cartões para o Prazo não sumir.
+    expect(row.closest('table')!.parentElement!.className).toMatch(/cards/);
+    expect(
+      screen.getByRole('complementary', { name: 'Painel da ocorrência' }).parentElement!.className,
+    ).toMatch(/beside/);
   });
 
   it('filters go through the api and the activity options are the active statuses', async () => {

@@ -10,6 +10,22 @@
   box-shadow: -8px 0 24px #0f172a1a;
 }
 
+/*
+ * `beside`: do tablet para cima, a gaveta ocupa o próprio espaço ao lado da lista em vez de ficar
+ * por cima (cobria o Prazo e o Status). A página põe a tabela em cartões enquanto ela está aberta.
+ */
+@media (min-width: 768px) {
+  .beside {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    flex: none;
+    box-shadow: none;
+    border-left: 1px solid var(--border);
+  }
+}
+
 /* Recebe o foco ao abrir só para levar o leitor de tela e o Tab para dentro; sem anel. */
 .drawer:focus {
   outline: none;

@@ -292,3 +292,76 @@
     background: transparent;
   }
 }
+
+/* `cards`: o mesmo modo cartão em qualquer largura (tabela ao lado da gaveta). */
+.cards .table,
+.cards .table tbody,
+.cards .table tr,
+.cards .table td {
+  display: block;
+  width: auto;
+  min-width: 0;
+}
+
+.cards .table colgroup {
+  display: none;
+}
+
+.cards .table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.cards .table tbody tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cards .table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.cards .table td {
+  grid-column: 1 / -1;
+  height: auto;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+}
+
+.cards .table td:first-child {
+  grid-column: 1;
+}
+
+/* Rótulo e valor na mesma linha (o valor pode ser um ícone com texto). */
+.cards .table td:not(:first-child):not(.stickyEnd) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+}
+
+/* Valor de várias linhas: o rótulo na altura da primeira (pela linha de base). */
+.cards .table td.stacked:not(:first-child):not(.stickyEnd) {
+  align-items: baseline;
+}
+
+.cards .table td:not(:first-child):not(.stickyEnd)[data-label]:not([data-label=''])::before {
+  content: attr(data-label) ':';
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.cards .table td.stickyEnd {
+  position: static;
+  grid-row: 1;
+  grid-column: 2;
+  box-shadow: none;
+  background: transparent;
+}

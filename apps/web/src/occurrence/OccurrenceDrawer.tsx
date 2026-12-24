@@ -9,13 +9,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface OccurrenceDrawerProps {
   tenantId: string;
+  /** Do tablet para cima, ao lado da lista em vez de por cima (Em atendimento, Todos os relatos). */
+  beside?: boolean;
 }
 
 /**
  * Gaveta com o painel do ponto, guardada na URL em `?ocorrencia=`. Fica por cima da área da
- * página (o pai é `position: relative`). Os outros parâmetros da URL não mudam.
+ * página (o pai é `position: relative`) ou, com `beside`, ao lado da lista. Os outros parâmetros
+ * da URL não mudam.
  */
-export function OccurrenceDrawer({ tenantId }: OccurrenceDrawerProps) {
+export function OccurrenceDrawer({ tenantId, beside = false }: OccurrenceDrawerProps) {
   const [params, setParams] = useSearchParams();
   const raw = params.get('ocorrencia');
   const occurrenceId = raw && UUID.test(raw) ? raw : null;
@@ -75,7 +78,11 @@ export function OccurrenceDrawer({ tenantId }: OccurrenceDrawerProps) {
   return (
     <>
       {occurrenceId ? (
-        <div ref={drawerRef} className={styles.drawer} tabIndex={-1}>
+        <div
+          ref={drawerRef}
+          className={beside ? `${styles.drawer} ${styles.beside}` : styles.drawer}
+          tabIndex={-1}
+        >
           <PointPanel
             key={`${tenantId}:${occurrenceId}`}
             occurrenceId={occurrenceId}

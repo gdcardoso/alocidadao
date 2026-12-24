@@ -38,6 +38,11 @@ export interface DataTableProps<T> {
   openLabel?: string;
   /** Linha destacada (a da gaveta aberta). */
   isSelected?: (row: T) => boolean;
+  /**
+   * Modo cartão em qualquer largura: ao lado da gaveta, a tabela de 1440 ficava com 700 e as
+   * colunas se espremiam (o "Abrir" cortava o Prazo).
+   */
+  cards?: boolean;
 }
 
 function cellClass<T>(column: DataTableColumn<T>): string | undefined {
@@ -64,6 +69,7 @@ export function DataTable<T>({
   rowLabel,
   openLabel = 'Abrir',
   isSelected,
+  cards = false,
 }: DataTableProps<T>) {
   // Linha clicável sem coluna de ações: ganha a ação "Abrir" à vista, como a Triagem e a Fila.
   const showOpen = Boolean(onRowClick) && !columns.some((column) => column.stickyEnd);
@@ -75,7 +81,7 @@ export function DataTable<T>({
   // à toa e a coluna presa cobre a vizinha (o Prazo de Em atendimento a 820).
   const compact = total - columns.reduce((sum, c) => sum + (c.secondary ? c.width : 0), 0);
   return (
-    <div className={styles.wrap}>
+    <div className={cards ? `${styles.wrap} ${styles.cards}` : styles.wrap}>
       <table
         className={styles.table}
         style={

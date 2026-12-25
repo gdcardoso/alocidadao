@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ActivityCard } from './ActivityCard';
 
@@ -131,5 +132,34 @@ describe('ActivityCard', () => {
       />,
     );
     expect(screen.queryByText('Registrado sem internet')).not.toBeInTheDocument();
+  });
+
+  it('parada de roteiro: o número como no roteiro e o link para ele', () => {
+    render(
+      <MemoryRouter>
+        <ActivityCard
+          now={now}
+          workOrder={{
+            ...base,
+            status: 'assigned',
+            managerInstructions: null,
+            statusNote: null,
+            route: {
+              id: '33333333-3333-4333-8333-333333333333',
+              name: 'Setor Norte',
+              dueAt: '2026-12-27T02:59:59Z',
+              stopNumber: 2,
+              stopCount: 5,
+            },
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Roteiro')).toBeInTheDocument();
+    expect(screen.getByText(/Parada 2 de 5/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Setor Norte' })).toHaveAttribute(
+      'href',
+      '/roteiros/33333333-3333-4333-8333-333333333333',
+    );
   });
 });

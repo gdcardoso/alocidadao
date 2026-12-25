@@ -3,6 +3,7 @@ import { createDatabase, schema, withContext, type Transaction } from '@alocidad
 import {
   agentWorkOrderCardSchema,
   createRouteResponseSchema,
+  occurrenceDetailSchema,
   occurrenceWorkflowSchema,
   routeDetailSchema,
   routeListResponseSchema,
@@ -253,6 +254,32 @@ describe('GET /panel/routes e /panel/routes/:id', () => {
     await setStatus(seed.tenantId, workOrderIds[0]!, 'cancelled');
     expect((await list(seed.tenantId, managerId, 'open'))[0]).toMatchObject({ hasRisk: false });
     expect(await detail(seed.tenantId, managerId, routeId)).toMatchObject({ hasRisk: false });
+  });
+
+  it('a atividade na gaveta diz de que roteiro é parada, com o número como no detalhe', async () => {
+    const { seed, managerId, routeId, stops, workOrderIds } = await routeOf(3);
+    const routeOfStop = async (occurrenceId: string) => {
+      const res = await call('GET', `/panel/occurrences/${occurrenceId}`, managerId, seed.tenantId);
+      expect(res.statusCode, res.body).toBe(200);
+      return occurrenceDetailSchema.parse(res.json()).activeWorkOrder?.route;
+    };
+    expect(await routeOfStop(stops[1]!)).toMatchObject({
+      id: routeId,
+      name: 'Setor Norte',
+      stopNumber: 2,
+      stopCount: 3,
+    });
+    // A primeira saiu (cancelada): a segunda vira a parada 1 de 2, como no detalhe.
+    await setStatus(seed.tenantId, workOrderIds[0]!, 'cancelled');
+    expect(await routeOfStop(stops[1]!)).toMatchObject({ stopNumber: 1, stopCount: 2 });
+    // Tirada do roteiro: segue como avulsa, sem roteiro.
+    await read(seed.tenantId, (tx) =>
+      tx
+        .update(workOrders)
+        .set({ routeRemovedAt: new Date() })
+        .where(eq(workOrders.id, workOrderIds[2]!)),
+    );
+    expect(await routeOfStop(stops[2]!)).toBeNull();
   });
 
   it('gestor de outra secretaria leva 404 e não vê o roteiro na lista; o Admin vê', async () => {

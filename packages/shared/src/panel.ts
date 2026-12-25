@@ -290,6 +290,20 @@ export const occurrenceDetailSchema = z.object({
       impedimentReason: impedimentReasonSchema.nullable(),
       /** Orientações do gestor para a equipe, dadas ao atribuir ou reatribuir. */
       managerInstructions: z.string().nullable(),
+      /**
+       * Roteiro de que a atividade é parada (#13), com o número como no detalhe do roteiro;
+       * `null` quando avulsa (ou tirada do roteiro).
+       */
+      route: z
+        .object({
+          id: z.uuid(),
+          name: z.string(),
+          dueAt: z.iso.datetime(),
+          stopNumber: z.number().int(),
+          stopCount: z.number().int(),
+        })
+        .nullable()
+        .optional(),
       /** Selo "Registrado sem internet" da ação que levou ao status atual (#22). */
       offline: workOrderOfflineSchema.nullable().optional(),
       /**

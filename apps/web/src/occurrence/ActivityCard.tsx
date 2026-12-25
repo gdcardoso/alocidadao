@@ -4,6 +4,7 @@ import {
   WORK_ORDER_STATUS_LABELS,
   type OccurrenceDetail,
 } from '@alocidadao/shared';
+import { Link } from 'react-router';
 import { formatDayMonth } from '../format/date';
 import { formatElapsed } from '../format/elapsed';
 import { Badge } from '../ui/Badge';
@@ -62,6 +63,19 @@ export function ActivityCard({ workOrder, now }: { workOrder: ActiveWorkOrder; n
           {expired ? <span className={styles.expired}> · {expired}</span> : null}
         </span>
       </p>
+      {/* Parada de roteiro (#13): quem reatribui ou muda o prazo daqui sabe que mexe numa parada,
+          e chega ao roteiro com um toque. O número é o mesmo do detalhe do roteiro. */}
+      {workOrder.route ? (
+        <p className={styles.due}>
+          <span className={styles.label}>Roteiro</span>
+          <span>
+            Parada {workOrder.route.stopNumber} de {workOrder.route.stopCount} ·{' '}
+            <Link className={styles.routeLink} to={`/roteiros/${workOrder.route.id}`}>
+              {workOrder.route.name}
+            </Link>
+          </span>
+        </p>
+      ) : null}
       {/* A ação que levou ao status atual foi feita sem internet e chegou depois (#22). */}
       {workOrder.offline ? (
         <p className={styles.offline}>

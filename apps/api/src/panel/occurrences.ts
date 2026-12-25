@@ -42,6 +42,7 @@ const {
   occurrenceWorkflows,
   occurrences,
   requests,
+  routes,
   statusEvents,
   teams,
   users,
@@ -56,6 +57,27 @@ function reworkReasonsOf(details: unknown): ReworkReason[] {
 }
 
 /** Máximo de pontos devolvidos pelo mapa; `total` traz a contagem real. */
+/** A atividade sem as colunas do roteiro, que vão juntas em `route`. */
+function withoutRouteColumns<
+  T extends {
+    routeId: unknown;
+    routeName: unknown;
+    routeDueAt: unknown;
+    routeStopNumber: unknown;
+    routeStopCount: unknown;
+  },
+>(row: T) {
+  const {
+    routeId: _routeId,
+    routeName: _routeName,
+    routeDueAt: _routeDueAt,
+    routeStopNumber: _routeStopNumber,
+    routeStopCount: _routeStopCount,
+    ...rest
+  } = row;
+  return rest;
+}
+
 export const MAP_POINTS_LIMIT = 5000;
 
 /** Mesma validade das fotos do cidadão (citizen/requests.ts). */
@@ -539,9 +561,33 @@ export async function loadOccurrenceDetail(
         impedimentReason: workOrders.impedimentReason,
         managerInstructions: workOrders.managerInstructions,
         statusSince: workOrderStatusSinceSql(),
+        // Parada de roteiro (#13): o número como no detalhe do roteiro (só as que seguem nele,
+        // na ordem) e o total. Tirada do roteiro não conta.
+        routeId: routes.id,
+        routeName: routes.name,
+        routeDueAt: routes.dueAt,
+        routeStopNumber: sql<number | null>`(
+          select count(*)::int from work_orders w2
+          where w2.tenant_id = ${workOrders.tenantId} and w2.route_id = ${workOrders.routeId}
+            and w2.route_removed_at is null and w2.status <> 'cancelled'
+            and (w2.route_position, w2.id) <= (${workOrders.routePosition}, ${workOrders.id})
+        )`,
+        routeStopCount: sql<number | null>`(
+          select count(*)::int from work_orders w2
+          where w2.tenant_id = ${workOrders.tenantId} and w2.route_id = ${workOrders.routeId}
+            and w2.route_removed_at is null and w2.status <> 'cancelled'
+        )`,
       })
       .from(workOrders)
       .innerJoin(teams, eq(teams.id, workOrders.teamId))
+      .leftJoin(
+        routes,
+        and(
+          eq(routes.tenantId, workOrders.tenantId),
+          eq(routes.id, workOrders.routeId),
+          isNull(workOrders.routeRemovedAt),
+        ),
+      )
       .where(
         and(
           eq(workOrders.occurrenceId, occurrenceId),
@@ -648,7 +694,17 @@ export async function loadOccurrenceDetail(
     })),
     activeWorkOrder: activeWorkOrder
       ? {
-          ...activeWorkOrder,
+          ...withoutRouteColumns(activeWorkOrder),
+          route:
+            activeWorkOrder.routeId && activeWorkOrder.routeName
+              ? {
+                  id: activeWorkOrder.routeId,
+                  name: activeWorkOrder.routeName,
+                  dueAt: activeWorkOrder.routeDueAt!.toISOString(),
+                  stopNumber: activeWorkOrder.routeStopNumber ?? 0,
+                  stopCount: activeWorkOrder.routeStopCount ?? 0,
+                }
+              : null,
           dueAt: activeWorkOrder.dueAt?.toISOString() ?? null,
           statusSince: activeWorkOrder.statusSince.toISOString(),
           impedimentReason:

@@ -15,6 +15,12 @@
 
 /* O que levou à situação atual (pedido de ajuste, nota do impedimento) vem em cima das
    instruções; cada um separado por uma linha fina, em vez de caixa dentro da caixa. */
+.routeLink {
+  color: var(--primary);
+  font-weight: 600;
+  text-underline-offset: 2px;
+}
+
 .expired {
   color: var(--warning);
   font-weight: 600;

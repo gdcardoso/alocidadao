@@ -1,0 +1,21 @@
+.frame {
+  position: relative;
+  min-height: 320px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* Retângulo do Shift + arrastar. */
+.box {
+  position: absolute;
+  z-index: 2;
+  border: 2px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  pointer-events: none;
+}

@@ -346,6 +346,7 @@ describe('GET /agent/work-orders', () => {
       dueAt: dueAt.toISOString(),
       assignedAt: laterAssign.toISOString(),
       statusChangedAt: started.toISOString(),
+      route: null,
     });
   });
 

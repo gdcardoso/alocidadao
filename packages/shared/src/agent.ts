@@ -47,6 +47,15 @@ export const deviceLocationSchema = geoPointSchema.extend({
 });
 export type DeviceLocation = z.infer<typeof deviceLocationSchema>;
 
+/** O roteiro de uma atividade (#13), no cartão do agente: nome, posição de visita e total de paradas. */
+export const agentRouteRefSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  position: z.number().int(),
+  total: z.number().int(),
+});
+export type AgentRouteRef = z.infer<typeof agentRouteRefSchema>;
+
 /** Cartão da atividade na lista do agente. */
 export const agentWorkOrderCardSchema = z.object({
   id: z.uuid(),
@@ -63,6 +72,8 @@ export const agentWorkOrderCardSchema = z.object({
   dueAt: z.iso.datetime().nullable(),
   assignedAt: z.iso.datetime(),
   statusChangedAt: z.iso.datetime(),
+  /** Parada de roteiro (#13); ausente em servidor antigo e nula na atividade avulsa. */
+  route: agentRouteRefSchema.nullable().optional(),
 });
 export type AgentWorkOrderCard = z.infer<typeof agentWorkOrderCardSchema>;
 

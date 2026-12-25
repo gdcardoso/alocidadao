@@ -110,7 +110,7 @@ export const lockOccurrence = (tx: Transaction, identity: PanelIdentity, id: str
 const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Atividade ativa da ocorrência; ler só depois de travar a ocorrência. */
-async function findActiveWorkOrder(tx: Transaction, occurrenceId: string) {
+export async function findActiveWorkOrder(tx: Transaction, occurrenceId: string) {
   const [row] = await tx
     .select({ id: workOrders.id, status: workOrders.status })
     .from(workOrders)
@@ -266,6 +266,13 @@ export async function findEligibleTeam(
   return team;
 }
 
+/** Parada de roteiro (#13): o roteiro já criado e a posição de visita desta ocorrência. */
+export interface RouteStopRef {
+  id: string;
+  name: string;
+  position: number;
+}
+
 /**
  * Atribui a ocorrência em triagem a uma equipe do setor da categoria: cria a atividade e leva
  * a ocorrência e as solicitações abertas para "em atendimento".
@@ -276,81 +283,95 @@ export function assignOccurrence(
   occurrenceId: string,
   body: AssignBody,
 ): Promise<Result<AssignResponse>> {
-  return run(db, identity, async (tx) => {
-    const occurrence = await lockOccurrence(tx, identity, occurrenceId);
-    if (!occurrence) return NOT_FOUND;
-    if (await findActiveWorkOrder(tx, occurrence.id)) return UNAVAILABLE;
+  return run(db, identity, (tx) => assignInTx(tx, identity, occurrenceId, body));
+}
 
-    // Também permite atribuir equipe quando a ocorrência já chegou a uma etapa `field`
-    // (ex.: encaminhada de outro posto) sem atividade ativa ainda.
-    const [activeInst] = await tx
-      .select({
-        currentDepartmentId: occurrenceWorkflows.currentDepartmentId,
-        stepType: workflowSteps.stepType,
-      })
-      .from(occurrenceWorkflows)
-      .innerJoin(workflowSteps, eq(workflowSteps.id, occurrenceWorkflows.currentStepId))
-      .where(
-        and(
-          eq(occurrenceWorkflows.tenantId, identity.tenantId),
-          eq(occurrenceWorkflows.occurrenceId, occurrence.id),
-          isNull(occurrenceWorkflows.closedAt),
-        ),
-      )
-      .limit(1);
+/**
+ * Miolo da atribuição, na transação de quem chama (a rota avulsa e o roteiro, #13). Com `route`,
+ * só vale pela Triagem: a atividade nasce como parada do roteiro e o histórico registra a entrada.
+ */
+export async function assignInTx(
+  tx: Transaction,
+  identity: PanelIdentity,
+  occurrenceId: string,
+  body: AssignBody,
+  route?: RouteStopRef,
+): Promise<Result<AssignResponse>> {
+  const occurrence = await lockOccurrence(tx, identity, occurrenceId);
+  if (!occurrence) return NOT_FOUND;
+  if (await findActiveWorkOrder(tx, occurrence.id)) return UNAVAILABLE;
 
-    const canAssignFromTriage = applyOccurrenceAction(
-      occurrence.status,
-      'assign',
-      identity.role,
-    ).ok;
-    const isFieldStepAwaitingTeam =
-      occurrence.status === 'in_progress' && activeInst?.stepType === 'field';
-    if (!canAssignFromTriage && !isFieldStepAwaitingTeam) {
-      return UNAVAILABLE;
-    }
+  // Também permite atribuir equipe quando a ocorrência já chegou a uma etapa `field`
+  // (ex.: encaminhada de outro posto) sem atividade ativa ainda.
+  const [activeInst] = await tx
+    .select({
+      currentDepartmentId: occurrenceWorkflows.currentDepartmentId,
+      stepType: workflowSteps.stepType,
+    })
+    .from(occurrenceWorkflows)
+    .innerJoin(workflowSteps, eq(workflowSteps.id, occurrenceWorkflows.currentStepId))
+    .where(
+      and(
+        eq(occurrenceWorkflows.tenantId, identity.tenantId),
+        eq(occurrenceWorkflows.occurrenceId, occurrence.id),
+        isNull(occurrenceWorkflows.closedAt),
+      ),
+    )
+    .limit(1);
 
-    // Pela Triagem, a equipe é a da etapa para onde "atribuir" leva, que pode ser outra
-    // secretaria (BUG-01); numa etapa de campo já alcançada, a da etapa atual.
-    const target = canAssignFromTriage
-      ? await panelTransitionTarget(tx, identity.tenantId, occurrence.id, 'atribuir')
-      : null;
-    const eligibleDepartmentId =
-      target?.departmentId ?? activeInst?.currentDepartmentId ?? occurrence.category.departmentId;
-    const team = await findEligibleTeam(tx, identity, body.teamId, eligibleDepartmentId);
-    if (!team) return unprocessable('team_not_eligible');
-    if (body.dueDate < todayInSaoPaulo()) return unprocessable('due_date_in_past');
+  const canAssignFromTriage = applyOccurrenceAction(occurrence.status, 'assign', identity.role).ok;
+  const isFieldStepAwaitingTeam =
+    occurrence.status === 'in_progress' && activeInst?.stepType === 'field';
+  if (!canAssignFromTriage && (route || !isFieldStepAwaitingTeam)) {
+    return UNAVAILABLE;
+  }
 
-    const [order] = await tx
-      .insert(workOrders)
-      .values({
-        tenantId: identity.tenantId,
-        occurrenceId: occurrence.id,
-        teamId: team.id,
-        status: 'assigned',
-        dueAt: dueAtFor(body.dueDate),
-        managerInstructions: body.instructions,
-      })
-      .returning({ id: workOrders.id, status: workOrders.status });
-    await tx.insert(statusEvents).values({
+  // Pela Triagem, a equipe é a da etapa para onde "atribuir" leva, que pode ser outra
+  // secretaria (BUG-01); numa etapa de campo já alcançada, a da etapa atual.
+  const target = canAssignFromTriage
+    ? await panelTransitionTarget(tx, identity.tenantId, occurrence.id, 'atribuir')
+    : null;
+  const eligibleDepartmentId =
+    target?.departmentId ?? activeInst?.currentDepartmentId ?? occurrence.category.departmentId;
+  const team = await findEligibleTeam(tx, identity, body.teamId, eligibleDepartmentId);
+  if (!team) return unprocessable('team_not_eligible');
+  if (body.dueDate < todayInSaoPaulo()) return unprocessable('due_date_in_past');
+
+  const [order] = await tx
+    .insert(workOrders)
+    .values({
       tenantId: identity.tenantId,
       occurrenceId: occurrence.id,
-      workOrderId: order!.id,
-      toStatus: order!.status,
-      actorUserId: identity.userId,
-    });
-    if (canAssignFromTriage) {
-      await moveOccurrence(tx, identity, occurrence, 'assign');
-      await moveRequests(tx, identity, occurrence.id, 'assign');
-      await syncWorkflowTransition(tx, {
-        tenantId: identity.tenantId,
-        occurrenceId: occurrence.id,
-        transitionKey: 'atribuir',
-        actorUserId: identity.userId,
-      });
-    }
-    return { ok: { occurrenceId: occurrence.id, workOrderId: order!.id } };
+      teamId: team.id,
+      status: 'assigned',
+      dueAt: dueAtFor(body.dueDate),
+      managerInstructions: body.instructions,
+      routeId: route?.id,
+      routePosition: route?.position,
+    })
+    .returning({ id: workOrders.id, status: workOrders.status });
+  // Entrada no roteiro: no evento da atividade e no histórico do workflow (#13).
+  const routeDetails = route ? { route: { ...route } } : undefined;
+  await tx.insert(statusEvents).values({
+    tenantId: identity.tenantId,
+    occurrenceId: occurrence.id,
+    workOrderId: order!.id,
+    toStatus: order!.status,
+    actorUserId: identity.userId,
+    details: routeDetails,
   });
+  if (canAssignFromTriage) {
+    await moveOccurrence(tx, identity, occurrence, 'assign');
+    await moveRequests(tx, identity, occurrence.id, 'assign');
+    await syncWorkflowTransition(tx, {
+      tenantId: identity.tenantId,
+      occurrenceId: occurrence.id,
+      transitionKey: 'atribuir',
+      actorUserId: identity.userId,
+      details: routeDetails,
+    });
+  }
+  return { ok: { occurrenceId: occurrence.id, workOrderId: order!.id } };
 }
 
 /**

@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -62,9 +62,15 @@ const folders: string[] = [];
 async function folderWithUsage(keepMarker: boolean): Promise<string> {
   const dir = await copyOfMigrations();
   if (!keepMarker) {
-    const path = join(dir, '0063_pending_utility_enum.sql');
-    const sql = await readFile(path, 'utf8');
-    await writeFile(path, sql.replace(COMMIT_AFTER_MARKER, '-- sem marcador'));
+    // Sem nenhum marcador (o da 0063 e os seguintes, como o da 0066): um lote só, como antes.
+    for (const file of await readdir(dir)) {
+      if (!file.endsWith('.sql')) continue;
+      const path = join(dir, file);
+      const sql = await readFile(path, 'utf8');
+      if (sql.includes(COMMIT_AFTER_MARKER)) {
+        await writeFile(path, sql.replace(COMMIT_AFTER_MARKER, '-- sem marcador'));
+      }
+    }
   }
   const tag = '9999_uses_pending_utility';
   await writeFile(

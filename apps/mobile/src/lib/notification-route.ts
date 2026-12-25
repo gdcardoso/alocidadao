@@ -4,7 +4,7 @@ import {
   type MeResponse,
   type NotificationKind,
 } from '@alocidadao/shared';
-import type { AppMode } from '../auth/app-mode';
+import { AGENT_HOME_ROUTE, type AppMode } from '../auth/app-mode';
 
 // Para onde leva o toque no push, sem nada nativo (testável em Node).
 
@@ -35,6 +35,11 @@ export function routeForNotification(data: Record<string, unknown>): Notificatio
   if (isIn(CITIZEN_PUSH_KINDS, data.kind)) {
     const requestId = idFrom(data.requestId);
     return requestId ? { href: `/solicitacao/${requestId}`, agent: false } : null;
+  }
+  // Roteiro (#13): sem atividade; abre a lista do agente, onde o bloco do roteiro aparece.
+  if (data.kind === 'route_assigned') {
+    const tenantId = idFrom(data.tenantId);
+    return tenantId ? { href: AGENT_HOME_ROUTE, tenantId, agent: true } : null;
   }
   if (isIn(AGENT_PUSH_KINDS, data.kind)) {
     const workOrderId = idFrom(data.workOrderId);

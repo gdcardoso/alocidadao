@@ -113,6 +113,10 @@ import {
   splitResponseSchema,
   teamOptionsResponseSchema,
   triageResponseSchema,
+  createRouteResponseSchema,
+  nearbyResponseSchema,
+  routeDetailSchema,
+  routeListResponseSchema,
   similarOccurrenceSchema,
   uploadResponseSchema,
   type AgentWorkOrderCard,
@@ -240,6 +244,14 @@ import {
   type SplitResponse,
   type TeamOptionsResponse,
   type TriageQuery,
+  type CreateRouteBody,
+  type CreateRouteResponse,
+  type NearbyQuery,
+  type NearbyResponse,
+  type ReorderRouteBody,
+  type RouteDetail,
+  type RouteListQuery,
+  type RouteListResponse,
   type TriageResponse,
   type UpdateMeBody,
   type UploadResponse,
@@ -1314,6 +1326,81 @@ export function createApiClient({
           ...options,
           tenantId,
         }),
+      ),
+
+    /** Relatos da Triagem perto do aberto, para "Selecionar próximos" (#13). */
+    panelTriageNearby: async (
+      tenantId: string,
+      params: NearbyQuery,
+      options?: RequestOptions,
+    ): Promise<NearbyResponse> =>
+      nearbyResponseSchema.parse(
+        await send('GET', `/panel/triage/nearby${panelQuery({ ...params })}`, undefined, {
+          ...options,
+          tenantId,
+        }),
+      ),
+
+    /** Cria o roteiro e atribui todas as paradas de uma vez (409 se alguma mudou). */
+    panelCreateRoute: async (
+      tenantId: string,
+      body: CreateRouteBody,
+      options?: RequestOptions,
+    ): Promise<CreateRouteResponse> =>
+      createRouteResponseSchema.parse(
+        await send('POST', '/panel/routes', body, { ...options, tenantId }),
+      ),
+
+    panelRoutes: async (
+      tenantId: string,
+      params: RouteListQuery,
+      options?: RequestOptions,
+    ): Promise<RouteListResponse> =>
+      routeListResponseSchema.parse(
+        await send('GET', `/panel/routes${panelQuery({ ...params })}`, undefined, {
+          ...options,
+          tenantId,
+        }),
+      ),
+
+    panelRoute: async (
+      tenantId: string,
+      routeId: string,
+      options?: RequestOptions,
+    ): Promise<RouteDetail> =>
+      routeDetailSchema.parse(
+        await send('GET', `/panel/routes/${encodeURIComponent(routeId)}`, undefined, {
+          ...options,
+          tenantId,
+        }),
+      ),
+
+    panelReorderRoute: async (
+      tenantId: string,
+      routeId: string,
+      body: ReorderRouteBody,
+      options?: RequestOptions,
+    ): Promise<RouteDetail> =>
+      routeDetailSchema.parse(
+        await send('PUT', `/panel/routes/${encodeURIComponent(routeId)}/order`, body, {
+          ...options,
+          tenantId,
+        }),
+      ),
+
+    panelRemoveRouteStop: async (
+      tenantId: string,
+      routeId: string,
+      workOrderId: string,
+      options?: RequestOptions,
+    ): Promise<RouteDetail> =>
+      routeDetailSchema.parse(
+        await send(
+          'POST',
+          `/panel/routes/${encodeURIComponent(routeId)}/stops/${encodeURIComponent(workOrderId)}/remove`,
+          undefined,
+          { ...options, tenantId },
+        ),
       ),
 
     panelAssign: async (

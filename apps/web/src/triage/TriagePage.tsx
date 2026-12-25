@@ -1,7 +1,7 @@
 import { deadlineTag } from '@alocidadao/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Map as MapIcon, Merge, UserCheck, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Map as MapIcon, Merge, Route, UserCheck, Users } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -26,6 +26,13 @@ import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import { ApiError } from '@alocidadao/api-client';
 import { BatchAssignDialog, type BatchAssignChoice } from './BatchAssignDialog';
 import { batchSummary, occurrencesLabel } from './batch-text';
+import { TriageMap } from './TriageMap';
+import {
+  CreateRouteDialog,
+  type CreateRouteChoice,
+  type UnavailableStop,
+} from '../routes/CreateRouteDialog';
+import { routeBlockReason } from '../routes/route-draft';
 import styles from './TriagePage.module.css';
 import { withTeam } from '../format/team';
 
@@ -44,6 +51,20 @@ function subtitle(total: number, late: string): string {
   return late ? `${text} · ${late}` : `${text} · mais antigas primeiro`;
 }
 
+/** O que dizer quando o roteiro não foi criado (fora o 409, que reabre o diálogo). */
+function routeFailure(code: string | undefined): string {
+  switch (code) {
+    case 'route_mixed_departments':
+      return 'O roteiro não foi criado: as ocorrências vão para secretarias diferentes. A seleção voltou.';
+    case 'team_not_eligible':
+      return 'O roteiro não foi criado: a equipe não atende essas ocorrências. A seleção voltou.';
+    case 'due_date_in_past':
+      return 'O roteiro não foi criado: o prazo já passou. A seleção voltou.';
+    default:
+      return 'O roteiro não foi criado. A seleção voltou; tente de novo.';
+  }
+}
+
 /** W5 · Triagem: fila de ocorrências abertas, com o painel da ocorrência como gaveta. */
 export function TriagePage() {
   const { tenantId } = usePanel();
@@ -52,28 +73,40 @@ export function TriagePage() {
   const categoryId = uuidOrNull(params.get('categoria'));
   const onlySuggestions = params.get('sugestao') === '1';
   const occurrenceId = uuidOrNull(params.get('ocorrencia'));
+  const mapView = params.get('vista') === 'mapa';
   const now = useNow();
   const toast = useToast();
+  const routeReasonId = useId();
   const actions = useOccurrenceActions(tenantId);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   // Ocorrências de um lote esperando o Desfazer ou sendo enviadas: não entram em outro lote.
   const [inFlight, setInFlight] = useState<ReadonlySet<string>>(new Set());
   const [batchOpen, setBatchOpen] = useState(false);
+  // Roteiro (#13): o diálogo, e o que voltou de um envio recusado (409) para corrigir.
+  const [routeOpen, setRouteOpen] = useState(false);
+  const [routeRetry, setRouteRetry] = useState<{
+    choice: CreateRouteChoice;
+    unavailable: UnavailableStop[];
+  } | null>(null);
+  const [announce, setAnnounce] = useState('');
 
   function update(next: {
     categoryId?: string | null;
     onlySuggestions?: boolean;
     occurrenceId?: string | null;
+    mapView?: boolean;
   }) {
     const state = {
       categoryId: 'categoryId' in next ? next.categoryId : categoryId,
       onlySuggestions: next.onlySuggestions ?? onlySuggestions,
       occurrenceId: 'occurrenceId' in next ? next.occurrenceId : occurrenceId,
+      mapView: next.mapView ?? mapView,
     };
     const search = new URLSearchParams();
     if (state.categoryId) search.set('categoria', state.categoryId);
     if (state.onlySuggestions) search.set('sugestao', '1');
     if (state.occurrenceId) search.set('ocorrencia', state.occurrenceId);
+    if (state.mapView) search.set('vista', 'mapa');
     setParams(search, { replace: true });
   }
 
@@ -116,6 +149,97 @@ export function TriagePage() {
       if (on) next.add(id);
       else next.delete(id);
       return next;
+    });
+  }
+
+  /**
+   * Soma ocorrências à seleção (mapa, área, visíveis ou próximos) e devolve quantas entraram. Com
+   * `quiet`, quem chamou faz o anúncio ("Selecionar próximos" diz também quantas achou).
+   */
+  function addToSelection(ids: readonly string[], quiet = false): number {
+    const open = new Set(selectable.map((row) => row.occurrenceId));
+    const fresh = ids.filter((id) => open.has(id) && !checked.has(id));
+    setChecked((current) => new Set([...current, ...fresh]));
+    if (quiet) return fresh.length;
+    setAnnounce(
+      fresh.length === 0
+        ? 'Nenhuma ocorrência nova entrou na seleção.'
+        : fresh.length === 1
+          ? '1 ocorrência entrou na seleção.'
+          : `${fresh.length} ocorrências entraram na seleção.`,
+    );
+    return fresh.length;
+  }
+
+  const routeReason = routeBlockReason(selected);
+  // A fila mudou e a seleção esvaziou com o diálogo aberto: ele fecha, em vez de voltar depois.
+  if (routeOpen && selected.length === 0 && data) setRouteOpen(false);
+
+  function confirmRoute(choice: CreateRouteChoice) {
+    const ids = choice.stops;
+    // Protocolo e endereço guardados antes do envio: no 409 as que mudaram já saíram da fila.
+    const snapshot = new Map(
+      selected.map((row) => [
+        row.occurrenceId,
+        { occurrenceId: row.occurrenceId, protocol: row.protocol, address: row.address },
+      ]),
+    );
+    setRouteOpen(false);
+    setRouteRetry(null);
+    setChecked(new Set());
+    setInFlight((current) => new Set([...current, ...ids]));
+    const release = () =>
+      setInFlight((current) => new Set([...current].filter((id) => !ids.includes(id))));
+    // Como o lote: o envio espera o Desfazer (não há como desfazer uma atribuição depois).
+    toast.show(`Criando o roteiro ${choice.name} para ${withTeam(choice.teamName)}.`, {
+      durationMs: UNDO_WINDOW_MS,
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          release();
+          setChecked(new Set(ids));
+          toast.show('O roteiro não foi criado. A seleção voltou.');
+        },
+      },
+      onExpire: () =>
+        void actions
+          .createRoute({
+            name: choice.name,
+            teamId: choice.teamId,
+            dueDate: choice.dueDate,
+            instructions: choice.instructions,
+            stops: ids,
+          })
+          .then((outcome) => {
+            release();
+            if (outcome.ok) {
+              toast.show(
+                `Roteiro ${choice.name} criado com ${ids.length} paradas para ${withTeam(choice.teamName)}.`,
+              );
+              return;
+            }
+            setChecked(new Set(ids));
+            if (outcome.code === 'route_stops_unavailable') {
+              setRouteRetry({
+                choice,
+                unavailable: outcome.unavailable.flatMap((id) => {
+                  const stop = snapshot.get(id);
+                  return stop ? [stop] : [];
+                }),
+              });
+              setRouteOpen(true);
+              // Também em aviso: quem saiu da Triagem durante o Desfazer não vê o diálogo.
+              toast.show(
+                `O roteiro não foi criado: ${
+                  outcome.unavailable.length === 1
+                    ? '1 ocorrência mudou de situação'
+                    : `${outcome.unavailable.length} ocorrências mudaram de situação`
+                }. Confira na Triagem.`,
+              );
+              return;
+            }
+            toast.show(routeFailure(outcome.code));
+          }),
     });
   }
 
@@ -211,6 +335,24 @@ export function TriagePage() {
             >
               Só com relato parecido
             </button>
+            <span className={styles.viewSwitch} role="group" aria-label="Ver a fila em">
+              <button
+                type="button"
+                className={styles.toggle}
+                aria-pressed={!mapView}
+                onClick={() => update({ mapView: false })}
+              >
+                Lista
+              </button>
+              <button
+                type="button"
+                className={styles.toggle}
+                aria-pressed={mapView}
+                onClick={() => update({ mapView: true })}
+              >
+                Mapa
+              </button>
+            </span>
           </>
         }
       />
@@ -222,8 +364,18 @@ export function TriagePage() {
           ) : null}
           {rows.length > 0 ? (
             <>
+              {mapView ? (
+                <TriageMap
+                  rows={rows}
+                  checked={checked}
+                  inFlight={inFlight}
+                  onToggle={(id) => toggleRow(id, !checked.has(id))}
+                  onAdd={addToSelection}
+                />
+              ) : null}
               {/* Com a gaveta aberta ao lado, cartões: as colunas não cabem no que sobra. */}
               <div
+                hidden={mapView}
                 className={occurrenceId ? `${styles.tableWrap} ${styles.cards}` : styles.tableWrap}
               >
                 <table className={styles.table}>
@@ -409,6 +561,21 @@ export function TriagePage() {
                       ? 'Atribuir a selecionada'
                       : `Atribuir as ${selected.length} selecionadas`}
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={<Route size={16} aria-hidden="true" />}
+                    disabled={routeReason !== null}
+                    aria-describedby={routeReason ? routeReasonId : undefined}
+                    onClick={() => setRouteOpen(true)}
+                  >
+                    Criar roteiro
+                  </Button>
+                  {routeReason ? (
+                    <p id={routeReasonId} className={styles.routeReason}>
+                      {routeReason}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               <p className={styles.footer}>
@@ -420,8 +587,42 @@ export function TriagePage() {
             </>
           ) : null}
         </div>
-        <OccurrenceDrawer tenantId={tenantId} beside />
+        <OccurrenceDrawer
+          tenantId={tenantId}
+          beside
+          onSelectNearby={(ids) => addToSelection(ids, true)}
+        />
       </div>
+      <p className={styles.srOnly} aria-live="polite">
+        {announce}
+      </p>
+      {routeOpen && selected.length > 0 ? (
+        <CreateRouteDialog
+          rows={selected}
+          unavailable={routeRetry?.unavailable}
+          initial={routeRetry?.choice}
+          onClose={() => {
+            setRouteOpen(false);
+            setRouteRetry(null);
+          }}
+          onConfirm={confirmRoute}
+          onRemove={(ids) => {
+            // Sem nenhum relato, o diálogo fecha (não reabre sozinho na próxima seleção).
+            if (selected.every((item) => ids.includes(item.occurrenceId))) setRouteOpen(false);
+            setChecked((current) => new Set([...current].filter((id) => !ids.includes(id))));
+            setRouteRetry((current) =>
+              current
+                ? {
+                    ...current,
+                    unavailable: current.unavailable.filter(
+                      (stop) => !ids.includes(stop.occurrenceId),
+                    ),
+                  }
+                : null,
+            );
+          }}
+        />
+      ) : null}
       {batchOpen && sameStation ? (
         <BatchAssignDialog
           rows={selected}

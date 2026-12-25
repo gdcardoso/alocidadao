@@ -128,6 +128,7 @@ async function queue(input: {
   channel?: 'push' | 'email';
   requestId?: string;
   workOrderId?: string;
+  details?: Record<string, unknown>;
 }) {
   const [row] = await owner.db
     .insert(notificationOutbox)
@@ -185,6 +186,33 @@ describe('dispatchNotifications', () => {
     const row = await outboxRow(id);
     expect(row).toMatchObject({ status: 'sent', attempts: 1 });
     expect(row.sentAt).not.toBeNull();
+  });
+
+  it('dispatches the route push with the route id and name, without a work order (#13)', async () => {
+    const { seed, request } = await citizenRequest();
+    const agentId = seed.citizenId; // qualquer usuário com aparelho serve ao despachante
+    const token = await addDevice(agentId, 'android');
+    const routeId = randomUUID();
+    const id = await queue({
+      tenantId: seed.tenantId,
+      userId: agentId,
+      kind: 'route_assigned',
+      protocol: request.protocol,
+      details: { routeId, routeName: 'Buracos do Centro', stopCount: 7 },
+    });
+    const android = fakeSender();
+    expect(await dispatchNotifications(deps({ android: android.sender }))).toBe(1);
+    expect(android.calls).toEqual([
+      {
+        token,
+        message: {
+          title: 'Alô Cidadão',
+          body: 'Novo roteiro: Buracos do Centro (7 paradas)',
+          data: { kind: 'route_assigned', tenantId: seed.tenantId, routeId },
+        },
+      },
+    ]);
+    expect(await outboxRow(id)).toMatchObject({ status: 'sent' });
   });
 
   it.each([

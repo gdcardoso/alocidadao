@@ -533,6 +533,15 @@ async function cancelActiveWorkOrder(
   });
 }
 
+/** Marcador do roteiro (#13) nos `details` do evento: `route` na entrada, `routeRemoved` na saída. */
+function routeMarker(details: Record<string, unknown> | null): OccurrenceStepEventRow['route'] {
+  const marker = details?.route ?? details?.routeRemoved;
+  if (!marker || typeof marker !== 'object') return null;
+  const { id, name, position } = marker as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof name !== 'string') return null;
+  return { id, name, position: typeof position === 'number' ? position : null };
+}
+
 function canPanelIdentityRunTransition(
   identity: PanelIdentity,
   allowedActors: readonly string[],
@@ -749,6 +758,7 @@ export async function loadOccurrenceWorkflow(
       comment: string | null;
       visible_to_citizen: boolean;
       opening: OccurrenceStepEventRow['opening'];
+      details: Record<string, unknown> | null;
       photo_keys: string[] | null;
       created_at_ms: number;
     }>(sql`
@@ -766,6 +776,7 @@ export async function loadOccurrenceWorkflow(
         u.name AS actor_name,
         e.comment,
         e.visible_to_citizen,
+        e.details,
         CASE
           WHEN e.event_kind <> 'enter' THEN NULL
           WHEN coalesce(e.details ? 'splitFrom', false) THEN 'split'
@@ -811,6 +822,7 @@ export async function loadOccurrenceWorkflow(
       comment: r.comment,
       visibleToCitizen: r.visible_to_citizen,
       opening: r.opening,
+      route: routeMarker(r.details),
       photoUrls: photoUrls[index]!,
       createdAt: new Date(r.created_at_ms).toISOString(),
     }));
@@ -1935,6 +1947,8 @@ export async function syncWorkflowTransition(
     transitionKey: PanelTransitionKey;
     actorUserId: string;
     comment?: string | null;
+    /** Marcadores do histórico (ex.: a entrada no roteiro, #13). */
+    details?: Record<string, unknown>;
   },
 ): Promise<void> {
   const [occ] = await tx
@@ -2004,5 +2018,6 @@ export async function syncWorkflowTransition(
     actorUserId: input.actorUserId,
     comment: input.comment ?? null,
     visibleToCitizen: transition.visibleToCitizen || toStep.visibleToCitizen,
+    details: input.details ?? null,
   });
 }

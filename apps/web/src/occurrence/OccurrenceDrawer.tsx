@@ -11,6 +11,9 @@ export interface OccurrenceDrawerProps {
   tenantId: string;
   /** Do tablet para cima, ao lado da lista em vez de por cima (Em atendimento, Todos os relatos). */
   beside?: boolean;
+  /** Triagem (#13): "Selecionar próximos" no painel soma os relatos à seleção da lista. */
+  /** Soma à seleção e devolve quantas entraram de fato (o anúncio fica com quem buscou). */
+  onSelectNearby?: (occurrenceIds: string[]) => number;
 }
 
 /**
@@ -18,7 +21,11 @@ export interface OccurrenceDrawerProps {
  * página (o pai é `position: relative`) ou, com `beside`, ao lado da lista. Os outros parâmetros
  * da URL não mudam.
  */
-export function OccurrenceDrawer({ tenantId, beside = false }: OccurrenceDrawerProps) {
+export function OccurrenceDrawer({
+  tenantId,
+  beside = false,
+  onSelectNearby,
+}: OccurrenceDrawerProps) {
   const [params, setParams] = useSearchParams();
   const raw = params.get('ocorrencia');
   const occurrenceId = raw && UUID.test(raw) ? raw : null;
@@ -88,6 +95,7 @@ export function OccurrenceDrawer({ tenantId, beside = false }: OccurrenceDrawerP
             occurrenceId={occurrenceId}
             onClose={() => setOccurrence(null)}
             onAssign={setAssignTarget}
+            onSelectNearby={onSelectNearby}
             onChanged={(result) => {
               // A junção pode manter a outra (a que tem atividade): a gaveta segue a que ficou.
               if (result.kind === 'merge' && result.survivorId !== occurrenceId) {

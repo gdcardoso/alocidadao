@@ -79,6 +79,8 @@ export const WORKFLOW_EVENT_KINDS = [
   'transition',
   'reclassify',
   'version_migrate',
+  /** A parada saiu do roteiro (#13): sem troca de etapa, só o registro no histórico. */
+  'route_removed',
 ] as const;
 export const workflowEventKindSchema = z.enum(WORKFLOW_EVENT_KINDS);
 export type WorkflowEventKind = z.infer<typeof workflowEventKindSchema>;
@@ -1517,6 +1519,14 @@ export const occurrenceStepEventRowSchema = z.object({
    * `null` nos demais eventos.
    */
   opening: z.enum(['citizen', 'split', 'backfill']).nullable().default(null),
+  /**
+   * Roteiro do evento (#13): na atribuição, a entrada (com a posição); em `route_removed`, de
+   * qual roteiro a parada saiu (sem posição). `null` nos demais.
+   */
+  route: z
+    .object({ id: z.uuid(), name: z.string(), position: z.number().int().nullable() })
+    .nullable()
+    .default(null),
   /** Fotos anexadas na transição (#11): links temporários de leitura, na ordem do envio. */
   photoUrls: z.array(z.string()).default([]),
   createdAt: z.iso.datetime(),

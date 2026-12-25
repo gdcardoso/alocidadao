@@ -48,6 +48,17 @@ describe('routeForNotification', () => {
     }
   });
 
+  it('route_assigned opens the agent list in the right tenant (#13)', () => {
+    expect(
+      routeForNotification({ kind: 'route_assigned', tenantId: TENANT, routeId: WORK_ORDER }),
+    ).toEqual({
+      href: '/(app)/agente/(tabs)/atividades',
+      tenantId: TENANT,
+      agent: true,
+    });
+    expect(routeForNotification({ kind: 'route_assigned', tenantId: '../x' })).toBeNull();
+  });
+
   it('unknown or missing ids return null', () => {
     expect(routeForNotification({})).toBeNull();
     expect(routeForNotification({ kind: 'occurrence_new', tenantId: TENANT })).toBeNull();

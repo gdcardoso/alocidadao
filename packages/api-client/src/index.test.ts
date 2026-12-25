@@ -934,4 +934,69 @@ describe('backoffice calls', () => {
       if (c.result !== undefined) expect(result, c.name).toEqual(c.result);
     }
   });
+
+  it('route methods use the expected routes (#13)', async () => {
+    const routeId = 'a1111111-1111-4111-8111-111111111111';
+    const workOrderId = 'b2222222-2222-4222-8222-222222222222';
+    const tenantId = 'c3333333-3333-4333-8333-333333333333';
+    const detail = {
+      id: routeId,
+      name: 'Buracos do Centro',
+      teamId: workOrderId,
+      teamName: 'Tapa-buraco',
+      departmentId: tenantId,
+      departmentName: 'Obras',
+      dueAt: '2027-01-10T23:59:59.000Z',
+      createdAt: '2027-01-08T12:00:00.000Z',
+      createdByName: 'Gestora',
+      total: 0,
+      done: 0,
+      pending: 0,
+      impeded: 0,
+      left: 0,
+      closed: true,
+      instructions: null,
+      stops: [],
+    };
+    const responses: unknown[] = [
+      { items: [] },
+      { routeId, workOrderIds: [workOrderId] },
+      { items: [] },
+      detail,
+      detail,
+      detail,
+    ];
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const api = createApiClient({
+      baseUrl: 'http://api',
+      fetch: async (input, init) => {
+        calls.push({ url: String(input), init });
+        return Response.json(responses[calls.length - 1]);
+      },
+      getToken: () => 't',
+    });
+    const routeBody = {
+      name: 'Buracos do Centro',
+      teamId: workOrderId,
+      dueDate: '2027-01-10',
+      instructions: null,
+      stops: [routeId, workOrderId],
+    };
+    await api.panelTriageNearby(tenantId, { occurrenceId: routeId, radius: 500 });
+    await api.panelCreateRoute(tenantId, routeBody);
+    await api.panelRoutes(tenantId, { state: 'closed' });
+    await api.panelRoute(tenantId, routeId);
+    await api.panelReorderRoute(tenantId, routeId, { workOrderIds: [workOrderId] });
+    await api.panelRemoveRouteStop(tenantId, routeId, workOrderId);
+    expect(calls.map((call) => [call.init?.method, call.url])).toEqual([
+      ['GET', `http://api/panel/triage/nearby?occurrenceId=${routeId}&radius=500`],
+      ['POST', 'http://api/panel/routes'],
+      ['GET', 'http://api/panel/routes?state=closed'],
+      ['GET', `http://api/panel/routes/${routeId}`],
+      ['PUT', `http://api/panel/routes/${routeId}/order`],
+      ['POST', `http://api/panel/routes/${routeId}/stops/${workOrderId}/remove`],
+    ]);
+    expect(JSON.parse(String(calls[1]?.init?.body))).toEqual(routeBody);
+    expect(JSON.parse(String(calls[4]?.init?.body))).toEqual({ workOrderIds: [workOrderId] });
+  });
 });

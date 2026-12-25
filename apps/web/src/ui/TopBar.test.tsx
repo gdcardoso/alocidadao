@@ -28,11 +28,10 @@ describe('TopBar', () => {
       <TopBar title="Mapa" subtitle="15 ocorrências abertas · todo o período" />,
     );
     // A cópia em frase corrida (uma reticência só) fica escondida do leitor de tela.
-    expect(
-      screen
-        .getAllByText('15 ocorrências abertas · todo o período')
-        .every((element) => element.getAttribute('aria-hidden') === 'true'),
-    ).toBe(true);
+    expect(screen.getByText('15 ocorrências abertas, todo o período')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     expect(
       screen.getByText(metaText('15 ocorrências abertas · todo o período')),
     ).toBeInTheDocument();

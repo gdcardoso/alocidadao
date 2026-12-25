@@ -64,7 +64,10 @@ export function TopBar({
   // ouvindo o subtítulo inteiro. Subtítulo que já é `CardMeta` (ReactNode) quebra em linhas.
   const shortText =
     subtitleShort ??
-    (typeof subtitle === 'string' && subtitle.includes(' · ') ? subtitle : undefined);
+    // Juntado com vírgula: cortada no meio, a linha não termina em "·…".
+    (typeof subtitle === 'string' && subtitle.includes(' · ')
+      ? subtitle.split(' · ').join(', ')
+      : undefined);
   const titleBlock = (
     <div className={styles.titles}>
       <h1 className={styles.title}>{title}</h1>

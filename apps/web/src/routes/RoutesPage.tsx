@@ -34,15 +34,25 @@ function routeCardMeta(row: RouteRow, now: Date) {
   );
 }
 
-/** O nome sem a última palavra (com o espaço que a separa), para o selo seguir essa palavra. */
+/**
+ * Onde o nome se divide para o selo seguir o fim: a última palavra, ou as duas últimas quando é
+ * uma data ("26 dez"), para o dia não ficar numa linha e o mês na outra.
+ */
+function nameCut(name: string) {
+  const words = name.trimEnd().split(' ');
+  const tailSize = words.length > 2 && /^\d{1,2}$/.test(words.at(-2)!) ? 2 : 1;
+  return words.length - tailSize;
+}
+
+/** O nome sem o fim (com o espaço que o separa). */
 function nameHead(name: string) {
-  const cut = name.trimEnd().lastIndexOf(' ');
-  return cut < 0 ? '' : name.slice(0, cut + 1);
+  const words = name.trimEnd().split(' ');
+  const cut = nameCut(name);
+  return cut === 0 ? '' : `${words.slice(0, cut).join(' ')} `;
 }
 
 function nameTail(name: string) {
-  const trimmed = name.trimEnd();
-  return trimmed.slice(trimmed.lastIndexOf(' ') + 1);
+  return name.trimEnd().split(' ').slice(nameCut(name)).join(' ');
 }
 
 /** Roteiros (#13): os em andamento e os encerrados, com o andamento das paradas. */

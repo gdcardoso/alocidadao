@@ -172,6 +172,17 @@ describe('RoutesPage', () => {
     );
   });
 
+  it('nome que termina em data: o selo leva o dia e o mês juntos', async () => {
+    panelRoutes.mockResolvedValue({
+      items: [{ ...row, name: 'Tapa-buracos Setor Sul — 26 dez', hasRisk: true }],
+    });
+    renderAt('/roteiros');
+    const badge = await screen.findByText('Risco');
+    expect(badge.closest('td')!.querySelector('strong + span > strong')).toHaveTextContent(
+      /^26 dez$/,
+    );
+  });
+
   it('sem roteiro em andamento, o vazio leva à Triagem', async () => {
     panelRoutes.mockResolvedValue({ items: [] });
     renderAt('/roteiros');

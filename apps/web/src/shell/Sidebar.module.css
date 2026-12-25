@@ -407,6 +407,11 @@
     cursor: pointer;
   }
 
+  /* A página atual mora na folha: azul por inteiro, como o item ativo da barra. */
+  .moreButton.active {
+    color: var(--primary);
+  }
+
   /* Fundo da folha "Mais": escurece a página acima da barra (a barra segue à vista). */
   .moreScrim {
     position: fixed;

@@ -65,6 +65,7 @@ function renderBell(support: PanelValue['support'] = null) {
         <PanelValueContext.Provider value={value}>
           <MemoryRouter initialEntries={['/mapa']}>
             <NotificationBell />
+            <button type="button">Depois do sino</button>
             <Where />
           </MemoryRouter>
         </PanelValueContext.Provider>
@@ -172,6 +173,21 @@ describe('NotificationBell', () => {
     const utility = screen.getByRole('button', { name: /Aviso concessionária/ });
     expect(review.querySelector('svg')).toHaveClass('lucide-clipboard-check');
     expect(utility.querySelector('svg')).toHaveClass('lucide-droplets');
+  });
+
+  it('o Tab que sai da lista fecha o sino', async () => {
+    notifications.mockResolvedValue(response([notification()]));
+    renderBell();
+    await userEvent.click(await screen.findByRole('button', { name: /^Avisos/ }));
+    const item = screen.getByRole('button', { name: /chegou na triagem/ });
+    expect(item).toBeVisible();
+    // Do botão do sino: "Marcar todos como lidos", o aviso e, depois, para fora.
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(item).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Depois do sino' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: /chegou na triagem/ })).toBeNull();
   });
 
   it('mark all as read clears the count', async () => {

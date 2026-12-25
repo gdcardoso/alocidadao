@@ -164,6 +164,12 @@ export function NotificationBell() {
     <div
       ref={rootRef}
       className={styles.root}
+      // O Tab que sai da lista fecha o sino, como o clique fora: aberta por cima da página, ela
+      // escondia onde o foco foi parar. Sem destino (clique num canto da lista), fica aberta.
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (open && next instanceof Node && !rootRef.current?.contains(next)) setOpen(false);
+      }}
       onKeyDown={(event) => {
         if (open && event.key === 'Escape') {
           event.stopPropagation();

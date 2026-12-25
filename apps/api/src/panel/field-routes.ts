@@ -289,6 +289,9 @@ function toRow(header: RouteHeader, stops: RouteStop[]): RouteRow {
     createdAt: header.createdAt.toISOString(),
     createdByName: header.createdByName,
     ...progress,
+    hasRisk: stops.some(
+      (stop) => stop.hasRisk && stop.state !== 'left' && stop.state !== 'removed',
+    ),
   };
 }
 
@@ -325,6 +328,18 @@ export function listRoutes(
         createdAt: routes.createdAt,
         createdByName: users.name,
         ...STOP_COUNTS,
+        // Alguma parada ainda no roteiro (não tirada nem cancelada) com relato de risco (#11).
+        hasRisk: sql<boolean>`coalesce(bool_or(
+          ${workOrders.routeRemovedAt} is null
+          and ${workOrders.status} <> 'cancelled'
+          and exists (
+            select 1 from requests rr
+            where rr.tenant_id = ${workOrders.tenantId}
+              and rr.occurrence_id = ${workOrders.occurrenceId}
+              and rr.status <> 'cancelled'
+              and rr.has_risk
+          )
+        ), false)`,
       })
       .from(routes)
       .innerJoin(teams, and(eq(teams.tenantId, routes.tenantId), eq(teams.id, routes.teamId)))

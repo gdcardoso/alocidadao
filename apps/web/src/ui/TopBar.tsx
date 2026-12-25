@@ -5,7 +5,7 @@ import styles from './TopBar.module.css';
 
 export interface TopBarProps {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   /**
    * Versão curta do subtítulo para o celular baixo (até 700 de altura), com o que importa (as
    * atrasadas, a instrução da aba). O leitor de tela segue lendo o subtítulo inteiro.

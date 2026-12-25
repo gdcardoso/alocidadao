@@ -21,7 +21,7 @@ import { addDays, todayInSaoPaulo } from './occurrences.js';
 
 // Roteiros (#13, task 4.0): acompanhar, reordenar, tirar parada e o roteiro no cartão do agente.
 
-const { notificationOutbox, occurrenceStepEvents, statusEvents, workOrders } = schema;
+const { notificationOutbox, occurrenceStepEvents, requests, statusEvents, workOrders } = schema;
 
 const owner = createDatabase(API_TEST_OWNER_URL);
 const appDb = createDatabase(API_TEST_APP_URL);
@@ -230,6 +230,29 @@ describe('GET /panel/routes e /panel/routes/:id', () => {
     // Reagendar a impedida reabre o roteiro (o estado é sempre o atual).
     await setStatus(seed.tenantId, w2, 'assigned');
     expect((await detail(seed.tenantId, managerId, routeId)).closed).toBe(false);
+  });
+
+  it('risco (#11): a lista e o detalhe dizem se alguma parada ainda no roteiro tem risco', async () => {
+    const { seed, managerId, routeId, stops, workOrderIds } = await routeOf(2);
+    expect((await list(seed.tenantId, managerId, 'open'))[0]).toMatchObject({ hasRisk: false });
+    await read(seed.tenantId, (tx) =>
+      tx
+        .update(requests)
+        .set({
+          extra: {
+            answers: [
+              { questionId: randomUUID(), text: 'No meio da pista?', risk: true, answer: true },
+            ],
+          },
+        })
+        .where(eq(requests.occurrenceId, stops[0]!)),
+    );
+    expect((await list(seed.tenantId, managerId, 'open'))[0]).toMatchObject({ hasRisk: true });
+    expect(await detail(seed.tenantId, managerId, routeId)).toMatchObject({ hasRisk: true });
+    // A parada com risco saiu (cancelada): o roteiro deixa de ter risco.
+    await setStatus(seed.tenantId, workOrderIds[0]!, 'cancelled');
+    expect((await list(seed.tenantId, managerId, 'open'))[0]).toMatchObject({ hasRisk: false });
+    expect(await detail(seed.tenantId, managerId, routeId)).toMatchObject({ hasRisk: false });
   });
 
   it('gestor de outra secretaria leva 404 e não vê o roteiro na lista; o Admin vê', async () => {

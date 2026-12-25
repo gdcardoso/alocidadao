@@ -66,6 +66,7 @@ const row: RouteRow = {
   impeded: 1,
   left: 1,
   closed: false,
+  hasRisk: false,
 };
 
 const wo = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
@@ -153,6 +154,28 @@ describe('RoutesPage', () => {
     await screen.findByText('Setor Norte');
     // A coluna sai no cartão (CSS) e a mesma informação vem no CardMeta, junto do título.
     expect(screen.getAllByText('Equipe Centro').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('prazo vencido com o tom de atraso e o selo Risco no nome', async () => {
+    panelRoutes.mockResolvedValue({
+      items: [{ ...row, dueAt: '2020-01-10T02:59:59.000Z', hasRisk: true }],
+    });
+    renderAt('/roteiros');
+    await screen.findByText('Setor Norte');
+    expect(screen.getAllByText(/venceu há/)[0]?.closest('[data-late]')).toHaveAttribute(
+      'data-late',
+      'true',
+    );
+    expect(screen.getByText('Risco')).toBeInTheDocument();
+  });
+
+  it('sem roteiro em andamento, o vazio leva à Triagem', async () => {
+    panelRoutes.mockResolvedValue({ items: [] });
+    renderAt('/roteiros');
+    expect(await screen.findByRole('link', { name: 'Ir para a Triagem' })).toHaveAttribute(
+      'href',
+      '/triagem',
+    );
   });
 });
 

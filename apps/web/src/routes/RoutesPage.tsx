@@ -1,25 +1,27 @@
 import { ApiError } from '@alocidadao/api-client';
 import { routeProgressText, type RouteRow } from '@alocidadao/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useLocation, useNavigate } from 'react-router';
+import { ArrowRight } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
-import { formatDayMonth } from '../format/date';
+import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { CardMeta } from '../ui/CardMeta';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { LoadError } from '../ui/LoadError';
+import { RiskBadge } from '../ui/RiskBadge';
 import { Tabs } from '../ui/Tabs';
 import { TopBar } from '../ui/TopBar';
 import styles from '../lists/Lists.module.css';
 import { routesKey } from './route-keys';
+import { RouteDue } from './RouteDue';
+import routeStyles from './RouteDetailPage.module.css';
 
-const dueText = (row: RouteRow) => `até ${formatDayMonth(new Date(row.dueAt))}`;
-
-/** Linha de apoio do cartão do celular: equipe e prazo. */
-function routeCardMeta(row: RouteRow) {
-  return <CardMeta items={[row.teamName, dueText(row)]} />;
+/** Linha de apoio do cartão do celular: equipe e prazo (com o tom de atraso). */
+function routeCardMeta(row: RouteRow, now: Date) {
+  return <CardMeta items={[row.teamName, <RouteDue key="due" route={row} now={now} />]} />;
 }
 
 /** Roteiros (#13): os em andamento e os encerrados, com o andamento das paradas. */
@@ -29,6 +31,7 @@ export function RoutesPage() {
   const navigate = useNavigate();
   const closed = useLocation().pathname.endsWith('/encerrados');
   const state = closed ? 'closed' : 'open';
+  const now = useNow();
   const list = useQuery({
     queryKey: routesKey(tenantId, state),
     queryFn: () => session.withAuth(() => api.panelRoutes(tenantId, { state })),
@@ -48,13 +51,22 @@ export function RoutesPage() {
       width: 240,
       render: (row) => (
         <div className={styles.cellText}>
-          <strong>{row.name}</strong>
+          <span className={routeStyles.nameLine}>
+            <strong>{row.name}</strong>
+            {row.hasRisk ? <RiskBadge size="sm" /> : null}
+          </span>
           <span className={styles.protocol}>Secretaria: {row.departmentName}</span>
         </div>
       ),
     },
     { key: 'team', header: 'Equipe', width: 180, cardHide: true, render: (row) => row.teamName },
-    { key: 'due', header: 'Prazo', width: 120, cardHide: true, render: dueText },
+    {
+      key: 'due',
+      header: 'Prazo',
+      width: 150,
+      cardHide: true,
+      render: (row) => <RouteDue route={row} now={now} />,
+    },
     {
       key: 'progress',
       header: 'Andamento',
@@ -89,11 +101,20 @@ export function RoutesPage() {
         <div className={styles.content}>
           {error ? <LoadError message={error} onRetry={() => void list.refetch()} /> : null}
           {list.data && rows.length === 0 ? (
-            <p className={styles.state}>
-              {closed
-                ? 'Nenhum roteiro encerrado.'
-                : 'Nenhum roteiro em andamento. Monte um na Triagem: selecione ocorrências próximas e use "Criar roteiro".'}
-            </p>
+            closed ? (
+              <p className={styles.state}>Nenhum roteiro encerrado.</p>
+            ) : (
+              <div className={routeStyles.empty}>
+                <p className={styles.state}>
+                  Nenhum roteiro em andamento. Na Triagem, selecione ocorrências próximas e use
+                  "Criar roteiro".
+                </p>
+                <Link to="/triagem" className={routeStyles.emptyLink}>
+                  Ir para a Triagem
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
+            )
           ) : null}
           {rows.length > 0 ? (
             <DataTable
@@ -102,7 +123,7 @@ export function RoutesPage() {
               rowKey={(row) => row.id}
               rowLabel={(row) => `Abrir o roteiro ${row.name}`}
               onRowClick={(row) => void navigate(`/roteiros/${row.id}`)}
-              cardMeta={routeCardMeta}
+              cardMeta={(row) => routeCardMeta(row, now)}
             />
           ) : null}
         </div>

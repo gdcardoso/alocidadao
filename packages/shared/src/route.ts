@@ -160,6 +160,8 @@ export const routeRowSchema = z.object({
   impeded: z.number().int(),
   left: z.number().int(),
   closed: z.boolean(),
+  /** Alguma parada ainda no roteiro (não tirada nem cancelada) indicou risco (#11). */
+  hasRisk: z.boolean().default(false),
 });
 export type RouteRow = z.infer<typeof routeRowSchema>;
 

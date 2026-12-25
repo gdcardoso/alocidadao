@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
-import { formatDayMonth } from '../format/date';
+import { useNow } from '../format/use-now';
 import { withTeam } from '../format/team';
 import { SelectionMap } from '../map/SelectionMap';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
@@ -15,6 +15,7 @@ import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { CardMeta } from '../ui/CardMeta';
 import { CategorySquare } from '../ui/CategorySquare';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { LoadError } from '../ui/LoadError';
@@ -24,6 +25,7 @@ import { TopBar } from '../ui/TopBar';
 import listStyles from '../lists/Lists.module.css';
 import styles from './RouteDetailPage.module.css';
 import { routeKey, routesKey } from './route-keys';
+import { RouteDue } from './RouteDue';
 import { moveStop } from './route-draft';
 import {
   pendingIds,
@@ -42,6 +44,7 @@ export function RouteDetailPage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const navigate = useNavigate();
+  const now = useNow();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [, setParams] = useSearchParams();
@@ -173,11 +176,16 @@ export function RouteDetailPage() {
       <TopBar
         title={route?.name ?? 'Roteiro'}
         subtitle={
-          route
-            ? `${route.teamName} · até ${formatDayMonth(new Date(route.dueAt))} · ${routeProgressText(route)}${
-                route.closed ? ' · encerrado' : ''
-              }`
-            : undefined
+          route ? (
+            <CardMeta
+              items={[
+                route.teamName,
+                <RouteDue key="due" route={route} now={now} />,
+                routeProgressText(route),
+                route.closed ? 'encerrado' : null,
+              ]}
+            />
+          ) : undefined
         }
         onBack={() => void navigate(route?.closed ? '/roteiros/encerrados' : '/roteiros')}
       />

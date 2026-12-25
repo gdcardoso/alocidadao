@@ -349,6 +349,12 @@ export function PointPanel({
       </header>
 
       <div className={styles.content}>
+        {/* A atividade da equipe vem primeiro: é o que está acontecendo (equipe, prazo combinado,
+            roteiro) e o que Reatribuir e Mudar prazo, no rodapé, alteram. Embaixo dos relatos, o
+            rodapé a cortava a 1440×900. */}
+        {detail.activeWorkOrder ? (
+          <ActivityCard workOrder={detail.activeWorkOrder} now={now} />
+        ) : null}
         {onSelectNearby && detail.status === 'triage' ? (
           <NearbySelect occurrenceId={detail.id} onSelect={onSelectNearby} />
         ) : null}
@@ -476,11 +482,6 @@ export function PointPanel({
             )}
           </section>
         ))}
-
-        {/* A atividade da equipe, antes de reatribuir ou mudar o prazo: o que está acontecendo. */}
-        {detail.activeWorkOrder ? (
-          <ActivityCard workOrder={detail.activeWorkOrder} now={now} />
-        ) : null}
 
         {/* Trabalho de campo que chegou depois de uma mudança na atividade (#22). */}
         <FieldReports occurrenceId={occurrenceId} reports={detail.fieldReports} />

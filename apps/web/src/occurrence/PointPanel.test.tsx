@@ -553,6 +553,11 @@ describe('point panel', () => {
     const activity = await screen.findByRole('region', { name: 'Atividade da equipe' });
     expect(within(activity).getByText('Equipe Tapa-buraco Centro')).toBeInTheDocument();
     expect(within(activity).getByText('Impedida')).toBeInTheDocument();
+    // A atividade vem antes dos relatos: é o que está acontecendo.
+    const reports = screen.getByRole('heading', { name: 'Relatos desta ocorrência' });
+    expect(
+      activity.compareDocumentPosition(reports) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       screen.queryByText('Equipe Tapa-buraco Centro registrou um impedimento'),
     ).not.toBeInTheDocument();

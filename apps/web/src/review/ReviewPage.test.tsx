@@ -60,6 +60,7 @@ const hole: WorkQueueItem = {
   // Prazo da etapa vencido há 2 dias.
   dueAt: hoursAgo(48),
   impedimentReason: null,
+  hasRisk: false,
 };
 const tree: WorkQueueItem = {
   ...hole,
@@ -103,12 +104,14 @@ function detail(item: WorkQueueItem, extra: Partial<ReviewDetail> = {}): ReviewD
         description: 'Buraco grande na faixa da direita, carros desviando.',
         createdAt: '2026-10-10T12:00:00.000Z',
         photoUrl: 'https://x/c.jpg',
+        answers: null,
       },
       {
         protocol: '2026-000051',
         description: 'Mesmo buraco, agora maior.',
         createdAt: '2026-10-12T12:00:00.000Z',
         photoUrl: null,
+        answers: null,
       },
     ],
     ...extra,
@@ -188,6 +191,35 @@ async function publishAndConfirm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ReviewPage', () => {
+  it('risco (#11): o cartão leva o selo e o relato mostra a resposta que indica risco', async () => {
+    panelReviews.mockResolvedValue({ total: 2, items: [{ ...hole, hasRisk: true }, tree] });
+    panelReview.mockResolvedValue(
+      detail(hole, {
+        citizenReports: [
+          {
+            protocol: '2026-000050',
+            description: 'Buraco grande na faixa da direita.',
+            createdAt: '2026-10-10T12:00:00.000Z',
+            photoUrl: null,
+            answers: [
+              {
+                questionId: '11111111-1111-4111-8111-111111111111',
+                text: 'O buraco está no meio da pista?',
+                risk: true,
+                answer: true,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    renderPage();
+    expect(await screen.findByText('O buraco está no meio da pista?')).toBeInTheDocument();
+    // O selo fica no cartão da fila, colado à categoria.
+    const badge = screen.getByText('Risco');
+    expect(badge.closest('button')).toHaveTextContent('Buraco na via');
+  });
+
   it('a failed detail offers to try again and the retry shows the form', async () => {
     panelReview.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const { user } = renderPage();

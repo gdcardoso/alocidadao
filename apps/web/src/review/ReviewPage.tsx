@@ -17,6 +17,7 @@ import { LoadError } from '../ui/LoadError';
 import { WorkQueueLayout } from '../work/WorkQueueLayout';
 import { ReviewDetailView } from './ReviewDetail';
 import { reviewQueueKey } from './review-keys';
+import { RiskBadge } from '../ui/RiskBadge';
 import styles from './ReviewPage.module.css';
 
 function subtitle(total: number): string {
@@ -57,6 +58,7 @@ export function ReviewPage() {
       <>
         <span className={styles.cardTop}>
           <span className={styles.category}>{item.categoryName}</span>
+          {item.hasRisk ? <RiskBadge size="sm" /> : null}
         </span>
         <span className={styles.meta} title={meta}>
           {meta}

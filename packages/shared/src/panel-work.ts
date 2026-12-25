@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { impedimentReasonSchema, reworkReasonSchema, type ReworkReason } from './agent.js';
+import { answerSnapshotSchema } from './category-questions.js';
 import { ICON_GROUPS } from './enums.js';
 import { requestStatusSchema } from './request-status.js';
 import {
@@ -42,6 +43,8 @@ export const workQueueItemSchema = z.object({
   /** Prazo atual da ocorrência (relógio único do painel); null sem prazo. */
   dueAt: z.iso.datetime().nullable().default(null),
   impedimentReason: impedimentReasonSchema.nullable(),
+  /** Algum relato ativo da ocorrência indicou risco nas perguntas da abertura (#11). */
+  hasRisk: z.boolean().default(false),
 });
 export type WorkQueueItem = z.infer<typeof workQueueItemSchema>;
 
@@ -81,6 +84,8 @@ export const citizenReportSchema = z.object({
   description: z.string(),
   createdAt: z.iso.datetime(),
   photoUrl: z.string().nullable(),
+  /** Respostas da abertura (#11) como eram quando o cidadão respondeu; null sem respostas. */
+  answers: z.array(answerSnapshotSchema).nullable().default(null),
 });
 export type CitizenReport = z.infer<typeof citizenReportSchema>;
 

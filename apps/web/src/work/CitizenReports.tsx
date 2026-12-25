@@ -1,6 +1,7 @@
 import type { CitizenReport } from '@alocidadao/shared';
 import { ImageOff } from 'lucide-react';
 import { formatDayMonth } from '../format/date';
+import { CitizenAnswers } from '../occurrence/CitizenAnswers';
 import styles from './CitizenReports.module.css';
 
 export interface CitizenReportsProps {
@@ -45,6 +46,8 @@ export function CitizenReports({ reports, hint }: CitizenReportsProps) {
               <span className={styles.meta}>
                 {report.protocol} · {formatDayMonth(new Date(report.createdAt))}
               </span>
+              {/* Respostas da abertura (#11): quem reagenda ou publica vê o "no meio da pista: Sim". */}
+              {report.answers?.length ? <CitizenAnswers answers={report.answers} /> : null}
             </span>
           </li>
         ))}

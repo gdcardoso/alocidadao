@@ -172,6 +172,7 @@ describe('revisão na API', () => {
       description: expect.any(String),
       createdAt: expect.any(String),
       photoUrl: expect.stringContaining('/requests/'),
+      answers: null,
     });
     expect(res.body).not.toContain('Cidadã Sigilosa');
 
@@ -190,6 +191,45 @@ describe('revisão na API', () => {
     );
     expect(gone.statusCode).toBe(404);
     expect(gone.json()).toEqual({ code: 'work_order_not_found' });
+  });
+
+  it('risco (#11): a fila marca a ocorrência e o detalhe traz as respostas de cada relato', async () => {
+    const base = await seedBase();
+    const review = await fx.seedReview(base, { teamId: base.teamId, at: CENTER });
+    const calm = await fx.seedReview(base, { teamId: base.teamId, at: metersNorth(CENTER, 500) });
+    const answers = [
+      {
+        questionId: '11111111-1111-4111-8111-111111111111',
+        text: 'O buraco está no meio da pista?',
+        risk: true,
+        answer: true,
+      },
+    ];
+    await fx.addRequest(base.tenantId, {
+      occurrenceId: review.occurrenceId,
+      categoryId: base.potholeId,
+      citizenId: base.citizenId,
+      at: CENTER,
+      status: 'in_progress',
+      answers,
+    });
+
+    const res = await call('GET', '/panel/reviews', base.adminId, base.tenantId);
+    const queue = workQueueResponseSchema.parse(res.json());
+    const risk = (id: string) => queue.items.find((item) => item.workOrderId === id)?.hasRisk;
+    expect(risk(review.workOrderId)).toBe(true);
+    expect(risk(calm.workOrderId)).toBe(false);
+
+    const detailRes = await call(
+      'GET',
+      `/panel/reviews/${review.workOrderId}`,
+      base.adminId,
+      base.tenantId,
+    );
+    const detail = reviewDetailSchema.parse(detailRes.json());
+    expect(detail.citizenReports.map((report) => report.answers)).toEqual(
+      expect.arrayContaining([null, answers]),
+    );
   });
 
   it('publish marks only the chosen photos and moves only in_progress requests', async () => {

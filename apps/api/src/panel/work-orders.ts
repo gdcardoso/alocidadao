@@ -9,7 +9,7 @@ import {
 import { and, asc, count, desc, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
-import { currentDueAtSql } from './occurrences.js';
+import { currentDueAtSql, occurrenceHasRiskSql } from './occurrences.js';
 import { offlineOf, statusChangedSql, statusEventAtSql } from '../status-event-time.js';
 import { parseImpedimentReason, workOrderStatusSinceSql } from './work-order-sql.js';
 
@@ -129,6 +129,7 @@ export async function loadWorkQueue(
         // Prazo atual da ocorrência (o relógio único do painel); a espera vem em statusSince.
         dueAt: currentDueAtSql(),
         impedimentReason: workOrders.impedimentReason,
+        hasRisk: occurrenceHasRiskSql(),
       })
       .from(workOrders)
       .innerJoin(occurrences, eq(occurrences.id, workOrders.occurrenceId))
@@ -263,6 +264,7 @@ async function loadCitizenReports(tx: Transaction, occurrenceId: string) {
       protocol: requests.protocol,
       description: requests.description,
       createdAt: requests.createdAt,
+      extra: requests.extra,
       storageKey: sql<string | null>`(
         select p.storage_key
         from photos p
@@ -288,6 +290,7 @@ function signCitizenReports(
       protocol: row.protocol,
       description: row.description,
       createdAt: row.createdAt.toISOString(),
+      answers: row.extra.answers ?? null,
       photoUrl:
         storage && row.storageKey
           ? await storage.presignGet(row.storageKey, PHOTO_URL_SECONDS)

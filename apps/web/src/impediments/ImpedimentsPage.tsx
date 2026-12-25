@@ -18,6 +18,7 @@ import { LoadError } from '../ui/LoadError';
 import { WorkQueueLayout } from '../work/WorkQueueLayout';
 import { ImpedimentDetailView } from './ImpedimentDetail';
 import { impedimentQueueKey } from './impediment-keys';
+import { RiskBadge } from '../ui/RiskBadge';
 import styles from './ImpedimentsPage.module.css';
 
 function subtitle(total: number): string {
@@ -57,6 +58,7 @@ export function ImpedimentsPage() {
       <>
         <span className={styles.cardTop}>
           <span className={styles.category}>{item.categoryName}</span>
+          {item.hasRisk ? <RiskBadge size="sm" /> : null}
         </span>
         {/* Mesma linha da Revisão: local, secretaria e equipe. */}
         <span className={styles.address} title={place}>

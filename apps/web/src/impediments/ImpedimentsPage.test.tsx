@@ -76,6 +76,7 @@ const hole: WorkQueueItem = {
   statusSince: hoursAgo(3),
   dueAt: null,
   impedimentReason: 'missing_material',
+  hasRisk: false,
 };
 const lamp: WorkQueueItem = {
   ...hole,
@@ -113,6 +114,7 @@ function detail(item: WorkQueueItem, extra: Partial<ImpedimentDetail> = {}): Imp
         description: 'Buraco enorme na frente da escola.',
         createdAt: '2026-10-20T12:00:00.000Z',
         photoUrl: null,
+        answers: null,
       },
     ],
     reason: item.impedimentReason,

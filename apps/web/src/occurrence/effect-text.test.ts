@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activityContinues, assignEffect, transitionEffect } from './effect-text';
+import { activityContinues, assignEffect, routeStopEffect, transitionEffect } from './effect-text';
 
 const centro = { teamId: 't1', teamName: 'Equipe Obras – Centro' };
 
@@ -143,6 +143,21 @@ describe('assignEffect', () => {
       }),
     ).toBe(
       'A atividade sai da Equipe Obras – Centro e vai para a Equipe Obras – Norte, que não tem agente ativo: a atividade só chega quando um agente entrar no app.',
+    );
+  });
+});
+
+describe('routeStopEffect', () => {
+  const route = { name: 'Setor Norte', dueAt: '2026-12-27T02:59:59Z', stopNumber: 2 };
+  it('fora de roteiro, nada', () => {
+    expect(routeStopEffect('reassign', null)).toBeNull();
+  });
+  it('reatribuir tira a parada do roteiro; mudar prazo vale só para ela', () => {
+    expect(routeStopEffect('reassign', route)).toBe(
+      'É a parada 2 do roteiro Setor Norte: sai dele e chega à equipe nova como avulsa.',
+    );
+    expect(routeStopEffect('reschedule', route)).toBe(
+      'É a parada 2 do roteiro Setor Norte: o novo prazo vale só para ela, e o roteiro segue até 26\u00a0dez.',
     );
   });
 });

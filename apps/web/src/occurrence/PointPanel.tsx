@@ -812,6 +812,7 @@ export function PointPanel({
             teamId: redirectable.teamId,
             teamName: redirectable.teamName,
             instructions: redirectable.managerInstructions,
+            route: redirectable.route,
           }}
           onClose={() => setDialog(null)}
           onAssigned={() => setDialog(null)}

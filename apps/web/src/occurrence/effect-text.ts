@@ -5,6 +5,7 @@ import {
   type WorkOrderStatus,
   type WorkflowStepType,
 } from '@alocidadao/shared';
+import { formatDayMonth } from '../format/date';
 import { teamSubject, withTeam } from '../format/team';
 import { citizensWho } from './reject-help';
 
@@ -20,6 +21,30 @@ export const MISSING_NEW_DUE = 'Escolha uma data diferente do prazo combinado.';
 export function rescheduleEffect(teamName: string): string {
   return `${teamSubject(teamName)} continua com a atividade e vê o novo prazo combinado.`;
 }
+/** Roteiro de que a atividade é parada (#13), no que os diálogos precisam dizer. */
+export interface StopRoute {
+  name: string;
+  dueAt: string;
+  stopNumber: number;
+}
+
+/**
+ * O que acontece com a parada de roteiro: reatribuir cancela a atividade (a parada sai do
+ * roteiro e a nova equipe a recebe avulsa); mudar o prazo vale só para ela (o roteiro segue com
+ * o prazo dele). `null` fora de roteiro.
+ */
+export function routeStopEffect(
+  kind: 'reassign' | 'reschedule',
+  route: StopRoute | null | undefined,
+): string | null {
+  if (!route) return null;
+  if (kind === 'reassign') {
+    return `É a parada ${route.stopNumber} do roteiro ${route.name}: sai dele e chega à equipe nova como avulsa.`;
+  }
+  const due = formatDayMonth(new Date(route.dueAt)).replace(' ', '\u00a0');
+  return `É a parada ${route.stopNumber} do roteiro ${route.name}: o novo prazo vale só para ela, e o roteiro segue até ${due}.`;
+}
+
 export const LOADING_TEAMS = 'Carregando as equipes…';
 export const TEAMS_FAILED = 'As equipes não carregaram.';
 

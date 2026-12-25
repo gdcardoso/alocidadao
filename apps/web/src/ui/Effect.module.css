@@ -11,3 +11,23 @@
   font-size: 14px;
   line-height: 1.45;
 }
+
+/* Aviso de parada de roteiro (#13), no topo do diálogo: o que a ação faz com o roteiro. */
+.routeNote {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.routeNote > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--primary);
+}

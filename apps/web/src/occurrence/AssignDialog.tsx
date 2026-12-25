@@ -4,7 +4,7 @@ import {
   type RedirectableWorkOrderStatus,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { EyeOff, UserCheck, Users } from 'lucide-react';
+import { EyeOff, Route, UserCheck, Users } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../api';
 import { suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
@@ -19,7 +19,14 @@ import { CopyInstructionsButton } from './CopyInstructionsButton';
 import { DueDateField } from './DueDateField';
 import { defaultTeamId, hasActiveAgent } from './team-meta';
 import { TeamOptions } from './TeamOptions';
-import { assignEffect, MISSING_DUE, MISSING_TEAM, teamsUnavailable } from './effect-text';
+import {
+  assignEffect,
+  MISSING_DUE,
+  MISSING_TEAM,
+  routeStopEffect,
+  teamsUnavailable,
+  type StopRoute,
+} from './effect-text';
 import { useOccurrenceActions } from './use-occurrence-actions';
 import { withTeam } from '../format/team';
 import effectStyles from '../ui/Effect.module.css';
@@ -40,6 +47,8 @@ export interface AssignDialogProps {
     teamName: string;
     /** Instruções da atividade atual, para a nova equipe não começar sem elas. */
     instructions: string | null;
+    /** Roteiro de que a atividade é parada: reatribuir a tira dele. */
+    route?: StopRoute | null;
   };
 }
 
@@ -173,6 +182,12 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
         </>
       }
     >
+      {reassign?.route ? (
+        <p className={effectStyles.routeNote}>
+          <Route size={16} aria-hidden="true" />
+          {routeStopEffect('reassign', reassign.route)}
+        </p>
+      ) : null}
       <TeamOptions
         data={data}
         error={teams.error}

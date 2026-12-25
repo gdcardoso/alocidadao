@@ -1,5 +1,5 @@
 import type { OccurrenceDetail, RedirectableWorkOrderStatus } from '@alocidadao/shared';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, Route } from 'lucide-react';
 import { useId, useState } from 'react';
 import { formatDayMonth } from '../format/date';
 import { addDays, suggestedDueHelp, todayInSaoPaulo } from '../format/due-date';
@@ -8,12 +8,24 @@ import { Button } from '../ui/Button';
 import { expiredText } from '../ui/late-band';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import { DueDateField } from './DueDateField';
-import { MISSING_DUE, MISSING_NEW_DUE, rescheduleEffect } from './effect-text';
+import {
+  MISSING_DUE,
+  MISSING_NEW_DUE,
+  rescheduleEffect,
+  routeStopEffect,
+  type StopRoute,
+} from './effect-text';
 import effectStyles from '../ui/Effect.module.css';
 
 export interface RescheduleDialogProps {
   occurrence: OccurrenceDetail;
-  workOrder: { status: RedirectableWorkOrderStatus; teamName: string; dueAt: string | null };
+  workOrder: {
+    status: RedirectableWorkOrderStatus;
+    teamName: string;
+    dueAt: string | null;
+    /** Roteiro de que a atividade é parada: o prazo novo vale só para ela. */
+    route?: StopRoute | null;
+  };
   /**
    * Dias do prazo da etapa de campo (do fluxo; sem ele, o da categoria). Com o prazo vencido,
    * a data sugerida é hoje mais esses dias, a mesma regra do Reagendar no Impedimento.
@@ -85,6 +97,12 @@ export function RescheduleDialog({
         </>
       }
     >
+      {workOrder.route ? (
+        <p className={effectStyles.routeNote}>
+          <Route size={16} aria-hidden="true" />
+          {routeStopEffect('reschedule', workOrder.route)}
+        </p>
+      ) : null}
       <DueDateField
         label="Novo prazo combinado"
         hint="visível só para a prefeitura e a equipe"

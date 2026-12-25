@@ -32,6 +32,8 @@ import styles from './Teams.module.css';
 interface Missing {
   id: string;
   text: string;
+  /** Campo só vazio: o próximo passo, em cinza; preenchido e sem servir, em âmbar. */
+  quiet: boolean;
 }
 
 interface PhoneFieldProps {
@@ -75,7 +77,7 @@ function PhoneField({ label, value, onChange, error, help, missing }: PhoneField
           {error}
         </p>
       ) : null}
-      {note ? <MissingNote id={note.id} text={note.text} quiet /> : null}
+      {note ? <MissingNote id={note.id} text={note.text} quiet={note.quiet} /> : null}
       {help ? (
         <p id={`${id}-help`} className={styles.hint}>
           {help}
@@ -118,7 +120,7 @@ function EmailField({ value, onChange, error, missing }: EmailFieldProps) {
           {error}
         </p>
       ) : null}
-      {note ? <MissingNote id={note.id} text={note.text} quiet /> : null}
+      {note ? <MissingNote id={note.id} text={note.text} quiet={note.quiet} /> : null}
     </div>
   );
 }
@@ -254,7 +256,13 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
           ? emailMissing(email)
           : null;
   const missingFor = (field: typeof missingField) =>
-    missingField === field && missingText ? { id: missingId, text: missingText } : null;
+    missingField === field && missingText
+      ? {
+          id: missingId,
+          text: missingText,
+          quiet: field === 'phone' ? phone === '' : email.trim() === '',
+        }
+      : null;
   const canAdd = missingField === null && !add.isPending;
 
   return (
@@ -298,7 +306,7 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
           onChange={(event) => setName(event.target.value)}
         />
         {missingField === 'name' && missingText ? (
-          <MissingNote id={missingId} text={missingText} quiet />
+          <MissingNote id={missingId} text={missingText} quiet={name.trim() === ''} />
         ) : null}
       </div>
       <PhoneField
@@ -341,7 +349,8 @@ export function ChangePhoneDialog({ agent, onClose }: ChangePhoneDialogProps) {
   const [generalError, setGeneralError] = useState<string | null>(null);
   const e164 = phoneFromMasked(phone);
   const missingId = useId();
-  const missing = e164 === null ? { id: missingId, text: phoneMissing(phone) } : null;
+  const missing =
+    e164 === null ? { id: missingId, text: phoneMissing(phone), quiet: phone === '' } : null;
 
   const change = useMutation({
     mutationFn: () =>
@@ -425,7 +434,9 @@ export function ChangeEmailDialog({ agent, onClose }: ChangeEmailDialogProps) {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const missingId = useId();
-  const missing = !isValidEmail(email.trim()) ? { id: missingId, text: emailMissing(email) } : null;
+  const missing = !isValidEmail(email.trim())
+    ? { id: missingId, text: emailMissing(email), quiet: email.trim() === '' }
+    : null;
 
   const change = useMutation({
     mutationFn: () =>

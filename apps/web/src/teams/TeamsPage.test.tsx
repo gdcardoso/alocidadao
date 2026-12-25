@@ -303,8 +303,13 @@ describe('TeamsPage', () => {
     expect(addButton).toHaveAccessibleDescription('Escreva o nome.');
     await user.type(within(dialog).getByLabelText('Nome'), 'Ana');
     expect(addButton).toHaveAccessibleDescription('Informe o celular.');
+    expect(within(dialog).getByText('Informe o celular.').className).toMatch(/quiet/);
     await user.type(within(dialog).getByLabelText('Celular'), '1198');
     expect(addButton).toHaveAccessibleDescription('Complete o celular: DDD e número.');
+    // Vazio é o próximo passo (cinza); preenchido e sem servir, âmbar.
+    expect(within(dialog).getByText('Complete o celular: DDD e número.').className).not.toMatch(
+      /quiet/,
+    );
     await user.type(within(dialog).getByLabelText('Celular'), '8771020');
     expect(within(dialog).getByLabelText('Celular')).toHaveValue('(11) 98877-1020');
     expect(addButton).toBeDisabled();

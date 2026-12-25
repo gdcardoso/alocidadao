@@ -96,6 +96,18 @@
   text-align: center;
 }
 
+/* "Já encerradas": o histórico no fim da lista, separado do que ainda pede ação. */
+.groupTitle {
+  margin: 0;
+  padding: 10px 18px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .list {
   margin: 0;
   padding: 6px;

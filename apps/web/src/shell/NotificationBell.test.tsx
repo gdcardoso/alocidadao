@@ -145,6 +145,10 @@ describe('NotificationBell', () => {
     expect(done.className).not.toMatch(/unread/);
     expect(within(done).getByText('há 5 min · Ocorrência já concluída')).toBeInTheDocument();
     expect(within(open).queryByText(/Ocorrência já/)).not.toBeInTheDocument();
+    // O que pede ação vem antes; o encerrado fica no grupo do fim.
+    const doneList = screen.getByRole('list', { name: 'Já encerradas' });
+    expect(within(doneList).getByRole('button', { name: /concluída com fotos/ })).toBe(done);
+    expect(within(doneList).queryByRole('button', { name: /chegou na triagem/ })).toBeNull();
   });
 
   it('o aviso usa o ícone da aba da fila para onde leva', async () => {

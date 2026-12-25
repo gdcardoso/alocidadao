@@ -7,7 +7,7 @@ import {
   MessageSquareWarning,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../api';
 import { formatElapsed } from '../format/elapsed';
@@ -101,6 +101,8 @@ export function NotificationBell() {
     onSettled: refresh,
   });
 
+  const closedId = useId();
+
   useEffect(() => {
     if (!open) return;
     function onPointerDown(event: MouseEvent) {
@@ -120,6 +122,31 @@ export function NotificationBell() {
     setOpen(false);
     void navigate(destinationOf(item));
   }
+
+  const closedLabel = (item: PanelNotification) =>
+    item.occurrenceStatus ? CLOSED_LABELS[item.occurrenceStatus] : undefined;
+  const pending = items.filter((item) => !closedLabel(item));
+  const done = items.filter((item) => closedLabel(item));
+
+  const renderItem = (item: PanelNotification) => {
+    const Icon = KIND_ICONS[item.kind];
+    const label = closedLabel(item);
+    // Não lido pede atenção só enquanto a ocorrência ainda pede ação.
+    const state = label ? styles.closed : item.readAt ? '' : styles.unread;
+    return (
+      <li key={item.id}>
+        <button type="button" className={`${styles.item} ${state}`} onClick={() => select(item)}>
+          <Icon size={16} className={styles.icon} aria-hidden="true" />
+          <span className={styles.body}>
+            <span className={styles.text}>{item.text}</span>
+            <span className={styles.time}>
+              {[formatElapsed(new Date(item.createdAt), now), label].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div
@@ -158,35 +185,23 @@ export function NotificationBell() {
           {items.length === 0 ? (
             <p className={styles.empty}>Nenhum aviso por enquanto.</p>
           ) : (
-            <ul className={styles.list}>
-              {items.map((item) => {
-                const Icon = KIND_ICONS[item.kind];
-                const closed = item.occurrenceStatus
-                  ? CLOSED_LABELS[item.occurrenceStatus]
-                  : undefined;
-                // Não lido pede atenção só enquanto a ocorrência ainda pede ação.
-                const state = closed ? styles.closed : item.readAt ? '' : styles.unread;
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className={`${styles.item} ${state}`}
-                      onClick={() => select(item)}
-                    >
-                      <Icon size={16} className={styles.icon} aria-hidden="true" />
-                      <span className={styles.body}>
-                        <span className={styles.text}>{item.text}</span>
-                        <span className={styles.time}>
-                          {[formatElapsed(new Date(item.createdAt), now), closed]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              {pending.length > 0 ? (
+                <ul className={styles.list}>{pending.map(renderItem)}</ul>
+              ) : null}
+              {/* O que já se encerrou desce para o fim: o histórico fica, sem esconder o que
+                  ainda pede ação. */}
+              {done.length > 0 ? (
+                <>
+                  <h3 id={closedId} className={styles.groupTitle}>
+                    Já encerradas
+                  </h3>
+                  <ul className={styles.list} aria-labelledby={closedId}>
+                    {done.map(renderItem)}
+                  </ul>
+                </>
+              ) : null}
+            </>
           )}
         </div>
       ) : null}

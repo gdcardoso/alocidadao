@@ -422,6 +422,33 @@ describe('PointPanel workflow integration', () => {
     });
   });
 
+  it('na triagem, recusar também vai por último, mas com a caixa vermelha', async () => {
+    panelOccurrence.mockResolvedValue(detail);
+    panelOccurrenceWorkflow.mockResolvedValue({
+      ...customWorkflow,
+      availableTransitions: [
+        {
+          ...customWorkflow.availableTransitions[0]!,
+          id: '90909090-9090-4909-8909-909090909090',
+          key: 'indeferir',
+          label: 'Indeferir',
+          toStepKey: 'indeferida',
+          toStepName: 'Indeferida',
+          toStepType: 'final',
+          toPublicStatus: 'rejected',
+          requirements: { ...EMPTY_TRANSITION_REQUIREMENTS, reason: true },
+          visibleToCitizen: true,
+        },
+        customWorkflow.availableTransitions[0]!,
+      ],
+    });
+    renderPanel();
+    const refuse = await screen.findByRole('button', { name: 'Indeferir' });
+    const advance = screen.getByRole('button', { name: 'Encaminhar para Obras' });
+    expect(advance.compareDocumentPosition(refuse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(refuse.className).toMatch(/danger-outline|dangerOutline/);
+  });
+
   it('a transition with a reason asks only for it and says where the occurrence goes', async () => {
     panelOccurrenceWorkflow.mockResolvedValue({
       ...customWorkflow,

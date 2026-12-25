@@ -635,15 +635,14 @@ export function PointPanel({
           : dynamicTransitions.find(
               (transition) => !isRefusal(transition) && transition.toStepType !== 'final',
             )?.id;
-        // Fora da triagem, recusar é exceção: vai por último e sem caixa, abaixo do que
-        // resolve (reatribuir, mudar prazo, avançar).
+        // Recusar vai por último, abaixo do que resolve (atribuir, reatribuir, mudar prazo,
+        // avançar). Na triagem é decisão comum e mantém a caixa vermelha; fora dela é exceção,
+        // sem caixa.
         const quietRefusal = !inTriage;
-        const orderedTransitions = quietRefusal
-          ? [
-              ...dynamicTransitions.filter((t) => !isRefusal(t)),
-              ...dynamicTransitions.filter(isRefusal),
-            ]
-          : dynamicTransitions;
+        const orderedTransitions = [
+          ...dynamicTransitions.filter((t) => !isRefusal(t)),
+          ...dynamicTransitions.filter(isRefusal),
+        ];
         if (hasCustomTransitions) {
           return (
             <footer className={styles.footer}>

@@ -8,6 +8,7 @@ import { NETWORK_ERROR_MESSAGE } from '../auth/login-errors';
 import { TEAMS_FAILED } from './effect-text';
 import styles from './AssignDialog.module.css';
 import { byAvailability, hasActiveAgent, teamMeta } from './team-meta';
+import { CardMeta } from '../ui/CardMeta';
 import { MissingNote } from '../ui/MissingNote';
 
 export interface TeamOptionsProps {
@@ -92,7 +93,10 @@ export function TeamOptions({
                       <span className={styles.badge}>Sugerida: mais próxima</span>
                     ) : null}
                   </span>
-                  <span className={styles.teamMeta}>{teamMeta(team, singleOccurrence)}</span>
+                  {/* Cada parte inteira: "base a 5 km" não se parte no celular. */}
+                  <span className={styles.teamMeta}>
+                    <CardMeta items={teamMeta(team, singleOccurrence).split(' · ')} />
+                  </span>
                 </span>
               </label>
             </li>

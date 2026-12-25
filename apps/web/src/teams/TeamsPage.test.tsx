@@ -479,6 +479,9 @@ describe('TeamsPage', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Trocar e-mail' }));
     const dialog = await screen.findByRole('dialog', { name: 'Trocar e-mail' });
     expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toHaveAccessibleDescription(
+      'Informe o e-mail.',
+    );
     await user.type(within(dialog).getByLabelText('E-mail'), 'novo@goiania.go.gov.br');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     expect(updateAgent).toHaveBeenCalledWith(tenantId, marcos.userId, {
@@ -521,6 +524,9 @@ describe('TeamsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Ações de Marcos Lima' }));
     await user.click(screen.getByRole('menuitem', { name: 'Trocar número' }));
     const dialog = await screen.findByRole('dialog', { name: 'Trocar número' });
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toHaveAccessibleDescription(
+      'Informe o celular.',
+    );
     await user.type(within(dialog).getByLabelText('Novo celular'), '11977776666');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     expect(updateAgent).toHaveBeenCalledWith(tenantId, marcos.userId, {
@@ -537,6 +543,9 @@ describe('TeamsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Ações de Marcos Lima' }));
     await user.click(screen.getByRole('menuitem', { name: 'Trocar número' }));
     const dialog = await screen.findByRole('dialog', { name: 'Trocar número' });
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toHaveAccessibleDescription(
+      'Informe o celular.',
+    );
     await user.type(within(dialog).getByLabelText('Novo celular'), '11977776666');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     expect(

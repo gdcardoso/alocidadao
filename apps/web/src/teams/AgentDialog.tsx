@@ -340,6 +340,8 @@ export function ChangePhoneDialog({ agent, onClose }: ChangePhoneDialogProps) {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const e164 = phoneFromMasked(phone);
+  const missingId = useId();
+  const missing = e164 === null ? { id: missingId, text: phoneMissing(phone) } : null;
 
   const change = useMutation({
     mutationFn: () =>
@@ -374,6 +376,7 @@ export function ChangePhoneDialog({ agent, onClose }: ChangePhoneDialogProps) {
       title="Trocar número"
       subtitle={agent.name}
       onClose={onClose}
+      dirty={phone !== ''}
       footer={
         <>
           {generalError ? (
@@ -381,12 +384,11 @@ export function ChangePhoneDialog({ agent, onClose }: ChangePhoneDialogProps) {
               {generalError}
             </p>
           ) : null}
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
+          <DialogCancelButton />
           <Button
             size="sm"
-            disabled={e164 === null || change.isPending}
+            disabled={missing !== null || change.isPending}
+            aria-describedby={missing && !phoneError ? missingId : undefined}
             onClick={() => change.mutate()}
           >
             Salvar
@@ -402,6 +404,7 @@ export function ChangePhoneDialog({ agent, onClose }: ChangePhoneDialogProps) {
           setPhoneError(null);
         }}
         error={phoneError}
+        missing={missing}
       />
     </Dialog>
   );
@@ -421,6 +424,8 @@ export function ChangeEmailDialog({ agent, onClose }: ChangeEmailDialogProps) {
   const [email, setEmail] = useState(agent.email ?? '');
   const [emailError, setEmailError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const missingId = useId();
+  const missing = !isValidEmail(email.trim()) ? { id: missingId, text: emailMissing(email) } : null;
 
   const change = useMutation({
     mutationFn: () =>
@@ -453,6 +458,7 @@ export function ChangeEmailDialog({ agent, onClose }: ChangeEmailDialogProps) {
       title="Trocar e-mail"
       subtitle={agent.name}
       onClose={onClose}
+      dirty={email.trim() !== (agent.email ?? '')}
       footer={
         <>
           {generalError ? (
@@ -460,12 +466,11 @@ export function ChangeEmailDialog({ agent, onClose }: ChangeEmailDialogProps) {
               {generalError}
             </p>
           ) : null}
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
+          <DialogCancelButton />
           <Button
             size="sm"
-            disabled={!isValidEmail(email.trim()) || change.isPending}
+            disabled={missing !== null || change.isPending}
+            aria-describedby={missing && !emailError ? missingId : undefined}
             onClick={() => change.mutate()}
           >
             Salvar
@@ -480,6 +485,7 @@ export function ChangeEmailDialog({ agent, onClose }: ChangeEmailDialogProps) {
           setEmailError(null);
         }}
         error={emailError}
+        missing={missing}
       />
     </Dialog>
   );
@@ -541,9 +547,7 @@ export function AddToTeamDialog({ agent, teams, onClose }: AddToTeamDialogProps)
               {error}
             </p>
           ) : null}
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
+          <DialogCancelButton />
           <Button
             size="sm"
             disabled={missing !== null || add.isPending}

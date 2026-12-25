@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { occurrenceStatusSchema } from './occurrence-status.js';
 
 /** Avisos do sistema: o tipo diz para quem vai, por qual canal e qual é o texto. */
 export const NOTIFICATION_KINDS = [
@@ -145,6 +146,8 @@ export const panelNotificationSchema = z.object({
   workOrderId: z.uuid().nullable(),
   createdAt: z.string(),
   readAt: z.string().nullable(),
+  /** A situação de agora da ocorrência: concluída, recusada ou cancelada não pede mais ação. */
+  occurrenceStatus: occurrenceStatusSchema.nullable().optional(),
 });
 export type PanelNotification = z.infer<typeof panelNotificationSchema>;
 

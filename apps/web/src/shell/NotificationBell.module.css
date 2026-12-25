@@ -104,8 +104,8 @@
 
 .item {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 10px;
   width: 100%;
   padding: 10px 12px;
   border: 0;
@@ -130,6 +130,33 @@
 
 .unread:hover {
   background: var(--primary-soft);
+}
+
+/* O ícone do tipo, alinhado à primeira linha do texto. */
+.icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-secondary);
+}
+
+.unread .icon {
+  color: var(--primary);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Ocorrência já encerrada: fica no histórico, sem o fundo de não lido nem o peso. */
+.closed {
+  color: var(--text-placeholder);
+}
+
+.closed .icon {
+  color: var(--text-placeholder);
 }
 
 .time {

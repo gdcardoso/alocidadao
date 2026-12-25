@@ -1,6 +1,17 @@
-import type { PanelNotification } from '@alocidadao/shared';
+import type { OccurrenceStatus, PanelNotification } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell } from 'lucide-react';
+import {
+  Bell,
+  CircleCheck,
+  CircleSlash,
+  ClipboardList,
+  Hourglass,
+  Inbox,
+  MessageSquareWarning,
+  OctagonAlert,
+  Route,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../api';
@@ -33,6 +44,26 @@ function destinationOf(item: PanelNotification): string {
       return `/mapa?ocorrencia=${item.occurrenceId}`;
   }
 }
+
+/** O tipo do aviso à vista: o ícone separa "chegou" de "parou" e de "terminou". */
+const KIND_ICONS: Record<PanelNotification['kind'], LucideIcon> = {
+  occurrence_new: Inbox,
+  work_order_completed: CircleCheck,
+  work_order_impeded: OctagonAlert,
+  request_contested: MessageSquareWarning,
+  request_cancelled: CircleSlash,
+  workflow_step_entered: Route,
+  utility_pending_reminder: Hourglass,
+  field_report_received: ClipboardList,
+};
+
+/** Ocorrência que já se encerrou: o aviso fica no histórico, mas não pede mais ação. */
+const CLOSED_LABELS: Partial<Record<OccurrenceStatus, string>> = {
+  completed: 'Ocorrência já concluída',
+  rejected: 'Ocorrência já recusada',
+  cancelled: 'Ocorrência já cancelada',
+  merged: 'Ocorrência já juntada a outra',
+};
 
 /** Sino de avisos do painel: contador de não lidos e lista dos 30 mais recentes. */
 export function NotificationBell() {
@@ -121,20 +152,33 @@ export function NotificationBell() {
             <p className={styles.empty}>Nenhum aviso por enquanto.</p>
           ) : (
             <ul className={styles.list}>
-              {items.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={`${styles.item} ${item.readAt ? '' : styles.unread}`}
-                    onClick={() => select(item)}
-                  >
-                    <span className={styles.text}>{item.text}</span>
-                    <span className={styles.time}>
-                      {formatElapsed(new Date(item.createdAt), now)}
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {items.map((item) => {
+                const Icon = KIND_ICONS[item.kind];
+                const closed = item.occurrenceStatus
+                  ? CLOSED_LABELS[item.occurrenceStatus]
+                  : undefined;
+                // Não lido pede atenção só enquanto a ocorrência ainda pede ação.
+                const state = closed ? styles.closed : item.readAt ? '' : styles.unread;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={`${styles.item} ${state}`}
+                      onClick={() => select(item)}
+                    >
+                      <Icon size={16} className={styles.icon} aria-hidden="true" />
+                      <span className={styles.body}>
+                        <span className={styles.text}>{item.text}</span>
+                        <span className={styles.time}>
+                          {[formatElapsed(new Date(item.createdAt), now), closed]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

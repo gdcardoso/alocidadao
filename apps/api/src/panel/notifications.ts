@@ -7,7 +7,7 @@ import {
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { panelDbContext, type PanelIdentity } from './member.js';
 
-const { panelNotifications } = schema;
+const { panelNotifications, occurrences } = schema;
 
 /** Quantos avisos a lista do sino mostra. */
 const BELL_LIMIT = 30;
@@ -25,8 +25,10 @@ export async function loadNotifications(
   if (identity.platformRole) return EMPTY;
   return withContext(db, panelDbContext(identity), async (tx) => {
     const rows = await tx
-      .select()
+      .select({ notification: panelNotifications, occurrenceStatus: occurrences.status })
       .from(panelNotifications)
+      // A situação de agora: o sino diz quando a ocorrência já se encerrou.
+      .leftJoin(occurrences, eq(occurrences.id, panelNotifications.occurrenceId))
       .where(
         and(
           eq(panelNotifications.userId, identity.userId),
@@ -48,8 +50,10 @@ export async function loadNotifications(
     return {
       items: rows
         // O gatilho só grava tipos do sino; o filtro protege o contrato.
-        .filter((row) => (PANEL_NOTIFICATION_KINDS as readonly string[]).includes(row.kind))
-        .map((row) => {
+        .filter(({ notification }) =>
+          (PANEL_NOTIFICATION_KINDS as readonly string[]).includes(notification.kind),
+        )
+        .map(({ notification: row, occurrenceStatus }) => {
           const kind = row.kind as (typeof PANEL_NOTIFICATION_KINDS)[number];
           const details = row.details as {
             withPhotos?: boolean;
@@ -66,6 +70,7 @@ export async function loadNotifications(
             workOrderId: row.workOrderId,
             createdAt: row.createdAt.toISOString(),
             readAt: row.readAt?.toISOString() ?? null,
+            occurrenceStatus: occurrenceStatus ?? null,
           };
         }),
       unreadCount: unread?.total ?? 0,

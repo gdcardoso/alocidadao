@@ -125,6 +125,28 @@ describe('NotificationBell', () => {
     },
   );
 
+  it('aviso de ocorrência já encerrada diz isso e sai do destaque de não lido', async () => {
+    notifications.mockResolvedValue(
+      response([
+        notification({ occurrenceStatus: 'triage' }),
+        notification({
+          id: '55555555-5555-4555-8555-555555555555',
+          kind: 'work_order_completed',
+          text: 'Ocorrência AC-2026-000125: atividade concluída com fotos',
+          occurrenceStatus: 'completed',
+        }),
+      ]),
+    );
+    renderBell();
+    await userEvent.click(await screen.findByRole('button', { name: 'Avisos' }));
+    const open = screen.getByRole('button', { name: /chegou na triagem/ });
+    const done = screen.getByRole('button', { name: /concluída com fotos/ });
+    expect(open.className).toMatch(/unread/);
+    expect(done.className).not.toMatch(/unread/);
+    expect(within(done).getByText('há 5 min · Ocorrência já concluída')).toBeInTheDocument();
+    expect(within(open).queryByText(/Ocorrência já/)).not.toBeInTheDocument();
+  });
+
   it('mark all as read clears the count', async () => {
     const item = notification();
     notifications.mockResolvedValueOnce(response([item]));

@@ -110,6 +110,7 @@ describe('panel notifications', () => {
       occurrenceId: s.occurrenceId,
       workOrderId: null,
       readAt: null,
+      occurrenceStatus: 'triage',
     });
     expect(body.items[1]).toMatchObject({
       protocol: '2026-000031',

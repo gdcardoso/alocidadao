@@ -171,7 +171,11 @@ export function TriagePage() {
     return fresh.length;
   }
 
-  const routeReason = routeBlockReason(selected);
+  // Secretarias diferentes travam os dois botões pelo mesmo motivo: uma frase só, lida pelos dois.
+  const mixedReason = sameStation
+    ? null
+    : 'Atribuir em lote e criar roteiro juntam ocorrências de uma secretaria só: deixe na seleção as de uma delas.';
+  const routeReason = mixedReason ?? routeBlockReason(selected);
   // A fila mudou e a seleção esvaziou com o diálogo aberto: ele fecha, em vez de voltar depois.
   if (routeOpen && selected.length === 0 && data) setRouteOpen(false);
 
@@ -543,8 +547,8 @@ export function TriagePage() {
                       {selected.length === 1 ? '1 selecionada' : `${selected.length} selecionadas`}
                     </strong>
                     {sameStation
-                      ? ` · Secretaria: ${selected[0]!.departmentName}`
-                      : ' · de secretarias diferentes: atribuir em lote junta só ocorrências da mesma secretaria'}
+                      ? ` · ${selected[0]!.departmentName}`
+                      : ' · de secretarias diferentes'}
                   </p>
                   <Button variant="secondary" size="sm" onClick={() => setChecked(new Set())}>
                     Limpar
@@ -553,6 +557,7 @@ export function TriagePage() {
                     size="sm"
                     icon={<UserCheck size={16} aria-hidden="true" />}
                     disabled={!sameStation}
+                    aria-describedby={mixedReason ? routeReasonId : undefined}
                     onClick={() => setBatchOpen(true)}
                   >
                     {/* O número no botão: com a gaveta aberta ao lado, o "Atribuir a uma equipe"

@@ -16,6 +16,7 @@ import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import { MissingNote } from '../ui/MissingNote';
+import { RiskBadge } from '../ui/RiskBadge';
 import effectStyles from '../ui/Effect.module.css';
 import fields from '../ui/Field.module.css';
 import routeStyles from './CreateRouteDialog.module.css';
@@ -227,7 +228,7 @@ export function CreateRouteDialog({
           aria-describedby={missingName ? missingId : undefined}
           onChange={(event) => setName(event.target.value)}
         />
-        {missingName ? <MissingNote id={missingId} text={missingName} /> : null}
+        {missingName ? <MissingNote id={missingId} text={missingName} quiet /> : null}
       </div>
       <TeamOptions
         data={data}
@@ -297,6 +298,11 @@ export function CreateRouteDialog({
                 <span className={routeStyles.stopText}>
                   <strong>
                     {row.categoryName} · {row.protocol}
+                    {row.hasRisk ? (
+                      <span className={routeStyles.stopRisk}>
+                        <RiskBadge size="sm" />
+                      </span>
+                    ) : null}
                   </strong>
                   {row.address ? <span>{row.address}</span> : null}
                 </span>

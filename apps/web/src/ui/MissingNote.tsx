@@ -11,10 +11,14 @@ export function MissingLink({ text, onClick }: { text: string; onClick: () => vo
   );
 }
 
-/** O que falta para confirmar, sob o campo que resolve (o id liga o aviso ao campo e ao botão). */
-export function MissingNote({ id, text }: { id: string; text: string }) {
+/**
+ * O que falta para confirmar, sob o campo que resolve (o id liga o aviso ao campo e ao botão).
+ * `quiet`: o campo só está vazio (o próximo passo, ao abrir o diálogo), em cinza; o âmbar fica
+ * para o que foi preenchido e não serve (data passada, mesma data).
+ */
+export function MissingNote({ id, text, quiet }: { id: string; text: string; quiet?: boolean }) {
   return (
-    <p id={id} className={styles.missing}>
+    <p id={id} className={quiet ? `${styles.missing} ${styles.quiet}` : styles.missing}>
       <CircleAlert size={14} className={styles.icon} aria-hidden="true" />
       {text}
     </p>

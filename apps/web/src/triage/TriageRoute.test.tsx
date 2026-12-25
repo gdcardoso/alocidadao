@@ -209,6 +209,10 @@ describe('roteiro na Triagem', () => {
     expect(
       within(bar()).getByRole('button', { name: 'Criar roteiro' }),
     ).toHaveAccessibleDescription(/secretaria só/);
+    // O mesmo motivo trava o Atribuir em lote: uma frase só, lida pelos dois botões.
+    expect(
+      within(bar()).getByRole('button', { name: 'Atribuir as 2 selecionadas' }),
+    ).toHaveAccessibleDescription(/Atribuir em lote e criar roteiro/);
     await user.click(screen.getByRole('checkbox', { name: 'Selecionar 2026-000088' }));
     await user.click(screen.getByRole('checkbox', { name: 'Selecionar 2026-000130' }));
     expect(within(bar()).getByRole('button', { name: 'Criar roteiro' })).toBeEnabled();
@@ -232,6 +236,23 @@ describe('roteiro na Triagem', () => {
     // Voltar à lista mantém a seleção.
     await user.click(screen.getByRole('button', { name: 'Lista' }));
     expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000088' })).toBeChecked();
+  });
+
+  it('as paradas com risco levam o selo, só elas', async () => {
+    const withRisk = rows.map((item) =>
+      item.occurrenceId === drainId ? { ...item, hasRisk: true } : item,
+    );
+    panelTriage.mockResolvedValue({ total: withRisk.length, items: withRisk });
+    const user = renderPage();
+    await selectObras(user, [holeId, drainId]);
+    await user.click(within(bar()).getByRole('button', { name: 'Criar roteiro' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Criar roteiro com 2 ocorrências' });
+    const list = within(dialog).getByRole('list', { name: 'Ordem de visita' });
+    const drain = within(list)
+      .getAllByRole('listitem')
+      .find((item) => item.textContent?.includes('2026-000124'))!;
+    expect(within(drain).getByText('Risco')).toBeInTheDocument();
+    expect(within(list).getAllByText('Risco')).toHaveLength(1);
   });
 
   it('cria o roteiro na ordem ajustada, depois do Desfazer', async () => {

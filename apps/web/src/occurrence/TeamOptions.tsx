@@ -99,7 +99,8 @@ export function TeamOptions({
           );
         })}
       </ul>
-      {missing?.text ? <MissingNote id={missing.id} text={missing.text} /> : null}
+      {/* Falta escolher (nunca é uma escolha errada): o próximo passo, em cinza. */}
+      {missing?.text ? <MissingNote id={missing.id} text={missing.text} quiet /> : null}
     </div>
   );
 }

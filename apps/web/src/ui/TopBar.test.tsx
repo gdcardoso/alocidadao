@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TopBar } from './TopBar';
+import { metaText } from '../test/meta-text';
 
 describe('TopBar', () => {
   it('keeps the full subtitle for screen readers and hides the short one', () => {
@@ -11,8 +12,15 @@ describe('TopBar', () => {
         subtitleShort="2 atrasadas"
       />,
     );
-    expect(screen.getByText('Obras · 13 ocorrências aguardando ação · 2 atrasadas')).toBeTruthy();
-    expect(screen.getByText('2 atrasadas').getAttribute('aria-hidden')).toBe('true');
+    expect(
+      screen.getByText(metaText('Obras · 13 ocorrências aguardando ação · 2 atrasadas')),
+    ).toBeTruthy();
+    // A versão curta fica escondida do leitor de tela (a inteira já diz o mesmo).
+    expect(
+      screen
+        .getAllByText('2 atrasadas')
+        .find((element) => element.getAttribute('aria-hidden') === 'true'),
+    ).toBeTruthy();
   });
 
   it('renders the subtitle as plain text without a short version', () => {

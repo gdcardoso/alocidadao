@@ -12,6 +12,7 @@ import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
 import { UNDO_WINDOW_MS } from '../occurrence/use-occurrence-actions';
 import { TriagePage } from './TriagePage';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({
   api: {
@@ -198,12 +199,14 @@ describe('triage page', () => {
     // Duas vezes no DOM: na coluna (desktop) e embaixo do protocolo (tablet); o CSS mostra uma.
     expect(within(hole).getAllByText('+2 parecidas')).toHaveLength(2);
     // A secretaria vai num span à parte (sai na tabela compacta, ao lado da gaveta).
-    expect(within(hole).getByText('6 relatos')).toHaveTextContent('6 relatos · Secretaria: Obras');
+    expect(within(hole).getByText('6 relatos')).toHaveTextContent('6 relatos · Obras');
     expect(within(hole).getByText(/^Vence/)).toHaveAttribute('data-late', 'false');
     expect(within(hole).getByText('Obras')).toBeInTheDocument();
     expect(
       screen.getByText(
-        '12 ocorrências novas nas categorias das suas secretarias · 1 atrasada, a mais atrasada há 10 dias',
+        metaText(
+          '12 ocorrências novas nas categorias das suas secretarias · 1 atrasada, a mais atrasada há 10 dias',
+        ),
       ),
     ).toBeInTheDocument();
   });
@@ -538,7 +541,9 @@ describe('triage page', () => {
     await user.click(screen.getByRole('button', { name: 'Atribuir as 2 selecionadas' }));
     const dialog = await screen.findByRole('dialog', { name: 'Atribuir 2 ocorrências' });
     // Em lote a distância da base valeria para uma ocorrência só: fica de fora.
-    expect(await within(dialog).findByText('2 agentes · 1 atividade aberta')).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(metaText('2 agentes · 1 atividade aberta')),
+    ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Tirar esta da seleção' }));
     expect(screen.getByRole('dialog', { name: 'Atribuir 1 ocorrência' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000123' })).not.toBeChecked();

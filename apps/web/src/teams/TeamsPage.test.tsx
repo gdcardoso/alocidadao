@@ -11,6 +11,7 @@ import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
 import { TeamsPage } from './TeamsPage';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({
   api: {
@@ -201,15 +202,17 @@ describe('TeamsPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Equipes e agentes', level: 1 }),
     ).toBeVisible();
-    expect(await screen.findByText('2 equipes · 3 agentes ativos')).toBeInTheDocument();
+    expect(await screen.findByText(metaText('2 equipes · 3 agentes ativos'))).toBeInTheDocument();
     // Quem pode receber conta à parte: 2 dos 3 estão ativos.
     expect(
-      screen.getByText('Obras · 2 de 3 agentes ativos · 4 atividades abertas'),
+      screen.getByText(metaText('Obras · 2 de 3 agentes ativos · 4 atividades abertas')),
     ).toBeInTheDocument();
-    expect(screen.getByText('Obras · 1 agente ativo · 1 atividade aberta')).toBeInTheDocument();
+    expect(
+      screen.getByText(metaText('Obras · 1 agente ativo · 1 atividade aberta')),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Sem agente ativo')).not.toBeInTheDocument();
     expect(
-      await screen.findByText('Secretaria: Obras · base: Rua do Paço, 50'),
+      await screen.findByText(metaText('Secretaria: Obras · base: Rua do Paço, 50')),
     ).toBeInTheDocument();
     expect(agentsList).toHaveBeenCalledWith(tenantId, teamA);
     const rows = await screen.findAllByRole('row');
@@ -225,7 +228,7 @@ describe('TeamsPage', () => {
   it('selecting another team shows it without base', async () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: /Obras · Zona Norte/ }));
-    expect(await screen.findByText('Secretaria: Obras · sem base')).toBeInTheDocument();
+    expect(await screen.findByText(metaText('Secretaria: Obras · sem base'))).toBeInTheDocument();
     expect(agentsList).toHaveBeenLastCalledWith(tenantId, teamB);
   });
 
@@ -312,7 +315,9 @@ describe('TeamsPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     expect(
       await screen.findByText(
-        'Ana Souza já fazia parte da equipe Obras · Zona Norte e agora também está em Obras · Centro.',
+        metaText(
+          'Ana Souza já fazia parte da equipe Obras · Zona Norte e agora também está em Obras · Centro.',
+        ),
       ),
     ).toBeInTheDocument();
 
@@ -556,7 +561,9 @@ describe('TeamsPage', () => {
       teamId: teamB,
     });
     expect(
-      await screen.findByText('João Pereira agora também está na equipe Obras · Zona Norte.'),
+      await screen.findByText(
+        metaText('João Pereira agora também está na equipe Obras · Zona Norte.'),
+      ),
     ).toBeInTheDocument();
   });
 
@@ -571,7 +578,7 @@ describe('TeamsPage', () => {
     updateAgent.mockRejectedValueOnce(new ApiError(409, { code: 'agent_last_team' }));
     updateAgent.mockResolvedValueOnce(joao);
     const user = renderPage();
-    expect(await screen.findByText('também em: Obras · Zona Norte')).toBeInTheDocument();
+    expect(await screen.findByText(metaText('também em: Obras · Zona Norte'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ações de João Pereira' }));
     expect(
       screen.queryByRole('menuitem', { name: 'Adicionar a outra equipe' }),
@@ -582,7 +589,9 @@ describe('TeamsPage', () => {
     });
     expect(
       within(dialog).getByText(
-        'Ele deixa de ver as atividades da equipe Obras · Centro e continua na equipe Obras · Zona Norte.',
+        metaText(
+          'Ele deixa de ver as atividades da equipe Obras · Centro e continua na equipe Obras · Zona Norte.',
+        ),
       ),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Remover' }));
@@ -592,7 +601,9 @@ describe('TeamsPage', () => {
     });
     expect(
       await screen.findByText(
-        'Obras · Centro é a única equipe de João Pereira. Para tirá-lo do app, use "Desativar".',
+        metaText(
+          'Obras · Centro é a única equipe de João Pereira. Para tirá-lo do app, use "Desativar".',
+        ),
       ),
     ).toBeInTheDocument();
 
@@ -602,14 +613,16 @@ describe('TeamsPage', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remover' }),
     );
     expect(
-      await screen.findByText('João Pereira removido da equipe Obras · Centro.'),
+      await screen.findByText(metaText('João Pereira removido da equipe Obras · Centro.')),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Ações de João Pereira' }));
     await user.click(screen.getByRole('menuitem', { name: 'Desativar' }));
     expect(
       within(await screen.findByRole('dialog')).getByText(
-        'Ele deixa de ver as atividades no app em todas as equipes (Obras · Centro, Obras · Zona Norte). Dá para reativar depois.',
+        metaText(
+          'Ele deixa de ver as atividades no app em todas as equipes (Obras · Centro, Obras · Zona Norte). Dá para reativar depois.',
+        ),
       ),
     ).toBeInTheDocument();
   });
@@ -673,7 +686,7 @@ describe('TeamsPage', () => {
 
   it('gestores tab is hidden for the manager', async () => {
     renderPage('manager');
-    await screen.findByText('Secretaria: Obras · base: Rua do Paço, 50');
+    await screen.findByText(metaText('Secretaria: Obras · base: Rua do Paço, 50'));
     expect(screen.getByRole('link', { name: 'Equipes e agentes' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Gestores' })).not.toBeInTheDocument();
   });
@@ -702,13 +715,13 @@ describe('TeamsPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog', { name: 'Nova equipe' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Nova equipe' })).toHaveFocus();
-    expect(await screen.findByText('2 equipes · 3 agentes ativos')).toBeInTheDocument();
+    expect(await screen.findByText(metaText('2 equipes · 3 agentes ativos'))).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('does not open a dialog without the create request', async () => {
     renderPage('tenant_admin', '/equipes');
-    expect(await screen.findByText('2 equipes · 3 agentes ativos')).toBeInTheDocument();
+    expect(await screen.findByText(metaText('2 equipes · 3 agentes ativos'))).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -945,7 +958,9 @@ describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
     );
     teamsList.mockResolvedValue({ items: [deactivated, teams[1]!], activeAgentCount: 1 });
     await user.click(within(dialog).getByRole('button', { name: 'Desativar equipe' }));
-    expect(await screen.findByText('Equipe Obras · Centro desativada.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(metaText('Equipe Obras · Centro desativada.')),
+    ).toBeInTheDocument();
     expect(deactivateTeam).toHaveBeenCalledWith(tenantId, teamA);
     // O foco volta ao mesmo botão, que agora diz "Reativar".
     await waitFor(() => expect(trigger).toHaveAccessibleName('Reativar'));
@@ -961,7 +976,7 @@ describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
       activeAgentCount: 2,
     });
     const user = renderPage();
-    expect(await screen.findByText('1 equipe · 2 agentes ativos')).toBeInTheDocument();
+    expect(await screen.findByText(metaText('1 equipe · 2 agentes ativos'))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Obras · Zona Norte/ })).not.toBeInTheDocument();
     const filter = screen.getByRole('switch', { name: 'Mostrar desativadas' });
     expect(filter).not.toBeChecked();
@@ -987,7 +1002,9 @@ describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
     expect(within(dialog).queryByLabelText('Secretaria')).not.toBeInTheDocument();
     await user.click(await within(dialog).findByRole('button', { name: 'Reativar' }));
     expect(reactivateTeam).toHaveBeenCalledWith(tenantId, teamA, {});
-    expect(await screen.findByText('Equipe Obras · Centro reativada.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(metaText('Equipe Obras · Centro reativada.')),
+    ).toBeInTheDocument();
   });
 
   it('reativar com a secretaria desligada pede uma secretaria ligada antes', async () => {
@@ -1039,7 +1056,7 @@ describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
     await user.click(confirm);
     expect(reactivateTeam).toHaveBeenCalledWith(tenantId, teamA, { departmentId: deptLimpeza });
     expect(
-      await screen.findByText('Equipe Obras · Centro reativada em Limpeza Urbana.'),
+      await screen.findByText(metaText('Equipe Obras · Centro reativada em Limpeza Urbana.')),
     ).toBeInTheDocument();
   });
 
@@ -1090,7 +1107,9 @@ describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desativar equipe' }),
     );
-    expect(await screen.findByText('Equipe Obras · Centro desativada.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(metaText('Equipe Obras · Centro desativada.')),
+    ).toBeInTheDocument();
     const reactivate = await screen.findByRole('button', { name: 'Reativar' });
     await waitFor(() => expect(reactivate).toHaveFocus());
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Obras · Centro');

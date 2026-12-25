@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api';
 import { DepartmentCatalogPage } from './DepartmentCatalogPage';
 import { catalogEntry, renderWithBackoffice } from './test-helpers';
+import { metaText } from '../../test/meta-text';
 
 vi.mock('../../api', () => ({
   api: {
@@ -65,7 +66,7 @@ describe('DepartmentCatalogPage', () => {
   it('a busca acha pelo nome sem acento e o subtítulo conta o que está à vista', async () => {
     const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
     await screen.findByText('Obras');
-    expect(screen.getByText('4 no catálogo · 3 ativas')).toBeVisible();
+    expect(screen.getByText(metaText('4 no catálogo · 3 ativas'))).toBeVisible();
     await user.type(screen.getByRole('searchbox', { name: 'Buscar secretaria' }), 'saude');
     await waitFor(() => expect(screen.queryByText('Obras')).not.toBeInTheDocument());
     expect(screen.getByText('Saúde')).toBeVisible();

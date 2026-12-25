@@ -17,6 +17,8 @@ export function CardMeta({ items }: { items: readonly ReactNode[] }) {
         {visible.map((item, index) => (
           // A ordem não muda entre renderizações: o índice basta como chave.
           <span key={index} className={styles.item}>
+            {/* O "·" visível é do CSS; este é o que o leitor de tela ouve (e o texto corrido). */}
+            {index > 0 ? <span className={styles.srOnly}> · </span> : null}
             {item}
           </span>
         ))}

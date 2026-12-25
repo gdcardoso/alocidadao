@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
 import { renderAdminPage, tenantId } from '../test/render-page';
 import { ManagersPage } from './ManagersPage';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({
   api: {
@@ -92,7 +93,9 @@ async function fillNewManager(user: ReturnType<typeof renderAdminPage>) {
 describe('ManagersPage', () => {
   it('managers table masks the CPF and shows Todos for the admin', async () => {
     renderAdminPage(<ManagersPage />, '/equipes/gestores');
-    expect(await screen.findByText('1 gestor · 1 admin da prefeitura')).toBeInTheDocument();
+    expect(
+      await screen.findByText(metaText('1 gestor · 1 admin da prefeitura')),
+    ).toBeInTheDocument();
     const rows = await screen.findAllByRole('row');
     // cabeçalho, admin, gestor ativo, desativado
     expect(within(rows[1]!).getByText('Rita Campos')).toBeInTheDocument();

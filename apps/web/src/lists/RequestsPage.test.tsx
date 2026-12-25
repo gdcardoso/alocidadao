@@ -5,6 +5,7 @@ import { NO_NEIGHBORHOOD } from '@alocidadao/shared';
 import { api } from '../api';
 import { RequestsPage } from './RequestsPage';
 import { renderListPage, tenantId } from './test-render';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({
   api: {
@@ -113,7 +114,7 @@ describe('requests page', () => {
       q: 'flores',
       page: 2,
     });
-    expect(screen.getByText('120 relatos · últimos 7 dias')).toBeInTheDocument();
+    expect(screen.getByText(metaText('120 relatos · últimos 7 dias'))).toBeInTheDocument();
     expect(screen.getByLabelText('Buscar endereço ou protocolo')).toHaveValue('flores');
 
     await user.selectOptions(screen.getByLabelText('Status'), 'completed');
@@ -184,7 +185,7 @@ describe('requests page', () => {
     expect(within(row).getByText('Em atendimento')).toBeInTheDocument();
     expect(within(row).getByText('20 out 2026')).toBeInTheDocument();
     expect(panelRequests).toHaveBeenCalledWith(tenantId, { days: null, q: '', page: 1 });
-    expect(screen.getByText('120 relatos · todo o período')).toBeInTheDocument();
+    expect(screen.getByText(metaText('120 relatos · todo o período'))).toBeInTheDocument();
   });
 
   it('o relato que indicou risco mostra o selo "Risco"; o outro, não', async () => {
@@ -226,7 +227,7 @@ describe('requests page', () => {
     panelRequests.mockResolvedValue({ total: 0, page: 1, pageSize: 50, items: [] });
     renderListPage(<RequestsPage />, '/solicitacoes?periodo=todo');
     expect(await screen.findByText('Nenhum relato registrado ainda.')).toBeInTheDocument();
-    expect(screen.getByText('0 relatos · todo o período')).toBeInTheDocument();
+    expect(screen.getByText(metaText('0 relatos · todo o período'))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Limpar/ })).not.toBeInTheDocument();
   });
 

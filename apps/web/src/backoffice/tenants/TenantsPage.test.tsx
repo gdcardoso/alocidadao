@@ -8,6 +8,7 @@ import { createPanelSession } from '../../session/panel-session';
 import { SessionProvider } from '../../session/SessionProvider';
 import { previousMonthName } from './format';
 import { TenantsPage } from './TenantsPage';
+import { metaText } from '../../test/meta-text';
 
 vi.mock('../../api', () => ({ api: { backofficeTenants: vi.fn(), backofficeContext: vi.fn() } }));
 
@@ -76,7 +77,9 @@ describe('TenantsPage', () => {
       items: [item({})],
     } as never);
     renderPage();
-    expect(await screen.findByText('1 prefeitura · 1 ativa, 1 suspensa')).toBeInTheDocument();
+    expect(
+      await screen.findByText(metaText('1 prefeitura · 1 ativa, 1 suspensa')),
+    ).toBeInTheDocument();
     expect(screen.getByText('Prefeituras ativas')).toBeInTheDocument();
     expect(screen.queryByText(/em implantação/)).not.toBeInTheDocument();
     expect(screen.getByText('12.480')).toBeInTheDocument();
@@ -106,7 +109,7 @@ describe('TenantsPage', () => {
     } as never);
     renderPage();
     expect(
-      await screen.findByText('7 prefeituras · 3 ativas, 2 em implantação, 2 suspensas'),
+      await screen.findByText(metaText('7 prefeituras · 3 ativas, 2 em implantação, 2 suspensas')),
     ).toBeInTheDocument();
     expect(screen.getByText('+2 em implantação')).toBeInTheDocument();
     expect(screen.getByText('Tempo médio até a conclusão').parentElement).toHaveTextContent('—');

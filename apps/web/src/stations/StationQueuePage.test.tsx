@@ -10,6 +10,7 @@ import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
 import { StationQueuePage } from './StationQueuePage';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({
   api: {
@@ -160,7 +161,7 @@ describe('StationQueuePage', () => {
     const user = renderQueue();
     // O menu soma os postos; a fila abre em todos e a lista bate com a soma.
     expect(
-      await screen.findByText(/^Todas as secretarias · 2 ocorrências aguardando ação/),
+      await screen.findByText(metaText(/^Todas as secretarias · 2 ocorrências aguardando ação/)),
     ).toBeVisible();
     const select = screen.getByLabelText('Secretaria');
     // O resumo do filtro concorda com "secretaria".
@@ -176,9 +177,12 @@ describe('StationQueuePage', () => {
 
     await user.selectOptions(select, obrasId);
     expect(
-      await screen.findByText(/^Obras · 1 de 2 ocorrências das suas secretarias/),
+      await screen.findByText(metaText(/^Obras · 1 de 2 ocorrências das suas secretarias/)),
     ).toBeVisible();
     // Na versão curta do celular baixo, a secretaria escolhida segue junto das atrasadas.
-    expect(screen.getByText(/^Obras · 1 atrasada, há/)).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText(metaText(/^Obras · 1 atrasada, há/))).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
   });
 });

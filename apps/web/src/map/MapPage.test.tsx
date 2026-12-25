@@ -11,6 +11,7 @@ import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
 import { MapPage } from './MapPage';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({
   api: {
@@ -112,7 +113,7 @@ describe('map page', () => {
     const user = renderPage();
     expect(
       await screen.findByText(
-        '2 ocorrências na triagem, em atendimento ou pendentes · todo o período',
+        metaText('2 ocorrências na triagem, em atendimento ou pendentes · todo o período'),
       ),
     ).toBeInTheDocument();
     // Sem filtro fora do padrão, nada a limpar.
@@ -140,7 +141,7 @@ describe('map page', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(
       await screen.findByText(
-        '2 ocorrências na triagem, em atendimento ou pendentes · todo o período',
+        metaText('2 ocorrências na triagem, em atendimento ou pendentes · todo o período'),
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
@@ -159,7 +160,7 @@ describe('map page', () => {
     expect(await screen.findByText('Categoria: Buraco na via')).toBeInTheDocument();
     expect(
       await screen.findByText(
-        '1 ocorrência na triagem, em atendimento ou pendente · todo o período',
+        metaText('1 ocorrência na triagem, em atendimento ou pendente · todo o período'),
       ),
     ).toBeInTheDocument();
     // A lista não encolhe com a categoria escolhida.
@@ -215,7 +216,7 @@ describe('map page', () => {
     panelNeighborhoods.mockResolvedValue({ items: [], source: null });
     renderPage('/mapa?bairro=Centro');
     await screen.findByText(
-      '2 ocorrências na triagem, em atendimento ou pendentes · todo o período',
+      metaText('2 ocorrências na triagem, em atendimento ou pendentes · todo o período'),
     );
     for (const call of panelOccurrences.mock.calls) {
       expect(call[1]).not.toHaveProperty('neighborhood');
@@ -226,7 +227,7 @@ describe('map page', () => {
     renderPage('/mapa?bairro=Inexistente');
     const select = (await screen.findByLabelText('Bairro')) as HTMLSelectElement;
     await screen.findByText(
-      '2 ocorrências na triagem, em atendimento ou pendentes · todo o período',
+      metaText('2 ocorrências na triagem, em atendimento ou pendentes · todo o período'),
     );
     expect([...select.options].map((o) => o.text)).toEqual([
       'todos',

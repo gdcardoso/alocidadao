@@ -462,7 +462,7 @@ export function TriagePage() {
                                       : `${row.requestCount} relatos`}
                                     {row.departmentName ? (
                                       <span className={styles.metaDept}>
-                                        {` · Secretaria: ${row.departmentName}`}
+                                        {` · ${row.departmentName}`}
                                       </span>
                                     ) : null}
                                   </span>

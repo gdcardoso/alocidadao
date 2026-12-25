@@ -180,7 +180,8 @@ export function RouteDetailPage() {
               items={[
                 route.teamName,
                 <RouteDue key="due" route={route} now={now} />,
-                routeProgressText(route),
+                // "2 de 5 concluídas" e "1 com impedimento" quebram como itens próprios, como na lista.
+                ...routeProgressText(route).split(' · '),
                 route.closed ? 'encerrado' : null,
               ]}
             />

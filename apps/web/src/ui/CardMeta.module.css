@@ -59,6 +59,8 @@
   padding-left: var(--sep);
   text-overflow: clip;
   white-space: normal;
+  /* Sem palavra órfã na última linha ("para todas", "visita" sozinhos no celular). */
+  text-wrap: pretty;
 }
 
 .wrap .item::before {

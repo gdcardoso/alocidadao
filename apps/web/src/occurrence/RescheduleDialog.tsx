@@ -69,7 +69,8 @@ export function RescheduleDialog({
           expiredText(workOrder.dueAt, now),
         ]
           .filter(Boolean)
-          .join(' · ')
+          // Prazo e atraso num item só: no celular não se separam, e o atraso não cola na categoria.
+          .join(', ')
       : 'sem prazo combinado',
     occurrence.category.name,
   ].join(' · ');

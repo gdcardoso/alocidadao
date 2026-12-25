@@ -75,6 +75,8 @@ export function BackofficeSidebar({ context, onSignOut }: BackofficeSidebarProps
           type="button"
           className={`${styles.item} ${styles.moreButton} ${inMore ? styles.active : ''}`}
           aria-expanded={moreOpen}
+          // A página atual está na folha: o leitor de tela ouve "Mais, atual", como no item da barra.
+          aria-current={inMore ? 'true' : undefined}
           aria-controls="backoffice-mais"
           onClick={() => setMoreOpenAt(moreOpen ? null : pathname)}
         >

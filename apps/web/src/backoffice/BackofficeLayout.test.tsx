@@ -89,6 +89,24 @@ describe('BackofficeLayout', () => {
     await waitFor(() => expect(document.getElementById('backoffice-mais')).toBeNull());
   });
 
+  it('celular: com a página atual na folha, "Mais" fica atual e o item vem marcado', async () => {
+    const user = userEvent.setup();
+    renderApp('/backoffice/auditoria');
+    const more = await screen.findByRole('button', { name: 'Mais' });
+    expect(more).toHaveAttribute('aria-current', 'true');
+    await user.click(more);
+    const sheet = document.getElementById('backoffice-mais')!;
+    expect(within(sheet).getByRole('link', { name: 'Auditoria' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('celular: fora da folha, "Mais" não fica atual', async () => {
+    renderApp('/backoffice/prefeituras');
+    expect(await screen.findByRole('button', { name: 'Mais' })).not.toHaveAttribute('aria-current');
+  });
+
   it('celular: Esc fecha o "Mais"', async () => {
     const user = userEvent.setup();
     renderApp('/backoffice/prefeituras');

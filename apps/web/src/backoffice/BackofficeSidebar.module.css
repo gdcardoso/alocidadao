@@ -334,6 +334,13 @@
     background: var(--bg);
   }
 
+  /* Na folha, a página atual aparece marcada como na barra (o NavLink põe aria-current). */
+  .moreLink[aria-current='page'] {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 600;
+  }
+
   .moreSheet > :last-child {
     padding: 12px 8px 4px;
     border-top: 1px solid var(--border);

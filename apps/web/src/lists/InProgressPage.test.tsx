@@ -5,6 +5,7 @@ import { NO_NEIGHBORHOOD } from '@alocidadao/shared';
 import { api } from '../api';
 import { InProgressPage } from './InProgressPage';
 import { renderListPage, tenantId } from './test-render';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({
   api: {
@@ -38,6 +39,12 @@ const rows: InProgressRow[] = [
     workOrderStatus: 'in_execution',
     dueAt: new Date(Date.now() - 2 * day).toISOString(),
     statusSince: hoursAgo(50),
+    route: {
+      id: '77777777-7777-4777-8777-777777777777',
+      name: 'Tapa-buracos Setor Sul',
+      stopNumber: 2,
+      stopCount: 5,
+    },
   },
   {
     occurrenceId: lightId,
@@ -122,6 +129,11 @@ describe('in progress page', () => {
     // O prazo vai como texto ("Atrasada há N dias"), com a faixa de atraso.
     const due = within(hole).getByText(/^Atrasada (há \d+ dias?|hoje)$/);
     expect(due).toHaveAttribute('data-late', 'true');
+    // Parada de roteiro: embaixo do selo; a avulsa não tem a linha.
+    expect(
+      within(hole).getByText(metaText('Parada 2 de 5 · Tapa-buracos Setor Sul')),
+    ).toBeInTheDocument();
+    expect(within(light).queryByText(/^Parada/)).not.toBeInTheDocument();
     expect(within(light).getByText('Atribuída')).toBeInTheDocument();
     // Sem prazo, diz em texto (e o tempo em atendimento continua embaixo).
     expect(within(light).getByText('Sem prazo')).toBeInTheDocument();

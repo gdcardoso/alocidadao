@@ -171,6 +171,16 @@ export const inProgressRowSchema = z.object({
   workOrderStatus: workOrderStatusSchema,
   dueAt: z.iso.datetime().nullable(),
   statusSince: z.iso.datetime(),
+  /** Roteiro de que a atividade é parada (#13); `null` para a avulsa. */
+  route: z
+    .object({
+      id: z.uuid(),
+      name: z.string(),
+      stopNumber: z.number().int(),
+      stopCount: z.number().int(),
+    })
+    .nullable()
+    .optional(),
 });
 export type InProgressRow = z.infer<typeof inProgressRowSchema>;
 

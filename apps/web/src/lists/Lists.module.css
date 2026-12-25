@@ -219,6 +219,13 @@
   }
 }
 
+/* Parada de roteiro, embaixo do selo da atividade. */
+.routeStop {
+  max-width: 100%;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
 /* Desde quando está em atendimento, embaixo do prazo (todas as larguras). */
 .elapsed {
   color: var(--text-secondary);

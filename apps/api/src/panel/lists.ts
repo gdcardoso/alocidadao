@@ -54,6 +54,10 @@ export async function loadInProgress(
       work_order_status: WorkOrderStatus;
       due_at_ms: number | null;
       status_since_ms: number;
+      route_id: string | null;
+      route_name: string | null;
+      route_stop_number: number | null;
+      route_stop_count: number | null;
       total: string;
     }>(sql`
       SELECT list.*, count(*) OVER () AS total FROM (
@@ -68,7 +72,21 @@ export async function loadInProgress(
           t.name AS team_name,
           wo.status AS work_order_status,
           (extract(epoch FROM ${currentDueAtSql()}) * 1000)::float8 AS due_at_ms,
-          (extract(epoch FROM ${statusSinceSql()}) * 1000)::float8 AS status_since_ms
+          (extract(epoch FROM ${statusSinceSql()}) * 1000)::float8 AS status_since_ms,
+          -- Parada de roteiro (#13): o número e o total como na gaveta (tirada não conta).
+          ro.id AS route_id,
+          ro.name AS route_name,
+          (
+            SELECT count(*)::int FROM work_orders w2
+            WHERE w2.tenant_id = occurrences.tenant_id AND w2.route_id = ro.id
+              AND w2.route_removed_at IS NULL AND w2.status <> 'cancelled'
+              AND (w2.route_position, w2.id) <= (wo.route_position, wo.id)
+          ) AS route_stop_number,
+          (
+            SELECT count(*)::int FROM work_orders w2
+            WHERE w2.tenant_id = occurrences.tenant_id AND w2.route_id = ro.id
+              AND w2.route_removed_at IS NULL AND w2.status <> 'cancelled'
+          ) AS route_stop_count
         FROM occurrences
         JOIN categories
           ON categories.tenant_id = occurrences.tenant_id
@@ -83,7 +101,8 @@ export async function loadInProgress(
           LIMIT 1
         ) oldest
         CROSS JOIN LATERAL (
-          SELECT w.team_id, w.status, w.due_at
+          SELECT w.id, w.team_id, w.status, w.due_at, w.route_id, w.route_position,
+            w.route_removed_at
           FROM work_orders w
           WHERE w.tenant_id = occurrences.tenant_id
             AND w.occurrence_id = occurrences.id
@@ -92,6 +111,10 @@ export async function loadInProgress(
           LIMIT 1
         ) wo
         JOIN teams t ON t.tenant_id = occurrences.tenant_id AND t.id = wo.team_id
+        LEFT JOIN routes ro
+          ON ro.tenant_id = occurrences.tenant_id
+          AND ro.id = wo.route_id
+          AND wo.route_removed_at IS NULL
         WHERE occurrences.tenant_id = ${tenantId}
           AND occurrences.status = 'in_progress'
           AND ${query.categoryId ? sql`occurrences.category_id = ${query.categoryId}` : sql`true`}
@@ -118,6 +141,15 @@ export async function loadInProgress(
       workOrderStatus: row.work_order_status,
       dueAt: row.due_at_ms === null ? null : new Date(row.due_at_ms).toISOString(),
       statusSince: new Date(row.status_since_ms).toISOString(),
+      route:
+        row.route_id === null
+          ? null
+          : {
+              id: row.route_id,
+              name: row.route_name ?? '',
+              stopNumber: row.route_stop_number ?? 0,
+              stopCount: row.route_stop_count ?? 0,
+            },
     })),
   };
 }

@@ -3,6 +3,7 @@ import { createDatabase, schema, withContext, type Transaction } from '@alocidad
 import {
   agentWorkOrderCardSchema,
   createRouteResponseSchema,
+  inProgressResponseSchema,
   occurrenceDetailSchema,
   occurrenceWorkflowSchema,
   routeDetailSchema,
@@ -280,6 +281,19 @@ describe('GET /panel/routes e /panel/routes/:id', () => {
         .where(eq(workOrders.id, workOrderIds[2]!)),
     );
     expect(await routeOfStop(stops[2]!)).toBeNull();
+  });
+
+  it('Em atendimento marca a parada de roteiro, com o mesmo número da gaveta', async () => {
+    const { seed, managerId, routeId, stops } = await routeOf(3);
+    const res = await call('GET', '/panel/in-progress', managerId, seed.tenantId);
+    expect(res.statusCode, res.body).toBe(200);
+    const items = inProgressResponseSchema.parse(res.json()).items;
+    expect(items.find((item) => item.occurrenceId === stops[1])?.route).toEqual({
+      id: routeId,
+      name: 'Setor Norte',
+      stopNumber: 2,
+      stopCount: 3,
+    });
   });
 
   it('gestor de outra secretaria leva 404 e não vê o roteiro na lista; o Admin vê', async () => {

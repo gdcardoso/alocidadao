@@ -19,6 +19,7 @@ import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
+import { CardMeta } from '../ui/CardMeta';
 import { queueBands } from '../ui/late-band';
 import { deadlineFor } from '../format/owned-deadline';
 import { LateText } from '../ui/LateText';
@@ -173,6 +174,14 @@ export function InProgressPage() {
           {/* No tablet, a coluna Equipe sai e a equipe vem aqui; no cartão (gaveta aberta), a
               Equipe tem linha própria e a cópia sobraria. */}
           {occurrenceId ? null : <span className={styles.tabletOnly}>{row.teamName}</span>}
+          {/* Parada de roteiro (#13): o gestor vê na lista que a atividade anda com a rota. */}
+          {row.route ? (
+            <span className={styles.routeStop} title={row.route.name}>
+              <CardMeta
+                items={[`Parada ${row.route.stopNumber} de ${row.route.stopCount}`, row.route.name]}
+              />
+            </span>
+          ) : null}
         </div>
       ),
     },

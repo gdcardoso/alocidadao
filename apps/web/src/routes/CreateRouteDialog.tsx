@@ -144,12 +144,14 @@ export function CreateRouteDialog({
       footer={
         <>
           <p id={effectId} className={effectStyles.effect} aria-live="polite">
+            {/* O efeito desde a abertura, como no Atribuir em lote: sem equipe, o rodapé já diz
+                que falta escolher uma (o aviso sob a lista pode estar abaixo da dobra). */}
             {blocked ??
               (selectedTeam
                 ? `${selectedTeam.name} recebe as ${rows.length} paradas como um roteiro, com um aviso só.${
                     hasActiveAgent(selectedTeam) ? '' : ' A equipe está sem agente ativo.'
                   }`
-                : null)}
+                : `A equipe que você escolher recebe as ${rows.length} paradas como um roteiro, com um aviso só.`)}
           </p>
           <DialogCancelButton />
           <Button

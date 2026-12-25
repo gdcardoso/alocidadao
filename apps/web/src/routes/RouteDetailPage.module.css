@@ -11,8 +11,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Sem o sticky, mas com posição: o canvas do mapa (absoluto, inset 0) se prende ao quadro. */
   .layout > .map {
-    position: static;
+    position: relative;
     order: -1;
     height: 280px;
   }

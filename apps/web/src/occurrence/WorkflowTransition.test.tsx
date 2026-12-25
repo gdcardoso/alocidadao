@@ -398,6 +398,9 @@ describe('PointPanel workflow integration', () => {
     const refuse = await screen.findByRole('button', { name: 'Indeferir' });
     const advance = screen.getByRole('button', { name: 'Encaminhar para Obras' });
     expect(advance.compareDocumentPosition(refuse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Com a equipe em campo, mudar de etapa é desvio: nenhuma transição é o botão principal.
+    expect(advance.className).not.toMatch(/primary/);
+    expect(advance.className).toMatch(/secondary/);
     await user.click(refuse);
     const dialog = await screen.findByRole('dialog', { name: 'Recusar ocorrência' });
     expect(

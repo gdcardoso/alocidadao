@@ -621,10 +621,19 @@ export function PointPanel({
           );
         }
         // O botão principal é a primeira transição que avança (não a primeira da lista, que
-        // pode ser recusar ou devolver).
-        const primaryId = dynamicTransitions.find(
-          (transition) => !isRefusal(transition) && transition.toStepType !== 'final',
-        )?.id;
+        // pode ser recusar ou devolver). Com a equipe em campo (atividade aberta), nenhuma: mudar
+        // de etapa é desvio, não o próximo passo esperado (decisão de 2026-12-26).
+        const fieldWorkOpen =
+          active !== null &&
+          (active.status === 'assigned' ||
+            active.status === 'in_execution' ||
+            active.status === 'rework_requested' ||
+            active.status === 'impeded');
+        const primaryId = fieldWorkOpen
+          ? undefined
+          : dynamicTransitions.find(
+              (transition) => !isRefusal(transition) && transition.toStepType !== 'final',
+            )?.id;
         // Fora da triagem, recusar é exceção: vai por último e sem caixa, abaixo do que
         // resolve (reatribuir, mudar prazo, avançar).
         const quietRefusal = !inTriage;

@@ -9,3 +9,5 @@
   equipe marcada, mesmo havendo equipe com agente ativo, ao contrário do Atribuir individual (que
   marca a sugerida). É de propósito: em várias ocorrências de uma vez, a pessoa escolhe a equipe
   explicitamente. Decidido em 2026-12-22.
+
+- **Gaveta com atividade de campo aberta não tem botão principal** (decisão do usuário, 2026-12-26, A126): as transições do fluxo ficam todas secundárias enquanto a equipe está em campo (assigned, in_execution, rework_requested, impeded). Mudar de etapa é desvio; não reabrir como "falta ação dominante".

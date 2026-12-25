@@ -1,6 +1,7 @@
 import type { GeoPoint } from '@alocidadao/shared';
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import { PIN_COLORS } from './map-style';
+import { type LngLat, streetLineCoordinates } from './street-route';
 
 /** Ponto do mapa de seleção: só o que ele desenha. */
 export interface SelectionPoint {
@@ -113,20 +114,36 @@ export interface RouteLineFeature {
   properties: Record<string, never>;
 }
 
-/** Linha do trajeto na ordem dada; com menos de 2 pontos, linha vazia. */
+/** Paradas na ordem dada, onde de fato estão (sem o leque): o que vai para o traçado de ruas. */
+export function routeStops(points: readonly SelectionPoint[], order: readonly string[]): LngLat[] {
+  const byId = new Map(points.map((point) => [point.id, point.location]));
+  return order
+    .map((id) => byId.get(id))
+    .filter((location): location is GeoPoint => location !== undefined)
+    .map(({ lng, lat }) => [lng, lat]);
+}
+
+/**
+ * Linha do trajeto na ordem dada; com menos de 2 pontos, linha vazia. Com `legs` (um trecho pelas
+ * ruas por par de paradas, de `routeStops`), segue as ruas; sem eles, liga os pinos em linha reta.
+ */
 export function routeLineGeoJson(
   points: readonly SelectionPoint[],
   order: readonly string[],
   mpp: number = DEFAULT_METERS_PER_PIXEL,
+  legs?: readonly LngLat[][] | null,
 ): RouteLineFeature {
   // A linha passa pelos pinos como são desenhados (com o leque dos pontos colados).
   const spread = spreadLocations(points, mpp);
-  const coordinates = order
+  const pins = order
     .map((id) => spread.get(id))
     .filter((coordinate): coordinate is [number, number] => coordinate !== undefined);
   return {
     type: 'Feature',
-    geometry: { type: 'LineString', coordinates: coordinates.length >= 2 ? coordinates : [] },
+    geometry: {
+      type: 'LineString',
+      coordinates: pins.length >= 2 ? streetLineCoordinates(pins, legs) : [],
+    },
     properties: {},
   };
 }

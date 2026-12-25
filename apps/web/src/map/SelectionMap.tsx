@@ -8,6 +8,7 @@ import {
   metersPerPixel,
   ROUTE_SOURCE_ID,
   routeLineGeoJson,
+  routeStops,
   SELECTION_PIN_LAYER_ID,
   SELECTION_SOURCE_ID,
   selectionGeoJson,
@@ -15,11 +16,15 @@ import {
   type SelectionPoint,
 } from './selection-map';
 import styles from './SelectionMap.module.css';
+import { fetchStreetLegs, type LngLat, stopsKey } from './street-route';
 
 export interface SelectionMapProps {
   points: readonly SelectionPoint[];
   selectedIds: ReadonlySet<string>;
-  /** Ordem das paradas: numera os pinos e desenha o trajeto. */
+  /**
+   * Ordem das paradas: numera os pinos e desenha o trajeto, pelas ruas quando o serviço de rotas
+   * responde (em linha reta até lá, ou se ele falhar).
+   */
   order?: readonly string[];
   /** Clique num ponto: alterna a seleção dele. */
   onToggle?: (id: string) => void;
@@ -65,6 +70,11 @@ export function SelectionMap({
   const callbacks = useRef({ onToggle, onSelectArea, onVisibleChange, points });
   const [ready, setReady] = useState(false);
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [street, setStreet] = useState<{ key: string; legs: LngLat[][] } | null>(null);
+  const stops = routeStops(points, order);
+  const key = stops.length >= 2 ? stopsKey(stops) : '';
+  // Só vale o traçado das paradas de agora: ao reordenar, a reta volta até o novo chegar.
+  const legs = street && street.key === key ? street.legs : null;
 
   useEffect(() => {
     callbacks.current = { onToggle, onSelectArea, onVisibleChange, points };
@@ -181,6 +191,19 @@ export function SelectionMap({
     };
   }, []);
 
+  // Pede o traçado pelas ruas quando as paradas (ou a ordem delas) mudam.
+  useEffect(() => {
+    if (!key) return;
+    const controller = new AbortController();
+    void fetchStreetLegs(
+      key.split(';').map((pair) => pair.split(',').map(Number) as LngLat),
+      controller.signal,
+    ).then((found) => {
+      if (found) setStreet({ key, legs: found });
+    });
+    return () => controller.abort();
+  }, [key]);
+
   // Desenha os pinos e o trajeto; o leque dos colados depende do zoom, então refaz ao fim dele.
   useEffect(() => {
     const map = mapRef.current;
@@ -190,14 +213,16 @@ export function SelectionMap({
       map
         .getSource<GeoJSONSource>(SELECTION_SOURCE_ID)
         ?.setData(selectionGeoJson(points, selectedIds, order, mpp));
-      map.getSource<GeoJSONSource>(ROUTE_SOURCE_ID)?.setData(routeLineGeoJson(points, order, mpp));
+      map
+        .getSource<GeoJSONSource>(ROUTE_SOURCE_ID)
+        ?.setData(routeLineGeoJson(points, order, mpp, legs));
     };
     draw();
     map.on('zoomend', draw);
     return () => {
       map.off('zoomend', draw);
     };
-  }, [ready, points, selectedIds, order]);
+  }, [ready, points, selectedIds, order, legs]);
 
   // Enquadra os pontos na primeira vez que eles chegam.
   useEffect(() => {

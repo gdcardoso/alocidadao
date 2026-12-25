@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   idsInBounds,
   routeLineGeoJson,
+  routeStops,
   selectionGeoJson,
   metersPerPixel,
   spreadLocations,
@@ -60,6 +61,25 @@ describe('selection-map', () => {
     const geo = selectionGeoJson(close, new Set(), ['x', 'y']);
     expect(geo.features.map((f) => f.properties.rank)).toEqual([-1, -2, -10_000]);
     expect(routeLineGeoJson(close, ['x', 'y']).geometry.coordinates).toEqual([x, y]);
+  });
+
+  it('paradas reais na ordem e linha pelas ruas quando há trechos', () => {
+    expect(routeStops(points, ['c', 'zzz', 'a'])).toEqual([
+      [-49.5, -16.9],
+      [-49.2, -16.6],
+    ]);
+    const legs: [number, number][][] = [
+      [
+        [-49.31, -16.71],
+        [-49.21, -16.61],
+      ],
+    ];
+    expect(routeLineGeoJson(points, ['b', 'a'], undefined, legs).geometry.coordinates).toEqual([
+      [-49.3, -16.7],
+      [-49.31, -16.71],
+      [-49.21, -16.61],
+      [-49.2, -16.6],
+    ]);
   });
 
   it('acha os pontos dentro do retângulo', () => {

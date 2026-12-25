@@ -19,6 +19,11 @@ function result(id: string, protocol: string, status: PanelSearchResult['status'
   } satisfies PanelSearchResult;
 }
 
+/** O contêiner da busca (o pai da caixa com o ícone e o campo). */
+function searchOf(box: HTMLElement): HTMLElement {
+  return box.parentElement!.parentElement!;
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   panelSearch.mockResolvedValue({
@@ -78,7 +83,9 @@ describe('search box', () => {
     panelSearch.mockResolvedValue({ items: [] });
     const user = renderListPage(<SearchBox onSelect={vi.fn()} />, '/mapa');
     await user.type(screen.getByRole('combobox'), 'zzz');
-    expect(await screen.findByText(/Nada encontrado para “zzz”/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Nada encontrado para “zzz”/, { selector: 'p' }),
+    ).toBeInTheDocument();
     expect(
       screen.getByText('Busque pelo número do protocolo (7 ou 2026-000007) ou pelo endereço.'),
     ).toBeInTheDocument();
@@ -94,5 +101,31 @@ describe('search box', () => {
       await screen.findByText('Nenhum protocolo com o número 120. Endereços com “120”:'),
     ).toBeInTheDocument();
     expect(screen.getAllByRole('option')).toHaveLength(1);
+  });
+
+  it('o primeiro Esc fecha a lista e guarda o texto; o segundo apaga', async () => {
+    const user = renderListPage(<SearchBox onSelect={vi.fn()} />, '/mapa');
+    const box = screen.getByRole('combobox');
+    const status = () => within(searchOf(box)).getByRole('status');
+    await user.type(box, '2026');
+    await screen.findAllByRole('option');
+    expect(status()).toHaveTextContent('3 resultados.');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('option')).toBeNull();
+    expect(box).toHaveValue('2026');
+    expect(status()).toHaveTextContent('');
+    await user.keyboard('{Escape}');
+    expect(box).toHaveValue('');
+  });
+
+  it('o vazio é anunciado', async () => {
+    panelSearch.mockResolvedValue({ items: [] });
+    const user = renderListPage(<SearchBox onSelect={vi.fn()} />, '/mapa');
+    const box = screen.getByRole('combobox');
+    await user.type(box, 'zzz');
+    await screen.findByText(/Nada encontrado/, { selector: 'p' });
+    expect(within(searchOf(box)).getByRole('status')).toHaveTextContent(
+      'Nada encontrado para “zzz”.',
+    );
   });
 });

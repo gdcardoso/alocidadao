@@ -54,6 +54,14 @@ export function SearchBox({ onSelect }: SearchBoxProps) {
     term,
     items.map((item) => item.protocol),
   );
+  // O que a lista mostra, dito ao leitor de tela quando chega.
+  const announcement = !showList
+    ? ''
+    : items.length === 0
+      ? empty.title
+      : [note, items.length === 1 ? '1 resultado.' : `${items.length} resultados.`]
+          .filter(Boolean)
+          .join(' ');
 
   function choose(item: PanelSearchResult) {
     onSelect(item);
@@ -63,7 +71,15 @@ export function SearchBox({ onSelect }: SearchBoxProps) {
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Escape') {
-      setOpen(false);
+      // Como no padrão de combobox: o primeiro Esc fecha a lista e guarda o texto (o campo de
+      // busca do navegador o apagaria); com a lista fechada, o Esc apaga.
+      if (showList) {
+        event.preventDefault();
+        setOpen(false);
+        setActive(-1);
+      } else {
+        setText('');
+      }
       return;
     }
     if (!showList || items.length === 0) return;
@@ -103,6 +119,9 @@ export function SearchBox({ onSelect }: SearchBoxProps) {
           onKeyDown={onKeyDown}
         />
       </div>
+      <span role="status" className={styles.srOnly}>
+        {announcement}
+      </span>
       {showList ? (
         <div className={styles.searchResults}>
           {items.length === 0 ? (

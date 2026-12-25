@@ -554,6 +554,10 @@ describe('TeamsPage', () => {
       'Selecione',
       'Obras · Zona Norte',
     ]);
+    // Sem equipe, o botão desativado diz o que falta.
+    expect(within(dialog).getByRole('button', { name: 'Adicionar' })).toHaveAccessibleDescription(
+      'Escolha a equipe.',
+    );
     await user.selectOptions(within(dialog).getByLabelText('Equipe'), 'Obras · Zona Norte');
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     expect(updateAgent).toHaveBeenCalledWith(tenantId, joao.userId, {

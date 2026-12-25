@@ -15,6 +15,7 @@ import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { MissingNote } from '../ui/MissingNote';
 import { inviteErrorMessage } from '../ui/invite-errors';
 import { useToast } from '../ui/Toast';
 import { errorCode } from '../occurrence/use-occurrence-actions';
@@ -449,8 +450,11 @@ export function AddToTeamDialog({ agent, teams, onClose }: AddToTeamDialogProps)
   const toast = useToast();
   const refresh = useAfterAgentChange(tenantId);
   const id = useId();
+  const missingId = useId();
   const [teamId, setTeamId] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // O que falta, sob o campo e lido pelo botão desativado (o padrão dos diálogos de equipe).
+  const missing = teamId === '' ? 'Escolha a equipe.' : null;
 
   const add = useMutation({
     mutationFn: () =>
@@ -491,7 +495,12 @@ export function AddToTeamDialog({ agent, teams, onClose }: AddToTeamDialogProps)
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cancelar
           </Button>
-          <Button size="sm" disabled={teamId === '' || add.isPending} onClick={() => add.mutate()}>
+          <Button
+            size="sm"
+            disabled={missing !== null || add.isPending}
+            aria-describedby={missing ? missingId : undefined}
+            onClick={() => add.mutate()}
+          >
             Adicionar
           </Button>
         </>
@@ -508,6 +517,7 @@ export function AddToTeamDialog({ agent, teams, onClose }: AddToTeamDialogProps)
           id={id}
           className={styles.input}
           value={teamId}
+          aria-describedby={missing ? missingId : undefined}
           onChange={(event) => setTeamId(event.target.value)}
         >
           <option value="">Selecione</option>
@@ -518,6 +528,7 @@ export function AddToTeamDialog({ agent, teams, onClose }: AddToTeamDialogProps)
           ))}
         </select>
         <p className={styles.hint}>Ele continua nas equipes em que já está.</p>
+        {missing ? <MissingNote id={missingId} text={missing} quiet /> : null}
       </div>
     </Dialog>
   );

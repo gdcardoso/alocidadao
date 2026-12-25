@@ -226,7 +226,7 @@ export function CreateRouteDialog({
           className={fields.input}
           value={name}
           maxLength={ROUTE_NAME_MAX}
-          aria-invalid={missingName ? true : undefined}
+          // Só vazio: falta preencher, não está errado (sem a borda vermelha de inválido).
           aria-describedby={missingName ? missingId : undefined}
           onChange={(event) => setName(event.target.value)}
         />

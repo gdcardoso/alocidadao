@@ -57,7 +57,10 @@ export function DueDateField({ value, onChange, label, hint, help, missing }: Du
           {help}
         </p>
       ) : null}
-      {missing?.text ? <MissingNote id={missing.id} text={missing.text} /> : null}
+      {/* Sem data, é o próximo passo (cinza); data passada ou repetida, âmbar. */}
+      {missing?.text ? (
+        <MissingNote id={missing.id} text={missing.text} quiet={value === ''} />
+      ) : null}
     </div>
   );
 }

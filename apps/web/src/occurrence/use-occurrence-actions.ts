@@ -1,6 +1,9 @@
 import { ApiError } from '@alocidadao/api-client';
 import type {
+  CreateRouteBody,
+  CreateRouteResponse,
   OccurrenceDetail,
+  RouteError,
   RedirectableWorkOrderStatus,
   WorkflowTransitionBody,
 } from '@alocidadao/shared';
@@ -383,5 +386,38 @@ export function useOccurrenceActions(tenantId: string) {
     return counts;
   }
 
-  return { run, runDeferred, assignMany, pending: mutation.isPending };
+  /**
+   * Cria o roteiro (#13) e atualiza as filas. Recusa com 409 devolve os relatos que mudaram de
+   * situação; os demais erros, só o código.
+   */
+  async function createRoute(
+    body: CreateRouteBody,
+  ): Promise<
+    | { ok: true; result: CreateRouteResponse }
+    | { ok: false; code: string | undefined; unavailable: string[] }
+  > {
+    try {
+      const result = await session.withAuth(() => api.panelCreateRoute(tenantId, body));
+      await Promise.all([
+        ...body.stops.map((id) => queryClient.invalidateQueries({ queryKey: occurrenceKey(id) })),
+        queryClient.invalidateQueries({ queryKey: ['triage'] }),
+        queryClient.invalidateQueries({ queryKey: ['in-progress'] }),
+        queryClient.invalidateQueries({ queryKey: ['occurrences'] }),
+        queryClient.invalidateQueries({ queryKey: ['routes'] }),
+        queryClient.invalidateQueries({ queryKey: panelCountsKey(tenantId) }),
+      ]);
+      return { ok: true, result };
+    } catch (error) {
+      // Os relatos que mudaram de situação saem da fila na hora.
+      void queryClient.invalidateQueries({ queryKey: ['triage'] });
+      const refusal = error instanceof ApiError ? (error.body as RouteError | null) : null;
+      return {
+        ok: false,
+        code: errorCode(error),
+        unavailable: refusal?.unavailable?.map((stop) => stop.occurrenceId) ?? [],
+      };
+    }
+  }
+
+  return { run, runDeferred, assignMany, createRoute, pending: mutation.isPending };
 }

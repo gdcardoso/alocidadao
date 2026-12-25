@@ -113,6 +113,7 @@ import {
 import { loadImpedimentDetail, loadReviewDetail, loadWorkQueue } from './work-orders.js';
 import { registerPanelUploadRoutes } from './uploads.js';
 import { registerPanelWorkflowRoutes } from './workflow-routes.js';
+import { registerPanelFieldRouteRoutes } from './field-routes-http.js';
 
 export interface PanelDeps {
   /** Banco como app_user (RLS). */
@@ -938,5 +939,6 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
   registerAdminRoutes(instance, { db, email, invites });
   registerPanelInviteRoutes(instance, { db, email, invites });
   registerPanelWorkflowRoutes(instance, { db, storage });
+  registerPanelFieldRouteRoutes(instance, { db });
   registerPanelUploadRoutes(instance, { db, storage });
 }

@@ -42,6 +42,19 @@ describe('AgentWorkOrderStore', () => {
     expect(await store.list()).toEqual([]);
   });
 
+  it('saveDetail keeps the route block (#13), so the list shows it offline', async () => {
+    const { store } = await newStore();
+    const route = {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      name: 'Setor Norte',
+      position: 2,
+      total: 5,
+    };
+    await store.replaceTenant(TENANT_A, [makeCard({ route })]);
+    await store.saveDetail(makeDetail({ status: 'in_execution', route }));
+    expect((await store.list())[0]?.route).toEqual(route);
+  });
+
   it('removes one work order and the tenants the agent left', async () => {
     const { store } = await newStore();
     await store.replaceTenant(TENANT_A, [makeCard({ id: wo(1) }), makeCard({ id: wo(2) })]);

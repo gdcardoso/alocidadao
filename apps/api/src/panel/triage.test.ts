@@ -137,6 +137,7 @@ describe('GET /panel/triage', () => {
       icon: 'construction',
       iconGroup: 'infrastructure',
       address: 'Rua das Flores, 100',
+      location: { lat: expect.any(Number), lng: expect.any(Number) },
       departmentId: expect.any(String),
       departmentName: 'Obras',
       requestCount: 2,

@@ -614,3 +614,57 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* Triagem no mapa (#13) */
+
+.viewSwitch {
+  display: inline-flex;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.viewSwitch .toggle {
+  border: 0;
+  border-radius: 0;
+}
+
+.viewSwitch .toggle[aria-pressed='true'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.mapView {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mapToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.mapHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.mapFrame {
+  height: min(60vh, 560px);
+}
+
+.routeReason {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}

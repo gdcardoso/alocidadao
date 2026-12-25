@@ -5,6 +5,7 @@ import type { OutboxItem } from '../offline/outbox';
 import { SqliteOutboxStore, migrateOutbox } from '../offline/outbox-schema';
 import { makeItem, makeRequestItem } from '../offline/test-helpers';
 import { offlineBanner, seenKey, teamHeader, toAgentList, type AgentListInput } from './agent-view';
+import { routeStopLabel, routeStopSpoken } from './route-label';
 import { TENANT_A, TENANT_B, makeCard, wo } from './test-helpers';
 
 const NOW = new Date('2026-10-24T12:00:00.000Z');
@@ -317,5 +318,94 @@ describe('agent list', () => {
     expect(teamHeader([makeCard({ id: wo(1) }), makeCard({ id: wo(2), tenantId: TENANT_B })])).toBe(
       '2 equipes',
     );
+  });
+});
+
+describe('route blocks (#13)', () => {
+  const R = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const ref = (position: number, total = 4) => ({ id: R, name: 'Setor Norte', position, total });
+
+  it('groups by route in position order; next skips done and impeded; standalone stays apart', () => {
+    const cards = [
+      makeCard({ id: wo(1), route: ref(3), location: north(10) }),
+      makeCard({ id: wo(2), route: ref(1), status: 'awaiting_review' }),
+      makeCard({ id: wo(3), route: ref(2), status: 'impeded' }),
+      makeCard({ id: wo(4), route: ref(4) }),
+      makeCard({ id: wo(5), route: null }),
+      // Servidor antigo: sem o campo, fica avulsa.
+      makeCard({ id: wo(6) }),
+    ];
+    const result = list({ cards });
+    expect(result.entries.map((e) => e.key)).toEqual([`route:${R}`, wo(5), wo(6)]);
+    const block = result.entries[0]!;
+    if (block.kind !== 'route') throw new Error('route');
+    expect(block.route.stops.map((s) => [s.id, s.position, s.isNext])).toEqual([
+      [wo(2), 1, false],
+      [wo(3), 2, false],
+      [wo(1), 3, true],
+      [wo(4), 4, false],
+    ]);
+    expect(block.route.progress).toBe('1 de 4 feita');
+    expect(block.route.legs).toHaveLength(1);
+    expect(block.route.legs[0]!.label).toBe('Abrir trajeto no Google Maps');
+    expect(block.route.wazeUrl).toBe(
+      `https://waze.com/ul?ll=${north(10).lat},${north(10).lng}&navigate=yes`,
+    );
+    // O mapa e a contagem seguem com todas.
+    expect(result.items).toHaveLength(6);
+  });
+
+  it('above 10 pending, offers one Google Maps leg per 10', () => {
+    const cards = Array.from({ length: 12 }, (_, i) =>
+      makeCard({ id: wo(i + 1), route: ref(i + 1, 12), location: north(100 * (i + 1)) }),
+    );
+    const block = list({ cards }).entries[0]!;
+    if (block.kind !== 'route') throw new Error('route');
+    expect(block.route.legs.map((leg) => leg.label)).toEqual([
+      'Google Maps: paradas 1 a 10',
+      'Google Maps: paradas 11 a 12',
+    ]);
+    // O segundo trecho parte da 10ª parada.
+    expect(block.route.legs[1]!.url).toContain(
+      `origin=${encodeURIComponent(`${north(1000).lat},${north(1000).lng}`)}`,
+    );
+  });
+
+  it('progress uses the server total; the queue moves next, progress and links offline', () => {
+    const cards = [
+      makeCard({ id: wo(1), route: ref(2, 5), location: north(10) }),
+      makeCard({ id: wo(2), route: ref(3, 5), location: north(20) }),
+    ];
+    // Duas já concluídas não chegam ao agente: o total do servidor as conta.
+    const before = list({ cards }).entries[0]!;
+    if (before.kind !== 'route') throw new Error('route');
+    expect(before.route.progress).toBe('3 de 5 feitas');
+    const queued = makeItem({
+      workOrderId: wo(1),
+      action: 'complete',
+      occurredAt: NOW.toISOString(),
+    });
+    const after = list({ cards, queue: [queued] }).entries[0]!;
+    if (after.kind !== 'route') throw new Error('route');
+    expect(after.route.stops.map((s) => s.isNext)).toEqual([false, true]);
+    expect(after.route.progress).toBe('4 de 5 feitas');
+    expect(after.route.wazeUrl).toContain(`${north(20).lat},${north(20).lng}`);
+  });
+
+  it('with nothing pending, no navigation buttons', () => {
+    const cards = [makeCard({ id: wo(1), route: ref(1, 1), status: 'awaiting_review' })];
+    const block = list({ cards }).entries[0]!;
+    if (block.kind !== 'route') throw new Error('route');
+    expect(block.route.legs).toEqual([]);
+    expect(block.route.wazeUrl).toBeNull();
+    expect(block.route.progress).toBe('1 de 1 feita');
+  });
+});
+
+describe('routeStopLabel', () => {
+  it('marks the next stop', () => {
+    expect(routeStopLabel({ position: 2, isNext: true })).toBe('Parada 2 · Próxima');
+    expect(routeStopLabel({ position: 3, isNext: false })).toBe('Parada 3');
+    expect(routeStopSpoken({ position: 2, isNext: true })).toBe('Parada 2, próxima');
   });
 });

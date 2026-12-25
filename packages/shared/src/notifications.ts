@@ -18,6 +18,7 @@ export const NOTIFICATION_KINDS = [
   'workflow_step_entered',
   'utility_pending_reminder',
   'field_report_received',
+  'route_assigned',
 ] as const;
 
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
@@ -37,6 +38,7 @@ export const CITIZEN_PUSH_KINDS = [
 export const AGENT_PUSH_KINDS = [
   'work_order_assigned',
   'work_order_rework',
+  'route_assigned',
 ] as const satisfies readonly NotificationKind[];
 
 /** Avisos do sino do painel, para gestores e admins. */
@@ -56,7 +58,8 @@ export const PUSH_TITLE = 'Alô Cidadão';
 
 /**
  * Texto do aviso. `details.withPhotos` vale para `work_order_completed`; `stepName` para
- * `workflow_step_entered`; `daysPending` para `utility_pending_reminder`.
+ * `workflow_step_entered`; `daysPending` para `utility_pending_reminder`; `routeName` e
+ * `stopCount` para `route_assigned`.
  */
 export function notificationText(
   kind: NotificationKind,
@@ -66,6 +69,8 @@ export function notificationText(
     stepName?: string;
     departmentName?: string;
     daysPending?: number;
+    routeName?: string;
+    stopCount?: number;
   },
 ): string {
   switch (kind) {
@@ -85,6 +90,11 @@ export function notificationText(
       return `Nova atividade: ${protocol}`;
     case 'work_order_rework':
       return `Ajuste pedido: ${protocol}`;
+    case 'route_assigned':
+      // O protocolo é o da 1ª parada; o texto fala do roteiro (#13).
+      if (!details?.routeName) return `Novo roteiro a partir de ${protocol}`;
+      if (details.stopCount === undefined) return `Novo roteiro: ${details.routeName}`;
+      return `Novo roteiro: ${details.routeName} (${details.stopCount} ${details.stopCount === 1 ? 'parada' : 'paradas'})`;
     // Daqui para baixo, avisos do sino do painel: falam em ocorrência e relato
     // (docs/design-system.md, Vocabulário do painel). Os de cima vão ao cidadão.
     case 'work_order_completed':

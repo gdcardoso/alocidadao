@@ -1,6 +1,7 @@
 import type { AgentWorkOrderCard, AgentWorkOrderDetail, GeoPoint } from '@alocidadao/shared';
 import NetInfo from '@react-native-community/netinfo';
 import { useFocusEffect } from 'expo-router';
+import { AppState } from 'react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sessionApi } from '../auth/native-session';
 import { useSession } from '../auth/use-session';
@@ -221,6 +222,15 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
       }),
     [refresh],
   );
+
+  // Volta ao primeiro plano (ex.: toque na push "Novo roteiro" com o app aberto): atualiza, para a
+  // atividade ou o roteiro novo aparecer sem puxar a lista (#13).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refresh();
+    });
+    return () => sub.remove();
+  }, [refresh]);
 
   // A fila enviou algo: o servidor já tem o status novo.
   useEffect(

@@ -147,6 +147,18 @@ const MAX_ATTEMPTS = RETRY_DELAYS_SECONDS.length + 1;
 const citizenKinds: readonly NotificationKind[] = CITIZEN_PUSH_KINDS;
 const agentKinds: readonly NotificationKind[] = AGENT_PUSH_KINDS;
 
+/** Só os campos de `details` que o texto do push usa, com o tipo conferido. */
+function pushTextDetails(
+  details: Record<string, unknown> | null,
+): { withPhotos?: boolean; routeName?: string; stopCount?: number } | undefined {
+  if (!details) return undefined;
+  const text: { withPhotos?: boolean; routeName?: string; stopCount?: number } = {};
+  if (typeof details.withPhotos === 'boolean') text.withPhotos = details.withPhotos;
+  if (typeof details.routeName === 'string') text.routeName = details.routeName;
+  if (typeof details.stopCount === 'number') text.stopCount = details.stopCount;
+  return Object.keys(text).length > 0 ? text : undefined;
+}
+
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Falha temporária: reagenda pela espera da tentativa ou desiste depois da última. */
@@ -162,8 +174,11 @@ async function sendPush(
   kind: NotificationKind,
 ): Promise<NotificationResult> {
   // Dados escondidos: a solicitação para o cidadão, a atividade para o agente.
-  let target: { requestId: string } | { workOrderId: string };
+  // O roteiro (#13) não tem atividade: leva o id do roteiro e o toque abre a lista do agente.
+  const routeId = kind === 'route_assigned' ? row.details?.routeId : undefined;
+  let target: { requestId: string } | { workOrderId: string } | { routeId: string };
   if (citizenKinds.includes(kind) && row.requestId) target = { requestId: row.requestId };
+  else if (typeof routeId === 'string') target = { routeId };
   else if (agentKinds.includes(kind) && row.workOrderId) target = { workOrderId: row.workOrderId };
   else return { status: 'failed', error: 'not_a_push_kind' };
 
@@ -171,14 +186,13 @@ async function sendPush(
   const targets = [...new Map(row.pushTokens.map((t) => [t.token, t])).values()];
   if (targets.length === 0) return { status: 'skipped', error: 'no_device' };
 
-  const withPhotos = row.details?.withPhotos;
   const imageUrl = await pushPhotoUrl(deps, row, kind);
   const message = {
     ...notificationPushMessage(
       kind,
       row.protocol,
       { tenantId: row.tenantId, ...target },
-      typeof withPhotos === 'boolean' ? { withPhotos } : undefined,
+      pushTextDetails(row.details),
     ),
     // O APNs ignora: no iPhone a imagem exige uma extensão nativa (outro cartão).
     ...(imageUrl ? { imageUrl } : {}),

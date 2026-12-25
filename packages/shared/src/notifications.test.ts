@@ -41,6 +41,24 @@ describe('notificationText', () => {
     expect(notificationText(kind, '2026-000123')).toBe(text);
   });
 
+  it('names the route and its stops for route_assigned (#13)', () => {
+    expect(
+      notificationText('route_assigned', '2026-000123', {
+        routeName: 'Buracos do Centro',
+        stopCount: 7,
+      }),
+    ).toBe('Novo roteiro: Buracos do Centro (7 paradas)');
+    expect(
+      notificationText('route_assigned', '2026-000123', { routeName: 'Sul', stopCount: 1 }),
+    ).toBe('Novo roteiro: Sul (1 parada)');
+    expect(notificationText('route_assigned', '2026-000123', { routeName: 'Sul' })).toBe(
+      'Novo roteiro: Sul',
+    );
+    expect(notificationText('route_assigned', '2026-000123')).toBe(
+      'Novo roteiro a partir de 2026-000123',
+    );
+  });
+
   it('includes the step name for workflow_step_entered when provided', () => {
     expect(
       notificationText('workflow_step_entered', '2026-000123', { stepName: 'Vistoria técnica' }),
@@ -92,8 +110,8 @@ describe('push title and completion e-mail', () => {
 });
 
 describe('notification kind groups', () => {
-  it('has the 16 kinds', () => {
-    expect(NOTIFICATION_KINDS).toHaveLength(16);
+  it('has the 17 kinds', () => {
+    expect(NOTIFICATION_KINDS).toHaveLength(17);
   });
 
   it('the field report notice goes to the panel bell (#22)', () => {

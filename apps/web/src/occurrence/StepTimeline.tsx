@@ -19,11 +19,20 @@ function eventHeadline(event: OccurrenceStepEventRow): string {
       return `Reclassificada → ${event.toStepName ?? 'nova etapa'}`;
     case 'version_migrate':
       return `Migrada para ${event.toStepName ?? 'nova versão'}`;
+    case 'route_removed':
+      return `Tirada do roteiro ${event.route?.name ?? ''}`.trim();
     case 'transition':
       return event.transitionLabel
         ? `${event.transitionLabel} → ${event.toStepName ?? ''}`.trim()
         : `${event.fromStepName ?? ''} → ${event.toStepName ?? ''}`.trim();
   }
+}
+
+/** Entrada no roteiro (#13), marcada na atribuição: "Entrou no roteiro X (parada n)". */
+function routeNote(event: OccurrenceStepEventRow): string | null {
+  if (event.eventKind === 'route_removed' || !event.route) return null;
+  const position = event.route.position === null ? '' : ` (parada ${event.route.position})`;
+  return `Entrou no roteiro ${event.route.name}${position}`;
 }
 
 /** Linha do tempo interna das passagens entre postos e etapas da ocorrência. */
@@ -47,7 +56,11 @@ export function StepTimeline({ history }: { history: readonly OccurrenceStepEven
           <li key={event.id} className={styles.event}>
             <span className={styles.eventTitle}>{eventHeadline(event)}</span>
             <span className={styles.eventMeta}>{meta}</span>
-            {event.comment ? <p className={styles.eventComment}>{event.comment}</p> : null}
+            {routeNote(event) ? <p className={styles.eventComment}>{routeNote(event)}</p> : null}
+            {/* Na saída do roteiro o comentário repete o título. */}
+            {event.comment && event.eventKind !== 'route_removed' ? (
+              <p className={styles.eventComment}>{event.comment}</p>
+            ) : null}
             {event.photoUrls.length > 0 ? (
               // Fotos da transição (#11): links temporários; abrem em outra aba.
               <ul className={styles.eventPhotos} aria-label="Fotos da transição">

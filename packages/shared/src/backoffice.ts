@@ -114,6 +114,9 @@ export const STAFF_AUDIT_ACTIONS = [
   'category.questions_update',
   'occurrence.transition',
   'occurrence.reclassify',
+  'route.create',
+  'route.reorder',
+  'route.remove_stop',
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
@@ -188,6 +191,9 @@ export const STAFF_AUDIT_ACTION_LABELS: Record<StaffAuditAction, string> = {
   'category.questions_update': 'Alterou as perguntas de uma categoria',
   'occurrence.transition': 'Executou transição de workflow',
   'occurrence.reclassify': 'Reclassificou uma ocorrência',
+  'route.create': 'Criou um roteiro',
+  'route.reorder': 'Reordenou um roteiro',
+  'route.remove_stop': 'Tirou uma parada do roteiro',
 };
 
 /** Catálogo copiado para a prefeitura nova (os raios são os do seed de desenvolvimento). */

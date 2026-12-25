@@ -8,6 +8,8 @@ import { fonts, radius, makeStyles, useColors } from '../theme';
 export interface WorkOrderCardProps {
   view: AgentCardView;
   onPress: () => void;
+  /** Lido antes do cartão (roteiro: "Parada 2, próxima", de `routeStopSpoken`). */
+  labelPrefix?: string;
 }
 
 /**
@@ -15,14 +17,16 @@ export interface WorkOrderCardProps {
  * tem mais de uma) e distância; embaixo o
  * selo de status (sem ícone), o chip de relatos e o tempo. A nova tem borda `primary` 2.
  */
-export function WorkOrderCard({ view, onPress }: WorkOrderCardProps) {
+export function WorkOrderCard({ view, onPress, labelPrefix }: WorkOrderCardProps) {
   const styles = useStyles();
   const colors = useColors();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={workOrderCardLabel(view)}
+      accessibilityLabel={
+        labelPrefix ? `${labelPrefix}, ${workOrderCardLabel(view)}` : workOrderCardLabel(view)
+      }
       style={({ pressed }) => [
         styles.card,
         view.isNew ? styles.cardNew : styles.cardIdle,

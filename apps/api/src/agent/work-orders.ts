@@ -9,7 +9,7 @@ import {
   type AgentWorkOrderCard,
   type AgentWorkOrderDetail,
 } from '@alocidadao/shared';
-import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -30,6 +30,7 @@ const {
   statusEvents,
   photos,
   users,
+  routes,
 } = schema;
 
 /** Validade dos links das fotos mostradas ao agente. */
@@ -48,7 +49,14 @@ async function lastEventTo(tx: Transaction, workOrderId: string, status: string)
     })
     .from(statusEvents)
     .leftJoin(users, eq(users.id, statusEvents.actorUserId))
-    .where(and(eq(statusEvents.workOrderId, workOrderId), eq(statusEvents.toStatus, status)))
+    .where(
+      and(
+        eq(statusEvents.workOrderId, workOrderId),
+        eq(statusEvents.toStatus, status),
+        // Evento com o mesmo status nos dois lados (prazo, saída do roteiro) não é a entrada nele.
+        sql`${statusEvents.fromStatus} is distinct from ${statusEvents.toStatus}`,
+      ),
+    )
     .orderBy(desc(statusEventAtSql()), desc(statusEvents.id))
     .limit(1);
   return event;
@@ -86,6 +94,21 @@ function selectCards(tx: Transaction, userId: string, extra?: SQL) {
       dueAt: workOrders.dueAt,
       managerInstructions: workOrders.managerInstructions,
       agentNote: workOrders.agentNote,
+      // Roteiro (#13): só da parada que não foi tirada. Posição e total contam as paradas do
+      // roteiro ainda nele (sem as tiradas nem as que saíram por cancelamento).
+      routeId: routes.id,
+      routeName: routes.name,
+      routePosition: sql<number | null>`(
+        select count(*)::int from work_orders rw
+        where rw.tenant_id = ${workOrders.tenantId} and rw.route_id = ${workOrders.routeId}
+          and rw.route_removed_at is null and rw.status <> 'cancelled'
+          and rw.route_position <= ${workOrders.routePosition}
+      )`,
+      routeTotal: sql<number | null>`(
+        select count(*)::int from work_orders rw
+        where rw.tenant_id = ${workOrders.tenantId} and rw.route_id = ${workOrders.routeId}
+          and rw.route_removed_at is null and rw.status <> 'cancelled'
+      )`,
       reportCount: sql<number>`(
         select count(*)::int from requests r
         where r.occurrence_id = ${workOrders.occurrenceId} and r.status <> 'cancelled'
@@ -111,6 +134,14 @@ function selectCards(tx: Transaction, userId: string, extra?: SQL) {
     .innerJoin(occurrences, eq(occurrences.id, workOrders.occurrenceId))
     .innerJoinLateral(firstRequest, sql`true`)
     .innerJoin(categories, eq(categories.id, occurrences.categoryId))
+    .leftJoin(
+      routes,
+      and(
+        eq(routes.tenantId, workOrders.tenantId),
+        eq(routes.id, workOrders.routeId),
+        isNull(workOrders.routeRemovedAt),
+      ),
+    )
     .where(and(inArray(workOrders.status, [...ACTIVE_WORK_ORDER_STATUSES]), extra))
     .orderBy(asc(workOrders.createdAt), asc(workOrders.id));
 }
@@ -134,6 +165,15 @@ function toCard(row: CardRow): AgentWorkOrderCard {
     dueAt: row.dueAt?.toISOString() ?? null,
     assignedAt: row.assignedAt.toISOString(),
     statusChangedAt: row.statusChangedAt.toISOString(),
+    route:
+      row.routeId && row.routeName
+        ? {
+            id: row.routeId,
+            name: row.routeName,
+            position: row.routePosition ?? 1,
+            total: row.routeTotal ?? 1,
+          }
+        : null,
   };
 }
 

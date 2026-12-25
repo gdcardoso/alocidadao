@@ -9,6 +9,7 @@ import { createPanelSession } from '../../session/panel-session';
 import { SessionProvider } from '../../session/SessionProvider';
 import { ToastProvider } from '../../ui/Toast';
 import { TenantDetailPage } from './TenantDetailPage';
+import { metaText } from '../../test/meta-text';
 
 vi.mock('../../api', () => ({
   api: {
@@ -128,7 +129,7 @@ describe('TenantDetailPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Ativa')).toBeInTheDocument();
     expect(
-      screen.getByText('SP · IBGE 3550308 · cliente desde 01/11/2026 · plano Completo'),
+      screen.getByText(metaText('SP · IBGE 3550308 · cliente desde 01/11/2026 · plano Completo')),
     ).toBeInTheDocument();
     expect(screen.getByText('Visão geral')).toBeInTheDocument();
 
@@ -176,7 +177,7 @@ describe('TenantDetailPage', () => {
       ),
     );
     renderPage();
-    expect(await screen.findByText('SP · IBGE 3550308')).toBeInTheDocument();
+    expect(await screen.findByText(metaText('SP · IBGE 3550308'))).toBeInTheDocument();
     expect(screen.getByText('nenhuma na triagem há mais de 3 dias')).toBeInTheDocument();
     expect(screen.getByText('nenhuma há mais de 1 dia')).toBeInTheDocument();
     expect(screen.getByText('1 ativo')).toBeInTheDocument();

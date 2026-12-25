@@ -30,6 +30,7 @@ import { WorkflowsTab } from './tabs/WorkflowsTab';
 import { TENANT_TABS, tabFromSearch, tabSearch, type TenantTab } from './tenant-tabs';
 import { TenantStatusActions } from './TenantStatusActions';
 import { TenantStatusBadge } from './TenantStatusBadge';
+import { textAsMeta } from '../../ui/text-as-meta';
 
 const SUSPENDED_ENTER_MESSAGE = 'Reative a prefeitura para entrar no painel.';
 const FALLBACK_ACTION_LABEL = 'Fez uma alteração';
@@ -177,7 +178,7 @@ export function TenantDetailPage() {
               <h1 className={styles.title}>{tenant.displayName}</h1>
               <TenantStatusBadge status={tenant.status} />
             </div>
-            <p className={styles.subtitle}>{subtitleOf(tenant)}</p>
+            <p className={styles.subtitle}>{textAsMeta(subtitleOf(tenant))}</p>
           </div>
           {context.data ? (
             <TenantStatusActions

@@ -14,7 +14,7 @@ import { api } from '../api';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import { MissingNote } from '../ui/MissingNote';
 import { inviteErrorMessage } from '../ui/invite-errors';
 import { useToast } from '../ui/Toast';
@@ -28,17 +28,26 @@ import {
 import { teamsKey } from './team-keys';
 import styles from './Teams.module.css';
 
+/** O que falta para confirmar, sob o campo que resolve (o botão lê o mesmo aviso). */
+interface Missing {
+  id: string;
+  text: string;
+}
+
 interface PhoneFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
   error: string | null;
   help?: string;
+  missing?: Missing | null;
 }
 
-function PhoneField({ label, value, onChange, error, help }: PhoneFieldProps) {
+function PhoneField({ label, value, onChange, error, help, missing }: PhoneFieldProps) {
   const id = useId();
-  const describedBy = [error ? `${id}-error` : null, help ? `${id}-help` : null]
+  // O erro da API tem a vez: com ele, o aviso do que falta não aparece.
+  const note = error ? null : missing;
+  const describedBy = [error ? `${id}-error` : null, note?.id, help ? `${id}-help` : null]
     .filter(Boolean)
     .join(' ');
   return (
@@ -66,6 +75,7 @@ function PhoneField({ label, value, onChange, error, help }: PhoneFieldProps) {
           {error}
         </p>
       ) : null}
+      {note ? <MissingNote id={note.id} text={note.text} quiet /> : null}
       {help ? (
         <p id={`${id}-help`} className={styles.hint}>
           {help}
@@ -79,10 +89,12 @@ interface EmailFieldProps {
   value: string;
   onChange: (value: string) => void;
   error: string | null;
+  missing?: Missing | null;
 }
 
-function EmailField({ value, onChange, error }: EmailFieldProps) {
+function EmailField({ value, onChange, error, missing }: EmailFieldProps) {
   const id = useId();
+  const note = error ? null : missing;
   return (
     <div className={styles.field}>
       <div className={styles.labelRow}>
@@ -98,7 +110,7 @@ function EmailField({ value, onChange, error }: EmailFieldProps) {
         className={styles.input}
         value={value}
         aria-invalid={error !== null}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={(error ? `${id}-error` : note?.id) || undefined}
         onChange={(event) => onChange(event.target.value)}
       />
       {error ? (
@@ -106,12 +118,18 @@ function EmailField({ value, onChange, error }: EmailFieldProps) {
           {error}
         </p>
       ) : null}
+      {note ? <MissingNote id={note.id} text={note.text} quiet /> : null}
     </div>
   );
 }
 
 /** E-mail válido para o envio (o mesmo teste da API, sem exigir minúsculas). */
 const isValidEmail = (value: string) => agentCreateBodySchema.shape.email.safeParse(value).success;
+
+const phoneMissing = (phone: string) =>
+  phone === '' ? 'Informe o celular.' : 'Complete o celular: DDD e número.';
+const emailMissing = (email: string) =>
+  email.trim() === '' ? 'Informe o e-mail.' : 'Complete o e-mail (nome@dominio).';
 
 function useAfterAgentChange(tenantId: string) {
   const queryClient = useQueryClient();
@@ -215,14 +233,36 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
     },
   });
 
-  const canAdd =
-    name.trim().length >= NAME_MIN && e164 !== null && isValidEmail(email.trim()) && !add.isPending;
+  // Um aviso por vez, sob o primeiro campo que falta: o botão desativado diz por quê.
+  const missingId = useId();
+  const missingField: 'name' | 'phone' | 'email' | null =
+    name.trim().length < NAME_MIN
+      ? 'name'
+      : e164 === null
+        ? 'phone'
+        : !isValidEmail(email.trim())
+          ? 'email'
+          : null;
+  const missingText =
+    missingField === 'name'
+      ? name.trim() === ''
+        ? 'Escreva o nome.'
+        : `Escreva pelo menos ${NAME_MIN} letras.`
+      : missingField === 'phone'
+        ? phoneMissing(phone)
+        : missingField === 'email'
+          ? emailMissing(email)
+          : null;
+  const missingFor = (field: typeof missingField) =>
+    missingField === field && missingText ? { id: missingId, text: missingText } : null;
+  const canAdd = missingField === null && !add.isPending;
 
   return (
     <Dialog
       title="Adicionar agente"
       subtitle={team.name}
       onClose={onClose}
+      dirty={name.trim() !== '' || phone !== '' || email.trim() !== ''}
       footer={
         <>
           {generalError ? (
@@ -230,10 +270,13 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
               {generalError}
             </p>
           ) : null}
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button size="sm" disabled={!canAdd} onClick={() => add.mutate()}>
+          <DialogCancelButton />
+          <Button
+            size="sm"
+            disabled={!canAdd}
+            aria-describedby={missingField ? missingId : undefined}
+            onClick={() => add.mutate()}
+          >
             Adicionar
           </Button>
         </>
@@ -251,8 +294,12 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
           className={styles.input}
           value={name}
           maxLength={PERSON_NAME_MAX}
+          aria-describedby={missingField === 'name' ? missingId : undefined}
           onChange={(event) => setName(event.target.value)}
         />
+        {missingField === 'name' && missingText ? (
+          <MissingNote id={missingId} text={missingText} quiet />
+        ) : null}
       </div>
       <PhoneField
         label="Celular"
@@ -263,6 +310,7 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
         }}
         error={phoneError}
         help="Ele recebe o código de acesso pelo WhatsApp neste número."
+        missing={missingFor('phone')}
       />
       <EmailField
         value={email}
@@ -271,6 +319,7 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
           setEmailError(null);
         }}
         error={emailError}
+        missing={missingFor('email')}
       />
     </Dialog>
   );

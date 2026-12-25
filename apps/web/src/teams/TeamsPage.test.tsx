@@ -298,10 +298,17 @@ describe('TeamsPage', () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Adicionar agente' }));
     const dialog = await screen.findByRole('dialog', { name: 'Adicionar agente' });
+    // O botão desativado diz o que falta, um campo por vez.
+    const addButton = within(dialog).getByRole('button', { name: 'Adicionar' });
+    expect(addButton).toHaveAccessibleDescription('Escreva o nome.');
     await user.type(within(dialog).getByLabelText('Nome'), 'Ana');
-    await user.type(within(dialog).getByLabelText('Celular'), '11988771020');
+    expect(addButton).toHaveAccessibleDescription('Informe o celular.');
+    await user.type(within(dialog).getByLabelText('Celular'), '1198');
+    expect(addButton).toHaveAccessibleDescription('Complete o celular: DDD e número.');
+    await user.type(within(dialog).getByLabelText('Celular'), '8771020');
     expect(within(dialog).getByLabelText('Celular')).toHaveValue('(11) 98877-1020');
-    expect(within(dialog).getByRole('button', { name: 'Adicionar' })).toBeDisabled();
+    expect(addButton).toBeDisabled();
+    expect(addButton).toHaveAccessibleDescription('Informe o e-mail.');
     await user.type(within(dialog).getByLabelText('E-mail'), 'ana@goiania.go.gov.br');
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     expect(addAgent).toHaveBeenCalledWith(tenantId, teamA, {

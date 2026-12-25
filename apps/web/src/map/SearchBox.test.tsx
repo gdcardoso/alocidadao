@@ -41,4 +41,14 @@ describe('search box', () => {
     expect(within(options[1]!).getByText('Em atendimento')).toBeInTheDocument();
     expect(within(options[2]!).getByText('Na triagem')).toBeInTheDocument();
   });
+
+  it('sem resultado, diz que basta o número do protocolo ou o endereço', async () => {
+    panelSearch.mockResolvedValue({ items: [] });
+    const user = renderListPage(<SearchBox onSelect={vi.fn()} />, '/mapa');
+    await user.type(screen.getByRole('combobox'), 'zzz');
+    expect(await screen.findByText(/Nada encontrado para "zzz"/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Busque pelo número do protocolo (7 ou 2026-000007) ou pelo endereço.'),
+    ).toBeInTheDocument();
+  });
 });

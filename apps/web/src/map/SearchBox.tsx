@@ -96,7 +96,12 @@ export function SearchBox({ onSelect }: SearchBoxProps) {
       {showList ? (
         <ul id={listId} role="listbox" className={styles.searchResults}>
           {items.length === 0 ? (
-            <li className={styles.searchEmpty}>{`Nada encontrado para "${term}".`}</li>
+            <li className={styles.searchEmpty}>
+              {`Nada encontrado para "${term}".`}
+              <span className={styles.searchEmptyHelp}>
+                Busque pelo número do protocolo (7 ou 2026-000007) ou pelo endereço.
+              </span>
+            </li>
           ) : (
             items.map((item, index) => (
               <li

@@ -27,7 +27,20 @@ import {
   type ReworkReason,
   type TeamOptionsResponse,
 } from '@alocidadao/shared';
-import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
 import { panelTransitionTarget } from '../workflow/panel-target.js';
 import { loadFieldReports } from './field-reports.js';
@@ -85,8 +98,12 @@ const PHOTO_URL_SECONDS = 15 * 60;
 
 const SAO_PAULO_TIME_ZONE = 'America/Sao_Paulo';
 
-/** Protocolo inteiro ou o começo dele: `2026-000123`, `2026-00`. */
-const PROTOCOL_QUERY = /^\d{4}-\d{1,6}$/;
+/** Protocolo inteiro ou o começo dele: `2026-000123`, `2026-00`, `2026-7`. */
+const PROTOCOL_QUERY = /^(\d{4})-(\d{1,6})$/;
+/** Só o número do protocolo, como se fala ao telefone: `7`, `000007`. */
+const PROTOCOL_NUMBER_QUERY = /^\d{1,6}$/;
+/** O número do protocolo tem 6 dígitos (`2026-000007`). */
+const PROTOCOL_NUMBER_DIGITS = 6;
 const SEARCH_MIN_LENGTH = 3;
 
 /**
@@ -367,15 +384,33 @@ export async function loadNeighborhoods(
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
 
 /**
- * Regra de texto da busca: com formato de protocolo, pelo começo do protocolo; senão, com pelo
- * menos 3 caracteres, no endereço da solicitação (`requests`, sem apelido). Undefined quando o
- * texto é curto demais.
+ * Regra de texto da busca: com formato de protocolo, pelo começo do protocolo ("2026-7" também
+ * acha a 2026-000007); só o número ("7", "000007"), pelo número do protocolo; com pelo menos 3
+ * caracteres, no endereço da solicitação (`requests`, sem apelido). Undefined quando o texto é
+ * curto demais.
  */
 export function searchCondition(rawQuery: string): SQL | undefined {
   const q = rawQuery.trim();
-  if (PROTOCOL_QUERY.test(q)) return sql`${requests.protocol} like ${`${q}%`}`;
-  if (q.length >= SEARCH_MIN_LENGTH) return ilike(requests.address, `%${escapeLike(q)}%`);
-  return undefined;
+  const protocol = PROTOCOL_QUERY.exec(q);
+  if (protocol) {
+    const [, year, number] = protocol;
+    const byPrefix = sql`${requests.protocol} like ${`${q}%`}`;
+    // "2026-7" é a 2026-000007, não o começo de um protocolo (o número tem zeros à esquerda).
+    if (number!.startsWith('0') || number!.length === PROTOCOL_NUMBER_DIGITS) return byPrefix;
+    return or(
+      byPrefix,
+      eq(requests.protocol, `${year}-${number!.padStart(PROTOCOL_NUMBER_DIGITS, '0')}`),
+    );
+  }
+  const address =
+    q.length >= SEARCH_MIN_LENGTH ? ilike(requests.address, `%${escapeLike(q)}%`) : undefined;
+  // Só o número ("protocolo sete"): o protocolo com esse número, de qualquer ano; com 3 dígitos
+  // ou mais, também o endereço ("120" pode ser o número da casa).
+  if (PROTOCOL_NUMBER_QUERY.test(q) && Number(q) > 0) {
+    const byNumber = sql`${requests.protocol} like ${`%-${q.padStart(PROTOCOL_NUMBER_DIGITS, '0')}`}`;
+    return address ? or(byNumber, address) : byNumber;
+  }
+  return address;
 }
 
 /**

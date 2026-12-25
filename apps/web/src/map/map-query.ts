@@ -171,12 +171,14 @@ export function mapSubtitleShort(total: number, days: MapPeriod): string {
 }
 
 const PROTOCOL = /^\d{4}-\d{1,6}$/;
+/** Só o número do protocolo ("7"), como se fala ao telefone; a API acha a 2026-000007. */
+const PROTOCOL_NUMBER = /^0*[1-9]\d{0,5}$/;
 const MIN_ADDRESS_LENGTH = 3;
 
 /** O texto vale uma busca: protocolo (`2026-123`) ou endereço com pelo menos 3 letras. */
 export function isSearchable(text: string): boolean {
   const value = text.trim();
-  return PROTOCOL.test(value) || value.length >= MIN_ADDRESS_LENGTH;
+  return PROTOCOL.test(value) || PROTOCOL_NUMBER.test(value) || value.length >= MIN_ADDRESS_LENGTH;
 }
 
 /**

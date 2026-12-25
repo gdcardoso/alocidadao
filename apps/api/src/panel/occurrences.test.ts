@@ -325,6 +325,15 @@ describe('GET /panel/search', () => {
       [flowers.id, avenue.id].toSorted(),
     );
     expect(byPrefix.map((item) => item.occurrenceId)).not.toContain(merged.id);
+    // Só o número, como se fala ao telefone: "7", "000007" e "2026-7" acham a 2026-000007.
+    const [year, number] = avenueProtocol.split('-') as [string, string];
+    const spoken = String(Number(number));
+    for (const q of [spoken, number, `${year}-${spoken}`]) {
+      expect((await search(q)).map((item) => item.occurrenceId)).toContain(avenue.id);
+    }
+    expect((await search(`${year}-${spoken}`)).map((item) => item.occurrenceId)).not.toContain(
+      flowers.id,
+    );
     // O protocolo do relato da ocorrência juntada não é achado.
     expect(await search(merged.requests[0]!.protocol)).toEqual([]);
 

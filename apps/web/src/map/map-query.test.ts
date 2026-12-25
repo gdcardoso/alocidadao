@@ -104,6 +104,10 @@ describe('map helpers', () => {
     expect(isSearchable('2026-1')).toBe(true);
     expect(isSearchable(' 2026-000123 ')).toBe(true);
     expect(isSearchable('ru')).toBe(false);
+    // Só o número do protocolo, como se fala ao telefone.
+    expect(isSearchable('7')).toBe(true);
+    expect(isSearchable('000007')).toBe(true);
+    expect(isSearchable('0')).toBe(false);
     expect(isSearchable('rua')).toBe(true);
   });
 

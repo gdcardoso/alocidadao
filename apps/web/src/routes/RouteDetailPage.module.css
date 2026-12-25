@@ -98,6 +98,11 @@
   background: var(--text-secondary);
 }
 
+/* Com impedimento: âmbar, como o selo e o pino (pede atenção, não é erro). */
+.stop[data-state='impeded'] .number {
+  background: var(--warning);
+}
+
 .body {
   display: flex;
   flex-direction: column;

@@ -6,6 +6,8 @@ import { PIN_COLORS } from './map-style';
 export interface SelectionPoint {
   id: string;
   location: GeoPoint;
+  /** `warning`: pino âmbar (parada com impedimento), na cor do selo da lista. */
+  tone?: 'warning';
 }
 
 export const SELECTION_SOURCE_ID = 'selection-points';
@@ -20,7 +22,7 @@ export interface SelectionFeatureCollection {
   features: {
     type: 'Feature';
     geometry: { type: 'Point'; coordinates: [number, number] };
-    properties: { id: string; selected: 0 | 1; label: string; rank: number };
+    properties: { id: string; selected: 0 | 1; warning: 0 | 1; label: string; rank: number };
   }[];
 }
 
@@ -96,6 +98,7 @@ export function selectionGeoJson(
       properties: {
         id: point.id,
         selected: selectedIds.has(point.id) ? 1 : 0,
+        warning: point.tone === 'warning' ? 1 : 0,
         label: position.has(point.id) ? String(position.get(point.id)) : '',
         // Quem passa por cima quando ainda se tocam: a parada anterior (o 1 sobre o 2).
         rank: position.has(point.id) ? -position.get(point.id)! : -10_000,
@@ -141,8 +144,12 @@ export function idsInBounds(
 }
 
 const SELECTED_FILTER: ExpressionSpecification = ['==', ['get', 'selected'], 1];
+const WARNING_FILTER: ExpressionSpecification = ['==', ['get', 'warning'], 1];
 
-/** Camadas: trajeto (embaixo), pinos (cinza; azul se selecionado) e o número da parada. */
+/**
+ * Camadas: trajeto (embaixo), pinos (cinza; azul se selecionado; âmbar com impedimento) e o
+ * número da parada.
+ */
 export function selectionLayers(): LayerSpecification[] {
   return [
     {
@@ -159,7 +166,14 @@ export function selectionLayers(): LayerSpecification[] {
       layout: { 'circle-sort-key': ['get', 'rank'] },
       paint: {
         'circle-radius': ['case', SELECTED_FILTER, 12, 8],
-        'circle-color': ['case', SELECTED_FILTER, PIN_COLORS.primary, UNSELECTED],
+        'circle-color': [
+          'case',
+          WARNING_FILTER,
+          PIN_COLORS.warning,
+          SELECTED_FILTER,
+          PIN_COLORS.primary,
+          UNSELECTED,
+        ],
         'circle-stroke-color': STROKE,
         'circle-stroke-width': ['case', SELECTED_FILTER, 3, 2],
       },

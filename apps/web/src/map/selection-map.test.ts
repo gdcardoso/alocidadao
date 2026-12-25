@@ -26,6 +26,12 @@ describe('selection-map', () => {
     expect(geo.features[0]!.geometry.coordinates).toEqual([-49.2, -16.6]);
   });
 
+  it('o ponto com tom warning sai marcado (pino âmbar), os outros não', () => {
+    const toned = [points[0]!, { ...points[1]!, tone: 'warning' as const }];
+    const geo = selectionGeoJson(toned, new Set(['a']), ['a', 'b']);
+    expect(geo.features.map((f) => f.properties.warning)).toEqual([0, 1]);
+  });
+
   it('a linha segue a ordem e fica vazia com menos de dois pontos', () => {
     expect(routeLineGeoJson(points, ['b', 'a']).geometry.coordinates).toEqual([
       [-49.3, -16.7],

@@ -326,7 +326,11 @@ export function RouteDetailPage() {
               <SelectionMap
                 className={styles.map}
                 label="Trajeto do roteiro"
-                points={active.map((stop) => ({ id: stop.workOrderId, location: stop.location }))}
+                points={active.map((stop) => ({
+                  id: stop.workOrderId,
+                  location: stop.location,
+                  tone: stop.state === 'impeded' ? ('warning' as const) : undefined,
+                }))}
                 selectedIds={new Set(pending)}
                 order={active.map((stop) => stop.workOrderId)}
               />

@@ -1,4 +1,8 @@
-/* Respostas da abertura (#11) dentro do relato: pergunta à esquerda, resposta à direita. */
+/*
+ * Respostas da abertura (#11) dentro do relato, numa grade só: pergunta à esquerda, resposta à
+ * direita, em toda linha. A que indica risco muda só o fundo, o ícone e a resposta; a pergunta
+ * segue no mesmo lugar e na mesma cor (antes ela empilhava, toda em vermelho).
+ */
 .list {
   display: flex;
   flex-direction: column;
@@ -7,11 +11,10 @@
 }
 
 .row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
+  gap: 12px;
   padding: 4px 8px;
   border-radius: 6px;
   font-size: 13px;
@@ -23,19 +26,20 @@
 }
 
 .question {
-  color: var(--text-secondary);
+  color: var(--text-primary);
 }
 
 .answer {
   display: inline-flex;
   align-items: center;
+  justify-self: end;
   gap: 4px;
   margin: 0;
   color: var(--text-primary);
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.risky .question,
 .risky .answer {
   color: var(--danger);
 }

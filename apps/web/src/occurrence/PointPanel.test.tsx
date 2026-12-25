@@ -867,9 +867,9 @@ describe('registro de campo na gaveta (#22)', () => {
     const block = await screen.findByRole('region', {
       name: 'Registro de campo depois de uma mudança',
     });
-    const first = within(block).getByRole('article', {
-      name: 'Concluiu a atividade · Ana Souza, Equipe Asfalto',
-    });
+    const first = within(block).getByRole('article', { name: 'Concluiu a atividade' });
+    expect(within(first).getByText('Ana Souza')).toBeInTheDocument();
+    expect(within(first).getByText('Equipe Asfalto')).toBeInTheDocument();
     expect(within(first).getByText('14 dez, 09:00')).toBeInTheDocument();
     expect(within(first).getByText('14 dez, 18:00')).toBeInTheDocument();
     expect(within(first).getByText('Cancelada')).toBeInTheDocument();
@@ -893,9 +893,9 @@ describe('registro de campo na gaveta (#22)', () => {
     const block = await screen.findByRole('region', {
       name: 'Registro de campo depois de uma mudança',
     });
-    expect(
-      within(block).getByText('14 dez, 18:00 · hora do celular desconsiderada, vale a chegada'),
-    ).toBeInTheDocument();
+    expect(within(block).getAllByText('14 dez, 18:00')).toHaveLength(2);
+    expect(within(block).getByText('hora ajustada')).toBeInTheDocument();
+    expect(within(block).getByText(/A hora do celular não servia/)).toBeInTheDocument();
   });
 
   it('sem registros, o bloco não aparece', async () => {
@@ -925,7 +925,7 @@ describe('registro de campo na gaveta (#22)', () => {
       }),
     );
     const next = await screen.findByRole('heading', {
-      name: 'Relatou impedimento · Bruno Lima, Equipe Asfalto',
+      name: 'Relatou impedimento',
     });
     await waitFor(() => expect(next).toHaveFocus());
     expect(panelDismissFieldReport).toHaveBeenCalledWith(tenantId, reportA.id);

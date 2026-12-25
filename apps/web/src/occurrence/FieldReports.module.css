@@ -13,6 +13,17 @@
   border-top: 1px solid var(--border);
 }
 
+.reportHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reportWho {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
 .reportTitle {
   margin: 0;
   color: var(--text-primary);
@@ -22,30 +33,30 @@
 }
 
 .facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 12px;
   margin: 0;
   font-size: 13px;
-}
-
-.facts div {
-  display: flex;
-  gap: 4px;
 }
 
 .facts dt {
   color: var(--text-secondary);
 }
 
-.facts dt::after {
-  content: ':';
-}
-
 .facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
   margin: 0;
   color: var(--text-primary);
   font-weight: 600;
+}
+
+.facts dd details {
+  font-weight: 400;
 }
 
 .text {

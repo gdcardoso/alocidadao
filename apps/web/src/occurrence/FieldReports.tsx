@@ -15,6 +15,8 @@ import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/Toast';
 import { actionFailedMessage } from '../work/action-errors';
+import { CardMeta } from '../ui/CardMeta';
+import { AdjustedTime } from '../ui/OfflineSeal';
 import styles from './FieldReports.module.css';
 import { occurrenceKey } from './use-occurrence-actions';
 import wfStyles from './WorkflowSection.module.css';
@@ -51,26 +53,26 @@ function Report({
   const reason = report.impedimentReason ? IMPEDIMENT_REASON_LABELS[report.impedimentReason] : null;
   return (
     <article className={styles.report} aria-labelledby={titleId}>
-      <h4 id={titleId} ref={titleRef} tabIndex={-1} className={styles.reportTitle}>
-        {ACTION_LABELS[report.action]} · {report.agentName}, {report.teamName}
-      </h4>
+      {/* Título só com a ação; quem fez vem na linha de apoio (antes o h4 quebrava em duas). */}
+      <div className={styles.reportHead}>
+        <h4 id={titleId} ref={titleRef} tabIndex={-1} className={styles.reportTitle}>
+          {ACTION_LABELS[report.action]}
+        </h4>
+        <span className={styles.reportWho}>
+          <CardMeta items={[report.agentName, report.teamName]} />
+        </span>
+      </div>
+      {/* Fatos numa grade de rótulos curtos: rótulo à esquerda, valor à direita, em toda linha. */}
       <dl className={styles.facts}>
-        <div>
-          <dt>Feito no campo</dt>
-          <dd>
-            {formatDateTime(new Date(report.occurredAt))}
-            {/* Mesma frase do selo "Registrado sem internet". */}
-            {report.fieldTimeAdjusted ? ' · hora do celular desconsiderada, vale a chegada' : null}
-          </dd>
-        </div>
-        <div>
-          <dt>Chegou</dt>
-          <dd>{formatDateTime(new Date(report.receivedAt))}</dd>
-        </div>
-        <div>
-          <dt>A atividade estava</dt>
-          <dd>{WORK_ORDER_STATUS_LABELS[report.workOrderStatus]}</dd>
-        </div>
+        <dt>No campo</dt>
+        <dd>
+          {formatDateTime(new Date(report.occurredAt))}
+          {report.fieldTimeAdjusted ? <AdjustedTime /> : null}
+        </dd>
+        <dt>Chegou</dt>
+        <dd>{formatDateTime(new Date(report.receivedAt))}</dd>
+        <dt>Atividade estava</dt>
+        <dd>{WORK_ORDER_STATUS_LABELS[report.workOrderStatus]}</dd>
       </dl>
       {reason ? <p className={styles.text}>Motivo: {reason}</p> : null}
       {report.note ? <p className={styles.text}>{report.note}</p> : null}

@@ -20,8 +20,60 @@ export interface SelectionFeatureCollection {
   features: {
     type: 'Feature';
     geometry: { type: 'Point'; coordinates: [number, number] };
-    properties: { id: string; selected: 0 | 1; label: string };
+    properties: { id: string; selected: 0 | 1; label: string; rank: number };
   }[];
+}
+
+/** Abaixo desta distância na tela (px), dois pinos se cobrem: abrem em leque. */
+const CLOSE_PX = 26;
+/** Raio do leque na tela (px): os pinos ficam lado a lado, sem cobrir o número. */
+const SPREAD_PX = 14;
+const METERS_PER_DEGREE = 111_320;
+/** Sem o zoom (testes, primeiro desenho): metros por pixel do zoom 16, o máximo do enquadramento. */
+export const DEFAULT_METERS_PER_PIXEL = 1.6;
+
+/** Metros por pixel no zoom e na latitude dados (blocos de 512 px do MapLibre). */
+export function metersPerPixel(zoom: number, lat: number): number {
+  return (40_075_016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
+}
+
+/**
+ * Posições na tela de cada ponto: os que se cobririam no zoom atual (dois relatos na mesma
+ * quadra, "Rua 4, 900" e "Rua 4, 910") abrem num pequeno círculo em volta do centro do grupo, para
+ * nenhum número ficar escondido sob outro. Os demais ficam onde estão. Recalculado a cada zoom.
+ */
+export function spreadLocations(
+  points: readonly SelectionPoint[],
+  mpp: number = DEFAULT_METERS_PER_PIXEL,
+): Map<string, [number, number]> {
+  const closeMeters = CLOSE_PX * mpp;
+  const spreadMeters = SPREAD_PX * mpp;
+  const result = new Map<string, [number, number]>();
+  const placed = new Set<string>();
+  for (const point of points) {
+    if (placed.has(point.id)) continue;
+    const cosLat = Math.cos((point.location.lat * Math.PI) / 180);
+    const meters = (a: GeoPoint, b: GeoPoint) =>
+      Math.hypot((a.lat - b.lat) * METERS_PER_DEGREE, (a.lng - b.lng) * METERS_PER_DEGREE * cosLat);
+    const group = points.filter(
+      (other) => !placed.has(other.id) && meters(point.location, other.location) < closeMeters,
+    );
+    for (const member of group) placed.add(member.id);
+    if (group.length === 1) {
+      result.set(point.id, [point.location.lng, point.location.lat]);
+      continue;
+    }
+    const lat = group.reduce((sum, m) => sum + m.location.lat, 0) / group.length;
+    const lng = group.reduce((sum, m) => sum + m.location.lng, 0) / group.length;
+    group.forEach((member, index) => {
+      const angle = (2 * Math.PI * index) / group.length - Math.PI / 2;
+      result.set(member.id, [
+        lng + (Math.cos(angle) * spreadMeters) / (METERS_PER_DEGREE * cosLat),
+        lat - (Math.sin(angle) * spreadMeters) / METERS_PER_DEGREE,
+      ]);
+    });
+  }
+  return result;
 }
 
 /**
@@ -32,17 +84,21 @@ export function selectionGeoJson(
   points: readonly SelectionPoint[],
   selectedIds: ReadonlySet<string>,
   order: readonly string[] = [],
+  mpp: number = DEFAULT_METERS_PER_PIXEL,
 ): SelectionFeatureCollection {
   const position = new Map(order.map((id, index) => [id, index + 1]));
+  const spread = spreadLocations(points, mpp);
   return {
     type: 'FeatureCollection',
     features: points.map((point) => ({
       type: 'Feature',
-      geometry: { type: 'Point', coordinates: [point.location.lng, point.location.lat] },
+      geometry: { type: 'Point', coordinates: spread.get(point.id)! },
       properties: {
         id: point.id,
         selected: selectedIds.has(point.id) ? 1 : 0,
         label: position.has(point.id) ? String(position.get(point.id)) : '',
+        // Quem passa por cima quando ainda se tocam: a parada anterior (o 1 sobre o 2).
+        rank: position.has(point.id) ? -position.get(point.id)! : -10_000,
       },
     })),
   };
@@ -58,12 +114,13 @@ export interface RouteLineFeature {
 export function routeLineGeoJson(
   points: readonly SelectionPoint[],
   order: readonly string[],
+  mpp: number = DEFAULT_METERS_PER_PIXEL,
 ): RouteLineFeature {
-  const byId = new Map(points.map((point) => [point.id, point]));
+  // A linha passa pelos pinos como são desenhados (com o leque dos pontos colados).
+  const spread = spreadLocations(points, mpp);
   const coordinates = order
-    .map((id) => byId.get(id))
-    .filter((point): point is SelectionPoint => point !== undefined)
-    .map((point) => [point.location.lng, point.location.lat] as [number, number]);
+    .map((id) => spread.get(id))
+    .filter((coordinate): coordinate is [number, number] => coordinate !== undefined);
   return {
     type: 'Feature',
     geometry: { type: 'LineString', coordinates: coordinates.length >= 2 ? coordinates : [] },
@@ -99,6 +156,7 @@ export function selectionLayers(): LayerSpecification[] {
       id: SELECTION_PIN_LAYER_ID,
       type: 'circle',
       source: SELECTION_SOURCE_ID,
+      layout: { 'circle-sort-key': ['get', 'rank'] },
       paint: {
         'circle-radius': ['case', SELECTED_FILTER, 12, 8],
         'circle-color': ['case', SELECTED_FILTER, PIN_COLORS.primary, UNSELECTED],
@@ -116,6 +174,7 @@ export function selectionLayers(): LayerSpecification[] {
         'text-size': 13,
         'text-allow-overlap': true,
         'text-ignore-placement': true,
+        'symbol-sort-key': ['get', 'rank'],
       },
       paint: { 'text-color': STROKE },
     },

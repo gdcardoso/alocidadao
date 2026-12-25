@@ -5,9 +5,23 @@
   align-items: start;
 }
 
+/* Abaixo de 1024: o mapa vem antes das paradas, baixo, para o trajeto aparecer de cara. */
 @media (max-width: 1023px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout > .map {
+    position: static;
+    order: -1;
+    height: 280px;
+  }
+}
+
+@media (max-width: 767px) {
+  .layout > .map {
+    height: 220px;
+    min-height: 220px;
   }
 }
 

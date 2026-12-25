@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MAP_STYLE_URL } from './map-style';
 import {
   idsInBounds,
+  metersPerPixel,
   ROUTE_SOURCE_ID,
   routeLineGeoJson,
   SELECTION_PIN_LAYER_ID,
@@ -29,8 +30,19 @@ export interface SelectionMapProps {
   className?: string;
 }
 
-const PADDING = 48;
+/** Folga do enquadramento; embaixo, mais, para a atribuição do mapa não cobrir um pino. */
+const PADDING = { top: 48, right: 48, bottom: 64, left: 48 };
 const MAX_ZOOM = 16;
+
+/** Retângulo `[[oeste, sul], [leste, norte]]` que contém os pontos. */
+function boundsOf(points: readonly SelectionPoint[]): [[number, number], [number, number]] {
+  const lngs = points.map((p) => p.location.lng);
+  const lats = points.map((p) => p.location.lat);
+  return [
+    [Math.min(...lngs), Math.min(...lats)],
+    [Math.max(...lngs), Math.max(...lats)],
+  ];
+}
 
 /**
  * Mapa (MapLibre) para escolher pontos, sem agrupamento: cada relato é um pino, azul quando
@@ -60,9 +72,16 @@ export function SelectionMap({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    // Com os pontos já na mão, o mapa nasce enquadrado neles (sem passar pelo mapa-múndi).
+    const initial = callbacks.current.points;
+    const initialBounds = initial.length > 0 ? boundsOf(initial) : undefined;
+    if (initialBounds) framedRef.current = true;
     const map = new maplibregl.Map({
       container,
       style: MAP_STYLE_URL,
+      ...(initialBounds
+        ? { bounds: initialBounds, fitBoundsOptions: { padding: PADDING, maxZoom: MAX_ZOOM } }
+        : {}),
       attributionControl: { compact: true },
       // O Shift + arrastar seleciona (abaixo) em vez de aproximar.
       boxZoom: false,
@@ -160,13 +179,22 @@ export function SelectionMap({
     };
   }, []);
 
+  // Desenha os pinos e o trajeto; o leque dos colados depende do zoom, então refaz ao fim dele.
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    map
-      .getSource<GeoJSONSource>(SELECTION_SOURCE_ID)
-      ?.setData(selectionGeoJson(points, selectedIds, order));
-    map.getSource<GeoJSONSource>(ROUTE_SOURCE_ID)?.setData(routeLineGeoJson(points, order));
+    const draw = () => {
+      const mpp = metersPerPixel(map.getZoom(), map.getCenter().lat);
+      map
+        .getSource<GeoJSONSource>(SELECTION_SOURCE_ID)
+        ?.setData(selectionGeoJson(points, selectedIds, order, mpp));
+      map.getSource<GeoJSONSource>(ROUTE_SOURCE_ID)?.setData(routeLineGeoJson(points, order, mpp));
+    };
+    draw();
+    map.on('zoomend', draw);
+    return () => {
+      map.off('zoomend', draw);
+    };
   }, [ready, points, selectedIds, order]);
 
   // Enquadra os pontos na primeira vez que eles chegam.
@@ -174,15 +202,7 @@ export function SelectionMap({
     const map = mapRef.current;
     if (!ready || !map || framedRef.current || points.length === 0) return;
     framedRef.current = true;
-    const lngs = points.map((p) => p.location.lng);
-    const lats = points.map((p) => p.location.lat);
-    map.fitBounds(
-      [
-        [Math.min(...lngs), Math.min(...lats)],
-        [Math.max(...lngs), Math.max(...lats)],
-      ],
-      { padding: PADDING, maxZoom: MAX_ZOOM, duration: 0 },
-    );
+    map.fitBounds(boundsOf(points), { padding: PADDING, maxZoom: MAX_ZOOM, duration: 0 });
   }, [ready, points]);
 
   return (

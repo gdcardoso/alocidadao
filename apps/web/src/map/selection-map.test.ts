@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { idsInBounds, routeLineGeoJson, selectionGeoJson } from './selection-map';
+import {
+  idsInBounds,
+  routeLineGeoJson,
+  selectionGeoJson,
+  metersPerPixel,
+  spreadLocations,
+} from './selection-map';
 
 const points = [
   { id: 'a', location: { lat: -16.6, lng: -49.2 } },
@@ -26,6 +32,28 @@ describe('selection-map', () => {
       [-49.2, -16.6],
     ]);
     expect(routeLineGeoJson(points, ['a']).geometry.coordinates).toEqual([]);
+  });
+
+  it('pinos que se cobririam abrem em leque; a parada anterior fica por cima', () => {
+    const close = [
+      { id: 'x', location: { lat: -16.69, lng: -49.26 } },
+      // ~10 m ao norte: na tela, o mesmo pino.
+      { id: 'y', location: { lat: -16.68991, lng: -49.26 } },
+      { id: 'far', location: { lat: -16.7, lng: -49.3 } },
+    ];
+    const spread = spreadLocations(close);
+    expect(spread.get('far')).toEqual([-49.3, -16.7]);
+    const [x, y] = [spread.get('x')!, spread.get('y')!];
+    // No zoom 16 (1,6 m/px), ficam a ~28 px um do outro (o dobro do raio do leque).
+    const meters = Math.hypot((x[1] - y[1]) * 111_320, (x[0] - y[0]) * 111_320 * 0.958);
+    expect(meters / 1.6).toBeGreaterThan(26);
+    // Mais longe (zoom 13, ~12 m/px), o leque abre na mesma medida de tela.
+    const far = spreadLocations(close, metersPerPixel(13, -16.69));
+    expect(far.get('far')).toEqual([-49.3, -16.7]);
+    expect(Math.abs(far.get('x')![1] - far.get('y')![1])).toBeGreaterThan(Math.abs(x[1] - y[1]));
+    const geo = selectionGeoJson(close, new Set(), ['x', 'y']);
+    expect(geo.features.map((f) => f.properties.rank)).toEqual([-1, -2, -10_000]);
+    expect(routeLineGeoJson(close, ['x', 'y']).geometry.coordinates).toEqual([x, y]);
   });
 
   it('acha os pontos dentro do retângulo', () => {

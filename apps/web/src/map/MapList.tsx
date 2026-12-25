@@ -79,7 +79,7 @@ export function MapList({ items, selectedId, onSelect }: MapListProps) {
                   <span className={styles.text}>
                     <span className={styles.titleLine}>
                       <strong>{item.categoryName}</strong>
-                      {item.hasRisk ? <RiskBadge /> : null}
+                      {item.hasRisk ? <RiskBadge size="sm" /> : null}
                     </span>
                     <span className={styles.meta}>
                       {[

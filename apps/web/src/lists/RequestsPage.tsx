@@ -68,7 +68,7 @@ const columns: DataTableColumn<RequestRow>[] = [
         <CategorySquare icon={row.icon ?? 'circle-ellipsis'} iconGroup={row.iconGroup} size={32} />
         <span className={styles.name}>{row.categoryName}</span>
         {/* Relato cancelado não leva o selo: a mesma regra do risco da ocorrência (#11). */}
-        {row.hasRisk && row.status !== 'cancelled' ? <RiskBadge /> : null}
+        {row.hasRisk && row.status !== 'cancelled' ? <RiskBadge size="sm" /> : null}
       </div>
     ),
   },

@@ -209,12 +209,26 @@
   font-weight: 600;
 }
 
-/* Categoria e, quando há, o selo "Risco" (#11) na mesma linha. */
+/*
+ * Categoria e, quando há, o selo "Risco" (#11) na mesma linha, sempre: o nome corta com
+ * reticências antes de o selo descer (a linha com risco tinha outra altura).
+ */
 .titleLine {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.titleLine strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titleLine > :not(strong) {
+  flex: none;
 }
 
 .protocol {
@@ -599,6 +613,15 @@
 .cards .requestText strong,
 .cards .inlineAddress {
   flex-basis: 100%;
+}
+
+/* No cartão, o título com o selo fica na própria linha; o protocolo e os relatos vêm embaixo. */
+.cards .requestText .titleLine {
+  flex-basis: 100%;
+}
+
+.cards .requestText .titleLine strong {
+  flex-basis: auto;
 }
 
 .cards .inlineMeta {

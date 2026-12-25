@@ -298,7 +298,7 @@ export function TriagePage() {
                               <div className={styles.requestText}>
                                 <span className={styles.titleLine}>
                                   <strong>{row.categoryName}</strong>
-                                  {row.hasRisk ? <RiskBadge /> : null}
+                                  {row.hasRisk ? <RiskBadge size="sm" /> : null}
                                 </span>
                                 <span className={styles.protocol}>{row.protocol}</span>
                                 {/* Tablet (768–1279): Relatos e Secretaria saem das colunas e vêm aqui,

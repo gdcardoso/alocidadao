@@ -17,12 +17,14 @@ export interface BadgeProps {
   tone?: BadgeTone;
   /** Ícone de 14 px à esquerda (lucide-react). */
   icon?: ReactNode;
+  /** `sm`: na linha de uma lista densa, ao lado do título, sem esticar a linha (18 de altura). */
+  size?: 'md' | 'sm';
   children: ReactNode;
 }
 
-export function Badge({ tone = 'muted', icon, children }: BadgeProps) {
+export function Badge({ tone = 'muted', icon, size = 'md', children }: BadgeProps) {
   return (
-    <span className={`${styles.badge} ${styles[tone]}`}>
+    <span className={`${styles.badge} ${styles[tone]} ${size === 'sm' ? styles.sm : ''}`}>
       {icon}
       {children}
     </span>

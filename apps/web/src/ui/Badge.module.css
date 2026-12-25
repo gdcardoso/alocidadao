@@ -14,6 +14,19 @@
   height: 14px;
 }
 
+.sm {
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.sm svg {
+  width: 12px;
+  height: 12px;
+}
+
 .muted {
   background: var(--border);
   color: var(--text-secondary);

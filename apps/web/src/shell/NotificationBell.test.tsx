@@ -147,6 +147,25 @@ describe('NotificationBell', () => {
     expect(within(open).queryByText(/Ocorrência já/)).not.toBeInTheDocument();
   });
 
+  it('o aviso usa o ícone da aba da fila para onde leva', async () => {
+    notifications.mockResolvedValue(
+      response([
+        notification({ kind: 'work_order_completed', text: 'Aviso revisão', workOrderId }),
+        notification({
+          id: '66666666-6666-4666-8666-666666666666',
+          kind: 'utility_pending_reminder',
+          text: 'Aviso concessionária',
+        }),
+      ]),
+    );
+    renderBell();
+    await userEvent.click(await screen.findByRole('button', { name: 'Avisos' }));
+    const review = screen.getByRole('button', { name: /Aviso revisão/ });
+    const utility = screen.getByRole('button', { name: /Aviso concessionária/ });
+    expect(review.querySelector('svg')).toHaveClass('lucide-clipboard-check');
+    expect(utility.querySelector('svg')).toHaveClass('lucide-droplets');
+  });
+
   it('mark all as read clears the count', async () => {
     const item = notification();
     notifications.mockResolvedValueOnce(response([item]));

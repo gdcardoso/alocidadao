@@ -2,14 +2,9 @@ import type { OccurrenceStatus, PanelNotification } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
-  CircleCheck,
   CircleSlash,
   ClipboardList,
-  Hourglass,
-  Inbox,
   MessageSquareWarning,
-  OctagonAlert,
-  Route,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -20,6 +15,7 @@ import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import styles from './NotificationBell.module.css';
 import { panelNotificationsKey, usePanel } from './use-panel';
+import { QUEUE_TABS } from './queue-tabs';
 
 const NOTIFICATIONS_REFRESH_MS = 60_000;
 
@@ -45,15 +41,26 @@ function destinationOf(item: PanelNotification): string {
   }
 }
 
-/** O tipo do aviso à vista: o ícone separa "chegou" de "parou" e de "terminou". */
+/** O ícone da aba da fila para onde o aviso leva: o mesmo que a pessoa vê em Minha fila. */
+function queueIcon(path: string): LucideIcon {
+  const tab = QUEUE_TABS.find((item) => item.to === path);
+  if (!tab) throw new Error(`Aba da fila sem ícone: ${path}`);
+  return tab.icon;
+}
+
+/**
+ * O tipo do aviso à vista. Os que levam a uma aba de Minha fila usam o ícone dela (Revisão,
+ * Impedimentos, Concessionária...), para o aviso e a aba falarem a mesma língua; os outros usam
+ * ícones que o painel não usa para mais nada.
+ */
 const KIND_ICONS: Record<PanelNotification['kind'], LucideIcon> = {
-  occurrence_new: Inbox,
-  work_order_completed: CircleCheck,
-  work_order_impeded: OctagonAlert,
+  occurrence_new: queueIcon('/triagem'),
+  work_order_completed: queueIcon('/revisao'),
+  work_order_impeded: queueIcon('/impedimentos'),
+  utility_pending_reminder: queueIcon('/concessionaria'),
+  workflow_step_entered: queueIcon('/fila'),
   request_contested: MessageSquareWarning,
   request_cancelled: CircleSlash,
-  workflow_step_entered: Route,
-  utility_pending_reminder: Hourglass,
   field_report_received: ClipboardList,
 };
 

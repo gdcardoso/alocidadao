@@ -29,6 +29,7 @@ import { CategorySquare } from '../ui/CategorySquare';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { TopBar } from '../ui/TopBar';
 import { LoadError } from '../ui/LoadError';
+import { emptySearchText } from '../map/search-text';
 import styles from './Lists.module.css';
 import { filterSummary, neighborhoodLabel } from '../ui/filter-summary';
 
@@ -334,7 +335,13 @@ export function RequestsPage() {
           {error ? <LoadError message={error} onRetry={() => void list.refetch()} /> : null}
           {data && rows.length === 0 && !beyondLast ? (
             <div className={styles.emptyResult}>
-              <p className={styles.state}>{emptyText(term, activeFilters > 0)}</p>
+              <p className={styles.state}>
+                {emptyText(term, activeFilters > 0)}
+                {/* A mesma dica da busca do mapa: o formato que a busca aceita. */}
+                {term ? (
+                  <span className={styles.stateHelp}>{emptySearchText(term).help}</span>
+                ) : null}
+              </p>
               {term || activeFilters > 0 ? (
                 <Button variant="secondary" size="sm" onClick={clearAll}>
                   {term && activeFilters > 0

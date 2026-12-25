@@ -27,6 +27,14 @@
   font-size: 15px;
 }
 
+/* O formato que a busca aceita, embaixo do vazio da busca. */
+.stateHelp {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  text-wrap: pretty;
+}
+
 /* Tabela e rodapé de páginas; recebe o foco ao trocar de página (sem contorno: o foco é só o
    ponto de partida do teclado e do leitor de tela). */
 .results {

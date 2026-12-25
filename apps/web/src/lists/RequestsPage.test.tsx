@@ -234,7 +234,10 @@ describe('requests page', () => {
   it('empty search names the term and clears only what is set', async () => {
     panelRequests.mockResolvedValue({ total: 0, page: 1, pageSize: 50, items: [] });
     const user = renderListPage(<RequestsPage />, '/solicitacoes?q=zzzz');
-    expect(await screen.findByText('Nenhum relato para “zzzz”.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Nenhum relato para “zzzz”\.$/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Busque pelo número do protocolo (7 ou 2026-000007) ou pelo endereço.'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Limpar busca' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/solicitacoes$/);
     expect(screen.getByLabelText('Buscar endereço ou protocolo')).toHaveValue('');
@@ -244,7 +247,7 @@ describe('requests page', () => {
     panelRequests.mockResolvedValue({ total: 0, page: 1, pageSize: 50, items: [] });
     const user = renderListPage(<RequestsPage />, '/solicitacoes?q=zzzz&status=open');
     expect(
-      await screen.findByText('Nenhum relato para “zzzz” com estes filtros.'),
+      await screen.findByText(/^Nenhum relato para “zzzz” com estes filtros\.$/),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Limpar busca e filtros' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/solicitacoes$/);

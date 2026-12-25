@@ -1,10 +1,11 @@
 import { schema, withContext, type Database } from '@alocidadao/db';
 import {
+  CLOSED_OCCURRENCE_STATUSES,
   PANEL_NOTIFICATION_KINDS,
   notificationText,
   type PanelNotificationsResponse,
 } from '@alocidadao/shared';
-import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, notInArray, or, sql } from 'drizzle-orm';
 import { panelDbContext, type PanelIdentity } from './member.js';
 
 const { panelNotifications, occurrences } = schema;
@@ -16,7 +17,7 @@ const EMPTY: PanelNotificationsResponse = { items: [], unreadCount: 0 };
 
 /**
  * Os 30 avisos mais recentes da pessoa na prefeitura e quantos ainda não foram lidos (de todos,
- * não só dos 30). A RLS já limita a pessoa e a prefeitura. Modo suporte: lista vazia.
+ * não só dos 30), sem os de ocorrência encerrada. A RLS já limita a pessoa e a prefeitura. Modo suporte: lista vazia.
  */
 export async function loadNotifications(
   db: Database,
@@ -37,14 +38,20 @@ export async function loadNotifications(
       )
       .orderBy(desc(panelNotifications.createdAt), desc(panelNotifications.id))
       .limit(BELL_LIMIT);
+    // O número do sino conta o que pede ação: aviso de ocorrência encerrada fica de fora.
     const [unread] = await tx
       .select({ total: count() })
       .from(panelNotifications)
+      .leftJoin(occurrences, eq(occurrences.id, panelNotifications.occurrenceId))
       .where(
         and(
           eq(panelNotifications.userId, identity.userId),
           eq(panelNotifications.tenantId, identity.tenantId),
           isNull(panelNotifications.readAt),
+          or(
+            isNull(occurrences.status),
+            notInArray(occurrences.status, [...CLOSED_OCCURRENCE_STATUSES]),
+          ),
         ),
       );
     return {

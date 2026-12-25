@@ -51,6 +51,7 @@ async function addNotification(
     details?: unknown;
     createdAt?: Date;
     readAt?: Date | null;
+    occurrenceId?: string;
   } = {},
 ) {
   const [row] = await withContext(owner.db, { tenantId: s.tenantId }, (tx) =>
@@ -61,7 +62,7 @@ async function addNotification(
         userId,
         kind: input.kind ?? 'occurrence_new',
         protocol: input.protocol ?? '2026-000001',
-        occurrenceId: s.occurrenceId,
+        occurrenceId: input.occurrenceId ?? s.occurrenceId,
         details: input.details,
         createdAt: input.createdAt,
         readAt: input.readAt,
@@ -117,6 +118,24 @@ describe('panel notifications', () => {
       text: 'Ocorrência 2026-000031: chegou na triagem',
     });
     expect(body.items[1]!.readAt).not.toBeNull();
+  });
+
+  it('aviso de ocorrência encerrada vem com a situação e não conta no número', async () => {
+    const s = await seed();
+    const done = await fx.addOccurrence(s.tenantId, {
+      categoryId: s.potholeId,
+      at: CENTER,
+      status: 'completed',
+    });
+    await addNotification(s, s.managerId);
+    await addNotification(s, s.managerId, { kind: 'work_order_completed', occurrenceId: done });
+    const res = await call('GET', '/panel/notifications', s.managerId, s.tenantId);
+    const body = res.json<PanelNotificationsResponse>();
+    expect(body.items.map((item) => item.occurrenceStatus).toSorted()).toEqual([
+      'completed',
+      'triage',
+    ]);
+    expect(body.unreadCount).toBe(1);
   });
 
   it('marks one and all as read', async () => {

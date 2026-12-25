@@ -1,4 +1,8 @@
-import type { OccurrenceStatus, PanelNotification } from '@alocidadao/shared';
+import {
+  CLOSED_OCCURRENCE_STATUSES,
+  type OccurrenceStatus,
+  type PanelNotification,
+} from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
@@ -65,12 +69,18 @@ const KIND_ICONS: Record<PanelNotification['kind'], LucideIcon> = {
 };
 
 /** Ocorrência que já se encerrou: o aviso fica no histórico, mas não pede mais ação. */
-const CLOSED_LABELS: Partial<Record<OccurrenceStatus, string>> = {
+const CLOSED_LABELS: Record<(typeof CLOSED_OCCURRENCE_STATUSES)[number], string> = {
   completed: 'Ocorrência já concluída',
   rejected: 'Ocorrência já recusada',
   cancelled: 'Ocorrência já cancelada',
   merged: 'Ocorrência já juntada a outra',
 };
+
+function isClosed(
+  status: OccurrenceStatus | null | undefined,
+): status is (typeof CLOSED_OCCURRENCE_STATUSES)[number] {
+  return (CLOSED_OCCURRENCE_STATUSES as readonly string[]).includes(status ?? '');
+}
 
 /** Sino de avisos do painel: contador de não lidos e lista dos 30 mais recentes. */
 export function NotificationBell() {
@@ -124,7 +134,7 @@ export function NotificationBell() {
   }
 
   const closedLabel = (item: PanelNotification) =>
-    item.occurrenceStatus ? CLOSED_LABELS[item.occurrenceStatus] : undefined;
+    isClosed(item.occurrenceStatus) ? CLOSED_LABELS[item.occurrenceStatus] : undefined;
   const pending = items.filter((item) => !closedLabel(item));
   const done = items.filter((item) => closedLabel(item));
 
@@ -139,6 +149,8 @@ export function NotificationBell() {
           <Icon size={16} className={styles.icon} aria-hidden="true" />
           <span className={styles.body}>
             <span className={styles.text}>{item.text}</span>
+            {/* O fundo azul diz "não lido" a quem vê; o leitor de tela ouve. */}
+            {state === styles.unread ? <span className={styles.srOnly}>Não lido.</span> : null}
             <span className={styles.time}>
               {[formatElapsed(new Date(item.createdAt), now), label].filter(Boolean).join(' · ')}
             </span>
@@ -164,7 +176,10 @@ export function NotificationBell() {
         ref={buttonRef}
         type="button"
         className={styles.trigger}
-        aria-label="Avisos"
+        // O número também para o leitor de tela: "Avisos, 7 não lidos".
+        aria-label={
+          unread > 0 ? `Avisos, ${unread} ${unread === 1 ? 'não lido' : 'não lidos'}` : 'Avisos'
+        }
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}

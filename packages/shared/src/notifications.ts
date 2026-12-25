@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { occurrenceStatusSchema } from './occurrence-status.js';
+import { occurrenceStatusSchema, type OccurrenceStatus } from './occurrence-status.js';
 
 /** Avisos do sistema: o tipo diz para quem vai, por qual canal e qual é o texto. */
 export const NOTIFICATION_KINDS = [
@@ -137,6 +137,17 @@ export function completionEmail(protocol: string): { subject: string; text: stri
   };
 }
 
+/**
+ * Ocorrência encerrada: o aviso dela fica no histórico do sino, sem pedir ação nem contar no
+ * número de não lidos.
+ */
+export const CLOSED_OCCURRENCE_STATUSES = [
+  'completed',
+  'rejected',
+  'cancelled',
+  'merged',
+] as const satisfies readonly OccurrenceStatus[];
+
 export const panelNotificationSchema = z.object({
   id: z.uuid(),
   kind: z.enum(PANEL_NOTIFICATION_KINDS),
@@ -153,6 +164,7 @@ export type PanelNotification = z.infer<typeof panelNotificationSchema>;
 
 export const panelNotificationsResponseSchema = z.object({
   items: z.array(panelNotificationSchema),
+  /** Não lidos de ocorrências ainda abertas (os de encerradas não pedem ação). */
   unreadCount: z.number().int().min(0),
 });
 export type PanelNotificationsResponse = z.infer<typeof panelNotificationsResponseSchema>;

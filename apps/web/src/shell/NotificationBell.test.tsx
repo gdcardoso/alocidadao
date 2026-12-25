@@ -97,8 +97,9 @@ describe('NotificationBell', () => {
       ]),
     );
     renderBell();
-    const bell = await screen.findByRole('button', { name: 'Avisos' });
+    const bell = await screen.findByRole('button', { name: /^Avisos/ });
     expect(await within(bell).findByText('1')).toBeInTheDocument();
+    expect(bell).toHaveAccessibleName('Avisos, 1 não lido');
     await userEvent.click(bell);
     expect(screen.getByText('Ocorrência AC-2026-000123: chegou na triagem')).toBeVisible();
     expect(screen.getByText('Relato AC-2026-000124: cancelado pelo cidadão')).toBeVisible();
@@ -118,7 +119,7 @@ describe('NotificationBell', () => {
       const item = notification({ kind, text: `Aviso ${kind}`, ...extra });
       notifications.mockResolvedValue(response([item]));
       renderBell();
-      await userEvent.click(await screen.findByRole('button', { name: 'Avisos' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Avisos/ }));
       await userEvent.click(await screen.findByText(`Aviso ${kind}`));
       expect(readOne).toHaveBeenCalledWith(tenantId, item.id);
       expect(screen.getByTestId('where')).toHaveTextContent(path);
@@ -138,7 +139,7 @@ describe('NotificationBell', () => {
       ]),
     );
     renderBell();
-    await userEvent.click(await screen.findByRole('button', { name: 'Avisos' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Avisos/ }));
     const open = screen.getByRole('button', { name: /chegou na triagem/ });
     const done = screen.getByRole('button', { name: /concluída com fotos/ });
     expect(open.className).toMatch(/unread/);
@@ -149,6 +150,9 @@ describe('NotificationBell', () => {
     const doneList = screen.getByRole('list', { name: 'Já encerradas' });
     expect(within(doneList).getByRole('button', { name: /concluída com fotos/ })).toBe(done);
     expect(within(doneList).queryByRole('button', { name: /chegou na triagem/ })).toBeNull();
+    // O não lido é anunciado; o encerrado, não.
+    expect(within(open).getByText('Não lido.')).toBeInTheDocument();
+    expect(within(done).queryByText('Não lido.')).toBeNull();
   });
 
   it('o aviso usa o ícone da aba da fila para onde leva', async () => {
@@ -163,7 +167,7 @@ describe('NotificationBell', () => {
       ]),
     );
     renderBell();
-    await userEvent.click(await screen.findByRole('button', { name: 'Avisos' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Avisos/ }));
     const review = screen.getByRole('button', { name: /Aviso revisão/ });
     const utility = screen.getByRole('button', { name: /Aviso concessionária/ });
     expect(review.querySelector('svg')).toHaveClass('lucide-clipboard-check');
@@ -175,8 +179,9 @@ describe('NotificationBell', () => {
     notifications.mockResolvedValueOnce(response([item]));
     notifications.mockResolvedValue(response([{ ...item, readAt: new Date().toISOString() }]));
     renderBell();
-    const bell = await screen.findByRole('button', { name: 'Avisos' });
+    const bell = await screen.findByRole('button', { name: /^Avisos/ });
     expect(await within(bell).findByText('1')).toBeInTheDocument();
+    expect(bell).toHaveAccessibleName('Avisos, 1 não lido');
     await userEvent.click(bell);
     await userEvent.click(screen.getByRole('button', { name: 'Marcar todos como lidos' }));
     expect(readAll).toHaveBeenCalledWith(tenantId);
@@ -197,14 +202,14 @@ describe('NotificationBell', () => {
   it('hidden in support mode', () => {
     notifications.mockResolvedValue(response([]));
     renderBell({ tenantId, displayName: 'Prefeitura de Santos' });
-    expect(screen.queryByRole('button', { name: 'Avisos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Avisos/ })).not.toBeInTheDocument();
     expect(notifications).not.toHaveBeenCalled();
   });
 
   it('empty list shows the empty text', async () => {
     notifications.mockResolvedValue(response([]));
     renderBell();
-    await userEvent.click(await screen.findByRole('button', { name: 'Avisos' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Avisos/ }));
     expect(await screen.findByText('Nenhum aviso por enquanto.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Marcar todos como lidos' })).toBeNull();
   });

@@ -22,6 +22,11 @@
   padding: 16px 24px;
 }
 
+/* Em coluna, a base mínima do título (pensada para a linha com ações) viraria altura. */
+.simple .titles {
+  flex: none;
+}
+
 .withAction {
   flex-wrap: wrap;
   align-items: center;

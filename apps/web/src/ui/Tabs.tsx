@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import styles from './Tabs.module.css';
 import { useActiveTabInView } from './use-active-tab-in-view';
+import { useScrollEdges } from './use-scroll-edges';
 
 export interface TabsProps {
   items: {
@@ -26,8 +27,17 @@ export function Tabs({ items, inline = false, label = 'Seções' }: TabsProps) {
   const location = useLocation();
   // No celular a faixa rola de lado: a aba ativa não fica cortada na borda.
   useActiveTabInView(ref, location.pathname + location.search);
+  // O esmaecido só do lado que tem abas escondidas; com todas à vista, nenhum.
+  const edges = useScrollEdges(ref);
+  const fade = [edges.left ? styles.moreLeft : '', edges.right ? styles.moreRight : '']
+    .filter(Boolean)
+    .join(' ');
   return (
-    <nav ref={ref} className={`${styles.tabs} ${inline ? styles.inline : ''}`} aria-label={label}>
+    <nav
+      ref={ref}
+      className={`${styles.tabs} ${inline ? styles.inline : ''} ${fade}`}
+      aria-label={label}
+    >
       {items.map((item) => (
         <NavLink
           key={item.to}

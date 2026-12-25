@@ -88,6 +88,14 @@
   cursor: pointer;
 }
 
+/* Com só avisos encerrados: a frase antes do grupo "Já encerradas". */
+.allClear {
+  margin: 0;
+  padding: 14px 18px;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
 .empty {
   margin: 0;
   padding: 24px 16px;
@@ -115,7 +123,6 @@
 }
 
 .item {
-  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -200,13 +207,4 @@
     width: 44px;
     height: 44px;
   }
-}
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

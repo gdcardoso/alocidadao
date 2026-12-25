@@ -152,8 +152,13 @@ describe('NotificationBell', () => {
     expect(within(doneList).getByRole('button', { name: /concluída com fotos/ })).toBe(done);
     expect(within(doneList).queryByRole('button', { name: /chegou na triagem/ })).toBeNull();
     // O não lido é anunciado; o encerrado, não.
-    expect(within(open).getByText('Não lido.')).toBeInTheDocument();
-    expect(within(done).queryByText('Não lido.')).toBeNull();
+    expect(open).toHaveAccessibleName(
+      /^Não lido\. Ocorrência AC-2026-000123: chegou na triagem\. há\s5\smin\.$/,
+    );
+    expect(done).toHaveAccessibleName(
+      /^Ocorrência AC-2026-000125: atividade concluída com fotos\. há\s5\smin\. Ocorrência já concluída\.$/,
+    );
+    expect(screen.queryByText('Nada pede ação agora.')).toBeNull();
   });
 
   it('o aviso usa o ícone da aba da fila para onde leva', async () => {
@@ -188,6 +193,17 @@ describe('NotificationBell', () => {
     await userEvent.tab();
     expect(screen.getByRole('button', { name: 'Depois do sino' })).toHaveFocus();
     expect(screen.queryByRole('button', { name: /chegou na triagem/ })).toBeNull();
+  });
+
+  it('só com avisos encerrados, diz que nada pede ação', async () => {
+    notifications.mockResolvedValue({
+      items: [notification({ occurrenceStatus: 'completed' })],
+      unreadCount: 0,
+    });
+    renderBell();
+    await userEvent.click(await screen.findByRole('button', { name: /^Avisos/ }));
+    expect(screen.getByText('Nada pede ação agora.')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Já encerradas' })).toBeInTheDocument();
   });
 
   it('mark all as read clears the count', async () => {

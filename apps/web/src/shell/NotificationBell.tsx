@@ -143,17 +143,25 @@ export function NotificationBell() {
     const label = closedLabel(item);
     // Não lido pede atenção só enquanto a ocorrência ainda pede ação.
     const state = label ? styles.closed : item.readAt ? '' : styles.unread;
+    const isUnread = state === styles.unread;
+    const time = formatElapsed(new Date(item.createdAt), now);
+    // O leitor de tela ouve o estado primeiro e com pausas: "Não lido. Ocorrência 2026-000024:
+    // chegou na triagem. Há 33 dias." (o fundo azul diz "não lido" a quem vê).
+    const spoken = [isUnread ? 'Não lido' : undefined, item.text, time, label]
+      .filter(Boolean)
+      .join('. ');
     return (
       <li key={item.id}>
-        <button type="button" className={`${styles.item} ${state}`} onClick={() => select(item)}>
+        <button
+          type="button"
+          className={`${styles.item} ${state}`}
+          aria-label={`${spoken}.`}
+          onClick={() => select(item)}
+        >
           <Icon size={16} className={styles.icon} aria-hidden="true" />
           <span className={styles.body}>
             <span className={styles.text}>{item.text}</span>
-            {/* O fundo azul diz "não lido" a quem vê; o leitor de tela ouve. */}
-            {state === styles.unread ? <span className={styles.srOnly}>Não lido.</span> : null}
-            <span className={styles.time}>
-              {[formatElapsed(new Date(item.createdAt), now), label].filter(Boolean).join(' · ')}
-            </span>
+            <span className={styles.time}>{[time, label].filter(Boolean).join(' · ')}</span>
           </span>
         </button>
       </li>
@@ -209,7 +217,10 @@ export function NotificationBell() {
             <>
               {pending.length > 0 ? (
                 <ul className={styles.list}>{pending.map(renderItem)}</ul>
-              ) : null}
+              ) : (
+                // Só há encerradas: a frase diz que nada espera, em vez de a pessoa deduzir.
+                <p className={styles.allClear}>Nada pede ação agora.</p>
+              )}
               {/* O que já se encerrou desce para o fim: o histórico fica, sem esconder o que
                   ainda pede ação. */}
               {done.length > 0 ? (

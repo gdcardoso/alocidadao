@@ -11,3 +11,5 @@
   explicitamente. Decidido em 2026-12-22.
 
 - **Gaveta com atividade de campo aberta não tem botão principal** (decisão do usuário, 2026-12-26, A126): as transições do fluxo ficam todas secundárias enquanto a equipe está em campo (assigned, in_execution, rework_requested, impeded). Mudar de etapa é desvio; não reabrir como "falta ação dominante".
+
+- **O número do sino conta só os não lidos de ocorrências ainda abertas** (decisão do usuário, 2026-12-27, A145): os avisos de ocorrência concluída, recusada, cancelada ou juntada ficam no grupo "Já encerradas", sem contar no número. Não reabrir como "o número não bate com os não lidos".

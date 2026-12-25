@@ -42,6 +42,38 @@ describe('search box', () => {
     expect(within(options[2]!).getByText('Na triagem')).toBeInTheDocument();
   });
 
+  it('o relato cancelado achado pelo protocolo diz que foi cancelado', async () => {
+    panelSearch.mockResolvedValue({
+      items: [
+        {
+          ...result('44444444-4444-4444-8444-444444444444', '2026-000020', 'in_progress'),
+          requestCancelled: true,
+        },
+      ],
+    });
+    const user = renderListPage(<SearchBox onSelect={vi.fn()} />, '/mapa');
+    await user.type(screen.getByRole('combobox'), '20');
+    const [option] = await screen.findAllByRole('option');
+    expect(option).toHaveTextContent('2026-000020 (relato cancelado) · Buraco na via');
+    expect(within(option!).getByText('Em atendimento')).toBeInTheDocument();
+  });
+
+  it('com a ocorrência cancelada, só o selo diz', async () => {
+    panelSearch.mockResolvedValue({
+      items: [
+        {
+          ...result('44444444-4444-4444-8444-444444444444', '2026-000020', 'cancelled'),
+          requestCancelled: true,
+        },
+      ],
+    });
+    const user = renderListPage(<SearchBox onSelect={vi.fn()} />, '/mapa');
+    await user.type(screen.getByRole('combobox'), '20');
+    const [option] = await screen.findAllByRole('option');
+    expect(option).not.toHaveTextContent('relato cancelado');
+    expect(within(option!).getByText('Cancelada')).toBeInTheDocument();
+  });
+
   it('sem resultado, diz que basta o número do protocolo ou o endereço', async () => {
     panelSearch.mockResolvedValue({ items: [] });
     const user = renderListPage(<SearchBox onSelect={vi.fn()} />, '/mapa');

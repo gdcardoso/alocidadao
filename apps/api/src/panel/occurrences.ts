@@ -384,12 +384,11 @@ export async function loadNeighborhoods(
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
 
 /**
- * Regra de texto da busca: com formato de protocolo, pelo começo do protocolo ("2026-7" também
- * acha a 2026-000007); só o número ("7", "000007"), pelo número do protocolo; com pelo menos 3
- * caracteres, no endereço da solicitação (`requests`, sem apelido). Undefined quando o texto é
- * curto demais.
+ * A parte de protocolo da busca: com formato de protocolo, pelo começo dele ("2026-7" também
+ * acha a 2026-000007); só o número ("7", "000007"), pelo número, de qualquer ano. Undefined
+ * quando o texto não tem cara de protocolo.
  */
-export function searchCondition(rawQuery: string): SQL | undefined {
+export function protocolCondition(rawQuery: string): SQL | undefined {
   const q = rawQuery.trim();
   const protocol = PROTOCOL_QUERY.exec(q);
   if (protocol) {
@@ -402,15 +401,25 @@ export function searchCondition(rawQuery: string): SQL | undefined {
       eq(requests.protocol, `${year}-${number!.padStart(PROTOCOL_NUMBER_DIGITS, '0')}`),
     );
   }
+  if (PROTOCOL_NUMBER_QUERY.test(q) && Number(q) > 0) {
+    return sql`${requests.protocol} like ${`%-${q.padStart(PROTOCOL_NUMBER_DIGITS, '0')}`}`;
+  }
+  return undefined;
+}
+
+/**
+ * Regra de texto da busca: o protocolo (`protocolCondition`); com formato de protocolo com ano,
+ * só ele. Com pelo menos 3 caracteres, também o endereço da solicitação (`requests`, sem
+ * apelido): "120" pode ser o número da casa. Undefined quando o texto é curto demais.
+ */
+export function searchCondition(rawQuery: string): SQL | undefined {
+  const q = rawQuery.trim();
+  const protocol = protocolCondition(q);
+  if (PROTOCOL_QUERY.test(q)) return protocol;
   const address =
     q.length >= SEARCH_MIN_LENGTH ? ilike(requests.address, `%${escapeLike(q)}%`) : undefined;
-  // Só o número ("protocolo sete"): o protocolo com esse número, de qualquer ano; com 3 dígitos
-  // ou mais, também o endereço ("120" pode ser o número da casa).
-  if (PROTOCOL_NUMBER_QUERY.test(q) && Number(q) > 0) {
-    const byNumber = sql`${requests.protocol} like ${`%-${q.padStart(PROTOCOL_NUMBER_DIGITS, '0')}`}`;
-    return address ? or(byNumber, address) : byNumber;
-  }
-  return address;
+  if (protocol && address) return or(protocol, address);
+  return protocol ?? address;
 }
 
 /**
@@ -435,6 +444,7 @@ export async function searchOccurrences(
         categoryName: sql<string>`${categories.name}`.as('category_name'),
         address: sql<string | null>`${requests.address}`.as('address'),
         status: sql<OccurrenceStatus>`${occurrences.status}`.as('status'),
+        requestCancelled: sql<boolean>`${requests.status} = 'cancelled'`.as('request_cancelled'),
         lat: sql<number>`ST_Y(${occurrences.location})`.mapWith(Number).as('lat'),
         lng: sql<number>`ST_X(${occurrences.location})`.mapWith(Number).as('lng'),
       })
@@ -444,7 +454,9 @@ export async function searchOccurrences(
       .where(
         and(
           eq(requests.tenantId, tenantId),
-          ne(requests.status, 'cancelled'),
+          // O relato cancelado só pelo protocolo: o sino cita "Relato 2026-000020: cancelado
+          // pelo cidadão", e quem busca o número acha a ocorrência dele.
+          or(ne(requests.status, 'cancelled'), protocolCondition(rawQuery)),
           ne(occurrences.status, 'merged'),
           match,
           occurrenceDepartmentScope(identity),
@@ -462,8 +474,9 @@ export async function searchOccurrences(
       )
       .limit(PANEL_SEARCH_LIMIT);
     return {
-      items: rows.map(({ lat, lng, ...row }) => ({
+      items: rows.map(({ lat, lng, requestCancelled, ...row }) => ({
         ...row,
+        ...(requestCancelled ? { requestCancelled: true } : {}),
         location: { lat: Number(lat), lng: Number(lng) },
       })),
     };

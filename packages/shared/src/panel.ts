@@ -177,6 +177,8 @@ export const panelSearchResultSchema = z.object({
   address: z.string().nullable(),
   location: geoPointSchema,
   status: occurrenceStatusSchema,
+  /** O protocolo achado é de um relato cancelado (a busca por protocolo acha esses também). */
+  requestCancelled: z.boolean().optional(),
 });
 export type PanelSearchResult = z.infer<typeof panelSearchResultSchema>;
 

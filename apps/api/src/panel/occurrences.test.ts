@@ -334,6 +334,25 @@ describe('GET /panel/search', () => {
     expect((await search(`${year}-${spoken}`)).map((item) => item.occurrenceId)).not.toContain(
       flowers.id,
     );
+    // O relato cancelado: o protocolo acha a ocorrência dele (o sino o cita); o endereço, não.
+    const cancelled = await fx.addRequest(tenantId, {
+      occurrenceId: avenue.id,
+      categoryId: lampId,
+      citizenId: seed.citizenId,
+      at: metersNorth(CENTER, 500),
+      address: 'Travessa Cancelada, 9',
+      status: 'cancelled',
+      createdAt: daysAgo(1),
+    });
+    expect(await search(cancelled.protocol)).toEqual([
+      expect.objectContaining({
+        occurrenceId: avenue.id,
+        protocol: cancelled.protocol,
+        requestCancelled: true,
+      }),
+    ]);
+    expect(await search('Travessa Cancelada')).toEqual([]);
+    expect((await search(avenueProtocol))[0]).not.toHaveProperty('requestCancelled');
     // O protocolo do relato da ocorrência juntada não é achado.
     expect(await search(merged.requests[0]!.protocol)).toEqual([]);
 

@@ -13,7 +13,11 @@ import styles from './MapPage.module.css';
 const DEBOUNCE_MS = 300;
 
 function resultLabel(item: PanelSearchResult): string {
-  return [item.protocol, item.categoryName, item.address].filter(Boolean).join(' · ');
+  // O relato cancelado é achado pelo protocolo; o selo é o da ocorrência, que pode seguir aberta
+  // com outros relatos. Com a ocorrência cancelada, o selo já diz.
+  const cancelledOnly = item.requestCancelled && item.status !== 'cancelled';
+  const protocol = cancelledOnly ? `${item.protocol} (relato cancelado)` : item.protocol;
+  return [protocol, item.categoryName, item.address].filter(Boolean).join(' · ');
 }
 
 export interface SearchBoxProps {

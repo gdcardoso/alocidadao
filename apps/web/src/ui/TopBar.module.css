@@ -53,6 +53,8 @@
 
 .title {
   font-size: 22px;
+  /* Título de duas linhas sem palavra órfã ("… de dez"). */
+  text-wrap: balance;
 }
 
 .subtitle {

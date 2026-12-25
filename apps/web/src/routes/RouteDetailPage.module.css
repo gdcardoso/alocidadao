@@ -228,11 +228,16 @@
 }
 
 /* Lista: o selo Risco colado ao nome do roteiro. */
-.nameLine {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
+/* O selo segue a última palavra do nome, na mesma linha, e desce junto com ela. */
+.nameTail {
+  white-space: nowrap;
+}
+
+.nameTail > :last-child {
+  /* Os 18 do selo não esticam a linha do nome. */
+  margin-block: -4px;
+  margin-left: 8px;
+  vertical-align: middle;
 }
 
 /* Vazio de Roteiros: a frase e o caminho até a Triagem, onde o roteiro é montado. */

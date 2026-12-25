@@ -232,6 +232,11 @@
     display: none;
   }
 
+  /* Parte do título que só vale na tabela (no cartão ela vai na linha de apoio). */
+  .table td.cardTitle [data-table-only] {
+    display: none;
+  }
+
   .cardMeta {
     display: block;
     margin-top: 2px;
@@ -322,6 +327,10 @@
   }
 
   .wrap:not(.cards) .table td.cardHide:not(.cardTitle):not(.stickyEnd) {
+    display: none;
+  }
+
+  .wrap:not(.cards) .table td.cardTitle [data-table-only] {
     display: none;
   }
 

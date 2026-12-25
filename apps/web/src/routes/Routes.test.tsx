@@ -163,12 +163,13 @@ describe('RoutesPage', () => {
       items: [{ ...row, dueAt: '2020-01-10T02:59:59.000Z', hasRisk: true }],
     });
     renderAt('/roteiros');
-    await screen.findByText('Setor Norte');
+    const badge = await screen.findByText('Risco');
+    // O selo vem preso à última palavra do nome, que segue inteiro na célula.
+    expect(badge.closest('td')).toHaveTextContent(/^Setor NorteRisco/);
     expect(screen.getAllByText(/venceu há/)[0]?.closest('[data-late]')).toHaveAttribute(
       'data-late',
       'true',
     );
-    expect(screen.getByText('Risco')).toBeInTheDocument();
   });
 
   it('sem roteiro em andamento, o vazio leva à Triagem', async () => {

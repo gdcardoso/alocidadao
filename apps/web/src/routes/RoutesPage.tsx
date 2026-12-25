@@ -19,11 +19,12 @@ import { routesKey } from './route-keys';
 import { RouteDue } from './RouteDue';
 import routeStyles from './RouteDetailPage.module.css';
 
-/** Linha de apoio do cartão do celular: equipe, prazo (com o tom de atraso) e andamento. */
+/** Linha de apoio do cartão do celular: secretaria, equipe, prazo (com o tom de atraso) e andamento. */
 function routeCardMeta(row: RouteRow, now: Date) {
   return (
     <CardMeta
       items={[
+        row.departmentName,
         row.teamName,
         <RouteDue key="due" route={row} now={now} />,
         // "2 de 5 concluídas" e "1 com impedimento" quebram como itens próprios.
@@ -31,6 +32,17 @@ function routeCardMeta(row: RouteRow, now: Date) {
       ]}
     />
   );
+}
+
+/** O nome sem a última palavra (com o espaço que a separa), para o selo seguir essa palavra. */
+function nameHead(name: string) {
+  const cut = name.trimEnd().lastIndexOf(' ');
+  return cut < 0 ? '' : name.slice(0, cut + 1);
+}
+
+function nameTail(name: string) {
+  const trimmed = name.trimEnd();
+  return trimmed.slice(trimmed.lastIndexOf(' ') + 1);
 }
 
 /** Roteiros (#13): os em andamento e os encerrados, com o andamento das paradas. */
@@ -60,11 +72,20 @@ export function RoutesPage() {
       width: 240,
       render: (row) => (
         <div className={styles.cellText}>
-          <span className={routeStyles.nameLine}>
-            <strong>{row.name}</strong>
-            {row.hasRisk ? <RiskBadge size="sm" /> : null}
+          <span>
+            <strong>{row.hasRisk ? nameHead(row.name) : row.name}</strong>
+            {row.hasRisk ? (
+              // A última palavra e o selo não se separam: se não cabem, descem juntos.
+              <span className={routeStyles.nameTail}>
+                <strong>{nameTail(row.name)}</strong>
+                <RiskBadge size="sm" />
+              </span>
+            ) : null}
           </span>
-          <span className={styles.protocol}>Secretaria: {row.departmentName}</span>
+          {/* No cartão a secretaria vai na linha de apoio, sem o rótulo. */}
+          <span className={styles.protocol} data-table-only="">
+            Secretaria: {row.departmentName}
+          </span>
         </div>
       ),
     },

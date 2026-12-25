@@ -204,7 +204,7 @@ export function RouteDetailPage() {
                 </h2>
                 {route.instructions ? (
                   <div className={styles.instructions}>
-                    <h3 className={styles.instructionsTitle}>Instruções para a equipe</h3>
+                    <h3 className={styles.instructionsTitle}>Instruções para o agente</h3>
                     <p>{route.instructions}</p>
                   </div>
                 ) : null}

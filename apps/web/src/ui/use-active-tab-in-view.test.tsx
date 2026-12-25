@@ -52,4 +52,36 @@ describe('useActiveTabInView', () => {
     expect(scrollTo).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
+
+  it('mede de novo quando as abas alargam logo depois de abrir (os números chegam)', () => {
+    let notify = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const scrollTo = layout();
+    let cRight = 260;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.tagName === 'NAV') return rect(0, 300);
+      if (this.textContent === 'c') return rect(cRight - 100, cRight);
+      return rect(0, 80);
+    });
+    render(<Strip active="c" />);
+    // Na primeira medida a aba cabia.
+    expect(scrollTo).not.toHaveBeenCalled();
+    // Os números chegam e empurram a aba para baixo do esmaecido.
+    cRight = 520;
+    notify();
+    expect(scrollTo).toHaveBeenCalledWith({ left: 252, behavior: 'auto' });
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 });

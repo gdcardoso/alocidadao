@@ -48,3 +48,21 @@
   clip-path: inset(50%);
   white-space: pre;
 }
+
+/*
+ * `wrap` (subtítulos em frase): o item longo quebra em linhas em vez de cortar. O "·" sai do
+ * fluxo e fica numa faixa à esquerda do item, então as linhas seguintes começam alinhadas à
+ * primeira; o item que não cabe desce inteiro e abre a linha, com o "·" recortado.
+ */
+.wrap .item {
+  position: relative;
+  padding-left: var(--sep);
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.wrap .item::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+}

@@ -7,12 +7,19 @@ import styles from './CardMeta.module.css';
  * workflows ativos"). O "·" nunca fica pendurado, nem no fim nem no começo de uma linha: o do
  * item que abre a linha fica recortado (ver o CSS). Itens vazios (`null`, `false`, '') saem.
  */
-export function CardMeta({ items }: { items: readonly ReactNode[] }) {
+export function CardMeta({
+  items,
+  wrap = false,
+}: {
+  items: readonly ReactNode[];
+  /** Frases (subtítulos): o item longo quebra em linhas em vez de cortar com reticências. */
+  wrap?: boolean;
+}) {
   const visible = items.filter(
     (item) => item !== null && item !== undefined && item !== false && item !== '',
   );
   return (
-    <span className={styles.meta}>
+    <span className={wrap ? `${styles.meta} ${styles.wrap}` : styles.meta}>
       <span className={styles.row}>
         {visible.map((item, index) => (
           // A ordem não muda entre renderizações: o índice basta como chave.

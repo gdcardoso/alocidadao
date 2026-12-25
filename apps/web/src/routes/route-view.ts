@@ -1,12 +1,12 @@
 import { ROUTE_STOP_STATE_LABELS, type RouteStop, type RouteStopState } from '@alocidadao/shared';
 
-/** Tom do selo de cada estado da parada. */
-export const STOP_TONE: Record<RouteStopState, 'primary' | 'success' | 'warning' | 'subtle'> = {
+/** Tom do selo de cada estado da parada (a que saiu: `muted`, com fundo próprio sobre o cinza). */
+export const STOP_TONE: Record<RouteStopState, 'primary' | 'success' | 'warning' | 'muted'> = {
   pending: 'primary',
   done: 'success',
   impeded: 'warning',
-  left: 'subtle',
-  removed: 'subtle',
+  left: 'muted',
+  removed: 'muted',
 };
 
 /** Texto do estado, com o motivo quando a parada saiu. */

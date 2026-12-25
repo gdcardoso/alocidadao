@@ -203,9 +203,10 @@ export function RouteDetailPage() {
                   Paradas
                 </h2>
                 {route.instructions ? (
-                  <p className={styles.instructions}>
-                    <strong>Instruções:</strong> {route.instructions}
-                  </p>
+                  <div className={styles.instructions}>
+                    <h3 className={styles.instructionsTitle}>Instruções para a equipe</h3>
+                    <p>{route.instructions}</p>
+                  </div>
                 ) : null}
                 <ol className={styles.stops} aria-label="Paradas do roteiro">
                   {stops.map((stop) => {
@@ -226,6 +227,7 @@ export function RouteDetailPage() {
                         key={stop.workOrderId}
                         className={styles.stop}
                         data-out={number === undefined || undefined}
+                        data-state={stop.state}
                       >
                         <span className={styles.number} aria-hidden="true">
                           {number ?? '–'}

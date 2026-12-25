@@ -141,6 +141,8 @@ describe('RoutesPage', () => {
     const user = renderAt('/roteiros');
     expect(await screen.findByText('Setor Norte')).toBeInTheDocument();
     expect(screen.getByText('1 de 4 concluída · 1 com impedimento')).toBeInTheDocument();
+    // No cartão do celular, o andamento vem na linha de apoio, em itens próprios.
+    expect(screen.getByText('1 com impedimento')).toBeInTheDocument();
     expect(screen.getByText('1 roteiro em andamento')).toBeInTheDocument();
     expect(panelRoutes).toHaveBeenCalledWith(tenantId, { state: 'open' });
 

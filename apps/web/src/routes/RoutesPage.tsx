@@ -19,9 +19,18 @@ import { routesKey } from './route-keys';
 import { RouteDue } from './RouteDue';
 import routeStyles from './RouteDetailPage.module.css';
 
-/** Linha de apoio do cartão do celular: equipe e prazo (com o tom de atraso). */
+/** Linha de apoio do cartão do celular: equipe, prazo (com o tom de atraso) e andamento. */
 function routeCardMeta(row: RouteRow, now: Date) {
-  return <CardMeta items={[row.teamName, <RouteDue key="due" route={row} now={now} />]} />;
+  return (
+    <CardMeta
+      items={[
+        row.teamName,
+        <RouteDue key="due" route={row} now={now} />,
+        // "2 de 5 concluídas" e "1 com impedimento" quebram como itens próprios.
+        ...routeProgressText(row).split(' · '),
+      ]}
+    />
+  );
 }
 
 /** Roteiros (#13): os em andamento e os encerrados, com o andamento das paradas. */
@@ -71,6 +80,7 @@ export function RoutesPage() {
       key: 'progress',
       header: 'Andamento',
       width: 260,
+      cardHide: true,
       render: (row) => routeProgressText(row),
     },
   ];

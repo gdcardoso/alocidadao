@@ -9,8 +9,10 @@ export function metaText(text: string | RegExp) {
   const matches = (value: string | null | undefined) =>
     value != null &&
     (typeof text === 'string' ? normalize(value) === text : text.test(normalize(value)));
+  // A cópia escondida do leitor de tela (a linha curta do celular baixo) não conta.
   return (_content: string, element: Element | null) =>
     element !== null &&
+    element.closest('[aria-hidden="true"]') === null &&
     matches(element.textContent) &&
     !Array.from(element.children).some((child) => matches(child.textContent));
 }

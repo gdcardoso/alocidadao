@@ -71,16 +71,22 @@ export function TopBar({
   const filtersId = useId();
   const summaryId = useId();
   const collapsible = activeFilters !== undefined;
+  // No celular baixo o subtítulo fica numa linha: o texto com " · " entra ali como frase corrida,
+  // com uma reticência só no fim (o `CardMeta` encolheria cada parte). O leitor de tela segue
+  // ouvindo o subtítulo inteiro. Subtítulo que já é `CardMeta` (ReactNode) quebra em linhas.
+  const shortText =
+    subtitleShort ??
+    (typeof subtitle === 'string' && subtitle.includes(' · ') ? subtitle : undefined);
   const titleBlock = (
     <div className={styles.titles}>
       <h1 className={styles.title}>{title}</h1>
       {subtitle ? (
         <p className={styles.subtitle}>
-          {subtitleShort ? (
+          {shortText ? (
             <>
               <span className={styles.subtitleFull}>{subtitleContent(subtitle)}</span>
               <span className={styles.subtitleShort} aria-hidden="true">
-                {subtitleShort}
+                {shortText}
               </span>
             </>
           ) : (

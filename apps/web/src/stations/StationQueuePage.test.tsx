@@ -180,9 +180,6 @@ describe('StationQueuePage', () => {
       await screen.findByText(metaText(/^Obras · 1 de 2 ocorrências das suas secretarias/)),
     ).toBeVisible();
     // Na versão curta do celular baixo, a secretaria escolhida segue junto das atrasadas.
-    expect(screen.getByText(metaText(/^Obras · 1 atrasada, há/))).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
+    expect(screen.getByText(/^Obras · 1 atrasada, há/)).toHaveAttribute('aria-hidden', 'true');
   });
 });

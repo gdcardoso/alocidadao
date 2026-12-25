@@ -175,11 +175,6 @@
     white-space: nowrap;
   }
 
-  /* O `CardMeta` também fica numa linha: as partes encolhem com reticências em vez de descer. */
-  .subtitle * {
-    flex-wrap: nowrap;
-  }
-
   .subtitleShort {
     display: inline;
   }

@@ -23,6 +23,24 @@ describe('TopBar', () => {
     ).toBeTruthy();
   });
 
+  it('celular baixo: subtítulo com " · " ganha a linha curta em texto corrido; CardMeta não', () => {
+    const { unmount } = render(
+      <TopBar title="Mapa" subtitle="15 ocorrências abertas · todo o período" />,
+    );
+    // A cópia em frase corrida (uma reticência só) fica escondida do leitor de tela.
+    expect(
+      screen
+        .getAllByText('15 ocorrências abertas · todo o período')
+        .every((element) => element.getAttribute('aria-hidden') === 'true'),
+    ).toBe(true);
+    expect(
+      screen.getByText(metaText('15 ocorrências abertas · todo o período')),
+    ).toBeInTheDocument();
+    unmount();
+    render(<TopBar title="Roteiro" subtitle={<span>Equipe · prazo</span>} />);
+    expect(document.querySelector('[aria-hidden="true"]')).toBeNull();
+  });
+
   it('renders the subtitle as plain text without a short version', () => {
     render(<TopBar title="Triagem" subtitle="3 ocorrências novas" />);
     const subtitle = screen.getByText('3 ocorrências novas');

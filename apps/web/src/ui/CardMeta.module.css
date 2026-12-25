@@ -1,18 +1,26 @@
 .meta {
   display: inline-flex;
+  max-width: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 6px;
   font-weight: 400;
 }
 
+/* Sem quebra no meio; um item maior que a linha (endereço longo) corta com reticências. */
 .item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  vertical-align: middle;
 }
 
-.sep {
+/* O separador abre o item: desce com ele quando a linha quebra. O leitor de tela não o lê. */
+.next::before {
+  content: '·';
+  content: '·' / '';
+  margin-right: 2px;
   color: var(--text-placeholder);
 }

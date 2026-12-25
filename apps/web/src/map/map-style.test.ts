@@ -9,7 +9,9 @@ import {
   PIN_LAYER_ID,
   pointsToGeoJson,
   RISK_FILTER,
-  RISK_RING_LAYER_ID,
+  RISK_MARKER_IMAGE,
+  RISK_MARKER_LAYER_ID,
+  riskMarkerImage,
   selectionFilter,
 } from './map-style';
 
@@ -103,12 +105,15 @@ describe('map style', () => {
     } satisfies OccurrencePoint;
     expect(pointsToGeoJson([point]).features[0]!.properties.risk).toBe(1);
     expect(CLUSTER_PROPERTIES.anyRisk).toEqual(['max', ['get', 'risk']]);
-    const ring = clusterLayers().find((candidate) => candidate.id === RISK_RING_LAYER_ID);
-    expect(ring).toMatchObject({
-      type: 'circle',
+    // Marca no canto do pino (não um segundo anel: "anel" quer dizer grupo).
+    const marker = clusterLayers().find((candidate) => candidate.id === RISK_MARKER_LAYER_ID);
+    expect(marker).toMatchObject({
+      type: 'symbol',
       filter: RISK_FILTER,
-      paint: { 'circle-stroke-color': PIN_COLORS.danger, 'circle-stroke-width': 3 },
+      layout: { 'icon-image': RISK_MARKER_IMAGE, 'icon-allow-overlap': true },
     });
+    const image = riskMarkerImage();
+    expect(image.data).toHaveLength(image.width * image.height * 4);
   });
 
   it('pin color follows deadlineStatus and clusters use the worst', () => {

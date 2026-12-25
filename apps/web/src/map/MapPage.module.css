@@ -328,12 +328,18 @@
 }
 
 /* Amostra do anel de risco (#11) na legenda. */
-.legendRiskRing {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
+/* A marca de risco do pino, em miniatura: círculo vermelho com "!" branco. */
+.legendRiskMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
   margin-right: 6px;
-  border: 2px solid;
   border-radius: 50%;
-  vertical-align: -1px;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: -2px;
 }

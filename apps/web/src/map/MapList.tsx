@@ -9,6 +9,7 @@ import { useNow } from '../format/use-now';
 import { CategorySquare } from '../ui/CategorySquare';
 import { lateBand } from '../ui/late-band';
 import { LateText } from '../ui/LateText';
+import { CardMeta } from '../ui/CardMeta';
 import { RiskBadge } from '../ui/RiskBadge';
 import styles from './MapList.module.css';
 
@@ -82,13 +83,13 @@ export function MapList({ items, selectedId, onSelect }: MapListProps) {
                       {item.hasRisk ? <RiskBadge size="sm" /> : null}
                     </span>
                     <span className={styles.meta}>
-                      {[
-                        item.address,
-                        PANEL_OCCURRENCE_STATUS_LABELS[item.status],
-                        reportsLabel(item.requestCount),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      <CardMeta
+                        items={[
+                          item.address,
+                          PANEL_OCCURRENCE_STATUS_LABELS[item.status],
+                          reportsLabel(item.requestCount),
+                        ]}
+                      />
                     </span>
                     {item.dueAt ? (
                       <span className={styles.due}>

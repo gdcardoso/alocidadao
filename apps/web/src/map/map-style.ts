@@ -10,7 +10,8 @@ import type { ExpressionSpecification, FilterSpecification, LayerSpecification }
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 export const SOURCE_ID = 'occurrences';
 export const PIN_LAYER_ID = 'occurrence-pins';
-export const RISK_RING_LAYER_ID = 'occurrence-risk-ring';
+export const RISK_MARKER_LAYER_ID = 'occurrence-risk-marker';
+export const RISK_MARKER_IMAGE = 'risk-marker';
 
 /** O MapLibre não lê variáveis CSS: estas cores repetem `--primary`, `--warning` e `--danger`. */
 export const PIN_COLORS = { primary: '#0057B8', warning: '#A14A08', danger: '#B91C1C' } as const;
@@ -156,20 +157,6 @@ export function clusterLayers(selectedId: string | null = null): LayerSpecificat
       },
     },
     {
-      // Risco (#11): anel `--danger` por fora do pino (e do anel do grupo). A gaveta e a lista
-      // dizem "Risco" em texto; aqui é o sinal de relance, explicado na legenda.
-      id: RISK_RING_LAYER_ID,
-      type: 'circle',
-      source: SOURCE_ID,
-      filter: RISK_FILTER,
-      paint: {
-        'circle-radius': ['case', ['has', 'point_count'], ['+', radius, 9], ['+', radius, 6]],
-        'circle-color': 'rgba(0, 0, 0, 0)',
-        'circle-stroke-color': PIN_COLORS.danger,
-        'circle-stroke-width': 3,
-      },
-    },
-    {
       id: 'occurrence-selected-ring',
       type: 'circle',
       source: SOURCE_ID,
@@ -194,7 +181,71 @@ export function clusterLayers(selectedId: string | null = null): LayerSpecificat
       },
       paint: { 'text-color': byDeadline(DEADLINE_PIN_TEXT) },
     },
+    {
+      // Risco (#11): marca vermelha com "!" no canto de cima do pino, por cima de tudo. Era um
+      // segundo anel, e "anel" já quer dizer grupo; a gaveta e a lista dizem "Risco" em texto.
+      id: RISK_MARKER_LAYER_ID,
+      type: 'symbol',
+      source: SOURCE_ID,
+      filter: RISK_FILTER,
+      layout: {
+        'icon-image': RISK_MARKER_IMAGE,
+        'icon-offset': riskMarkerOffset(),
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+    },
   ];
+}
+
+/**
+ * Deslocamento da marca de risco até o canto de cima à direita do pino (um pouco mais longe no
+ * grupo, que tem o anel de fora): um degrau por tamanho de pino, como o raio.
+ */
+function riskMarkerOffset(): ExpressionSpecification {
+  const distance = (count: number, extra: number) =>
+    Math.round((pinStyleFor(count).size / 2) * 0.72) + extra;
+  const literal = (d: number) => ['literal', [d, -d]];
+  const steps = (extra: number) => {
+    const stops: unknown[] = [];
+    let current = distance(1, extra);
+    for (let count = 2; count <= 16; count += 1) {
+      const next = distance(count, extra);
+      if (next !== current) {
+        stops.push(count, literal(next));
+        current = next;
+      }
+    }
+    return ['step', PIN_NUMBER, literal(distance(1, extra)), ...stops];
+  };
+  return ['case', ['has', 'point_count'], steps(4), steps(0)] as unknown as ExpressionSpecification;
+}
+
+/**
+ * Imagem da marca de risco (18×18 na tela, desenhada a 2×): círculo `--danger` com borda branca
+ * e um "!" branco. Gerada pixel a pixel, sem canvas.
+ */
+export function riskMarkerImage(): { width: number; height: number; data: Uint8Array } {
+  const size = 36;
+  const data = new Uint8Array(size * size * 4);
+  const center = size / 2;
+  const red = [0xb9, 0x1c, 0x1c];
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dist = Math.hypot(x + 0.5 - center, y + 0.5 - center);
+      if (dist > 17.5) continue;
+      const bang =
+        Math.abs(x + 0.5 - center) <= 2.5 && ((y >= 8 && y <= 21) || (y >= 25 && y <= 28));
+      const white = dist > 14 || bang;
+      const color = white ? [255, 255, 255] : red;
+      const i = (y * size + x) * 4;
+      data[i] = color[0]!;
+      data[i + 1] = color[1]!;
+      data[i + 2] = color[2]!;
+      data[i + 3] = 255;
+    }
+  }
+  return { width: size, height: size, data };
 }
 
 /** Camadas que mudam com a seleção. */

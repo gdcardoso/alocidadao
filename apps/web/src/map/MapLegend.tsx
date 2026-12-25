@@ -30,8 +30,14 @@ export function MapLegend() {
       <p className={styles.legendNote}>Número no pino: relatos da ocorrência</p>
       <p className={styles.legendNote}>Com anel: grupo, número de ocorrências</p>
       <p className={styles.legendNote}>
-        <span className={styles.legendRiskRing} style={{ borderColor: PIN_COLORS.danger }} />
-        Anel vermelho: algum relato indicou risco
+        <span
+          className={styles.legendRiskMark}
+          style={{ background: PIN_COLORS.danger }}
+          aria-hidden="true"
+        >
+          !
+        </span>
+        Marca vermelha no canto: algum relato indicou risco
       </p>
     </details>
   );

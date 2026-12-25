@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   CLUSTER_PROPERTIES,
   clusterLayers,
+  RISK_MARKER_IMAGE,
+  riskMarkerImage,
   MAP_STYLE_URL,
   PIN_LAYER_ID,
   pointsToGeoJson,
@@ -89,6 +91,10 @@ export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: Oc
         clusterMaxZoom: 16,
         clusterProperties: CLUSTER_PROPERTIES,
       });
+      // Marca de risco (#11), usada pela camada de risco no canto do pino.
+      if (!map.hasImage(RISK_MARKER_IMAGE)) {
+        map.addImage(RISK_MARKER_IMAGE, riskMarkerImage(), { pixelRatio: 2 });
+      }
       for (const layer of clusterLayers()) map.addLayer(layer);
 
       map.on('click', PIN_LAYER_ID, (event: MapLayerMouseEvent) => {

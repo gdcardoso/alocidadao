@@ -45,8 +45,11 @@ describe('risco no mapa (#11)', () => {
     expect(within(calm).queryByText('Risco')).toBeNull();
   });
 
-  it('a legenda explica o anel vermelho', () => {
+  it('a legenda explica a marca vermelha (o anel fica só para o grupo)', () => {
     render(<MapLegend />);
-    expect(screen.getByText('Anel vermelho: algum relato indicou risco')).toBeInTheDocument();
+    expect(
+      screen.getByText('Marca vermelha no canto: algum relato indicou risco'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Com anel: grupo, número de ocorrências')).toBeInTheDocument();
   });
 });

@@ -273,6 +273,7 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             {/* Leva até o campo: empilhado (celular, tablet), ele fica abaixo da dobra. */}
             <MissingLink
               text={missingNote(trimmed.length)}
+              quiet={trimmed.length === 0}
               onClick={() => {
                 if (noteRef.current) focusAndFlash(noteRef.current);
               }}

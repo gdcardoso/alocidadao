@@ -388,7 +388,9 @@ describe('ReviewPage', () => {
     const { user } = renderPage();
     await screen.findByText('Fotos do serviço');
     // Empilhado, o campo fica abaixo da dobra: o aviso do rodapé leva até ele.
-    await user.click(screen.getByRole('button', { name: 'Escreva o texto antes de publicar.' }));
+    const link = screen.getByRole('button', { name: 'Escreva o texto antes de publicar.' });
+    expect(link.className).toMatch(/quiet/);
+    await user.click(link);
     expect(screen.getByLabelText('Texto para quem relatou')).toHaveFocus();
   });
 

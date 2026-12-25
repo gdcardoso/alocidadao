@@ -19,6 +19,7 @@ import { rejectEffect, rejectHelp } from '../occurrence/reject-help';
 import { assignEffect, rescheduleEffect, transitionEffect } from '../occurrence/effect-text';
 import { LoadError } from '../ui/LoadError';
 import styles from './ImpedimentDetail.module.css';
+import { isNextStep } from './next-step-missing';
 import { NextStepOptions, type NextStep, type NextStepPreview } from './NextStepOptions';
 import { focusAndFlash } from '../ui/focus-and-flash';
 import { withTeam } from '../format/team';
@@ -306,7 +307,11 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         >
           {!preview && missing ? (
             // Leva até o que falta: empilhado (celular, tablet), fica abaixo da dobra.
-            <MissingLink text={missing} onClick={() => focusMissing(nextStepRef.current)} />
+            <MissingLink
+              text={missing}
+              quiet={isNextStep(missing)}
+              onClick={() => focusMissing(nextStepRef.current)}
+            />
           ) : (
             effect
           )}

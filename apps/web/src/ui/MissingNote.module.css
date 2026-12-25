@@ -58,3 +58,9 @@
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* Só vazio: o próximo passo, em cinza (depois de `.link`, que define a cor). */
+.link.quiet {
+  color: var(--text-secondary);
+  font-weight: 400;
+}

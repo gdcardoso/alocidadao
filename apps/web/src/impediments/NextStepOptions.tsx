@@ -23,7 +23,7 @@ import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
 import { MISSING_DUE, MISSING_TEAM, teamsUnavailable } from '../occurrence/effect-text';
 import { PhotoPicker } from '../occurrence/PhotoPicker';
-import { PHOTO_FAILED, photoMissing, photoState, type PhotoItem } from '../occurrence/photo-upload';
+import { photoMissing, photoState, type PhotoItem } from '../occurrence/photo-upload';
 import { TransitionTextFields } from '../occurrence/TransitionTextFields';
 import {
   EMPTY_TRANSITION_TEXTS,
@@ -37,6 +37,7 @@ import { usePanel } from '../shell/use-panel';
 import fields from '../ui/Field.module.css';
 import styles from './NextStepOptions.module.css';
 import { MissingNote } from '../ui/MissingNote';
+import { isNextStep } from './next-step-missing';
 
 /** Próximo passo completo, pronto para enviar. */
 export type NextStep =
@@ -102,12 +103,6 @@ const FIXED: ('reassign' | 'reschedule' | 'reject')[] = ['reassign', 'reschedule
  * Outra transição cabe num cartão genérico quando só pede comentário, motivo e/ou foto (a foto
  * entrou no #11: antes, a transição que exigia foto sumia daqui sem aviso).
  */
-/**
- * Campo só vazio é o próximo passo (cinza); o âmbar fica para o que foi preenchido e não serve
- * (texto curto demais, foto que falhou).
- */
-const isNextStep = (text: string) =>
-  text !== PHOTO_FAILED && !text.startsWith('Escreva pelo menos');
 
 function isSimple(t: AvailableWorkflowTransition): boolean {
   const r = t.requirements;

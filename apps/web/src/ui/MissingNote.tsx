@@ -1,10 +1,25 @@
 import { CircleAlert } from 'lucide-react';
 import styles from './MissingNote.module.css';
 
-/** O que falta, como atalho até o campo que resolve (rodapé das páginas). */
-export function MissingLink({ text, onClick }: { text: string; onClick: () => void }) {
+/**
+ * O que falta, como atalho até o campo que resolve (rodapé das páginas). `quiet`: como no
+ * `MissingNote`, o campo só vazio vem em cinza (sublinhado, ainda um atalho).
+ */
+export function MissingLink({
+  text,
+  onClick,
+  quiet,
+}: {
+  text: string;
+  onClick: () => void;
+  quiet?: boolean;
+}) {
   return (
-    <button type="button" className={styles.link} onClick={onClick}>
+    <button
+      type="button"
+      className={quiet ? `${styles.link} ${styles.quiet}` : styles.link}
+      onClick={onClick}
+    >
       <CircleAlert size={14} className={styles.icon} aria-hidden="true" />
       {text}
     </button>

@@ -229,7 +229,10 @@ describe('ImpedimentsPage', () => {
   it('the footer note takes you to the options while none is marked', async () => {
     const { user } = renderPage();
     await screen.findByText('Próximo passo');
-    await user.click(await screen.findByRole('button', { name: 'Escolha o próximo passo.' }));
+    const link = await screen.findByRole('button', { name: 'Escolha o próximo passo.' });
+    // Nada marcado é o próximo passo, não erro: o atalho vem em cinza.
+    expect(link.className).toMatch(/quiet/);
+    await user.click(link);
     expect(screen.getAllByRole('radio')[0]).toHaveFocus();
   });
 

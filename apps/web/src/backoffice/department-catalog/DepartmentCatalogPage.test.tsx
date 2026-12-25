@@ -178,6 +178,8 @@ describe('DepartmentCatalogPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Nova secretaria no catálogo' });
     const missing = 'Falta o nome da secretaria (pelo menos 2 letras).';
     expect(within(dialog).getByText(missing)).toBeVisible();
+    // Só vazio é o próximo passo, em cinza.
+    expect(within(dialog).getByText(missing).className).toMatch(/quiet/);
     expect(within(dialog).getByRole('button', { name: 'Salvar' })).toHaveAccessibleDescription(
       expect.stringContaining(missing),
     );

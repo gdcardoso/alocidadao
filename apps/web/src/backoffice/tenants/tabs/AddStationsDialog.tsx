@@ -246,6 +246,7 @@ export function AddStationsDialog({ tenantId, linkedCatalogIds, onClose }: AddSt
                 <MissingNote
                   id={`${id}-missing`}
                   text={`Falta o nome da secretaria (pelo menos ${NAME_MIN} letras).`}
+                  quiet={trimmedName === ''}
                 />
               ) : null}
               {taken ? (
@@ -332,7 +333,7 @@ export function AddStationsDialog({ tenantId, linkedCatalogIds, onClose }: AddSt
               )}
             />
             {nothingMarked ? (
-              <MissingNote id={`${id}-missing`} text="Marque ao menos uma secretaria." />
+              <MissingNote id={`${id}-missing`} text="Marque ao menos uma secretaria." quiet />
             ) : null}
             <p className={fields.help}>
               Não achou?{' '}

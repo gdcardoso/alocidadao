@@ -158,6 +158,7 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
             <MissingNote
               id={`${id}-missing`}
               text={`Falta o nome da secretaria (pelo menos ${NAME_MIN} letras).`}
+              quiet={name.trim() === ''}
             />
           ) : null}
         </div>

@@ -59,8 +59,8 @@ export function RescheduleDialog({
     dueDate === '' || dueDate < today ? MISSING_DUE : dueDate === current ? MISSING_NEW_DUE : null;
   const missingId = useId();
   const valid = missing === null;
+  // A equipe vem no rodapé ("A Equipe … continua com a atividade"): o subtítulo não a repete.
   const subtitle = [
-    workOrder.teamName,
     current
       ? [
           // A data não quebra entre o dia e o mês ("4 / nov" no celular).

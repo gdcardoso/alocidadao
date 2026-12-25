@@ -28,7 +28,6 @@ import {
   type StopRoute,
 } from './effect-text';
 import { useOccurrenceActions } from './use-occurrence-actions';
-import { withTeam } from '../format/team';
 import effectStyles from '../ui/Effect.module.css';
 
 export interface AssignDialogProps {
@@ -141,7 +140,8 @@ export function AssignDialog({ occurrence, onClose, onAssigned, reassign }: Assi
   return (
     <Dialog
       title={reassign ? 'Reatribuir a outra equipe' : 'Atribuir a uma equipe'}
-      subtitle={reassign ? `Hoje com ${withTeam(reassign.teamName)} · ${subtitle}` : subtitle}
+      // Reatribuindo, a equipe atual vem no rodapé ("A atividade sai da …"): o subtítulo não a repete.
+      subtitle={subtitle}
       onClose={onClose}
       dirty={instructions.trim() !== ''}
       footer={

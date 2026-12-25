@@ -16,7 +16,6 @@ import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { CardMeta } from '../ui/CardMeta';
-import { CategorySquare } from '../ui/CategorySquare';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { LoadError } from '../ui/LoadError';
 import { RiskBadge } from '../ui/RiskBadge';
@@ -213,6 +212,15 @@ export function RouteDetailPage() {
                     const number = numberOf.get(stop.workOrderId);
                     const index = pending.indexOf(stop.workOrderId);
                     const isPending = stop.state === 'pending';
+                    const stopTitle = (
+                      <>
+                        {/* O número já está no círculo (e no pino): aqui, só para o leitor. */}
+                        {number ? (
+                          <span className={styles.srOnly}>{`Parada ${number} ·`}</span>
+                        ) : null}
+                        {`${number ? ' ' : ''}${stop.categoryName} · ${stop.protocol}`}
+                      </>
+                    );
                     return (
                       <li
                         key={stop.workOrderId}
@@ -222,70 +230,71 @@ export function RouteDetailPage() {
                         <span className={styles.number} aria-hidden="true">
                           {number ?? '–'}
                         </span>
+                        {/* Duas linhas: o que é (abre a ocorrência) e onde, com a situação. */}
                         <div className={styles.body}>
                           <span className={styles.title}>
-                            <CategorySquare
-                              icon={stop.icon ?? 'circle-ellipsis'}
-                              iconGroup={stop.iconGroup}
-                              size={32}
-                            />
-                            <strong>
-                              {number ? `Parada ${number} · ` : ''}
-                              {stop.categoryName} · {stop.protocol}
-                            </strong>
-                            {stop.hasRisk ? <RiskBadge /> : null}
-                          </span>
-                          {stop.address ? (
-                            <span className={styles.address}>{stop.address}</span>
-                          ) : null}
-                          <span className={styles.state}>
-                            <Badge tone={STOP_TONE[stop.state]}>{stopStateText(stop)}</Badge>
-                          </span>
-                          <span className={styles.actions}>
                             {stop.canOpen ? (
-                              <Button variant="secondary" size="sm" onClick={() => open(stop)}>
-                                Abrir ocorrência
-                              </Button>
-                            ) : null}
-                            {isPending ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className={styles.move}
-                                  id={`up-${stop.workOrderId}`}
-                                  aria-label={`Subir ${stop.protocol}`}
-                                  aria-disabled={index <= 0}
-                                  onClick={() => {
-                                    // Focável na ponta (aria-disabled): o foco não cai no body.
-                                    if (index > 0) move(stop, -1);
-                                  }}
-                                >
-                                  <ArrowUp size={16} aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  className={styles.move}
-                                  id={`down-${stop.workOrderId}`}
-                                  aria-label={`Descer ${stop.protocol}`}
-                                  aria-disabled={index === pending.length - 1}
-                                  onClick={() => {
-                                    if (index < pending.length - 1) move(stop, 1);
-                                  }}
-                                >
-                                  <ArrowDown size={16} aria-hidden="true" />
-                                </button>
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  disabled={draft !== null}
-                                  onClick={() => setRemoving(stop)}
-                                >
-                                  Tirar do roteiro
-                                </Button>
-                              </>
-                            ) : null}
+                              <button
+                                type="button"
+                                className={styles.titleButton}
+                                onClick={() => open(stop)}
+                              >
+                                {stopTitle}
+                                <span className={styles.srOnly}>: abrir ocorrência</span>
+                              </button>
+                            ) : (
+                              <strong>{stopTitle}</strong>
+                            )}
+                            {stop.hasRisk ? <RiskBadge size="sm" /> : null}
+                          </span>
+                          <span className={styles.meta}>
+                            <CardMeta
+                              items={[
+                                stop.address,
+                                <Badge key="state" size="sm" tone={STOP_TONE[stop.state]}>
+                                  {stopStateText(stop)}
+                                </Badge>,
+                              ]}
+                            />
                           </span>
                         </div>
+                        {isPending ? (
+                          <span className={styles.actions}>
+                            <button
+                              type="button"
+                              className={styles.move}
+                              id={`up-${stop.workOrderId}`}
+                              aria-label={`Subir ${stop.protocol}`}
+                              aria-disabled={index <= 0}
+                              onClick={() => {
+                                // Focável na ponta (aria-disabled): o foco não cai no body.
+                                if (index > 0) move(stop, -1);
+                              }}
+                            >
+                              <ArrowUp size={16} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.move}
+                              id={`down-${stop.workOrderId}`}
+                              aria-label={`Descer ${stop.protocol}`}
+                              aria-disabled={index === pending.length - 1}
+                              onClick={() => {
+                                if (index < pending.length - 1) move(stop, 1);
+                              }}
+                            >
+                              <ArrowDown size={16} aria-hidden="true" />
+                            </button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={draft !== null}
+                              onClick={() => setRemoving(stop)}
+                            >
+                              Tirar do roteiro
+                            </Button>
+                          </span>
+                        ) : null}
                       </li>
                     );
                   })}

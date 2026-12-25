@@ -184,9 +184,9 @@ describe('RouteDetailPage', () => {
     renderAt(`/roteiros/${routeId}`);
     const list = await screen.findByRole('list', { name: 'Paradas do roteiro' });
     const items = within(list).getAllByRole('listitem');
-    expect(
-      within(items[0]!).getByText('Parada 1 · Buraco na via · 2026-000101'),
-    ).toBeInTheDocument();
+    // O número fica no círculo; o título traz categoria e protocolo (e o número para o leitor).
+    expect(items[0]).toHaveTextContent('Parada 1 · Buraco na via · 2026-000101');
+    expect(within(items[0]!).getAllByText(/Parada 1/)).toHaveLength(1);
     expect(within(items[1]!).getByText('Concluída')).toBeInTheDocument();
     expect(within(items[1]!).getByText('Risco')).toBeInTheDocument();
     expect(within(items[3]!).getByText('Com impedimento')).toBeInTheDocument();
@@ -199,9 +199,13 @@ describe('RouteDetailPage', () => {
     expect(screen.queryByText('pino 5')).not.toBeInTheDocument();
     // Sem acesso à gaveta da parada 3 (outra secretaria): sem "Abrir ocorrência".
     expect(
-      within(items[2]!).queryByRole('button', { name: 'Abrir ocorrência' }),
+      within(items[2]!).queryByRole('button', { name: /abrir ocorrência/ }),
     ).not.toBeInTheDocument();
-    expect(within(items[0]!).getByRole('button', { name: 'Abrir ocorrência' })).toBeInTheDocument();
+    expect(
+      within(items[0]!).getByRole('button', {
+        name: /^Parada 1 · Buraco na via · 2026-000101\s*: abrir ocorrência$/,
+      }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Levar massa fria.')).toBeInTheDocument();
   });
 

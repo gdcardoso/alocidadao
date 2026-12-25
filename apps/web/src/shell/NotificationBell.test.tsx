@@ -148,6 +148,7 @@ describe('NotificationBell', () => {
     expect(within(done).getByText('há 5 min · Ocorrência já concluída')).toBeInTheDocument();
     expect(within(open).queryByText(/Ocorrência já/)).not.toBeInTheDocument();
     // O que pede ação vem antes; o encerrado fica no grupo do fim.
+    expect(screen.getByRole('list', { name: 'Pedem ação' })).toContainElement(open);
     const doneList = screen.getByRole('list', { name: 'Já encerradas' });
     expect(within(doneList).getByRole('button', { name: /concluída com fotos/ })).toBe(done);
     expect(within(doneList).queryByRole('button', { name: /chegou na triagem/ })).toBeNull();
@@ -158,7 +159,7 @@ describe('NotificationBell', () => {
     expect(done).toHaveAccessibleName(
       /^Ocorrência AC-2026-000125: atividade concluída com fotos\. há\s5\smin\. Ocorrência já concluída\.$/,
     );
-    expect(screen.queryByText('Nada pede ação agora.')).toBeNull();
+    expect(screen.queryByText('Nenhum aviso pede ação.')).toBeNull();
   });
 
   it('o aviso usa o ícone da aba da fila para onde leva', async () => {
@@ -202,8 +203,28 @@ describe('NotificationBell', () => {
     });
     renderBell();
     await userEvent.click(await screen.findByRole('button', { name: /^Avisos/ }));
-    expect(screen.getByText('Nada pede ação agora.')).toBeInTheDocument();
+    expect(screen.getByText('Nenhum aviso pede ação.')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Já encerradas' })).toBeInTheDocument();
+  });
+
+  it('o cancelamento do relato não repete que a ocorrência foi cancelada', async () => {
+    notifications.mockResolvedValue({
+      items: [
+        notification({
+          kind: 'request_cancelled',
+          text: 'Relato AC-2026-000124: cancelado pelo cidadão',
+          occurrenceStatus: 'cancelled',
+        }),
+      ],
+      unreadCount: 0,
+    });
+    renderBell();
+    await userEvent.click(await screen.findByRole('button', { name: /^Avisos/ }));
+    const item = screen.getByRole('button', { name: /cancelado pelo cidadão/ });
+    expect(item).not.toHaveTextContent('Ocorrência já cancelada');
+    expect(within(screen.getByRole('list', { name: 'Já encerradas' })).getByRole('button')).toBe(
+      item,
+    );
   });
 
   it('mark all as read clears the count', async () => {

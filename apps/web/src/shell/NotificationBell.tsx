@@ -133,16 +133,23 @@ export function NotificationBell() {
     void navigate(destinationOf(item));
   }
 
-  const closedLabel = (item: PanelNotification) =>
-    isClosed(item.occurrenceStatus) ? CLOSED_LABELS[item.occurrenceStatus] : undefined;
-  const pending = items.filter((item) => !closedLabel(item));
-  const done = items.filter((item) => closedLabel(item));
+  const pending = items.filter((item) => !isClosed(item.occurrenceStatus));
+  const done = items.filter((item) => isClosed(item.occurrenceStatus));
+
+  /** Por que o aviso está encerrado; nada quando o próprio texto já diz ("cancelado pelo cidadão"). */
+  const closedLabel = (item: PanelNotification) => {
+    if (!isClosed(item.occurrenceStatus)) return undefined;
+    if (item.kind === 'request_cancelled' && item.occurrenceStatus === 'cancelled')
+      return undefined;
+    return CLOSED_LABELS[item.occurrenceStatus];
+  };
 
   const renderItem = (item: PanelNotification) => {
     const Icon = KIND_ICONS[item.kind];
+    const closed = isClosed(item.occurrenceStatus);
     const label = closedLabel(item);
     // Não lido pede atenção só enquanto a ocorrência ainda pede ação.
-    const state = label ? styles.closed : item.readAt ? '' : styles.unread;
+    const state = closed ? styles.closed : item.readAt ? '' : styles.unread;
     const isUnread = state === styles.unread;
     const time = formatElapsed(new Date(item.createdAt), now);
     // O leitor de tela ouve o estado primeiro e com pausas: "Não lido. Ocorrência 2026-000024:
@@ -194,7 +201,6 @@ export function NotificationBell() {
         aria-label={
           unread > 0 ? `Avisos, ${unread} ${unread === 1 ? 'não lido' : 'não lidos'}` : 'Avisos'
         }
-        aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
@@ -216,10 +222,12 @@ export function NotificationBell() {
           ) : (
             <>
               {pending.length > 0 ? (
-                <ul className={styles.list}>{pending.map(renderItem)}</ul>
+                <ul className={styles.list} aria-label="Pedem ação">
+                  {pending.map(renderItem)}
+                </ul>
               ) : (
-                // Só há encerradas: a frase diz que nada espera, em vez de a pessoa deduzir.
-                <p className={styles.allClear}>Nada pede ação agora.</p>
+                // Só há encerradas: a frase diz que nenhum aviso espera (fala dos avisos, não da fila).
+                <p className={styles.allClear}>Nenhum aviso pede ação.</p>
               )}
               {/* O que já se encerrou desce para o fim: o histórico fica, sem esconder o que
                   ainda pede ação. */}

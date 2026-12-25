@@ -1,6 +1,7 @@
 import maplibregl, { type GeoJSONSource, type MapLayerMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
+import { collapseAttribution } from './attribution';
 import { MAP_STYLE_URL } from './map-style';
 import {
   idsInBounds,
@@ -99,6 +100,7 @@ export function SelectionMap({
       );
     };
     map.on('load', () => {
+      collapseAttribution(map);
       map.addSource(ROUTE_SOURCE_ID, { type: 'geojson', data: routeLineGeoJson([], []) });
       map.addSource(SELECTION_SOURCE_ID, {
         type: 'geojson',

@@ -3,6 +3,7 @@ import { Minus, Plus } from 'lucide-react';
 import maplibregl, { type GeoJSONSource, type MapLayerMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
+import { collapseAttribution } from './attribution';
 import {
   CLUSTER_PROPERTIES,
   clusterLayers,
@@ -74,15 +75,7 @@ export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: Oc
     mapRef.current = map;
 
     map.on('load', () => {
-      // O crédito compacto começa aberto e cobre a legenda em telas estreitas: fecha ao carregar
-      // (continua a um toque no "i").
-      map
-        .getContainer()
-        .querySelectorAll('.maplibregl-ctrl-attrib.maplibregl-compact-show')
-        .forEach((el) => {
-          el.classList.remove('maplibregl-compact-show');
-          el.removeAttribute('open');
-        });
+      collapseAttribution(map);
       map.addSource(SOURCE_ID, {
         type: 'geojson',
         data: pointsToGeoJson([]),

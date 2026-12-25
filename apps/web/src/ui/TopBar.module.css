@@ -45,7 +45,11 @@
 
 .titles {
   display: flex;
-  flex: 1;
+  /*
+   * Base mínima: sem ela, com busca, filtro e botão ao lado (Secretarias a 820), a coluna
+   * encolhia a ~100 px e o título invadia a busca. Sem espaço, as ações descem de linha.
+   */
+  flex: 1 1 16rem;
   flex-direction: column;
   gap: 4px;
   min-width: 0;

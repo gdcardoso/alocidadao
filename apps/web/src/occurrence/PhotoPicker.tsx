@@ -9,6 +9,7 @@ import { MissingNote } from '../ui/MissingNote';
 import {
   compressPhoto,
   PHOTO_ACCEPT,
+  PHOTO_FAILED,
   PHOTO_MAX_COUNT,
   putPhoto,
   type PhotoItem,
@@ -169,7 +170,10 @@ export function PhotoPicker({
           ? `Limite de ${PHOTO_MAX_COUNT} fotos.`
           : `Até ${PHOTO_MAX_COUNT} fotos, em JPEG, PNG ou WebP. Ficam no histórico da ocorrência; o cidadão não vê.`}
       </p>
-      {missing?.text ? <MissingNote id={missing.id} text={missing.text} /> : null}
+      {missing?.text ? (
+        // Sem foto ou enviando: o próximo passo, em cinza; o âmbar fica para a foto que falhou.
+        <MissingNote id={missing.id} text={missing.text} quiet={missing.text !== PHOTO_FAILED} />
+      ) : null}
     </div>
   );
 }

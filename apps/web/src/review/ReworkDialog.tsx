@@ -142,7 +142,9 @@ export function ReworkDialog({
             </label>
           );
         })}
-        {reasons.length === 0 && missing ? <MissingNote id={missingId} text={missing} /> : null}
+        {reasons.length === 0 && missing ? (
+          <MissingNote id={missingId} text={missing} quiet />
+        ) : null}
       </fieldset>
 
       {review.pendingPhotos.length > 0 ? (
@@ -186,7 +188,9 @@ export function ReworkDialog({
           aria-describedby={reasons.length > 0 && missing ? missingId : undefined}
           onChange={(event) => setMessage(event.target.value)}
         />
-        {reasons.length > 0 && missing ? <MissingNote id={missingId} text={missing} /> : null}
+        {reasons.length > 0 && missing ? (
+          <MissingNote id={missingId} text={missing} quiet={trimmed === ''} />
+        ) : null}
       </div>
     </Dialog>
   );

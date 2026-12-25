@@ -85,7 +85,10 @@ export function TextField({
       <p id={`${id}-help`} className={fields.hint}>
         {help}
       </p>
-      {missing?.text ? <MissingNote id={missing.id} text={missing.text} /> : null}
+      {missing?.text ? (
+        // Só vazio: o próximo passo, em cinza; o âmbar fica para o texto curto demais.
+        <MissingNote id={missing.id} text={missing.text} quiet={value.trim() === ''} />
+      ) : null}
     </div>
   );
 }

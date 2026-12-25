@@ -105,7 +105,7 @@ export function RejectDialog({
           {rejectHelp(count)}
         </p>
         {/* O botão desativado diz o que falta, junto do campo. */}
-        {missing ? <MissingNote id={missingId} text={missing} /> : null}
+        {missing ? <MissingNote id={missingId} text={missing} quiet={trimmed === ''} /> : null}
       </div>
     </Dialog>
   );

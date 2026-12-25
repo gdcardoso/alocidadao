@@ -23,7 +23,7 @@ import { occurrenceWorkflowKey } from '../occurrence/use-occurrence-actions';
 import { rejectHelp } from '../occurrence/reject-help';
 import { MISSING_DUE, MISSING_TEAM, teamsUnavailable } from '../occurrence/effect-text';
 import { PhotoPicker } from '../occurrence/PhotoPicker';
-import { photoMissing, photoState, type PhotoItem } from '../occurrence/photo-upload';
+import { PHOTO_FAILED, photoMissing, photoState, type PhotoItem } from '../occurrence/photo-upload';
 import { TransitionTextFields } from '../occurrence/TransitionTextFields';
 import {
   EMPTY_TRANSITION_TEXTS,
@@ -102,6 +102,13 @@ const FIXED: ('reassign' | 'reschedule' | 'reject')[] = ['reassign', 'reschedule
  * Outra transição cabe num cartão genérico quando só pede comentário, motivo e/ou foto (a foto
  * entrou no #11: antes, a transição que exigia foto sumia daqui sem aviso).
  */
+/**
+ * Campo só vazio é o próximo passo (cinza); o âmbar fica para o que foi preenchido e não serve
+ * (texto curto demais, foto que falhou).
+ */
+const isNextStep = (text: string) =>
+  text !== PHOTO_FAILED && !text.startsWith('Escreva pelo menos');
+
 function isSimple(t: AvailableWorkflowTransition): boolean {
   const r = t.requirements;
   return !r.team && !r.dueDate && t.toStepType !== 'field';
@@ -173,7 +180,9 @@ function Option(props: {
       {selected ? (
         <div ref={fieldsRef} className={styles.fields}>
           {children}
-          {missing?.text ? <MissingNote id={missing.id} text={missing.text} /> : null}
+          {missing?.text ? (
+            <MissingNote id={missing.id} text={missing.text} quiet={isNextStep(missing.text)} />
+          ) : null}
         </div>
       ) : null}
     </div>

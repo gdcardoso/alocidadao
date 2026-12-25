@@ -434,9 +434,13 @@ export function ChangeEmailDialog({ agent, onClose }: ChangeEmailDialogProps) {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const missingId = useId();
+  // O mesmo e-mail de hoje não é troca: o botão espera o novo (como a "mesma data" do prazo).
+  const same = email.trim().toLowerCase() === (agent.email ?? '').toLowerCase();
   const missing = !isValidEmail(email.trim())
     ? { id: missingId, text: emailMissing(email), quiet: email.trim() === '' }
-    : null;
+    : same
+      ? { id: missingId, text: 'Escreva o novo e-mail.', quiet: true }
+      : null;
 
   const change = useMutation({
     mutationFn: () =>

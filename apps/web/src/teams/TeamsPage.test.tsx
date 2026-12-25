@@ -475,6 +475,24 @@ describe('TeamsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('change email waits for a different address before saving', async () => {
+    const user = renderPage();
+    await screen.findByText('João Pereira');
+    await user.click(screen.getByRole('button', { name: 'Ações de João Pereira' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Trocar e-mail' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Trocar e-mail' });
+    const save = within(dialog).getByRole('button', { name: 'Salvar' });
+    // Abre com o e-mail de hoje: salvar igual não seria troca.
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription('Escreva o novo e-mail.');
+    const field = within(dialog).getByLabelText('E-mail');
+    await user.clear(field);
+    await user.type(field, 'JOAO@goiania.go.gov.br');
+    expect(save).toBeDisabled();
+    await user.type(field, 'x');
+    expect(save).toBeEnabled();
+  });
+
   it('change email saves the new address and shows the not allowed message', async () => {
     updateAgent.mockRejectedValueOnce(new ApiError(409, { code: 'email_change_not_allowed' }));
     updateAgent.mockResolvedValueOnce(joao);

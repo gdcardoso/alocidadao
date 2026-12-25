@@ -34,6 +34,12 @@ export function addDays(date: string, days: number): string {
  * Ajuda do campo de prazo enquanto a data é a sugerida (some quando a pessoa a troca): um texto
  * só em Atribuir, lote, transição, Mudar prazo e Impedimentos.
  */
-export function suggestedDueHelp(isSuggested: boolean): string | undefined {
-  return isSuggested ? 'Sugerido pelo prazo da etapa, contado a partir de hoje.' : undefined;
+export function suggestedDueHelp(
+  isSuggested: boolean,
+  by: 'step' | 'route' = 'step',
+): string | undefined {
+  if (!isSuggested) return undefined;
+  return by === 'route'
+    ? 'Sugerido pelo fim do roteiro: a parada não passa do prazo dele.'
+    : 'Sugerido pelo prazo da etapa, contado a partir de hoje.';
 }

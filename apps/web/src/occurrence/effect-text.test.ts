@@ -156,8 +156,13 @@ describe('routeStopEffect', () => {
     expect(routeStopEffect('reassign', route)).toBe(
       'É a parada 2 do roteiro Setor Norte: sai dele e chega à equipe nova como avulsa.',
     );
-    expect(routeStopEffect('reschedule', route)).toBe(
+    expect(routeStopEffect('reschedule', route, new Date('2026-12-25T12:00:00Z'))).toBe(
       'É a parada 2 do roteiro Setor Norte: o novo prazo vale só para ela, e o roteiro segue até 26\u00a0dez.',
+    );
+  });
+  it('roteiro vencido não "segue até" uma data passada', () => {
+    expect(routeStopEffect('reschedule', route, new Date('2026-12-28T12:00:00Z'))).toBe(
+      'É a parada 2 do roteiro Setor Norte: o novo prazo vale só para ela; o roteiro venceu em 26\u00a0dez.',
     );
   });
 });

@@ -51,7 +51,12 @@ export function RescheduleDialog({
   // Começa no prazo atual; vencido (ou sem prazo), no prazo da etapa contado de hoje. "Hoje"
   // deixaria a atividade vencendo no mesmo dia com um clique.
   // Sem prazo em dia, a data inicial é a sugerida pela etapa; a ajuda some quando a pessoa a troca.
-  const suggestedDate = current && current >= today ? null : addDays(today, Math.max(1, stepDays));
+  const stepDate = addDays(today, Math.max(1, stepDays));
+  // Parada de roteiro em dia: a sugestão não passa do fim do roteiro (a equipe faz a rota toda
+  // até lá). Roteiro vencido ou vencendo hoje não segura: vale o prazo da etapa.
+  const routeDay = workOrder.route ? todayInSaoPaulo(new Date(workOrder.route.dueAt)) : null;
+  const byRoute = routeDay !== null && routeDay > today && routeDay < stepDate;
+  const suggestedDate = current && current >= today ? null : byRoute ? routeDay : stepDate;
   const [dueDate, setDueDate] = useState(() => suggestedDate ?? current ?? '');
   const suggested = suggestedDate !== null && dueDate === suggestedDate;
   // O que falta, sob o campo; o rodapé diz o efeito desde a abertura.
@@ -101,13 +106,13 @@ export function RescheduleDialog({
       {workOrder.route ? (
         <p className={effectStyles.routeNote}>
           <Route size={16} aria-hidden="true" />
-          {routeStopEffect('reschedule', workOrder.route)}
+          {routeStopEffect('reschedule', workOrder.route, now)}
         </p>
       ) : null}
       <DueDateField
         label="Novo prazo combinado"
         hint="visível só para a prefeitura e a equipe"
-        help={suggestedDueHelp(suggested)}
+        help={suggestedDueHelp(suggested, byRoute ? 'route' : 'step')}
         value={dueDate}
         onChange={setDueDate}
         missing={{ id: missingId, text: missing }}

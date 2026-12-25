@@ -6,6 +6,7 @@ import {
   type WorkflowStepType,
 } from '@alocidadao/shared';
 import { formatDayMonth } from '../format/date';
+import { todayInSaoPaulo } from '../format/due-date';
 import { teamSubject, withTeam } from '../format/team';
 import { citizensWho } from './reject-help';
 
@@ -36,12 +37,17 @@ export interface StopRoute {
 export function routeStopEffect(
   kind: 'reassign' | 'reschedule',
   route: StopRoute | null | undefined,
+  now: Date = new Date(),
 ): string | null {
   if (!route) return null;
   if (kind === 'reassign') {
     return `É a parada ${route.stopNumber} do roteiro ${route.name}: sai dele e chega à equipe nova como avulsa.`;
   }
   const due = formatDayMonth(new Date(route.dueAt)).replace(' ', '\u00a0');
+  // Roteiro vencido: "segue até" uma data passada soaria como prazo futuro.
+  if (todayInSaoPaulo(new Date(route.dueAt)) < todayInSaoPaulo(now)) {
+    return `É a parada ${route.stopNumber} do roteiro ${route.name}: o novo prazo vale só para ela; o roteiro venceu em ${due}.`;
+  }
   return `É a parada ${route.stopNumber} do roteiro ${route.name}: o novo prazo vale só para ela, e o roteiro segue até ${due}.`;
 }
 

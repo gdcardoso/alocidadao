@@ -136,11 +136,16 @@ describe('ManagersPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Novo gestor' }));
     const dialog = await screen.findByRole('dialog', { name: 'Novo gestor' });
     const save = within(dialog).getByRole('button', { name: 'Salvar' });
+    // O botão desativado diz o que falta, um campo por vez.
+    expect(save).toHaveAccessibleDescription('Escreva o nome.');
     await user.type(within(dialog).getByLabelText('Nome'), 'Ana Souza');
+    expect(save).toHaveAccessibleDescription('Informe o CPF.');
     await user.type(within(dialog).getByLabelText('CPF'), '52998224725');
     expect(within(dialog).getByLabelText('CPF')).toHaveValue('529.982.247-25');
+    expect(save).toHaveAccessibleDescription('Informe o e-mail.');
     await user.type(within(dialog).getByLabelText('E-mail'), 'Ana@Prefeitura.sp.gov.br');
     expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription('Marque ao menos uma secretaria.');
     await user.click(await within(dialog).findByRole('checkbox', { name: 'Limpeza Urbana' }));
     expect(save).toBeEnabled();
     await user.click(save);

@@ -3,6 +3,7 @@ import {
   managerCreateBodySchema,
   managerUpdateBodySchema,
   NAME_MIN,
+  panelStartBodySchema,
   PERSON_NAME_MAX,
   type ManagerRow,
 } from '@alocidadao/shared';
@@ -20,8 +21,9 @@ import { usePanel } from '../shell/use-panel';
 import { errorCode } from '../occurrence/use-occurrence-actions';
 import { apiErrorField, generalErrorMessage } from '../teams/team-errors';
 import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancelButton } from '../ui/Dialog';
 import fields from '../ui/Field.module.css';
+import { MissingNote } from '../ui/MissingNote';
 import { useToast } from '../ui/Toast';
 import { departmentsKey, managersKey } from './managers-keys';
 import styles from './Managers.module.css';
@@ -71,6 +73,45 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
     departmentIds: selected,
   });
   const valid = editing ? updateBody.success : createBody.success && name.trim().length >= NAME_MIN;
+
+  // O que falta, um aviso por vez sob o campo que resolve (o botão lê o mesmo). Só vazio ou
+  // ainda digitando, em cinza; preenchido e sem servir, âmbar (o e-mail, depois de sair dele).
+  const [leftEmail, setLeftEmail] = useState(false);
+  const missingId = useId();
+  const emailOk = managerCreateBodySchema.shape.email.safeParse(email).success;
+  type At = 'name' | 'cpf' | 'email' | 'departments';
+  const missing: { at: At; text: string; quiet: boolean } | null =
+    !editing && name.trim() === ''
+      ? { at: 'name', text: 'Escreva o nome.', quiet: true }
+      : !editing && name.trim().length < NAME_MIN
+        ? { at: 'name', text: `Escreva pelo menos ${NAME_MIN} letras.`, quiet: false }
+        : !editing && cpf === ''
+          ? { at: 'cpf', text: 'Informe o CPF.', quiet: true }
+          : !editing && cpf.length < 11
+            ? { at: 'cpf', text: 'Complete o CPF: 11 dígitos.', quiet: true }
+            : !editing && !panelStartBodySchema.safeParse({ cpf }).success
+              ? { at: 'cpf', text: 'Confira o CPF: os dígitos não batem.', quiet: false }
+              : email.trim() === ''
+                ? { at: 'email', text: 'Informe o e-mail.', quiet: true }
+                : !emailOk
+                  ? { at: 'email', text: 'Complete o e-mail (nome@dominio).', quiet: !leftEmail }
+                  : selected.length === 0
+                    ? { at: 'departments', text: 'Marque ao menos uma secretaria.', quiet: true }
+                    : null;
+  const errorAt: Partial<Record<At, string | null>> = { cpf: cpfError, email: emailError };
+  const missingNote = (at: At) =>
+    missing?.at === at && !errorAt[at] ? (
+      <MissingNote id={missingId} text={missing.text} quiet={missing.quiet} />
+    ) : null;
+  const describe = (at: At, errorId?: string) =>
+    (errorAt[at] ? errorId : missing?.at === at ? missingId : undefined) || undefined;
+  const initialDepartments = manager?.departments.map((department) => department.id) ?? [];
+  const dirty =
+    name.trim() !== '' ||
+    cpf !== '' ||
+    email.trim() !== (manager?.email ?? '') ||
+    selected.length !== initialDepartments.length ||
+    selected.some((id) => !initialDepartments.includes(id));
 
   const save = useMutation({
     mutationFn: () =>
@@ -138,6 +179,7 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
     <Dialog
       title={editing ? 'Editar gestor' : 'Novo gestor'}
       onClose={onClose}
+      dirty={dirty}
       footer={
         <>
           {generalError ? (
@@ -145,10 +187,13 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
               {generalError}
             </p>
           ) : null}
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button size="sm" disabled={!valid || save.isPending} onClick={() => save.mutate()}>
+          <DialogCancelButton />
+          <Button
+            size="sm"
+            disabled={!valid || save.isPending}
+            aria-describedby={!valid && missing ? missingId : undefined}
+            onClick={() => save.mutate()}
+          >
             Salvar
           </Button>
         </>
@@ -179,8 +224,10 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
               className={fields.input}
               value={name}
               maxLength={PERSON_NAME_MAX}
+              aria-describedby={describe('name')}
               onChange={(event) => setName(event.target.value)}
             />
+            {missingNote('name')}
           </div>
           <div className={fields.field}>
             <div className={fields.labelRow}>
@@ -197,7 +244,7 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
               placeholder="123.456.789-09"
               value={maskCpfInput(cpf)}
               aria-invalid={cpfError !== null}
-              aria-describedby={cpfError ? `${ids}-cpf-error` : undefined}
+              aria-describedby={describe('cpf', `${ids}-cpf-error`)}
               onChange={(event) => {
                 setCpf(event.target.value.replace(/\D/g, '').slice(0, 11));
                 setCpfError(null);
@@ -209,6 +256,7 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
                 {cpfError}
               </p>
             ) : null}
+            {missingNote('cpf')}
           </div>
         </>
       )}
@@ -227,17 +275,19 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
           className={fields.input}
           value={email}
           aria-invalid={emailError !== null}
-          aria-describedby={emailError ? `${ids}-email-error` : undefined}
+          aria-describedby={describe('email', `${ids}-email-error`)}
           onChange={(event) => {
             setEmail(event.target.value);
             setEmailError(null);
           }}
+          onBlur={() => setLeftEmail(true)}
         />
         {emailError ? (
           <p id={`${ids}-email-error`} className={fields.error}>
             {emailError}
           </p>
         ) : null}
+        {missingNote('email')}
       </div>
 
       <fieldset className={styles.checks}>
@@ -257,6 +307,7 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
             {department.name}
           </label>
         ))}
+        {missingNote('departments')}
       </fieldset>
 
       {frozen && support && createBody.success ? (

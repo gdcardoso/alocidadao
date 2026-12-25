@@ -240,7 +240,10 @@ describe('TeamsPage', () => {
     const user = renderPage();
     await user.click(await screen.findByRole('button', { name: 'Nova equipe' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nova equipe' });
+    const saveButton = within(dialog).getByRole('button', { name: 'Salvar' });
+    expect(saveButton).toHaveAccessibleDescription('Escreva o nome da equipe.');
     await user.type(within(dialog).getByLabelText('Nome'), 'Limpeza · Sul');
+    expect(saveButton).toHaveAccessibleDescription('Escolha a secretaria.');
     await user.selectOptions(await within(dialog).findByLabelText('Secretaria'), 'Limpeza Urbana');
     await user.type(within(dialog).getByLabelText('Endereço da base'), 'Rua A, 1');
     await user.click(within(dialog).getByRole('button', { name: 'mapa' }));

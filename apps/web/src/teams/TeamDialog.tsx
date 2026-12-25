@@ -13,7 +13,8 @@ import { departmentsKey } from '../managers/managers-keys';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancelButton } from '../ui/Dialog';
+import { MissingNote } from '../ui/MissingNote';
 import { useToast } from '../ui/Toast';
 import { ActiveWorkItems, ActiveWorkRefusal } from './ActiveWorkRefusal';
 import { BasePicker } from './BasePicker';
@@ -153,6 +154,24 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
 
   const nameValid = name.trim().length >= NAME_MIN;
   const canSave = nameValid && departmentId !== '' && !save.isPending;
+  // O que falta, sob o campo que resolve (o botão lê o mesmo aviso). Só vazio, em cinza.
+  const missingId = useId();
+  const missing: { at: 'name' | 'department'; text: string; quiet: boolean } | null =
+    name.trim() === ''
+      ? { at: 'name', text: 'Escreva o nome da equipe.', quiet: true }
+      : !nameValid
+        ? { at: 'name', text: `Escreva pelo menos ${NAME_MIN} letras.`, quiet: false }
+        : departmentId === ''
+          ? { at: 'department', text: 'Escolha a secretaria.', quiet: true }
+          : null;
+  const missingNote = (at: 'name' | 'department') =>
+    missing?.at === at && !(at === 'name' && nameError) ? (
+      <MissingNote id={missingId} text={missing.text} quiet={missing.quiet} />
+    ) : null;
+  const dirty =
+    name !== (team?.name ?? '') ||
+    departmentId !== (team?.departmentId ?? '') ||
+    address !== (team?.baseAddress ?? '');
 
   function submit() {
     setGeneralError(null);
@@ -208,6 +227,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
     <Dialog
       title={editing ? 'Editar equipe' : 'Nova equipe'}
       onClose={onClose}
+      dirty={dirty}
       footer={
         <>
           {generalError ? (
@@ -215,10 +235,13 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
               {generalError}
             </p>
           ) : null}
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button size="sm" disabled={!canSave} onClick={submit}>
+          <DialogCancelButton />
+          <Button
+            size="sm"
+            disabled={!canSave}
+            aria-describedby={missing ? missingId : undefined}
+            onClick={submit}
+          >
             {moving ? 'Continuar' : 'Salvar'}
           </Button>
         </>
@@ -239,7 +262,9 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
           value={name}
           maxLength={TEAM_NAME_MAX}
           aria-invalid={nameError !== null}
-          aria-describedby={nameError ? `${ids}-name-error` : undefined}
+          aria-describedby={
+            nameError ? `${ids}-name-error` : missing?.at === 'name' ? missingId : undefined
+          }
           onChange={(event) => {
             setName(event.target.value);
             setNameError(null);
@@ -250,6 +275,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
             {nameError}
           </p>
         ) : null}
+        {missingNote('name')}
       </div>
 
       {canMove ? (
@@ -266,7 +292,13 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
             className={styles.input}
             value={departmentId}
             disabled={checking}
-            aria-describedby={editing ? `${ids}-department-hint` : undefined}
+            aria-describedby={
+              editing
+                ? `${ids}-department-hint`
+                : missing?.at === 'department'
+                  ? missingId
+                  : undefined
+            }
             onChange={(event) => {
               setDepartmentId(event.target.value);
               setActiveWork(null);
@@ -284,6 +316,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
               Ao mudar, os agentes vão junto. Só dá para mudar sem atividade em andamento.
             </p>
           ) : null}
+          {missingNote('department')}
         </div>
       ) : blocked ? (
         <div className={styles.field}>

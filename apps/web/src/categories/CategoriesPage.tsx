@@ -153,6 +153,7 @@ export function CategoriesPage() {
       <TopBar
         title="Categorias"
         subtitle="O que o cidadão pode escolher ao registrar uma solicitação"
+        subtitleShort="O que o cidadão pode escolher."
         actions={
           <Button
             size="sm"

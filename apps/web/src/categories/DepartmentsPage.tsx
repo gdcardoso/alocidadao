@@ -70,6 +70,7 @@ export function DepartmentsPage() {
       <TopBar
         title="Categorias"
         subtitle="O que o cidadão pode escolher ao registrar uma solicitação"
+        subtitleShort="O que o cidadão pode escolher."
       />
       <Tabs items={CATEGORY_TABS} />
       <div className={styles.area}>

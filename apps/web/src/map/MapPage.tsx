@@ -23,14 +23,15 @@ import {
   DEFAULT_MAP_QUERY,
   knownNeighborhood,
   mapOccurrencesKey,
+  type MapQueryState,
   mapSubtitle,
+  mapSubtitleShort,
   mapSummaryKey,
   mergeMapPatch,
   parseMapQuery,
   periodPhrase,
   STATUS_FILTER_LABELS,
   toSearchParams,
-  type MapQueryState,
 } from './map-query';
 import type { MapFocus } from './OccurrenceMap';
 import { useNeighborhoods } from './use-neighborhoods';
@@ -140,6 +141,9 @@ export function MapPage() {
       <TopBar
         title="Mapa de ocorrências"
         subtitle={mapQuery.data ? mapSubtitle(mapQuery.data.total, state) : undefined}
+        subtitleShort={
+          mapQuery.data ? mapSubtitleShort(mapQuery.data.total, state.days) : undefined
+        }
         actions={<SearchBox onSelect={onSearchSelect} />}
         activeFilters={activeFilters}
         activeSummary={filterSummary([

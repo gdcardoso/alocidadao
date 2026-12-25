@@ -24,6 +24,12 @@ function subtitle(total: number): string {
     : `${total} ocorrências aguardam a concessionária de água e esgoto.`;
 }
 
+/** Linha curta do celular baixo: a frase inteira cortava em "…de água e e…". */
+function subtitleShort(total: number): string {
+  if (total === 0) return 'Nenhuma aguarda a concessionária.';
+  return total === 1 ? '1 aguarda a concessionária.' : `${total} aguardam a concessionária.`;
+}
+
 /**
  * Aba "Concessionária" de Minha fila (#14): ocorrências pendentes no alcance, das que esperam há
  * mais tempo para as mais novas, com a gaveta do ponto (`?ocorrencia=`, também o destino do
@@ -97,6 +103,7 @@ export function UtilityPendingPage() {
       <TopBar
         title="Minha fila"
         subtitle={data ? subtitle(data.total) : undefined}
+        subtitleShort={data ? subtitleShort(data.total) : undefined}
         tabs={<QueueTabs />}
       />
       <div className={styles.area}>

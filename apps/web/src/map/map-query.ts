@@ -161,6 +161,15 @@ export function mapSubtitle(
   return `${count} · ${period}`;
 }
 
+/**
+ * Linha curta do celular baixo: contagem e período, sem a lista de status. Juntada por vírgula,
+ * "…ou pendentes, todo o período" fazia o período soar como mais um status, e o corte o escondia.
+ */
+export function mapSubtitleShort(total: number, days: MapPeriod): string {
+  const count = total === 1 ? '1 ocorrência' : `${total.toLocaleString('pt-BR')} ocorrências`;
+  return `${count}, ${periodPhrase(days)}`;
+}
+
 const PROTOCOL = /^\d{4}-\d{1,6}$/;
 const MIN_ADDRESS_LENGTH = 3;
 

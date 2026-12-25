@@ -52,6 +52,7 @@ export function TenantProfilePage() {
       <TopBar
         title="Dados da prefeitura"
         subtitle="Para alterar estes dados, fale com o suporte do Alô Cidadão."
+        subtitleShort="Para alterar, fale com o suporte."
       />
       <div className={styles.area}>
         {query.isPending ? <p className={styles.state}>Carregando…</p> : null}

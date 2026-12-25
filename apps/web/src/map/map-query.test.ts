@@ -9,6 +9,7 @@ import {
   mergeMapPatch,
   mapOccurrencesKey,
   mapSubtitle,
+  mapSubtitleShort,
   parseMapQuery,
   toSearchParams,
 } from './map-query';
@@ -72,6 +73,11 @@ describe('map query', () => {
   it('ignores invalid values', () => {
     const params = new URLSearchParams('status=x&categoria=nope&periodo=15&ocorrencia=1');
     expect(parseMapQuery(params)).toEqual(DEFAULT_MAP_QUERY);
+  });
+
+  it('a linha curta do celular baixo tem só a contagem e o período', () => {
+    expect(mapSubtitleShort(1480, null)).toBe('1.480 ocorrências, todo o período');
+    expect(mapSubtitleShort(1, 7)).toBe('1 ocorrência, últimos 7 dias');
   });
 
   it('map subtitle pluralizes and handles all periods', () => {

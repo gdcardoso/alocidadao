@@ -138,7 +138,7 @@ export function CreateRouteDialog({
   return (
     <Dialog
       title={`Criar roteiro com ${rows.length === 1 ? '1 ocorrência' : `${rows.length} ocorrências`}`}
-      subtitle={`Secretaria: ${first.departmentName} · uma equipe, um prazo e a ordem de visita`}
+      subtitle={`${first.departmentName} · uma equipe, um prazo e a ordem de visita`}
       onClose={onClose}
       dirty={instructions.trim() !== '' || manual !== null}
       footer={

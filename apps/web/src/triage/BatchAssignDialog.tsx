@@ -75,7 +75,7 @@ export function BatchAssignDialog({ rows, onClose, onConfirm, onRemove }: BatchA
   return (
     <Dialog
       title={`Atribuir ${occurrencesLabel(rows.length)}`}
-      subtitle={`Secretaria: ${first.departmentName} · a mesma equipe, prazo e instruções para todas`}
+      subtitle={`${first.departmentName} · a mesma equipe, prazo e instruções para todas`}
       onClose={onClose}
       dirty={instructions.trim() !== ''}
       footer={

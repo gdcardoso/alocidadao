@@ -7,6 +7,7 @@ import { createPanelSession } from '../session/panel-session';
 import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
 import { WorkflowStepsDialog } from './WorkflowStepsDialog';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({ api: { panelWorkflow: vi.fn() } }));
 
@@ -151,7 +152,7 @@ describe('WorkflowStepsDialog', () => {
     expect(current).toHaveAttribute('aria-current', 'step');
     expect(within(current).getByText('Você está aqui')).toBeInTheDocument();
     // Na etapa atual, a situação real no lugar do prazo configurado, com o relógio da fila.
-    const meta = within(current).getByText(/^Secretaria: Obras · desde 2 nov/);
+    const meta = within(current).getByText(metaText(/^Secretaria: Obras · desde 2 nov/));
     expect(meta).toHaveTextContent(
       'Secretaria: Obras · desde 2 nov · Atrasada há 46 dias (atrasada)',
     );
@@ -159,7 +160,7 @@ describe('WorkflowStepsDialog', () => {
     // O título diz o que é e o subtítulo, de qual fluxo e ocorrência.
     expect(screen.getByRole('dialog', { name: 'Etapas do fluxo' })).toBeInTheDocument();
     expect(
-      screen.getByText('Fluxo padrão · Buraco na via · Av. Anhanguera, 88'),
+      screen.getByText(metaText('Fluxo padrão · Buraco na via · Av. Anhanguera, 88')),
     ).toBeInTheDocument();
     // As saídas: a do gestor pelo nome do botão, antes do destino; as outras por quem move.
     const exits = within(current)
@@ -175,7 +176,9 @@ describe('WorkflowStepsDialog', () => {
     expect(within(current).queryByText(/Pedir ajuste|solicitação/)).not.toBeInTheDocument();
     // Por onde já passou, para o leitor de tela também.
     expect(within(items[0]!).getByText('(já passou)')).toBeInTheDocument();
-    expect(within(items[3]!).getByText('Com o cidadão · prazo de 7 dias')).toBeInTheDocument();
+    expect(
+      within(items[3]!).getByText(metaText('Com o cidadão · prazo de 7 dias')),
+    ).toBeInTheDocument();
     // Impedimento é desvio, não passo: fora do caminho, com a condição.
     const detours = screen.getByRole('region', { name: 'Desvios possíveis' });
     // (o caminho tem só as 4 etapas conferidas acima; Impedimento aparece só como saída)
@@ -184,7 +187,7 @@ describe('WorkflowStepsDialog', () => {
       within(detours).getByText('Só se a equipe registrar um impedimento'),
     ).toBeInTheDocument();
     // Os encerramentos numa linha só.
-    expect(screen.getByText('Termina em: Concluída · Recusada')).toBeInTheDocument();
+    expect(screen.getByText(metaText('Termina em: Concluída · Recusada'))).toBeInTheDocument();
   });
 
   it('in a detour, says what happened instead of the condition', async () => {

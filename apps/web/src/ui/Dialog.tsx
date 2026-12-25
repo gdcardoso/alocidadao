@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from 'r
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
+import { textAsMeta } from './text-as-meta';
 import styles from './Dialog.module.css';
 import { DialogRequestClose } from './dialog-context';
 
@@ -211,7 +212,7 @@ export function Dialog({
             <h2 id={titleId} className={styles.title}>
               {title}
             </h2>
-            {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
+            {subtitle ? <p className={styles.subtitle}>{textAsMeta(subtitle)}</p> : null}
           </div>
           <button
             type="button"

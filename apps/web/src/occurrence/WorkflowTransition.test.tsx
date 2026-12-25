@@ -17,6 +17,7 @@ import { MemoryRouter } from 'react-router';
 import type * as PhotoUpload from './photo-upload';
 import { putPhoto } from './photo-upload';
 import { PointPanel } from './PointPanel';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({
   api: {
@@ -399,7 +400,9 @@ describe('PointPanel workflow integration', () => {
     expect(advance.compareDocumentPosition(refuse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(refuse);
     const dialog = await screen.findByRole('dialog', { name: 'Recusar ocorrência' });
-    expect(within(dialog).getByText('Buraco na via · Rua A, 10 · 1 relato')).toBeVisible();
+    expect(
+      within(dialog).getByText(metaText('Buraco na via · Rua A, 10 · 1 relato')),
+    ).toBeVisible();
     await user.type(
       within(dialog).getByLabelText('Motivo para quem relatou'),
       'Trecho é rodovia estadual.',
@@ -544,7 +547,7 @@ describe('PointPanel workflow integration', () => {
     await user.click(only);
     expect(within(dialog).getByRole('button', { name: 'Enviar para campo' })).toBeEnabled();
     expect(
-      within(dialog).getByText(/a equipe Obras · Norte recebe a atividade/),
+      within(dialog).getByText(metaText(/a equipe Obras · Norte recebe a atividade/)),
     ).toBeInTheDocument();
   });
 

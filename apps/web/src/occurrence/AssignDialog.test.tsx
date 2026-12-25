@@ -11,6 +11,7 @@ import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
 import { AssignDialog } from './AssignDialog';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({ api: { panelTeams: vi.fn(), panelAssign: vi.fn() } }));
 const panelTeams = vi.mocked(api.panelTeams);
@@ -146,9 +147,11 @@ describe('assign dialog', () => {
     expect(screen.getByRole('radio', { name: /Obras · Zona Norte/ })).not.toBeChecked();
     expect(screen.getByText('Sugerida: mais próxima')).toBeInTheDocument();
     expect(
-      screen.getByText('3 agentes · 4 atividades abertas · base a 1,1 km'),
+      screen.getByText(metaText('3 agentes · 4 atividades abertas · base a 1,1 km')),
     ).toBeInTheDocument();
-    expect(screen.getByText('Buraco na via · Rua das Flores, 120 · 6 relatos')).toBeInTheDocument();
+    expect(
+      screen.getByText(metaText('Buraco na via · Rua das Flores, 120 · 6 relatos')),
+    ).toBeInTheDocument();
     expect(
       screen.getByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),
     ).toBeInTheDocument();
@@ -269,7 +272,9 @@ describe('assign dialog', () => {
     // O rodapé diz o que acontece de fato, sem prometer aviso à equipe.
     expect(
       screen.getByText(
-        'A equipe Obras · Zona Norte fica com a atividade, mas ela só chega quando um agente entrar no app; os cidadãos passam a ver "Em atendimento".',
+        metaText(
+          'A equipe Obras · Zona Norte fica com a atividade, mas ela só chega quando um agente entrar no app; os cidadãos passam a ver "Em atendimento".',
+        ),
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/recebe um aviso/)).not.toBeInTheDocument();
@@ -291,7 +296,9 @@ describe('assign dialog', () => {
     await user.click(await screen.findByRole('radio', { name: /Obras · Zona Norte/ }));
     expect(
       screen.getByText(
-        'A atividade sai da equipe Sem base e vai para a equipe Obras · Zona Norte, que não tem agente ativo: a atividade só chega quando um agente entrar no app.',
+        metaText(
+          'A atividade sai da equipe Sem base e vai para a equipe Obras · Zona Norte, que não tem agente ativo: a atividade só chega quando um agente entrar no app.',
+        ),
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reatribuir mesmo assim' })).toBeEnabled();
@@ -318,7 +325,9 @@ describe('assign dialog', () => {
       dueDate: '2099-01-10',
       instructions: 'Levar cones',
     });
-    expect(await screen.findByText('Atribuída à equipe Obras · Zona Norte.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(metaText('Atribuída à equipe Obras · Zona Norte.')),
+    ).toBeInTheDocument();
     expect(onAssigned).toHaveBeenCalled();
   });
 

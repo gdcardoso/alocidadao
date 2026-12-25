@@ -13,6 +13,7 @@ import { SessionProvider } from '../session/SessionProvider';
 import { PanelValueContext, panelCountsKey } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
 import { ReviewPage } from './ReviewPage';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({
   api: {
@@ -256,7 +257,9 @@ describe('ReviewPage', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Recusar' }));
     const dialog = screen.getByRole('dialog', { name: 'Recusar ocorrência' });
-    expect(within(dialog).getByText(/Buraco na via · Rua das Flores, 120/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(metaText(/Buraco na via · Rua das Flores, 120/)),
+    ).toBeInTheDocument();
     // O peso aparece antes de escrever; o que falta fica junto do campo.
     expect(
       within(dialog).getByText(/^O serviço registrado pela equipe Centro não é publicado/),
@@ -301,8 +304,8 @@ describe('ReviewPage', () => {
     expect(screen.queryByText('Mais atrasada')).not.toBeInTheDocument();
     expect(screen.getByText(/^Revisão vence/)).toHaveAttribute('data-late', 'false');
     // Sem endereço, a meta começa no setor.
-    expect(screen.getByText('Parques · Sul')).toBeInTheDocument();
-    expect(screen.getByText('Rua das Flores, 120 · Obras · Centro')).toBeInTheDocument();
+    expect(screen.getByText(metaText('Parques · Sul'))).toBeInTheDocument();
+    expect(screen.getByText(metaText('Rua das Flores, 120 · Obras · Centro'))).toBeInTheDocument();
     expect(
       screen.getByText(
         '2 atendimentos concluídos nas categorias das suas secretarias. O cidadão só recebe depois que você publicar.',
@@ -323,7 +326,7 @@ describe('ReviewPage', () => {
     await user.click(screen.getByRole('button', { name: /Buraco na via/ }));
     await screen.findByRole('heading', { name: 'Buraco na via · Rua das Flores, 120' });
     expect(await screen.findByLabelText('Texto para quem relatou')).toHaveValue('Buraco tapado.');
-    expect(screen.getByText('obrigatório · rascunho retomado')).toBeInTheDocument();
+    expect(screen.getByText(metaText('obrigatório · rascunho retomado'))).toBeInTheDocument();
     const [first, second] = screen.getAllByRole('checkbox') as [HTMLElement, HTMLElement];
     expect(first).toBeChecked();
     expect(second).not.toBeChecked();
@@ -418,9 +421,11 @@ describe('ReviewPage', () => {
       JSON.stringify({ note: 'Buraco tapado.', checked: [] }),
     );
     const { user } = renderPage();
-    expect(await screen.findByText('obrigatório · rascunho retomado')).toBeInTheDocument();
+    expect(
+      await screen.findByText(metaText('obrigatório · rascunho retomado')),
+    ).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Texto para quem relatou'));
-    expect(screen.queryByText('obrigatório · rascunho retomado')).not.toBeInTheDocument();
+    expect(screen.queryByText(metaText('obrigatório · rascunho retomado'))).not.toBeInTheDocument();
     expect(screen.getByText('obrigatório')).toBeInTheDocument();
   });
 

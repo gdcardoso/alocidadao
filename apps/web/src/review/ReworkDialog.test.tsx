@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ReworkDialog } from './ReworkDialog';
+import { metaText } from '../test/meta-text';
 
 const photoA = 'aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const photoB = 'aaaaaaa2-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -27,7 +28,9 @@ describe('ReworkDialog', () => {
       <ReworkDialog review={review} pending={false} onCancel={vi.fn()} onConfirm={onConfirm} />,
     );
 
-    expect(screen.getByText('João Pereira · Buraco na via · Rua das Flores, 120')).toBeVisible();
+    expect(
+      screen.getByText(metaText('João Pereira · Buraco na via · Rua das Flores, 120')),
+    ).toBeVisible();
     const send = screen.getByRole('button', { name: 'Devolver' });
     expect(send).toBeDisabled();
     // Desativado, o rodapé diz o que falta, na ordem do formulário.

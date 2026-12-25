@@ -12,6 +12,7 @@ import { ToastProvider } from '../ui/Toast';
 import { MemoryRouter } from 'react-router';
 import { PointPanel } from './PointPanel';
 import { UNDO_WINDOW_MS } from './use-occurrence-actions';
+import { metaText } from '../test/meta-text';
 
 vi.mock('../api', () => ({
   api: {
@@ -175,12 +176,12 @@ describe('point panel', () => {
     expect(screen.getByText('6 relatos')).toBeInTheDocument();
     expect(screen.getByText('Junta até 15 m')).toBeInTheDocument();
     expect(screen.getByText('Buraco grande perto da faixa de pedestres')).toBeInTheDocument();
-    expect(screen.getByText('2026-000123 · 20 out · no centro')).toBeInTheDocument();
-    expect(screen.getByText('2026-000124 · 20 out · a 6 m')).toBeInTheDocument();
-    expect(screen.queryByText('2026-000125 · 20 out · a 12 m')).not.toBeInTheDocument();
+    expect(screen.getByText(metaText('2026-000123 · 20 out · no centro'))).toBeInTheDocument();
+    expect(screen.getByText(metaText('2026-000124 · 20 out · a 6 m'))).toBeInTheDocument();
+    expect(screen.queryByText(metaText('2026-000125 · 20 out · a 12 m'))).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Ver os outros 4 relatos' }));
-    expect(screen.getByText('2026-000125 · 20 out · a 12 m')).toBeInTheDocument();
+    expect(screen.getByText(metaText('2026-000125 · 20 out · a 12 m'))).toBeInTheDocument();
     expect(screen.getByText('Sem observação')).toBeInTheDocument();
     expect(screen.getAllByRole('checkbox')).toHaveLength(6);
     for (const box of screen.getAllByRole('checkbox')) expect(box).toBeChecked();
@@ -299,7 +300,7 @@ describe('point panel', () => {
     expect(screen.getByRole('heading', { name: 'Cancelados pelo cidadão' })).toBeInTheDocument();
     expect(screen.getByText('Buraco na pista')).toBeInTheDocument();
     expect(
-      screen.getByText(/2026-000020 · aberto em 4 nov · cancelado em 5 nov/),
+      screen.getByText(metaText(/2026-000020 · aberto em 4 nov · cancelado em 5 nov/)),
     ).toBeInTheDocument();
   });
 
@@ -366,7 +367,7 @@ describe('point panel', () => {
     const { user } = renderPanel({ onChanged });
     expect(await screen.findByText('1 relato parecido a 22 m')).toBeInTheDocument();
     expect(
-      screen.getByText('2026-000140 · Buraco na via · "Buraco na esquina com a Rua Ipê"'),
+      screen.getByText(metaText('2026-000140 · Buraco na via · "Buraco na esquina com a Rua Ipê"')),
     ).toBeInTheDocument();
     await user.click(
       screen.getByRole('button', { name: 'Trazer os relatos da 2026-000140 para cá' }),
@@ -481,7 +482,9 @@ describe('point panel', () => {
     await user.click(await screen.findByRole('button', { name: 'Recusar' }));
     const dialog = screen.getByRole('dialog', { name: 'Recusar ocorrência' });
     expect(
-      within(dialog).getByText('Buraco na via · Rua das Flores, 120 — Centro · 6 relatos'),
+      within(dialog).getByText(
+        metaText('Buraco na via · Rua das Flores, 120 — Centro · 6 relatos'),
+      ),
     ).toBeInTheDocument();
     expect(
       within(dialog).getByText('Os 6 cidadãos que relataram recebem este texto.'),
@@ -519,7 +522,7 @@ describe('point panel', () => {
     const { user } = renderPanel();
     await user.click(await screen.findByRole('button', { name: 'Recusar' }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Buraco na via · 1 relato')).toBeInTheDocument();
+    expect(within(dialog).getByText(metaText('Buraco na via · 1 relato'))).toBeInTheDocument();
     expect(
       within(dialog).getByText('O cidadão que relatou recebe este texto.'),
     ).toBeInTheDocument();
@@ -746,7 +749,7 @@ describe('point panel', () => {
     expect(within(activity).getByText('Equipe Tapa-buraco Centro')).toBeInTheDocument();
     expect(within(activity).getByText('Em execução')).toBeInTheDocument();
     expect(
-      screen.queryByText('Atribuída a Equipe Tapa-buraco Centro · Em execução'),
+      screen.queryByText(metaText('Atribuída a Equipe Tapa-buraco Centro · Em execução')),
     ).not.toBeInTheDocument();
     expect(screen.getByText('Em atendimento')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Recusar' })).toBeInTheDocument();

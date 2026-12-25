@@ -78,9 +78,21 @@ describe('search box', () => {
     panelSearch.mockResolvedValue({ items: [] });
     const user = renderListPage(<SearchBox onSelect={vi.fn()} />, '/mapa');
     await user.type(screen.getByRole('combobox'), 'zzz');
-    expect(await screen.findByText(/Nada encontrado para "zzz"/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nada encontrado para “zzz”/)).toBeInTheDocument();
     expect(
       screen.getByText('Busque pelo número do protocolo (7 ou 2026-000007) ou pelo endereço.'),
     ).toBeInTheDocument();
+  });
+
+  it('número que só achou endereços avisa que não há protocolo com ele', async () => {
+    panelSearch.mockResolvedValue({
+      items: [result('55555555-5555-4555-8555-555555555555', '2026-000003', 'triage')],
+    });
+    const user = renderListPage(<SearchBox onSelect={vi.fn()} />, '/mapa');
+    await user.type(screen.getByRole('combobox'), '120');
+    expect(
+      await screen.findByText('Nenhum protocolo com o número 120. Endereços com “120”:'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(1);
   });
 });

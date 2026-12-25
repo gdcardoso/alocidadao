@@ -248,6 +248,21 @@
   overflow-y: auto;
 }
 
+.searchList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* "Nenhum protocolo com o número 120. Endereços com “120”:" acima dos endereços. */
+.searchNote {
+  margin: 0;
+  padding: 8px 12px 4px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-wrap: pretty;
+}
+
 .searchResult {
   display: flex;
   align-items: center;
@@ -265,6 +280,7 @@
 }
 
 .searchEmpty {
+  margin: 0;
   padding: 10px 12px;
   color: var(--text-secondary);
   font-size: 14px;

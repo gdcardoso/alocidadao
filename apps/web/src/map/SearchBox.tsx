@@ -8,6 +8,7 @@ import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
 import { statusTone } from '../ui/status-tone';
 import { isSearchable } from './map-query';
+import { addressOnlyNote, emptySearchText } from './search-text';
 import styles from './MapPage.module.css';
 
 const DEBOUNCE_MS = 300;
@@ -48,6 +49,11 @@ export function SearchBox({ onSelect }: SearchBoxProps) {
   });
   const items = enabled ? (query.data?.items ?? []) : [];
   const showList = open && enabled && query.isSuccess;
+  const empty = emptySearchText(term);
+  const note = addressOnlyNote(
+    term,
+    items.map((item) => item.protocol),
+  );
 
   function choose(item: PanelSearchResult) {
     onSelect(item);
@@ -81,7 +87,7 @@ export function SearchBox({ onSelect }: SearchBoxProps) {
           type="search"
           role="combobox"
           aria-label="Buscar endereço ou protocolo"
-          aria-expanded={showList}
+          aria-expanded={showList && items.length > 0}
           aria-controls={listId}
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           placeholder="Buscar endereço ou protocolo"
@@ -98,36 +104,39 @@ export function SearchBox({ onSelect }: SearchBoxProps) {
         />
       </div>
       {showList ? (
-        <ul id={listId} role="listbox" className={styles.searchResults}>
+        <div className={styles.searchResults}>
           {items.length === 0 ? (
-            <li className={styles.searchEmpty}>
-              {`Nada encontrado para "${term}".`}
-              <span className={styles.searchEmptyHelp}>
-                Busque pelo número do protocolo (7 ou 2026-000007) ou pelo endereço.
-              </span>
-            </li>
+            <p className={styles.searchEmpty}>
+              {empty.title}
+              <span className={styles.searchEmptyHelp}>{empty.help}</span>
+            </p>
           ) : (
-            items.map((item, index) => (
-              <li
-                key={item.occurrenceId + item.protocol}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={index === active}
-                className={styles.searchResult}
-                // Antes do blur do campo, para o clique valer.
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  choose(item);
-                }}
-              >
-                <span className={styles.searchResultText}>{resultLabel(item)}</span>
-                <Badge tone={statusTone(item.status)}>
-                  {PANEL_OCCURRENCE_STATUS_LABELS[item.status]}
-                </Badge>
-              </li>
-            ))
+            <>
+              {note ? <p className={styles.searchNote}>{note}</p> : null}
+              <ul id={listId} role="listbox" aria-label="Resultados" className={styles.searchList}>
+                {items.map((item, index) => (
+                  <li
+                    key={item.occurrenceId + item.protocol}
+                    id={`${listId}-${index}`}
+                    role="option"
+                    aria-selected={index === active}
+                    className={styles.searchResult}
+                    // Antes do blur do campo, para o clique valer.
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      choose(item);
+                    }}
+                  >
+                    <span className={styles.searchResultText}>{resultLabel(item)}</span>
+                    <Badge tone={statusTone(item.status)}>
+                      {PANEL_OCCURRENCE_STATUS_LABELS[item.status]}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
-        </ul>
+        </div>
       ) : null}
     </div>
   );

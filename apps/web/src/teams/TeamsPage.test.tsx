@@ -306,10 +306,11 @@ describe('TeamsPage', () => {
     expect(within(dialog).getByText('Informe o celular.').className).toMatch(/quiet/);
     await user.type(within(dialog).getByLabelText('Celular'), '1198');
     expect(addButton).toHaveAccessibleDescription('Complete o celular: DDD e número.');
-    // Vazio é o próximo passo (cinza); preenchido e sem servir, âmbar.
-    expect(within(dialog).getByText('Complete o celular: DDD e número.').className).not.toMatch(
-      /quiet/,
-    );
+    // Digitando, ainda cinza: o âmbar espera a pessoa sair do campo com o número incompleto.
+    const partial = () => within(dialog).getByText('Complete o celular: DDD e número.');
+    expect(partial().className).toMatch(/quiet/);
+    await user.tab();
+    expect(partial().className).not.toMatch(/quiet/);
     await user.type(within(dialog).getByLabelText('Celular'), '8771020');
     expect(within(dialog).getByLabelText('Celular')).toHaveValue('(11) 98877-1020');
     expect(addButton).toBeDisabled();

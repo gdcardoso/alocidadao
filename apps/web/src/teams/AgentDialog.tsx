@@ -32,8 +32,17 @@ import styles from './Teams.module.css';
 interface Missing {
   id: string;
   text: string;
-  /** Campo só vazio: o próximo passo, em cinza; preenchido e sem servir, em âmbar. */
+  /**
+   * Campo só vazio: o próximo passo, em cinza. Preenchido e sem servir, âmbar, mas só depois
+   * que a pessoa sai do campo: enquanto digita certo, o aviso não acusa (`useLeft`).
+   */
   quiet: boolean;
+}
+
+/** A pessoa já saiu do campo uma vez: daí em diante, o que não serve vem em âmbar. */
+function useLeft() {
+  const [left, setLeft] = useState(false);
+  return [left, () => setLeft(true)] as const;
 }
 
 interface PhoneFieldProps {
@@ -47,6 +56,7 @@ interface PhoneFieldProps {
 
 function PhoneField({ label, value, onChange, error, help, missing }: PhoneFieldProps) {
   const id = useId();
+  const [left, leave] = useLeft();
   // O erro da API tem a vez: com ele, o aviso do que falta não aparece.
   const note = error ? null : missing;
   const describedBy = [error ? `${id}-error` : null, note?.id, help ? `${id}-help` : null]
@@ -71,13 +81,14 @@ function PhoneField({ label, value, onChange, error, help, missing }: PhoneField
         aria-invalid={error !== null}
         aria-describedby={describedBy || undefined}
         onChange={(event) => onChange(maskPhoneInput(event.target.value))}
+        onBlur={leave}
       />
       {error ? (
         <p id={`${id}-error`} className={styles.error}>
           {error}
         </p>
       ) : null}
-      {note ? <MissingNote id={note.id} text={note.text} quiet={note.quiet} /> : null}
+      {note ? <MissingNote id={note.id} text={note.text} quiet={note.quiet || !left} /> : null}
       {help ? (
         <p id={`${id}-help`} className={styles.hint}>
           {help}
@@ -96,6 +107,7 @@ interface EmailFieldProps {
 
 function EmailField({ value, onChange, error, missing }: EmailFieldProps) {
   const id = useId();
+  const [left, leave] = useLeft();
   const note = error ? null : missing;
   return (
     <div className={styles.field}>
@@ -114,13 +126,14 @@ function EmailField({ value, onChange, error, missing }: EmailFieldProps) {
         aria-invalid={error !== null}
         aria-describedby={(error ? `${id}-error` : note?.id) || undefined}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={leave}
       />
       {error ? (
         <p id={`${id}-error`} className={styles.error}>
           {error}
         </p>
       ) : null}
-      {note ? <MissingNote id={note.id} text={note.text} quiet={note.quiet} /> : null}
+      {note ? <MissingNote id={note.id} text={note.text} quiet={note.quiet || !left} /> : null}
     </div>
   );
 }
@@ -158,6 +171,7 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
   const refresh = useAfterAgentChange(tenantId);
   const nameId = useId();
   const [name, setName] = useState('');
+  const [leftName, leaveName] = useLeft();
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
@@ -304,9 +318,10 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
           maxLength={PERSON_NAME_MAX}
           aria-describedby={missingField === 'name' ? missingId : undefined}
           onChange={(event) => setName(event.target.value)}
+          onBlur={leaveName}
         />
         {missingField === 'name' && missingText ? (
-          <MissingNote id={missingId} text={missingText} quiet={name.trim() === ''} />
+          <MissingNote id={missingId} text={missingText} quiet={name.trim() === '' || !leftName} />
         ) : null}
       </div>
       <PhoneField

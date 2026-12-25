@@ -146,6 +146,7 @@ const customWorkflow: OccurrenceWorkflow = {
       comment: null,
       visibleToCitizen: false,
       opening: 'citizen',
+      route: null,
       photoUrls: [],
       createdAt: new Date().toISOString(),
     },

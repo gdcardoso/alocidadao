@@ -16,3 +16,10 @@ export async function openRoute(location: GeoPoint, address: string | null): Pro
     ).catch((cause: unknown) => console.warn('Falha ao abrir a rota', cause));
   }
 }
+
+/** Trajeto do roteiro (#13): Google Maps ou Waze; sem app, o sistema abre o link no navegador. */
+export async function openNavigationLink(url: string): Promise<void> {
+  await Linking.openURL(url).catch((cause: unknown) =>
+    console.warn('Falha ao abrir a navegação', cause),
+  );
+}

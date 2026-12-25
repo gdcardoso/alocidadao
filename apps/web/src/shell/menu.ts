@@ -5,6 +5,7 @@ import {
   Layers,
   List,
   Map as MapIcon,
+  Route,
   Tags,
   Users,
   type LucideIcon,
@@ -59,6 +60,8 @@ export const MENU_GROUPS: MenuGroup[] = [
         shortLabel: 'Atendimento',
       },
       { to: '/solicitacoes', label: 'Todos os relatos', icon: List, shortLabel: 'Relatos' },
+      // Roteiros (#13): o NavLink marca por prefixo (encerrados e detalhe também).
+      { to: '/roteiros', label: 'Roteiros', icon: Route },
     ],
   },
   {

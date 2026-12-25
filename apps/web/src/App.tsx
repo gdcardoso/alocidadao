@@ -1,4 +1,6 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { RouteDetailPage } from './routes/RouteDetailPage';
+import { RoutesPage } from './routes/RoutesPage';
 import { BackofficeLayout } from './backoffice/BackofficeLayout';
 import { AuditPage } from './backoffice/audit/AuditPage';
 import { TenantDetailPage } from './backoffice/tenants/TenantDetailPage';
@@ -52,6 +54,9 @@ export default function App() {
             <Route path="/concessionaria" element={<UtilityPendingPage />} />
             <Route path="/em-atendimento" element={<InProgressPage />} />
             <Route path="/solicitacoes" element={<RequestsPage />} />
+            <Route path="/roteiros" element={<RoutesPage />} />
+            <Route path="/roteiros/encerrados" element={<RoutesPage />} />
+            <Route path="/roteiros/:id" element={<RouteDetailPage />} />
             <Route path="/equipes" element={<TeamsPage />} />
             <Route path="/dados" element={<TenantProfilePage />} />
             <Route element={<AdminOnly fallback="/equipes" />}>

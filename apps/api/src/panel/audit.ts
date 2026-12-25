@@ -53,6 +53,9 @@ export const PANEL_AUDIT_ACTIONS: Record<string, StaffAuditAction> = {
   'PATCH /panel/managers/:userId': 'manager.update',
   'POST /panel/categories': 'category.create',
   'PATCH /panel/categories/:id': 'category.update',
+  'POST /panel/routes': 'route.create',
+  'PUT /panel/routes/:id/order': 'route.reorder',
+  'POST /panel/routes/:id/stops/:workOrderId/remove': 'route.remove_stop',
 };
 
 /**
@@ -75,6 +78,7 @@ const TARGET_TYPES: Record<string, string> = {
   agents: 'agent',
   managers: 'manager',
   categories: 'category',
+  routes: 'route',
   departments: 'department',
 };
 

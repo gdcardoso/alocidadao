@@ -893,6 +893,48 @@ export const requests = pgTable(
   ],
 );
 
+/**
+ * Roteiro (#13): relatos próximos atribuídos de uma vez à mesma equipe, em ordem de visita. As paradas
+ * são as próprias atividades (`work_orders.route_id`); o andamento é derivado do status delas.
+ * Só leitura e inserção para app_user (o nome não muda e o roteiro não é apagado).
+ */
+export const routes = pgTable(
+  'routes',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    /** Secretaria da execução: quem vê o roteiro (além de quem criou). */
+    departmentId: uuid('department_id').notNull(),
+    teamId: uuid('team_id').notNull(),
+    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+    instructions: text('instructions'),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('routes_tenant_id_id_unique').on(t.tenantId, t.id),
+    foreignKey({
+      name: 'routes_department_fk',
+      columns: [t.tenantId, t.departmentId],
+      foreignColumns: [departments.tenantId, departments.id],
+    }),
+    foreignKey({
+      name: 'routes_team_fk',
+      columns: [t.tenantId, t.teamId],
+      foreignColumns: [teams.tenantId, teams.id],
+    }),
+    check('routes_name_check', sql`length(btrim(${t.name})) BETWEEN 1 AND 80`),
+    index('routes_tenant_department_created_idx').on(
+      t.tenantId,
+      t.departmentId,
+      t.createdAt.desc(),
+    ),
+  ],
+);
+
 export const workOrders = pgTable(
   'work_orders',
   {
@@ -911,11 +953,30 @@ export const workOrders = pgTable(
     publishedAt: timestamp('published_at', { withTimezone: true }),
     impedimentReason: text('impediment_reason'),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    /** Roteiro da parada (#13); nulo na atividade avulsa. */
+    routeId: uuid('route_id'),
+    /** Posição de visita no roteiro, de 1 a 25 (única entre as paradas não tiradas; deferível). */
+    routePosition: smallint('route_position'),
+    /** Quando o gestor tirou a parada do roteiro; a atividade segue com a mesma equipe. */
+    routeRemovedAt: timestamp('route_removed_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     unique().on(t.tenantId, t.id),
+    foreignKey({
+      name: 'work_orders_route_fk',
+      columns: [t.tenantId, t.routeId],
+      foreignColumns: [routes.tenantId, routes.id],
+    }),
+    check(
+      'work_orders_route_check',
+      sql`(${t.routeId} IS NULL AND ${t.routePosition} IS NULL AND ${t.routeRemovedAt} IS NULL) OR (${t.routeId} IS NOT NULL AND ${t.routePosition} IS NOT NULL AND ${t.routePosition} BETWEEN 1 AND 25)`,
+    ),
+    // work_orders_route_position_excl (EXCLUDE deferível) fica só na migração 0066.
+    index('work_orders_tenant_route_idx')
+      .on(t.tenantId, t.routeId)
+      .where(sql`${t.routeId} IS NOT NULL`),
     foreignKey({
       columns: [t.tenantId, t.occurrenceId],
       foreignColumns: [occurrences.tenantId, occurrences.id],

@@ -1,7 +1,10 @@
 import {
   WORK_ORDER_STATUS_LABELS,
   WORK_ORDER_TRANSITIONS,
+  GOOGLE_MAPS_LEG_SIZE,
   distanceMeters,
+  googleMapsLegs,
+  wazeUrl,
   type AgentWorkOrderCard,
   type GeoPoint,
   type IconGroup,
@@ -86,9 +89,42 @@ export interface AgentListInput {
   ready?: ReadonlySet<string>;
 }
 
+/** Parada do roteiro na lista: o cartão, a posição e se é a próxima a fazer. */
+export interface AgentRouteStopView extends AgentCardView {
+  position: number;
+  isNext: boolean;
+}
+
+/** Trecho do trajeto no Google Maps (até 10 paradas pendentes cada). */
+export interface AgentRouteLeg {
+  label: string;
+  url: string;
+}
+
+/** Bloco do roteiro (#13) na lista do agente. */
+export interface AgentRouteView {
+  id: string;
+  name: string;
+  /** `'3 de 7 feitas'`. */
+  progress: string;
+  stops: AgentRouteStopView[];
+  /** Trajeto das pendentes, na ordem; vazio sem pendente. */
+  legs: AgentRouteLeg[];
+  /** Waze até a próxima parada; `null` sem pendente. */
+  wazeUrl: string | null;
+}
+
+/** Item da lista: um bloco de roteiro ou uma atividade avulsa. */
+export type AgentListEntry =
+  | { kind: 'route'; key: string; route: AgentRouteView }
+  | { kind: 'card'; key: string; view: AgentCardView };
+
 export interface AgentList {
   summary: string;
+  /** Todas as atividades (o mapa mostra todas). */
   items: AgentCardView[];
+  /** A lista: os roteiros primeiro, em blocos na ordem das paradas, e depois as avulsas. */
+  entries: AgentListEntry[];
   notices: AgentQueueNotice[];
 }
 
@@ -351,14 +387,75 @@ export function toAgentList({ cards, queue, seen, here, now, ready }: AgentListI
 
   const cardById = new Map(cards.map((card) => [card.id, card]));
   const notices = agentNotices(items, (id) => cardById.get(id));
+  const ordered = [...actionable, ...readOnly];
+  const routes = routeBlocks(ordered);
+  const inRoute = new Set(routes.flatMap((route) => route.stops.map((stop) => stop.id)));
 
   return {
     summary: `${plural(cards.length, 'atividade', 'atividades')} · ordenadas ${
       here ? 'pela distância' : 'pelo prazo'
     }`,
-    items: [...actionable, ...readOnly].map((row) => row.view),
+    items: ordered.map((row) => row.view),
+    entries: [
+      ...routes.map((route) => ({ kind: 'route' as const, key: `route:${route.id}`, route })),
+      ...ordered
+        .filter((row) => !inRoute.has(row.card.id))
+        .map((row) => ({ kind: 'card' as const, key: row.card.id, view: row.view })),
+    ],
     notices,
   };
+}
+
+/**
+ * Blocos dos roteiros (#13): as paradas em ordem de posição; a próxima é a primeira que pede ação
+ * na ordem do gestor (pula as feitas e as impedidas; iniciar outra fora da ordem não move o
+ * destaque, que segue a ordem combinada). O andamento conta as feitas que o agente não vê mais
+ * (concluídas) pelo total do servidor. Cartão sem `route` (servidor antigo) fica avulso.
+ */
+type RouteRow = Row & { route: NonNullable<AgentWorkOrderCard['route']> };
+
+function routeBlocks(rows: readonly Row[]): AgentRouteView[] {
+  const groups = new Map<string, RouteRow[]>();
+  for (const row of rows) {
+    const route = row.card.route;
+    if (!route) continue;
+    groups.set(route.id, [...(groups.get(route.id) ?? []), { ...row, route }]);
+  }
+  return [...groups.values()].map((group) => {
+    // oxlint-disable-next-line unicorn/no-array-sort -- cópia (Hermes sem toSorted)
+    const sorted = [...group].sort((a, b) => a.route.position - b.route.position);
+    const ref = sorted[0]!.route;
+    const pending = sorted.filter((row) => ACTIONABLE.includes(row.view.status));
+    const impeded = sorted.filter((row) => row.view.status === 'impeded').length;
+    const done = Math.max(0, ref.total - pending.length - impeded);
+    const next = pending[0]?.card.id ?? null;
+    const urls = googleMapsLegs(pending.map((row) => row.card.location));
+    return {
+      id: ref.id,
+      name: ref.name,
+      progress: `${done} de ${ref.total} ${done === 1 ? 'feita' : 'feitas'}`,
+      stops: sorted.map((row) => ({
+        ...row.view,
+        position: row.route.position,
+        isNext: row.card.id === next,
+      })),
+      legs: urls.map((url, index) => {
+        // O rótulo usa a posição das paradas (a mesma do cartão), não a conta das pendentes.
+        const slice = pending.slice(
+          index * GOOGLE_MAPS_LEG_SIZE,
+          (index + 1) * GOOGLE_MAPS_LEG_SIZE,
+        );
+        return {
+          url,
+          label:
+            urls.length === 1
+              ? 'Abrir trajeto no Google Maps'
+              : `Google Maps: paradas ${slice[0]!.route.position} a ${slice.at(-1)!.route.position}`,
+        };
+      }),
+      wazeUrl: pending[0] ? wazeUrl(pending[0].card.location) : null,
+    };
+  });
 }
 
 /** Faixa da A1 sem rede; online, a faixa some. */

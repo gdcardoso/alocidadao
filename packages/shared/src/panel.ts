@@ -368,6 +368,8 @@ export const triageRowSchema = z.object({
   icon: z.string().nullable(),
   iconGroup: iconGroupSchema,
   address: z.string().nullable(),
+  /** Onde fica a ocorrência: o mapa da Triagem e a ordem do roteiro (#13). */
+  location: geoPointSchema,
   /** Posto da categoria: atribuir em lote só junta ocorrências do mesmo posto (mesmas equipes). */
   departmentId: z.uuid(),
   departmentName: z.string(),

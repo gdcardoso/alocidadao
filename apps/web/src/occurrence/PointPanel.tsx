@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { NearbySelect } from './NearbySelect';
 import { useNavigate } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -90,6 +91,9 @@ export interface PointPanelProps {
    * `survivorId` (a ocorrência que ficou).
    */
   onChanged?: (result: OccurrenceActionResult) => void;
+  /** Triagem (#13): mostra "Selecionar próximos", que soma os relatos à seleção da lista. */
+  /** Soma à seleção e devolve quantas entraram de fato (o anúncio fica com quem buscou). */
+  onSelectNearby?: (occurrenceIds: string[]) => number;
 }
 
 /** Relatos visíveis antes de "Ver os outros…". */
@@ -142,7 +146,14 @@ function TransitionIcon({ transition }: { transition: AvailableWorkflowTransitio
  * agrupamento e as ações de juntar, separar, atribuir e recusar. Quem usa deve trocar a
  * `key` junto com `occurrenceId`, para as caixas voltarem todas marcadas.
  */
-export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }: PointPanelProps) {
+export function PointPanel({
+  occurrenceId,
+  dueAt,
+  onClose,
+  onAssign,
+  onChanged,
+  onSelectNearby,
+}: PointPanelProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const navigate = useNavigate();
@@ -338,6 +349,9 @@ export function PointPanel({ occurrenceId, dueAt, onClose, onAssign, onChanged }
       </header>
 
       <div className={styles.content}>
+        {onSelectNearby && detail.status === 'triage' ? (
+          <NearbySelect occurrenceId={detail.id} onSelect={onSelectNearby} />
+        ) : null}
         <h3 className={styles.sectionTitle}>Relatos desta ocorrência</h3>
         {/* Com um relato só não há o que separar: sem caixas e sem explicação. */}
         {canSeparate ? (

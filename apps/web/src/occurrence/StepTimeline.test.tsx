@@ -18,6 +18,7 @@ const event = (extra: Partial<OccurrenceStepEventRow>): OccurrenceStepEventRow =
   comment: null,
   visibleToCitizen: true,
   opening: 'citizen',
+  route: null,
   photoUrls: [],
   createdAt: '2026-12-20T13:05:00.000Z',
   ...extra,
@@ -88,5 +89,36 @@ describe('StepTimeline', () => {
       'https://storage.test/b.jpg',
     ]);
     expect(within(list).getByAltText('Foto 1 da transição (abre em nova aba)')).toBeInTheDocument();
+  });
+
+  it('mostra a entrada no roteiro na atribuição e a saída como evento próprio (#13)', () => {
+    const route = { id: crypto.randomUUID(), name: 'Setor Norte' };
+    render(
+      <StepTimeline
+        history={[
+          event({
+            eventKind: 'transition',
+            transitionKey: 'atribuir',
+            transitionLabel: 'Atribuir a uma equipe',
+            toStepName: 'Execução',
+            opening: null,
+            route: { ...route, position: 3 },
+          }),
+          event({
+            eventKind: 'route_removed',
+            toStepName: 'Execução',
+            opening: null,
+            comment: 'Tirada do roteiro Setor Norte',
+            route: { ...route, position: null },
+          }),
+        ]}
+      />,
+    );
+    const items = screen.getAllByRole('listitem');
+    expect(
+      within(items[0]!).getByText('Entrou no roteiro Setor Norte (parada 3)'),
+    ).toBeInTheDocument();
+    expect(within(items[1]!).getByText('Tirada do roteiro Setor Norte')).toBeInTheDocument();
+    expect(within(items[1]!).queryByText(/Entrou no roteiro/)).not.toBeInTheDocument();
   });
 });

@@ -10,6 +10,7 @@ import { ModePill } from '../../../../ui/ModePill';
 import { OfflineBanner } from '../../../../ui/agent/OfflineBanner';
 import { QueueNotice } from '../../../../ui/agent/QueueNotice';
 import { ChoiceBar, type Choice } from '../../../../ui/ChoiceBar';
+import { RouteBlock } from '../../../../ui/agent/RouteBlock';
 import { WorkOrderCard } from '../../../../ui/agent/WorkOrderCard';
 import { WorkOrderMap } from '../../../../ui/agent/WorkOrderMap';
 import { Screen } from '../../../../ui/Screen';
@@ -95,8 +96,8 @@ export default function MinhasAtividades() {
       </View>
       {view === 'list' ? (
         <FlatList
-          data={phase === 'ready' ? list.items : []}
-          keyExtractor={(item) => item.id}
+          data={phase === 'ready' ? list.entries : []}
+          keyExtractor={(entry) => entry.key}
           ListHeaderComponent={
             <View style={styles.listHeader}>
               {notices}
@@ -116,9 +117,13 @@ export default function MinhasAtividades() {
               tintColor={colors.primary}
             />
           }
-          renderItem={({ item }) => (
-            <WorkOrderCard view={item} onPress={() => openWorkOrder(item.id)} />
-          )}
+          renderItem={({ item }) =>
+            item.kind === 'route' ? (
+              <RouteBlock route={item.route} onOpen={openWorkOrder} />
+            ) : (
+              <WorkOrderCard view={item.view} onPress={() => openWorkOrder(item.view.id)} />
+            )
+          }
         />
       ) : (
         <View style={styles.mapMode}>

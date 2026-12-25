@@ -49,6 +49,14 @@ describe('queue tabs', () => {
       expect(nav.getByRole('link', { name })).toBeInTheDocument();
     }
     expect(tabs[2]).toHaveAttribute('aria-current', 'page');
+    // O ícone de cada aba é o mesmo do aviso do sino que leva a ela.
+    expect(tabs.map((tab) => tab.querySelector('svg')?.getAttribute('class'))).toEqual([
+      expect.stringContaining('lucide-layers'),
+      expect.stringContaining('lucide-inbox'),
+      expect.stringContaining('lucide-clipboard-check'),
+      expect.stringContaining('lucide-octagon-alert'),
+      expect.stringContaining('lucide-droplets'),
+    ]);
   });
 
   it('a chosen station puts its own number on Todas and keeps the others', () => {

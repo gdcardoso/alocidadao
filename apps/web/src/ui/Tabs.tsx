@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import styles from './Tabs.module.css';
@@ -7,6 +8,8 @@ export interface TabsProps {
   items: {
     to: string;
     label: string;
+    /** Ícone pequeno antes do nome: o mesmo que aparece onde a aba é citada (o sino). */
+    icon?: LucideIcon;
     count?: number;
     /** Como o leitor de tela lê o número: "3 ocorrências". Sem ele, só o número. */
     countLabel?: (count: number) => string;
@@ -32,6 +35,7 @@ export function Tabs({ items, inline = false, label = 'Seções' }: TabsProps) {
           end
           className={({ isActive }) => `${styles.tab} ${isActive ? styles.active : ''}`}
         >
+          {item.icon ? <item.icon size={16} className={styles.icon} aria-hidden="true" /> : null}
           {item.label}
           {item.count ? (
             <>

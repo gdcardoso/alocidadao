@@ -21,6 +21,8 @@ export function QueueTabs({ countsOverride }: QueueTabsProps = {}) {
       items={QUEUE_TABS.map((tab) => ({
         to: tab.to,
         label: tab.label,
+        // O mesmo ícone do aviso do sino que leva a esta aba.
+        icon: tab.icon,
         count: countsOverride?.[tab.counter] ?? counts?.[tab.counter],
         countLabel: (count: number) => `${count} ${count === 1 ? tab.unit[0] : tab.unit[1]}`,
       }))}

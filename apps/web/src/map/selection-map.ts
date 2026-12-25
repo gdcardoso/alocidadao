@@ -17,6 +17,8 @@ export const ROUTE_SOURCE_ID = 'selection-route';
 
 const UNSELECTED = '#64748B';
 const STROKE = '#FFFFFF';
+/** Traçado do roteiro: `--primary-strong`, para não se confundir com o azul das pendentes. */
+const ROUTE_LINE = '#003F87';
 
 export interface SelectionFeatureCollection {
   type: 'FeatureCollection';
@@ -169,12 +171,21 @@ const WARNING_FILTER: ExpressionSpecification = ['==', ['get', 'warning'], 1];
  */
 export function selectionLayers(): LayerSpecification[] {
   return [
+    // O traçado pelas ruas: contorno branco embaixo (não some sobre as vias amarelas do mapa
+    // base) e um azul mais escuro que o das paradas pendentes, dos ônibus e dos lagos.
+    {
+      id: 'selection-route-casing',
+      type: 'line',
+      source: ROUTE_SOURCE_ID,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': STROKE, 'line-width': 7, 'line-opacity': 0.9 },
+    },
     {
       id: 'selection-route-line',
       type: 'line',
       source: ROUTE_SOURCE_ID,
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': PIN_COLORS.primary, 'line-width': 3, 'line-opacity': 0.7 },
+      paint: { 'line-color': ROUTE_LINE, 'line-width': 4 },
     },
     {
       id: SELECTION_PIN_LAYER_ID,

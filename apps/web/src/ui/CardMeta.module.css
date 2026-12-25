@@ -1,26 +1,41 @@
+/*
+ * O separador nunca fica pendurado: cada item leva o "·" antes de si, numa faixa de largura fixa
+ * (espaço igual dos dois lados). A lista anda `SEP` para a esquerda e a moldura corta o que passa
+ * da borda: o item que abre uma linha, qualquer linha, tem o seu "·" recortado.
+ */
 .meta {
-  display: inline-flex;
+  --sep: 14px;
+
+  display: inline-block;
   max-width: 100%;
+  overflow: hidden;
+  font-weight: 400;
+  /* Com overflow, a linha de base vira a borda de baixo: alinha pelo topo. */
+  vertical-align: top;
+}
+
+.row {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 6px;
-  font-weight: 400;
+  row-gap: 2px;
+  margin-left: calc(-1 * var(--sep));
 }
 
 /* Sem quebra no meio; um item maior que a linha (endereço longo) corta com reticências. */
 .item {
-  display: inline-block;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  vertical-align: middle;
 }
 
-/* O separador abre o item: desce com ele quando a linha quebra. O leitor de tela não o lê. */
-.next::before {
+/* O leitor de tela não lê o separador. */
+.item::before {
   content: '·';
   content: '·' / '';
-  margin-right: 2px;
+  display: inline-block;
+  width: var(--sep);
   color: var(--text-placeholder);
+  text-align: center;
 }

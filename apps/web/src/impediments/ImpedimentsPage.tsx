@@ -52,14 +52,15 @@ export function ImpedimentsPage() {
   // Mesma regra da Revisão: o prazo com a faixa das filas, e a espera neutra em cima.
   function renderCard(item: WorkQueueItem) {
     const reason = item.impedimentReason ? IMPEDIMENT_REASON_LABELS[item.impedimentReason] : null;
+    const place = [item.address, item.departmentName, item.teamName].filter(Boolean).join(' · ');
     return (
       <>
         <span className={styles.cardTop}>
           <span className={styles.category}>{item.categoryName}</span>
         </span>
         {/* Mesma linha da Revisão: local, secretaria e equipe. */}
-        <span className={styles.address}>
-          {[item.address, item.departmentName, item.teamName].filter(Boolean).join(' · ')}
+        <span className={styles.address} title={place}>
+          {place}
         </span>
         <span className={styles.reason}>
           <OctagonAlert size={13} aria-hidden="true" />

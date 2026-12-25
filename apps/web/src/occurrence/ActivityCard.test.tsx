@@ -99,7 +99,7 @@ describe('ActivityCard', () => {
     expect(screen.getByText('chegou 14 dez, 18:05')).toBeInTheDocument();
   });
 
-  it('hora do celular desconsiderada: o texto diz que vale a chegada', () => {
+  it('hora do celular desconsiderada: "hora ajustada" explica que vale a chegada', () => {
     render(
       <ActivityCard
         now={now}
@@ -112,9 +112,9 @@ describe('ActivityCard', () => {
         }}
       />,
     );
-    expect(
-      screen.getByText('chegou 14 dez, 18:05 · hora do celular desconsiderada, vale a chegada'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('chegou 14 dez, 18:05')).toBeInTheDocument();
+    expect(screen.getByText('hora ajustada')).toBeInTheDocument();
+    expect(screen.getByText(/A hora do celular não servia/)).toBeInTheDocument();
   });
 
   it('ação com internet: sem selo', () => {

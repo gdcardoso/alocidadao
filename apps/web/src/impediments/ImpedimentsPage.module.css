@@ -60,3 +60,12 @@
 .reason svg {
   color: var(--warning);
 }
+
+/* Na faixa do celular (cartões de 260 lado a lado), o local e a equipe numa linha só. */
+@media (max-width: 767px) {
+  .address {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

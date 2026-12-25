@@ -8,4 +8,31 @@
 .arrival {
   color: var(--text-secondary);
   font-size: 13px;
+  white-space: nowrap;
+}
+
+/* "hora ajustada": abre ao toque; aberta, a explicação ganha a linha dela. */
+.adjusted summary {
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+
+.adjusted summary::-webkit-details-marker {
+  display: none;
+}
+
+.adjusted[open] {
+  flex-basis: 100%;
+}
+
+.adjustedText {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 13px;
 }

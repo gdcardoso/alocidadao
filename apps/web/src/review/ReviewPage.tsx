@@ -58,7 +58,9 @@ export function ReviewPage() {
         <span className={styles.cardTop}>
           <span className={styles.category}>{item.categoryName}</span>
         </span>
-        <span className={styles.meta}>{meta}</span>
+        <span className={styles.meta} title={meta}>
+          {meta}
+        </span>
         {/* Rótulo à vista (antes era só a ampulheta): de quando conta e o que mede. */}
         <span className={styles.wait}>concluída {formatElapsed(since, now)}</span>
         {item.dueAt ? (

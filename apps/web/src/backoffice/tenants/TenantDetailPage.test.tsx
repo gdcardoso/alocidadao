@@ -53,6 +53,7 @@ function detail(over: Record<string, unknown> = {}, stats: Record<string, unknow
       staleTriageCount: 32,
       awaitingReviewCount: 5,
       lateReviewCount: 2,
+      staleImpedimentCount: 0,
       avgResolutionDays: 3.9,
       teamCount: 5,
       activeAgentCount: 14,

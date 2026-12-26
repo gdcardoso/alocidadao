@@ -88,6 +88,7 @@ beforeEach(() => {
       staleTriageCount: 0,
       awaitingReviewCount: 0,
       lateReviewCount: 0,
+      staleImpedimentCount: 0,
       avgResolutionDays: null,
       teamCount: 1,
       activeAgentCount: 1,

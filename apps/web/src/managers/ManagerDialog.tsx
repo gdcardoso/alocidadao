@@ -106,12 +106,11 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
   const describe = (at: At, errorId?: string) =>
     (errorAt[at] ? errorId : missing?.at === at ? missingId : undefined) || undefined;
   const initialDepartments = manager?.departments.map((department) => department.id) ?? [];
-  const dirty =
-    name.trim() !== '' ||
-    cpf !== '' ||
-    email.trim() !== (manager?.email ?? '') ||
+  const written = name.trim() !== '' || cpf !== '' || email.trim() !== (manager?.email ?? '');
+  const marked =
     selected.length !== initialDepartments.length ||
     selected.some((id) => !initialDepartments.includes(id));
+  const dirty = written || marked;
 
   const save = useMutation({
     mutationFn: () =>
@@ -180,6 +179,10 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
       title={editing ? 'Editar gestor' : 'Novo gestor'}
       onClose={onClose}
       dirty={dirty}
+      // Só secretarias marcadas: "o que você escreveu" não seria verdade.
+      discard={
+        written ? undefined : { question: 'Descartar o que você marcou?', keep: 'Continuar' }
+      }
       footer={
         <>
           {generalError ? (

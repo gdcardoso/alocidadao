@@ -168,10 +168,14 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
     missing?.at === at && !(at === 'name' && nameError) ? (
       <MissingNote id={missingId} text={missing.text} quiet={missing.quiet} />
     ) : null;
-  const dirty =
-    name !== (team?.name ?? '') ||
+  const written = name !== (team?.name ?? '') || address !== (team?.baseAddress ?? '');
+  // O ponto da base marcado no mapa também conta: sem isto, ele se perdia sem pergunta.
+  const initialPoint = team?.baseLocation ?? null;
+  const marked =
     departmentId !== (team?.departmentId ?? '') ||
-    address !== (team?.baseAddress ?? '');
+    point?.lat !== initialPoint?.lat ||
+    point?.lng !== initialPoint?.lng;
+  const dirty = written || marked;
 
   function submit() {
     setGeneralError(null);
@@ -228,6 +232,9 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
       title={editing ? 'Editar equipe' : 'Nova equipe'}
       onClose={onClose}
       dirty={dirty}
+      discard={
+        written ? undefined : { question: 'Descartar o que você marcou?', keep: 'Continuar' }
+      }
       footer={
         <>
           {generalError ? (

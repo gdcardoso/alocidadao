@@ -74,10 +74,11 @@ function menuItems(
   { onAction, canInvite, scopeTeamIds }: AgentsTableProps,
 ): RowMenuItem[] {
   const items: RowMenuItem[] = [];
-  if (agent.lastActiveAt === null) {
-    items.push({ label: 'Trocar número', onSelect: () => onAction('change_phone', agent) });
-  }
+  // Desativado não troca contato (nem número, nem e-mail): reativa primeiro.
   if (agent.status !== 'inactive') {
+    if (agent.lastActiveAt === null) {
+      items.push({ label: 'Trocar número', onSelect: () => onAction('change_phone', agent) });
+    }
     items.push({ label: 'Trocar e-mail', onSelect: () => onAction('change_email', agent) });
     if (canInvite && agent.email) {
       items.push({ label: 'Reenviar convite', onSelect: () => onAction('resend_invite', agent) });

@@ -7,7 +7,8 @@ import type { TeamSummary } from '@alocidadao/shared';
  * conta (não recebe atividade e some da contagem até ser reativado).
  */
 export function agentsText(team: Pick<TeamSummary, 'agentCount' | 'activeAgentCount'>): string {
-  if (team.agentCount === 0) return '0 agentes';
+  // "0 agentes" contradizia a tabela que mostra um desativado: nenhum está ativo, isso é certo.
+  if (team.agentCount === 0) return 'Nenhum agente ativo';
   if (team.activeAgentCount === team.agentCount) {
     return team.agentCount === 1 ? '1 agente ativo' : `${team.agentCount} agentes ativos`;
   }

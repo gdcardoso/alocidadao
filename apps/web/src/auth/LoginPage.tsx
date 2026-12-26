@@ -11,7 +11,12 @@ import { maskCpfInput } from '../format/cpf';
 import { useSession } from '../session/SessionProvider';
 import { Button } from '../ui/Button';
 import { CODE_LENGTH, CodeInput } from './CodeInput';
-import { formatCountdown, INVALID_CPF_MESSAGE, loginErrorMessage } from './login-errors';
+import {
+  formatCountdown,
+  INVALID_CPF_MESSAGE,
+  isCodeRateLimit,
+  loginErrorMessage,
+} from './login-errors';
 import styles from './LoginPage.module.css';
 
 const HOME_PATH = '/mapa';
@@ -30,6 +35,8 @@ export function LoginPage() {
   const [cpfDigits, setCpfDigits] = useState('');
   const [code, setCode] = useState<string[]>(emptyCode);
   const [error, setError] = useState<string | null>(null);
+  // Espera pelo limite de pedidos: aviso neutro, sem marcar o CPF nem o código como errados.
+  const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   // Evita enviar o mesmo código duas vezes (auto-envio + clique).
@@ -68,6 +75,7 @@ export function LoginPage() {
       setStep({ kind: 'code', challenge, resendAt: current + challenge.resendInSeconds * 1000 });
     } catch (caught) {
       setError(loginErrorMessage(caught));
+      setWaiting(isCodeRateLimit(caught));
     } finally {
       setBusy(false);
     }
@@ -78,6 +86,7 @@ export function LoginPage() {
     if (busy) return;
     if (!isValidCpf(cpfDigits)) {
       setError(INVALID_CPF_MESSAGE);
+      setWaiting(false);
       return;
     }
     void requestCode();
@@ -99,6 +108,7 @@ export function LoginPage() {
       void navigate(me?.platformRole ? BACKOFFICE_PATH : HOME_PATH, { replace: true });
     } catch (caught) {
       setError(loginErrorMessage(caught));
+      setWaiting(isCodeRateLimit(caught));
       setCode(emptyCode());
       setBusy(false);
     } finally {
@@ -136,12 +146,11 @@ export function LoginPage() {
         <div className={styles.message}>
           <p className={styles.overline}>PAINEL DA PREFEITURA</p>
           <p className={styles.headline}>
-            <span>Cada solicitação,</span>
+            <span>Cada relato,</span>
             <span className={styles.headlineAccent}>uma cidade melhor.</span>
           </p>
           <p className={styles.lead}>
-            Acompanhe as solicitações dos cidadãos, organize as equipes e responda com
-            transparência.
+            Acompanhe os relatos dos cidadãos, organize as equipes e responda com transparência.
           </p>
         </div>
         <div className={styles.footer}>
@@ -188,7 +197,7 @@ export function LoginPage() {
                 autoComplete="off"
                 autoFocus
                 value={maskCpfInput(cpfDigits)}
-                aria-invalid={error ? true : undefined}
+                aria-invalid={error && !waiting ? true : undefined}
                 aria-describedby={error ? `${errorId} ${cpfHelpId}` : cpfHelpId}
                 onChange={(event) => {
                   setCpfDigits(event.target.value.replace(/\D/g, '').slice(0, 11));
@@ -196,7 +205,11 @@ export function LoginPage() {
                 }}
               />
               {error && (
-                <p id={errorId} className={styles.error} role="alert">
+                <p
+                  id={errorId}
+                  className={waiting ? styles.wait : styles.error}
+                  role={waiting ? 'status' : 'alert'}
+                >
                   {error}
                 </p>
               )}
@@ -225,9 +238,17 @@ export function LoginPage() {
               </p>
             </div>
             <div className={styles.field}>
-              <CodeInput digits={code} onChange={changeCode} disabled={busy} invalid={!!error} />
+              <CodeInput
+                digits={code}
+                onChange={changeCode}
+                disabled={busy}
+                invalid={!!error && !waiting}
+              />
               {error && (
-                <p className={styles.error} role="alert">
+                <p
+                  className={waiting ? styles.wait : styles.error}
+                  role={waiting ? 'status' : 'alert'}
+                >
                   {error}
                 </p>
               )}

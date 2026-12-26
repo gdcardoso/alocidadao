@@ -104,6 +104,18 @@ describe('LoginPage', () => {
     expect(panelStart).not.toHaveBeenCalled();
   });
 
+  it('too many code requests is a neutral wait, not a CPF error', async () => {
+    panelStart.mockRejectedValue(
+      new ApiError(429, { code: 'rate_limited', retryAfterSeconds: 1130 }),
+    );
+    const { user } = renderLogin();
+    await sendCpf(user);
+
+    const notice = await screen.findByText('Você já pediu vários códigos. Peça outro em 19 min.');
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(screen.getByLabelText('CPF')).not.toHaveAttribute('aria-invalid');
+  });
+
   it('login shows the masked email and counts down to the resend link', async () => {
     panelStart.mockResolvedValue(challenge);
     const { user } = renderLogin();

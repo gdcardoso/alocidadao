@@ -2,7 +2,7 @@ import maplibregl, { type GeoJSONSource, type MapLayerMouseEvent } from 'maplibr
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
 import { collapseAttribution } from './attribution';
-import { MAP_STYLE_URL } from './map-style';
+import { MAP_LOCALE, MAP_STYLE_URL } from './map-style';
 import {
   idsInBounds,
   metersPerPixel,
@@ -90,6 +90,7 @@ export function SelectionMap({
     const map = new maplibregl.Map({
       container,
       style: MAP_STYLE_URL,
+      locale: MAP_LOCALE,
       ...(initialBounds
         ? { bounds: initialBounds, fitBoundsOptions: { padding: PADDING, maxZoom: MAX_ZOOM } }
         : {}),

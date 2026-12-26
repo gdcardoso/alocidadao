@@ -8,6 +8,29 @@ import type { ExpressionSpecification, FilterSpecification, LayerSpecification }
 
 /** Mesmo estilo do app. */
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+/**
+ * Textos do MapLibre em português: sem isto, o leitor de tela ouve "Map" e "Map marker" e os
+ * botões dizem "Zoom in". Cada mapa pode trocar o título e o do marcador pelo que ele mostra.
+ */
+export const MAP_LOCALE: Record<string, string> = {
+  'AttributionControl.MapFeedback': 'Sugerir correção no mapa',
+  'AttributionControl.ToggleAttribution': 'Mostrar ou esconder os créditos do mapa',
+  'CooperativeGesturesHandler.MacHelpText': 'Use ⌘ + rolagem para aproximar o mapa',
+  'CooperativeGesturesHandler.WindowsHelpText': 'Use Ctrl + rolagem para aproximar o mapa',
+  'CooperativeGesturesHandler.MobileHelpText': 'Use dois dedos para mover o mapa',
+  'FullscreenControl.Enter': 'Tela cheia',
+  'FullscreenControl.Exit': 'Sair da tela cheia',
+  'GeolocateControl.FindMyLocation': 'Mostrar onde estou',
+  'GeolocateControl.LocationNotAvailable': 'Localização indisponível',
+  'LogoControl.Title': 'Logotipo do MapLibre',
+  'Map.Title': 'Mapa',
+  'Marker.Title': 'Ponto no mapa',
+  'NavigationControl.ResetBearing': 'Arraste para girar o mapa, clique para voltar ao norte',
+  'NavigationControl.ZoomIn': 'Aproximar',
+  'NavigationControl.ZoomOut': 'Afastar',
+  'Popup.Close': 'Fechar',
+};
+
 export const SOURCE_ID = 'occurrences';
 export const PIN_LAYER_ID = 'occurrence-pins';
 export const RISK_MARKER_LAYER_ID = 'occurrence-risk-marker';

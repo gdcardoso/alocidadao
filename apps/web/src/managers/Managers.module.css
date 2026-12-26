@@ -59,8 +59,8 @@
 }
 
 .admin {
-  background: var(--text-primary);
-  color: #fff;
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .inactive {

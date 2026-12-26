@@ -68,7 +68,9 @@ export function TenantProfilePage() {
                 <Item label="Nome de exibição">{profile.displayName}</Item>
                 <Item label="Município e UF">{`${profile.city} · ${profile.state}`}</Item>
                 <Item label="Código IBGE">{profile.ibgeCode}</Item>
-                <Item label="Central de atendimento">{profile.centralPhone ?? '—'}</Item>
+                <Item label="Central de atendimento">
+                  {profile.centralPhone ?? 'Não informada'}
+                </Item>
                 <Item label="Situação">{TENANT_STATUS_LABELS[profile.status]}</Item>
               </dl>
             </Block>
@@ -81,7 +83,7 @@ export function TenantProfilePage() {
                       ? `${formatDate(profile.contract.startsOn)} a ${formatDate(profile.contract.endsOn)}`
                       : `A partir de ${formatDate(profile.contract.startsOn)}`}
                   </Item>
-                  <Item label="Usuários do painel">
+                  <Item label="Gestores e agentes">
                     {`${profile.panelUserCount} de ${profile.contract.includedPanelUsers} incluídos`}
                   </Item>
                 </dl>

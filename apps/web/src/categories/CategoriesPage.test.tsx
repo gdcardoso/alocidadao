@@ -155,7 +155,13 @@ describe('CategoriesPage', () => {
     const panel = await screen.findByRole('complementary', { name: 'Editar: Buraco na via' });
     expect(within(panel).getByLabelText('Nome no app')).toHaveValue('Buraco na via');
     expect(within(panel).getByText(`${buraco.clusterRadiusM} metros`)).toBeInTheDocument();
-    await user.type(within(panel).getByLabelText('Nome no app'), ' grande');
+    const save = within(panel).getByRole('button', { name: 'Salvar' });
+    expect(save).toBeDisabled();
+    // Espaço na ponta não chega ao banco: ainda não há o que salvar.
+    await user.type(within(panel).getByLabelText('Nome no app'), ' ');
+    expect(save).toBeDisabled();
+    await user.type(within(panel).getByLabelText('Nome no app'), 'grande');
+    expect(save).toBeEnabled();
     await user.click(within(panel).getByRole('button', { name: 'Salvar' }));
     expect(updateCategory).toHaveBeenCalledWith(tenantId, buraco.id, {
       name: 'Buraco na via grande',

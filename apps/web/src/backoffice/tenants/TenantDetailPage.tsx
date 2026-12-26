@@ -159,12 +159,12 @@ export function TenantDetailPage() {
         : '—',
     },
     {
-      label: 'Usuários do painel',
+      label: 'Gestores e agentes',
       value: contract
         ? `${stats.panelUserCount} de ${contract.includedPanelUsers} incluídos`
         : String(stats.panelUserCount),
     },
-    { label: 'Central', value: tenant.centralPhone ?? '—' },
+    { label: 'Central', value: tenant.centralPhone ?? 'Não informada' },
   ];
 
   const lateReviews = stats.lateReviewCount > 0;

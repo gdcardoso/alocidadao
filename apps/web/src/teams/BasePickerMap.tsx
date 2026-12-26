@@ -2,7 +2,7 @@ import type { GeoPoint } from '@alocidadao/shared';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef } from 'react';
-import { MAP_STYLE_URL } from '../map/map-style';
+import { MAP_LOCALE, MAP_STYLE_URL } from '../map/map-style';
 import styles from './Teams.module.css';
 
 export interface BasePickerMapProps {
@@ -33,6 +33,7 @@ export function BasePickerMap({ value, bounds, onPick }: BasePickerMapProps) {
     const map = new maplibregl.Map({
       container,
       style: MAP_STYLE_URL,
+      locale: { ...MAP_LOCALE, 'Map.Title': 'Mapa da base', 'Marker.Title': 'Base da equipe' },
       attributionControl: { compact: true },
       ...(start
         ? { center: [start.lng, start.lat] as [number, number], zoom: POINT_ZOOM }

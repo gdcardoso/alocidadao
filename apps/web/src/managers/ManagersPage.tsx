@@ -143,7 +143,7 @@ export function ManagersPage() {
       width: 200,
       render: (row) =>
         row.role === 'tenant_admin'
-          ? 'Todos'
+          ? 'Todas'
           : row.departments.length === 0
             ? '—'
             : row.departments.map((department) => department.name).join(', '),
@@ -252,7 +252,8 @@ export function ManagersPage() {
             />
             <p className={styles.note}>
               <Info size={16} aria-hidden="true" />O gestor entra no painel com o CPF e recebe o
-              código neste e-mail. Ele vê só as ocorrências das secretarias marcadas.
+              código neste e-mail. Ele vê só as ocorrências das secretarias marcadas. O admin da
+              prefeitura não tem menu: para mudá-lo, fale com o suporte do Alô Cidadão.
             </p>
           </>
         ) : null}

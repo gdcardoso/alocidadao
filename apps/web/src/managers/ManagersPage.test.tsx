@@ -91,7 +91,7 @@ async function fillNewManager(user: ReturnType<typeof renderAdminPage>) {
 }
 
 describe('ManagersPage', () => {
-  it('managers table masks the CPF and shows Todos for the admin', async () => {
+  it('managers table masks the CPF and shows Todas for the admin', async () => {
     renderAdminPage(<ManagersPage />, '/equipes/gestores');
     expect(
       await screen.findByText(metaText('1 gestor · 1 admin da prefeitura')),
@@ -100,7 +100,7 @@ describe('ManagersPage', () => {
     // cabeçalho, admin, gestor ativo, desativado
     expect(within(rows[1]!).getByText('Rita Campos')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('321.***.***-40')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('Todos')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Todas')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('Admin')).toBeInTheDocument();
     expect(within(rows[2]!).getByText('123.***.***-09')).toBeInTheDocument();
     expect(within(rows[2]!).getByText('Obras')).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe('ManagersPage', () => {
     expect(screen.queryByText('12345678909')).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'O gestor entra no painel com o CPF e recebe o código neste e-mail. Ele vê só as ocorrências das secretarias marcadas.',
+        'O gestor entra no painel com o CPF e recebe o código neste e-mail. Ele vê só as ocorrências das secretarias marcadas. O admin da prefeitura não tem menu: para mudá-lo, fale com o suporte do Alô Cidadão.',
       ),
     ).toBeInTheDocument();
   });
@@ -246,6 +246,20 @@ describe('ManagersPage', () => {
     expect(
       within(dialog).queryByRole('region', { name: 'Conta bloqueada' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('edit opens with Salvar disabled until something changes', async () => {
+    const user = renderAdminPage(<ManagersPage />, '/equipes/gestores');
+    await user.click(await screen.findByRole('button', { name: 'Ações de Carlos Almeida' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Editar gestor' });
+    const save = within(dialog).getByRole('button', { name: 'Salvar' });
+    expect(save).toBeDisabled();
+    const limpeza = await within(dialog).findByRole('checkbox', { name: 'Limpeza Urbana' });
+    await user.click(limpeza);
+    expect(save).toBeEnabled();
+    await user.click(limpeza);
+    expect(save).toBeDisabled();
   });
 
   it('edit saves email and departments; email_change_not_allowed shows the field error', async () => {

@@ -6,6 +6,7 @@ import { api } from '../api';
 import { renderAdminPage, tenantId } from '../test/render-page';
 import { ManagersPage } from './ManagersPage';
 import { metaText } from '../test/meta-text';
+import { supportPhrase } from '../support/support-contact';
 
 vi.mock('../api', () => ({
   api: {
@@ -110,7 +111,9 @@ describe('ManagersPage', () => {
     expect(screen.queryByText('12345678909')).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'O gestor entra no painel com o CPF e recebe o código neste e-mail e vê só as ocorrências das secretarias marcadas. O admin da prefeitura não tem menu: para mudá-lo, fale com o suporte do Alô Cidadão.',
+        metaText(
+          /^O gestor entra no painel com o CPF e recebe o código neste e-mail e vê só as ocorrências das secretarias marcadas\. O admin da prefeitura não tem menu: para mudá-lo, fale com o suporte do Alô Cidadão pelo WhatsApp .+ ou .+@.+\.$/,
+        ),
       ),
     ).toBeInTheDocument();
   });
@@ -188,7 +191,7 @@ describe('ManagersPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     expect(
       await within(dialog).findByText(
-        'Este CPF está numa conta bloqueada. Fale com o suporte do Alô Cidadão.',
+        `Este CPF está numa conta bloqueada. Fale com ${supportPhrase()}.`,
       ),
     ).toBeInTheDocument();
     createManager.mockRejectedValueOnce(new ApiError(409, { code: 'already_manager' }));
@@ -220,7 +223,7 @@ describe('ManagersPage', () => {
     ).toBeInTheDocument();
     expect(
       within(dialog).queryByText(
-        'Este CPF está numa conta bloqueada. Fale com o suporte do Alô Cidadão.',
+        `Este CPF está numa conta bloqueada. Fale com ${supportPhrase()}.`,
       ),
     ).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Criar conta nova' }));
@@ -240,7 +243,7 @@ describe('ManagersPage', () => {
 
     expect(
       await within(dialog).findByText(
-        'Este CPF está numa conta bloqueada. Fale com o suporte do Alô Cidadão.',
+        `Este CPF está numa conta bloqueada. Fale com ${supportPhrase()}.`,
       ),
     ).toBeInTheDocument();
     expect(
@@ -280,7 +283,7 @@ describe('ManagersPage', () => {
     });
     expect(
       await within(dialog).findByText(
-        'Esta pessoa também tem acesso a outro painel. Peça a troca ao suporte do Alô Cidadão.',
+        `Esta pessoa também tem acesso a outro painel. Peça a troca a ${supportPhrase()}.`,
       ),
     ).toBeInTheDocument();
     updateManager.mockResolvedValueOnce(carlos);

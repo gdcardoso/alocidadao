@@ -27,6 +27,7 @@ import { MissingNote } from '../ui/MissingNote';
 import { useToast } from '../ui/Toast';
 import { departmentsKey, managersKey } from './managers-keys';
 import styles from './Managers.module.css';
+import { supportPhrase } from '../support/support-contact';
 
 export interface ManagerDialogProps {
   /** Sem `manager`, cadastra; com `manager`, edita e-mail e setores. */
@@ -146,7 +147,7 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
         setEmailError('Este e-mail já está cadastrado no sistema, em outra conta.');
       } else if (code === 'email_change_not_allowed') {
         setEmailError(
-          'Esta pessoa também tem acesso a outro painel. Peça a troca ao suporte do Alô Cidadão.',
+          `Esta pessoa também tem acesso a outro painel. Peça a troca a ${supportPhrase()}.`,
         );
       } else if (code === 'already_manager') {
         setCpfError('Esta pessoa já é gestora nesta prefeitura.');
@@ -158,7 +159,7 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
         setGeneralError(DEPARTMENT_UNAVAILABLE_MESSAGE);
         void queryClient.invalidateQueries({ queryKey: departmentsKey(tenantId) });
       } else if (code === 'cpf_unavailable') {
-        setCpfError('Este CPF está numa conta bloqueada. Fale com o suporte do Alô Cidadão.');
+        setCpfError(`Este CPF está numa conta bloqueada. Fale com ${supportPhrase()}.`);
       } else {
         setGeneralError(generalErrorMessage(error));
       }

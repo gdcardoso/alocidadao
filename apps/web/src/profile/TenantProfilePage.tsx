@@ -7,6 +7,7 @@ import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { TopBar } from '../ui/TopBar';
 import styles from './TenantProfilePage.module.css';
+import { SupportLinks } from '../support/SupportLinks';
 
 /** `2026-02-01` vira `1 fev 2026`, o formato de data do painel (meio-dia: o dia não vira). */
 function formatIsoDay(isoDate: string): string {
@@ -94,6 +95,12 @@ export function TenantProfilePage() {
             </Block>
             <Block title="Bairros">
               <p className={styles.value}>{neighborhoodsText(profile.neighborhoods)}</p>
+            </Block>
+            {/* O subtítulo manda falar com o suporte: aqui está o canal (o mesmo do site). */}
+            <Block title="Suporte do Alô Cidadão">
+              <p className={styles.value}>
+                Para alterar estes dados: <SupportLinks />.
+              </p>
             </Block>
           </>
         ) : null}

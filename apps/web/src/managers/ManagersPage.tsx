@@ -22,6 +22,7 @@ import { ManagerDialog } from './ManagerDialog';
 import { departmentsKey, managersKey } from './managers-keys';
 import { EmailText } from '../ui/EmailText';
 import styles from './Managers.module.css';
+import { SupportLinks } from '../support/SupportLinks';
 
 const plural = (count: number, one: string, many: string) =>
   count === 1 ? `1 ${one}` : `${count} ${many}`;
@@ -251,9 +252,13 @@ export function ManagersPage() {
               rowLabel={(row) => row.name}
             />
             <p className={styles.note}>
-              <Info size={16} aria-hidden="true" />O gestor entra no painel com o CPF e recebe o
-              código neste e-mail e vê só as ocorrências das secretarias marcadas. O admin da
-              prefeitura não tem menu: para mudá-lo, fale com o suporte do Alô Cidadão.
+              <Info size={16} aria-hidden="true" />
+              {/* Um só bloco de texto: a nota é flex, e os links virariam colunas soltas. */}
+              <span>
+                O gestor entra no painel com o CPF e recebe o código neste e-mail e vê só as
+                ocorrências das secretarias marcadas. O admin da prefeitura não tem menu: para
+                mudá-lo, fale com o suporte do Alô Cidadão pelo <SupportLinks />.
+              </span>
             </p>
           </>
         ) : null}

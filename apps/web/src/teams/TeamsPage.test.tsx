@@ -12,6 +12,7 @@ import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
 import { TeamsPage } from './TeamsPage';
 import { metaText } from '../test/meta-text';
+import { supportPhrase } from '../support/support-contact';
 
 vi.mock('../api', () => ({
   api: {
@@ -527,7 +528,7 @@ describe('TeamsPage', () => {
     });
     expect(
       await within(dialog).findByText(
-        'O e-mail desta pessoa só pode ser trocado pelo suporte do Alô Cidadão.',
+        `O e-mail desta pessoa só pode ser trocado por ${supportPhrase()}.`,
       ),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));

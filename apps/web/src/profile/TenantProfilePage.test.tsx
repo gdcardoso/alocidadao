@@ -38,6 +38,17 @@ describe('TenantProfilePage', () => {
       screen.getByText('Para alterar estes dados, fale com o suporte do Alô Cidadão.'),
     ).toBeInTheDocument();
 
+    // O canal do suporte (o mesmo contato do site): WhatsApp e e-mail como links.
+    const support = await screen.findByRole('region', { name: 'Suporte do Alô Cidadão' });
+    expect(within(support).getByRole('link', { name: /^WhatsApp / })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^https:\/\/wa\.me\/\d+$/),
+    );
+    expect(within(support).getByRole('link', { name: /@/ })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^mailto:/),
+    );
+
     const city = await screen.findByRole('region', { name: 'Prefeitura' });
     expect(within(city).getByText('Prefeitura de Cambé')).toBeInTheDocument();
     expect(within(city).getByText('Cambé · PR')).toBeInTheDocument();

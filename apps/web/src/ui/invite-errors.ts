@@ -1,6 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import { errorCode } from '../occurrence/use-occurrence-actions';
 import { apiErrorField, generalErrorMessage } from '../teams/team-errors';
+import { supportPhrase } from '../support/support-contact';
 
 /** Aviso depois de reenviar o convite. */
 export const inviteSentMessage = (maskedEmail: string) => `Convite reenviado para ${maskedEmail}.`;
@@ -19,7 +20,7 @@ export function inviteErrorMessage(error: unknown): string {
     case 'email_mismatch':
       return `Esta pessoa já tem outro e-mail cadastrado (${apiErrorField(error, 'maskedEmail') ?? ''}). Use esse e-mail.`;
     case 'email_change_not_allowed':
-      return 'O e-mail desta pessoa só pode ser trocado pelo suporte do Alô Cidadão.';
+      return `O e-mail desta pessoa só pode ser trocado por ${supportPhrase()}.`;
     case 'tenant_not_active':
       return 'O convite do agente é enviado quando a prefeitura for ativada.';
     case 'invite_not_allowed':

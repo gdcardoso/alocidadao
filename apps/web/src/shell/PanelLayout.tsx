@@ -14,6 +14,7 @@ import styles from './PanelLayout.module.css';
 import { Sidebar } from './Sidebar';
 import { SupportBanner } from './SupportBanner';
 import { panelCountsKey, PanelValueContext, type PanelValue } from './use-panel';
+import { useSupportContact } from '../support/support-contact';
 
 const COUNTS_REFRESH_MS = 60_000;
 
@@ -34,6 +35,8 @@ export function PanelLayout() {
   const { session } = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // Lê o contato do suporte cedo: as mensagens de erro que o citam já saem com o canal.
+  useSupportContact();
   const [noAccess, setNoAccess] = useState(false);
   // Equipe interna numa prefeitura: o `sessionStorage` mantém o modo suporte ao recarregar.
   const [support, setSupport] = useState(getSupportTenant);

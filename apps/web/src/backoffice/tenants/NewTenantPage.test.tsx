@@ -287,8 +287,9 @@ describe('NewTenantPage', () => {
     await user.click(screen.getByRole('button', { name: 'Criar prefeitura' }));
 
     const panel = await screen.findByRole('region', { name: 'Conta bloqueada' });
+    // O painel de recuperação substitui a mensagem de erro do campo (que manda falar com o suporte).
     expect(
-      screen.queryByText('Este CPF está numa conta bloqueada. Fale com o suporte do Alô Cidadão.'),
+      screen.queryByText(/Este CPF está numa conta bloqueada\. Fale com/),
     ).not.toBeInTheDocument();
     await user.click(within(panel).getByRole('button', { name: 'Recuperar conta antiga' }));
     // A prefeitura ainda não existe: a recuperação vai sem prefeitura.

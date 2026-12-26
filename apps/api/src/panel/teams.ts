@@ -17,6 +17,7 @@ import type {
   TeamsResponse,
   TeamSummary,
   TeamUpdateBody,
+  WorkOrderStatus,
 } from '@alocidadao/shared';
 import {
   ACTIVE_WORK_ORDER_STATUSES,
@@ -300,10 +301,11 @@ async function queryActiveWork(
     protocol: string | null;
     category_name: string;
     address: string | null;
+    status: WorkOrderStatus;
     total: string;
   }>(sql`
     SELECT o.id AS occurrence_id, oldest.protocol, c.name AS category_name, oldest.address,
-      count(*) OVER () AS total
+      w.status, count(*) OVER () AS total
     FROM work_orders w
     JOIN occurrences o ON o.tenant_id = w.tenant_id AND o.id = w.occurrence_id
     JOIN categories c ON c.tenant_id = o.tenant_id AND c.id = o.category_id
@@ -325,6 +327,7 @@ async function queryActiveWork(
       occurrenceId: row.occurrence_id,
       protocol: row.protocol ?? '',
       title: row.address ? `${row.category_name} · ${row.address}` : row.category_name,
+      status: row.status,
     })),
   };
 }

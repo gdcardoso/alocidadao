@@ -21,6 +21,8 @@ import { lateSummary, queueBands } from '../ui/late-band';
 import { LateText } from '../ui/LateText';
 import { useToast } from '../ui/Toast';
 import { TopBar } from '../ui/TopBar';
+import { filterSummary } from '../ui/filter-summary';
+import { useMediaQuery } from '../ui/use-media-query';
 import { LoadError } from '../ui/LoadError';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import { ApiError } from '@alocidadao/api-client';
@@ -38,6 +40,36 @@ import { withTeam } from '../format/team';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALL = 'todas';
+
+/** Lista | Mapa da Triagem. */
+function ViewSwitch({
+  mapView,
+  onChange,
+}: {
+  mapView: boolean;
+  onChange: (mapView: boolean) => void;
+}) {
+  return (
+    <span className={styles.viewSwitch} role="group" aria-label="Ver a fila em">
+      <button
+        type="button"
+        className={styles.toggle}
+        aria-pressed={!mapView}
+        onClick={() => onChange(false)}
+      >
+        Lista
+      </button>
+      <button
+        type="button"
+        className={styles.toggle}
+        aria-pressed={mapView}
+        onClick={() => onChange(true)}
+      >
+        Mapa
+      </button>
+    </span>
+  );
+}
 
 function uuidOrNull(value: string | null): string | null {
   return value && UUID.test(value) ? value : null;
@@ -72,6 +104,8 @@ export function TriagePage() {
   const [params, setParams] = useSearchParams();
   const categoryId = uuidOrNull(params.get('categoria'));
   const onlySuggestions = params.get('sugestao') === '1';
+  // Celular: Lista | Mapa vai para a linha do título (os filtros recolhem em "Filtros (n)").
+  const narrow = useMediaQuery('(max-width: 767px)');
   const occurrenceId = uuidOrNull(params.get('ocorrencia'));
   const mapView = params.get('vista') === 'mapa';
   const now = useNow();
@@ -328,6 +362,18 @@ export function TriagePage() {
             Ver no mapa
           </Link>
         }
+        // No celular, Categoria e "Só com relato parecido" recolhem em "Filtros (n)", como nas
+        // outras abas, e Lista | Mapa fica à vista na linha do título (A257).
+        activeFilters={(categoryId ? 1 : 0) + (onlySuggestions ? 1 : 0)}
+        activeSummary={filterSummary([
+          categoryId && (categoryName ?? '…'),
+          onlySuggestions && 'Só com relato parecido',
+        ])}
+        titleAction={
+          narrow ? (
+            <ViewSwitch mapView={mapView} onChange={(next) => update({ mapView: next })} />
+          ) : undefined
+        }
         filters={
           <>
             <FilterSelect
@@ -349,24 +395,9 @@ export function TriagePage() {
             >
               Só com relato parecido
             </button>
-            <span className={styles.viewSwitch} role="group" aria-label="Ver a fila em">
-              <button
-                type="button"
-                className={styles.toggle}
-                aria-pressed={!mapView}
-                onClick={() => update({ mapView: false })}
-              >
-                Lista
-              </button>
-              <button
-                type="button"
-                className={styles.toggle}
-                aria-pressed={mapView}
-                onClick={() => update({ mapView: true })}
-              >
-                Mapa
-              </button>
-            </span>
+            {narrow ? null : (
+              <ViewSwitch mapView={mapView} onChange={(next) => update({ mapView: next })} />
+            )}
           </>
         }
       />
@@ -612,9 +643,12 @@ export function TriagePage() {
               ) : null}
               <p className={styles.footer}>
                 Mostrando {rows.length} de {data?.total ?? rows.length}
-                <span className={styles.shortcuts}>
-                  <kbd>J</kbd> próxima · <kbd>K</kbd> anterior · <kbd>Esc</kbd> fecha o painel
-                </span>
+                {mapView ? null : (
+                  // No mapa não há linhas a percorrer: a dica só vale na Lista (A266).
+                  <span className={styles.shortcuts}>
+                    <kbd>J</kbd> próxima · <kbd>K</kbd> anterior · <kbd>Esc</kbd> fecha o painel
+                  </span>
+                )}
               </p>
             </>
           ) : null}

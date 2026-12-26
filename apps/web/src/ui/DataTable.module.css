@@ -84,6 +84,12 @@
   box-shadow: inset 1px 0 0 var(--border);
 }
 
+/* Cada célula presa é uma camada: o menu "⋯" aberto ficava por baixo do botão da linha
+   seguinte (A249). A célula com o menu aberto sobe acima das outras. */
+.stickyEnd:has([aria-expanded='true']) {
+  z-index: 3;
+}
+
 /*
  * A divisória só quando há conteúdo escondido atrás da coluna: sem rolagem lateral (a tabela
  * cabe), a linha cortava a tabela à toa. A linha do tempo da rolagem fica inativa sem overflow, e
@@ -132,8 +138,9 @@
  * deixa de ser presa e zera a sombra, continuam valendo.
  */
 :where(.table tr[data-selected='true'], .clickable:focus-visible) .stickyEnd {
+  /* Sem a divisória da coluna: na linha aberta, sem rolagem lateral, ela cortava a linha
+     azul num bloco à parte (A269). */
   box-shadow:
-    inset 1px 0 0 var(--border),
     inset 0 2px 0 var(--primary),
     inset 0 -2px 0 var(--primary),
     inset -2px 0 0 var(--primary);

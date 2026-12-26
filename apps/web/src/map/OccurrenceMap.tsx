@@ -50,8 +50,10 @@ const FIRST_POINT_ZOOM = 14;
  * Folgas da parte do mapa que fica à vista: no desktop, a legenda ocupa o canto de baixo à
  * esquerda e o botão "Ver em lista" o de cima à direita.
  */
-function visibleArea(width: number, height: number) {
-  if (width < 768) return { top: 70, right: 40, bottom: 90, left: 40 };
+function visibleArea(height: number) {
+  // Pela largura da tela, não do mapa: com a gaveta aberta, o mapa de um desktop fica com menos
+  // de 768 e ganhava as folgas do celular, sem contar a legenda aberta (A248).
+  if (window.innerWidth < 768) return { top: 70, right: 40, bottom: 90, left: 40 };
   return { top: 70, right: 60, bottom: Math.min(240, height / 3), left: 60 };
 }
 
@@ -67,6 +69,9 @@ export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: Oc
   /** Destino do voo da busca em andamento; some quando o mapa para. */
   const flightRef = useRef<maplibregl.FlyToOptions | null>(null);
   const [ready, setReady] = useState(false);
+  /** Ponto a manter à vista e até quando (ms) a checagem vale. */
+  const revealRef = useRef<{ id: string; until: number } | null>(null);
+  const revealSelectedRef = useRef(() => {});
 
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -142,6 +147,8 @@ export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: Oc
         // O flyTo para o voo anterior (outro `moveend`): o destino volta depois dele.
         map.flyTo(flight);
         flightRef.current = flight;
+      } else {
+        revealSelectedRef.current();
       }
     });
     observer.observe(container);
@@ -201,35 +208,59 @@ export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: Oc
     for (const id of SELECTION_LAYER_IDS) map.setFilter(id, selectionFilter(selectedId));
   }, [ready, selectedId]);
 
-  // Ponto aberto pela lista, pelo J/K ou pela URL: se ficou atrás da legenda, da gaveta ou fora
-  // da vista, o mapa desliza até ele. Clicado no próprio mapa, já está à vista e nada se mexe.
+  // Ponto aberto (no próprio mapa, pela lista, pelo J/K ou pela URL): se ficou atrás da
+  // legenda, da gaveta ou fora da vista, o mapa desliza até ele. A gaveta que abre estreita o
+  // mapa e mantém o centro, o que pode esconder até o pino clicado (A248): por isso a conta
+  // se refaz quando o mapa muda de tamanho, enquanto a abertura é recente.
   const itemsRef = useRef(items);
   useEffect(() => {
     itemsRef.current = items;
   });
   useEffect(() => {
+    revealSelectedRef.current = () => {
+      const map = mapRef.current;
+      const reveal = revealRef.current;
+      if (!map || !reveal) return;
+      if (Date.now() > reveal.until) {
+        revealRef.current = null;
+        return;
+      }
+      const opened = itemsRef.current.find((item) => item.id === reveal.id);
+      if (!opened) return;
+      const { clientWidth: width, clientHeight: height } = map.getContainer();
+      const safe = visibleArea(height);
+      const point = map.project([opened.location.lng, opened.location.lat]);
+      const inside =
+        point.x >= safe.left &&
+        point.x <= width - safe.right &&
+        point.y >= safe.top &&
+        point.y <= height - safe.bottom;
+      if (inside) return;
+      map.easeTo({
+        center: [opened.location.lng, opened.location.lat],
+        // Perto o bastante para o ponto sair do grupo, sem o salto do zoom da busca.
+        zoom: Math.max(map.getZoom(), OPENED_ZOOM),
+        padding: safe,
+        duration: 400,
+      });
+    };
+  });
+  useEffect(() => {
     const map = mapRef.current;
-    if (!ready || !map || !selectedId) return;
-    const opened = itemsRef.current.find((item) => item.id === selectedId);
-    if (!opened) return;
+    if (!ready || !map || !selectedId) {
+      revealRef.current = null;
+      return;
+    }
+    revealRef.current = { id: selectedId, until: Date.now() + 1500 };
     // A gaveta ao lado acabou de abrir: mede o mapa de novo antes de decidir.
     map.resize();
-    const { clientWidth: width, clientHeight: height } = map.getContainer();
-    const safe = visibleArea(width, height);
-    const point = map.project([opened.location.lng, opened.location.lat]);
-    const inside =
-      point.x >= safe.left &&
-      point.x <= width - safe.right &&
-      point.y >= safe.top &&
-      point.y <= height - safe.bottom;
-    if (inside) return;
-    map.easeTo({
-      center: [opened.location.lng, opened.location.lat],
-      // Perto o bastante para o ponto sair do grupo, sem o salto do zoom da busca.
-      zoom: Math.max(map.getZoom(), OPENED_ZOOM),
-      padding: safe,
-      duration: 400,
-    });
+    revealSelectedRef.current();
+    // E confere de novo quando o layout assentar (fontes, rolagem, gaveta).
+    const timer = window.setTimeout(() => {
+      map.resize();
+      revealSelectedRef.current();
+    }, 350);
+    return () => window.clearTimeout(timer);
   }, [ready, selectedId]);
 
   useEffect(() => {

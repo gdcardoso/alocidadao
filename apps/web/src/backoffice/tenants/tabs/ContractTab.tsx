@@ -24,6 +24,7 @@ import {
 import { ContractFields, type ContractFieldsValues } from '../ContractFields';
 import cardStyles from '../NewTenantPage.module.css';
 import type { TenantTabProps } from '../tenant-tabs';
+import { TenantSuspendSection } from '../TenantSuspendSection';
 import styles from './ContractTab.module.css';
 
 const FORMAT_MESSAGE =
@@ -286,6 +287,10 @@ export function ContractTab({ tenant, isAdmin }: TenantTabProps) {
           </div>
         ) : null}
       </section>
+
+      {isAdmin && tenant.status === 'active' ? (
+        <TenantSuspendSection tenantId={tenant.id} displayName={tenant.displayName} />
+      ) : null}
 
       {confirmingReset ? (
         <ConfirmDialog

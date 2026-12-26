@@ -29,6 +29,11 @@ export interface DataTableColumn<T> {
    */
   beside?: boolean | 'wide';
   /**
+   * Largura (px) na tabela compacta ao lado da gaveta, quando difere de `width`: ali a coluna
+   * principal precisa da sobra que as colunas de selo e prazo não usam.
+   */
+  besideWidth?: number;
+  /**
    * No cartão (celular e tabela estreita), a coluna sai: o valor já vem na linha de apoio do
    * título (`cardMeta`), em vez de uma linha "Rótulo: valor" própria. O título do cartão é a
    * primeira coluna sem `cardHide`.
@@ -118,20 +123,28 @@ export function DataTable<T>({
   // Ao lado da gaveta (1280+), as proporções contam só as colunas `beside`: senão o "Abrir"
   // ficava com a fatia de quando havia seis colunas e era cortado.
   const open = showOpen ? OPEN_WIDTH : 0;
+  const besideOf = (c: DataTableColumn<T>) => c.besideWidth ?? c.width;
   const besideTotal = besideOnly
-    ? columns.reduce((sum, c) => sum + (c.beside ? c.width : 0), 0) + open
+    ? columns.reduce((sum, c) => sum + (c.beside ? besideOf(c) : 0), 0) + open
     : total;
   // De 1280 a 1439 saem também as `'wide'`.
   const besideNarrowTotal = besideOnly
-    ? columns.reduce((sum, c) => sum + (c.beside === true ? c.width : 0), 0) + open
+    ? columns.reduce((sum, c) => sum + (c.beside === true ? besideOf(c) : 0), 0) + open
     : total;
-  const widths = (width: number, beside: DataTableColumn<T>['beside'] | 'open') =>
+  const widths = (
+    width: number,
+    beside: DataTableColumn<T>['beside'] | 'open',
+    besideWidth: number = width,
+  ) =>
     ({
       '--col-w': `${(width / total) * 100}%`,
-      '--col-w-beside': !besideOnly || beside ? `${(width / besideTotal) * 100}%` : '0%',
+      '--col-w-beside':
+        !besideOnly || beside
+          ? `${((besideOnly ? besideWidth : width) / besideTotal) * 100}%`
+          : '0%',
       '--col-w-beside-narrow':
         !besideOnly || beside === true || beside === 'open'
-          ? `${(width / besideNarrowTotal) * 100}%`
+          ? `${((besideOnly ? besideWidth : width) / besideNarrowTotal) * 100}%`
           : '0%',
     }) as CSSProperties;
   return (
@@ -162,7 +175,7 @@ export function DataTable<T>({
                   .filter(Boolean)
                   .join(' ') || undefined
               }
-              style={widths(column.width, column.beside)}
+              style={widths(column.width, column.beside, column.besideWidth)}
             />
           ))}
           {showOpen ? <col style={widths(OPEN_WIDTH, 'open')} /> : null}

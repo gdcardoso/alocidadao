@@ -47,7 +47,16 @@ export function TriageMap({ rows, checked, inFlight, onToggle, onAdd }: TriageMa
       <SelectionMap
         className={styles.mapFrame}
         label="Mapa da Triagem"
-        points={available.map((row) => ({ id: row.occurrenceId, location: row.location }))}
+        points={available.map((row) => ({
+          id: row.occurrenceId,
+          location: row.location,
+          // A dica diz o que é o pino sem voltar à Lista (A253).
+          hint: [
+            row.categoryName,
+            `${row.protocol} · ${row.requestCount === 1 ? '1 relato' : `${row.requestCount} relatos`}`,
+            row.address ?? 'Sem endereço',
+          ],
+        }))}
         selectedIds={checked}
         onToggle={(id) => {
           if (ids.has(id)) onToggle(id);

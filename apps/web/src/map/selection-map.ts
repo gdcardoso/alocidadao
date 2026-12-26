@@ -9,6 +9,8 @@ export interface SelectionPoint {
   location: GeoPoint;
   /** `warning`: pino âmbar (parada com impedimento), na cor do selo da lista. */
   tone?: 'warning';
+  /** O que o pino é (categoria, protocolo, endereço): a dica ao passar o mouse (A253). */
+  hint?: readonly string[];
 }
 
 export const SELECTION_SOURCE_ID = 'selection-points';

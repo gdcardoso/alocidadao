@@ -244,6 +244,8 @@ describe('mover equipe para outra secretaria (#23)', () => {
       occurrenceId: created[0]!.occurrenceId,
       protocol: created[0]!.protocol,
       title: `Buraco · Rua ${ACTIVE_WORK_ORDER_STATUSES[0]}`,
+      // A situação vai junto: a recusa diz o que falta em cada uma (A255).
+      status: ACTIVE_WORK_ORDER_STATUSES[0],
     });
     expect((await teamRow(s)).departmentId).toBe(s.worksId);
 

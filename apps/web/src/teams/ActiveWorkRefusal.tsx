@@ -1,6 +1,9 @@
+import { WORK_ORDER_STATUS_LABELS } from '@alocidadao/shared';
 import type { Ref } from 'react';
 import { Link } from 'react-router';
-import type { TeamActiveWork } from './team-errors';
+import { Badge } from '../ui/Badge';
+import { workOrderTone } from '../ui/status-tone';
+import { activeWorkTodo, type TeamActiveWork } from './team-errors';
 import styles from './Teams.module.css';
 
 export interface ActiveWorkRefusalProps {
@@ -17,6 +20,7 @@ export interface ActiveWorkRefusalProps {
  */
 export function ActiveWorkRefusal({ work, action, ref }: ActiveWorkRefusalProps) {
   const one = work.count === 1;
+  const todo = activeWorkTodo(work);
   return (
     <div ref={ref} tabIndex={-1} className={styles.refusal}>
       {/* Só o resumo é anunciado; a lista fica para quem quiser percorrer. */}
@@ -24,8 +28,9 @@ export function ActiveWorkRefusal({ work, action, ref }: ActiveWorkRefusalProps)
         {one
           ? 'Esta equipe tem 1 atividade em andamento.'
           : `Esta equipe tem ${work.count} atividades em andamento.`}{' '}
-        Conclua ou reatribua {one ? 'essa atividade' : 'essas atividades'} antes de {action} a
-        equipe.
+        {todo
+          ? `Antes de ${action} a equipe, ${todo}.`
+          : `Conclua ou reatribua ${one ? 'essa atividade' : 'essas atividades'} antes de ${action} a equipe.`}
       </p>
       <ActiveWorkItems work={work} />
     </div>
@@ -44,6 +49,14 @@ export function ActiveWorkItems({ work }: { work: TeamActiveWork }) {
               {item.protocol || 'Sem protocolo'}
             </Link>{' '}
             · {item.title}
+            {item.status ? (
+              <>
+                {' '}
+                <Badge tone={workOrderTone(item.status)} size="sm">
+                  {WORK_ORDER_STATUS_LABELS[item.status]}
+                </Badge>
+              </>
+            ) : null}
           </li>
         ))}
       </ul>

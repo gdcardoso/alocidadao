@@ -125,12 +125,17 @@
     right: 12px;
   }
 
+  /* Folha de tela inteira, como a gaveta: dentro do mapa, no celular baixo, cabia uma
+     ocorrência e meia, e esta lista é o caminho de quem não usa o mapa (A247). */
   .panel {
-    top: 60px;
-    right: 12px;
-    bottom: 12px;
-    left: 12px;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
     width: auto;
+    padding-bottom: env(safe-area-inset-bottom);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 }
 

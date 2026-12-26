@@ -64,18 +64,34 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
     | { kind: 'not_found' }
     | { kind: 'error' }
   >({ kind: 'idle' });
+  // Ponto que veio da busca: se o endereço mudar e a nova busca falhar, ele sai do mapa em vez
+  // de ficar marcado como se fosse do endereço novo (A250).
+  const [geoPoint, setGeoPoint] = useState<GeoPoint | null>(null);
+  const [droppedPoint, setDroppedPoint] = useState(false);
   const locate = async () => {
     setGeo({ kind: 'loading' });
+    setDroppedPoint(false);
+    const dropStalePoint = () => {
+      if (geoPoint && point === geoPoint) {
+        setPoint(null);
+        setDroppedPoint(true);
+      }
+      setGeoPoint(null);
+    };
     try {
       const { result } = await session.withAuth(() => api.panelGeocode(tenantId, address.trim()));
       if (!result) {
+        dropStalePoint();
         setGeo({ kind: 'not_found' });
         return;
       }
-      setPoint({ lat: result.lat, lng: result.lng });
+      const found = { lat: result.lat, lng: result.lng };
+      setPoint(found);
+      setGeoPoint(found);
       // "Avenida Anhanguera, Setor Santos Dumont, Goiânia": rua, bairro e cidade bastam para conferir.
       setGeo({ kind: 'found', label: result.label.split(', ').slice(0, 3).join(', ') });
     } catch {
+      dropStalePoint();
       setGeo({ kind: 'error' });
     }
   };
@@ -403,22 +419,38 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
             size="md"
             icon={<MapPin size={16} aria-hidden="true" />}
             disabled={address.trim().length < 3 || geo.kind === 'loading'}
+            // O motivo de estar desativado vem escrito na ajuda abaixo (A274).
+            aria-describedby={`${ids}-address-hint`}
             onClick={() => void locate()}
           >
             {geo.kind === 'loading' ? 'Localizando…' : 'Localizar no mapa'}
           </Button>
         </div>
-        <p id={`${ids}-address-hint`} className={styles.hint} aria-live="polite">
-          {geo.kind === 'found'
-            ? `Ponto marcado em: ${geo.label}. Confira no mapa e, se precisar, clique no lugar certo.`
-            : geo.kind === 'not_found'
-              ? 'Não achamos este endereço no município. Marque o ponto clicando no mapa.'
-              : geo.kind === 'error'
-                ? 'Não foi possível localizar agora. Marque o ponto clicando no mapa.'
-                : address.trim() && !point
-                  ? 'Use "Localizar no mapa" ou clique no mapa: a sugestão da equipe mais próxima usa o ponto.'
-                  : 'Para a equipe se orientar. A sugestão da equipe mais próxima usa o ponto no mapa.'}
-        </p>
+        <div aria-live="polite">
+          {geo.kind === 'not_found' || geo.kind === 'error' ? (
+            // Algo preenchido que não serve: âmbar, como as outras faltas (A272).
+            <MissingNote
+              id={`${ids}-address-hint`}
+              text={`${
+                geo.kind === 'not_found'
+                  ? 'Não achamos este endereço no município.'
+                  : 'Não foi possível localizar agora.'
+              }${droppedPoint ? ' O ponto do endereço anterior saiu do mapa.' : ''} Marque o ponto clicando no mapa.`}
+            />
+          ) : (
+            <p id={`${ids}-address-hint`} className={styles.hint}>
+              {geo.kind === 'found'
+                ? `Ponto marcado em: ${geo.label}. Confira no mapa e, se precisar, clique no lugar certo.`
+                : geoPoint && point === geoPoint && geo.kind === 'idle'
+                  ? 'O ponto no mapa é do endereço anterior: localize de novo ou clique no lugar certo.'
+                  : address.trim().length < 3
+                    ? 'Escreva o endereço para localizar no mapa, ou clique direto no mapa. A sugestão da equipe mais próxima usa o ponto.'
+                    : !point
+                      ? 'Use "Localizar no mapa" ou clique no mapa: a sugestão da equipe mais próxima usa o ponto.'
+                      : 'Para a equipe se orientar. A sugestão da equipe mais próxima usa o ponto no mapa.'}
+            </p>
+          )}
+        </div>
       </div>
 
       <BasePicker value={point} onChange={setPoint} bounds={context.tenant.bounds} />

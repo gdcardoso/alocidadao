@@ -15,6 +15,7 @@ describe('parseEnv', () => {
       apns: undefined,
       auth: undefined,
       email: { resendApiKey: undefined, from: 'Alô Cidadão <nao-responda@alocidadao.com.br>' },
+      geocoderUrl: 'https://nominatim.openstreetmap.org',
       devRoutes: false,
       trustProxy: false,
       invites: { panelUrl: 'http://localhost:5173', playStoreUrl: null, appStoreUrl: null },

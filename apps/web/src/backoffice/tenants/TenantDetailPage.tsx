@@ -27,7 +27,13 @@ import { ParametersTab } from './tabs/ParametersTab';
 import { StationsTab } from './tabs/StationsTab';
 import { TeamsTab } from './tabs/TeamsTab';
 import { WorkflowsTab } from './tabs/WorkflowsTab';
-import { TENANT_TABS, tabFromSearch, tabSearch, type TenantTab } from './tenant-tabs';
+import {
+  TENANT_TAB_GROUPS,
+  TENANT_TABS,
+  tabFromSearch,
+  tabSearch,
+  type TenantTab,
+} from './tenant-tabs';
 import { TenantStatusActions } from './TenantStatusActions';
 import { TenantStatusBadge } from './TenantStatusBadge';
 import { textAsMeta } from '../../ui/text-as-meta';
@@ -142,6 +148,11 @@ export function TenantDetailPage() {
   const requested = tabFromSearch(searchParams);
   // Aba só do admin: sem o papel (ou ainda sem saber), cai na Visão geral.
   const activeTab = visibleTabs.some((def) => def.key === requested) ? requested : 'overview';
+  const visibleGroups = TENANT_TAB_GROUPS.map((group) => ({
+    ...group,
+    tabs: group.tabs.filter((key) => visibleTabs.some((def) => def.key === key)),
+  })).filter((group) => group.tabs.length > 0);
+  const activeGroup = visibleGroups.find((group) => group.tabs.includes(activeTab));
 
   const { stats, contract } = tenant;
   const people: SummaryRow[] = [
@@ -216,16 +227,16 @@ export function TenantDetailPage() {
           ) : null}
         </div>
         <nav ref={tabsRef} className={styles.tabs} aria-label="Seções">
-          {visibleTabs.map((def) => {
-            const active = def.key === activeTab;
+          {visibleGroups.map((group) => {
+            const active = group === activeGroup;
             return (
               <Link
-                key={def.key}
-                to={tabSearch(def.key) || '?'}
+                key={group.key}
+                to={tabSearch(group.tabs[0]!) || '?'}
                 className={`${tabStyles.tab} ${active ? tabStyles.active : ''}`}
                 aria-current={active ? 'page' : undefined}
               >
-                {def.label}
+                {group.label}
               </Link>
             );
           })}
@@ -233,6 +244,24 @@ export function TenantDetailPage() {
       </header>
 
       <main className={styles.content}>
+        {activeGroup && activeGroup.tabs.length > 1 ? (
+          <nav className={styles.subTabs} aria-label={activeGroup.label}>
+            {activeGroup.tabs.map((key) => {
+              const def = visibleTabs.find((item) => item.key === key)!;
+              const active = key === activeTab;
+              return (
+                <Link
+                  key={key}
+                  to={tabSearch(key)}
+                  className={`${styles.subTab} ${active ? styles.subTabActive : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  {def.label}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : null}
         {activeTab === 'contract' && context.data ? (
           <ContractTab key={tenant.id} tenant={tenant} isAdmin={isAdmin} />
         ) : null}

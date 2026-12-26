@@ -61,6 +61,13 @@ export const teamSummarySchema = z.object({
 });
 export type TeamSummary = z.infer<typeof teamSummarySchema>;
 
+/** Endereço da base → ponto (A214): a consulta e o lugar achado, para o gestor conferir no mapa. */
+export const geocodeQuerySchema = z.object({ q: z.string().trim().min(3).max(BASE_ADDRESS_MAX) });
+export const geocodeResponseSchema = z.object({
+  result: z.object({ lat: z.number(), lng: z.number(), label: z.string() }).nullable(),
+});
+export type GeocodeResponse = z.infer<typeof geocodeResponseSchema>;
+
 export const teamsResponseSchema = z.object({
   items: z.array(teamSummarySchema),
   /** Pessoas distintas ativas nas equipes da lista (quem está em duas equipes conta uma vez). */

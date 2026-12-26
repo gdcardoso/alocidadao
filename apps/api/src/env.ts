@@ -33,6 +33,11 @@ export interface ApiEnv {
   /** Endereços que vão nos e-mails de convite. */
   invites: InviteLinks;
   devRoutes: boolean;
+  /**
+   * Geocodificação da base das equipes. Padrão: o Nominatim público do OpenStreetMap; `off`
+   * desliga (a base fica só pelo ponto marcado no mapa).
+   */
+  geocoderUrl: string | null;
   /** Atrás do proxy (Caddy): o IP do cliente vem do x-forwarded-for. */
   trustProxy: boolean;
 }
@@ -104,6 +109,7 @@ const schema = z.object({
   AGENT_APP_PLAY_URL: optionalText,
   AGENT_APP_STORE_URL: optionalText,
   ENABLE_DEV_ROUTES: optionalText,
+  GEOCODER_URL: optionalText,
   APP_ENV: optionalText,
   TRUST_PROXY: optionalText,
   NODE_ENV: optionalText,
@@ -235,6 +241,8 @@ export function parseEnv(source: Record<string, string | undefined>): ApiEnv {
       playStoreUrl: e.AGENT_APP_PLAY_URL ?? null,
       appStoreUrl: e.AGENT_APP_STORE_URL ?? null,
     },
+    geocoderUrl:
+      e.GEOCODER_URL === 'off' ? null : (e.GEOCODER_URL ?? 'https://nominatim.openstreetmap.org'),
     devRoutes: e.ENABLE_DEV_ROUTES === 'true' && !production,
     trustProxy: e.TRUST_PROXY === 'true',
   };

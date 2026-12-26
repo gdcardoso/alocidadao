@@ -319,18 +319,7 @@ describe('TenantDetailPage', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([
-      'Visão geral',
-      'Contrato',
-      'Equipes e agentes',
-      'Gestores',
-      'Secretarias',
-      'Workflows',
-      'Categorias',
-      'Parâmetros',
-      'Cidadãos',
-      'Auditoria',
-    ]);
+    ).toEqual(['Visão geral', 'Contrato', 'Pessoas', 'Configuração', 'Auditoria']);
     expect(within(nav).getByRole('link', { name: 'Visão geral' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -342,6 +331,20 @@ describe('TenantDetailPage', () => {
     expect(await screen.findByRole('button', { name: 'Salvar contrato' })).toBeInTheDocument();
     expect(screen.queryByText('Pessoas da prefeitura')).not.toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Contrato' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    // Grupo com várias abas: abre a primeira e mostra as outras numa segunda linha.
+    await user.click(within(nav).getByRole('link', { name: 'Configuração' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('?aba=postos');
+    const inner = screen.getByRole('navigation', { name: 'Configuração' });
+    expect(
+      within(inner)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Secretarias', 'Categorias', 'Workflows', 'Parâmetros']);
+    expect(within(inner).getByRole('link', { name: 'Secretarias' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -364,6 +367,11 @@ describe('TenantDetailPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('?aba=equipes');
     expect(
       within(screen.getByRole('navigation', { name: 'Seções' })).getByRole('link', {
+        name: 'Pessoas',
+      }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(
+      within(screen.getByRole('navigation', { name: 'Pessoas' })).getByRole('link', {
         name: 'Equipes e agentes',
       }),
     ).toHaveAttribute('aria-current', 'page');

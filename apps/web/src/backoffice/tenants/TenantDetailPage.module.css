@@ -73,6 +73,56 @@
   gap: 24px;
 }
 
+/* Abas de dentro do grupo (Pessoas, Configuração): pílulas, abaixo das abas do topo. */
+.subTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .subTabs {
+    flex-wrap: nowrap;
+    margin-inline: -16px;
+    padding: 2px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .subTabs > * {
+    flex: none;
+  }
+}
+
+.subTab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border-input);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.subTab:hover {
+  background: var(--primary-soft);
+}
+
+.subTabActive {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.subTab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .content {
   display: flex;
   flex-direction: column;

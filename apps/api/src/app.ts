@@ -25,6 +25,7 @@ import { registerMeRoutes } from './me/routes.js';
 import { startScheduler, type Scheduler } from './notifications/scheduler.js';
 import { registerAgentAppRoute } from './invites/agent-app.js';
 import { registerPanelAudit } from './panel/audit.js';
+import type { Geocoder } from './panel/geocode.js';
 import { registerPanelRoutes } from './panel/routes.js';
 import { registerBackofficeSiteRoutes, registerPublicSiteRoutes } from './site/routes.js';
 import type { Storage } from './storage/s3.js';
@@ -65,6 +66,8 @@ export interface AppOptions {
   push?: PushSenders;
   /** Registra as rotas /dev/*; nunca em produção. */
   devRoutes?: boolean;
+  /** Endereço → ponto da base das equipes. Sem ele, /panel/geocode responde 503. */
+  geocoder?: Geocoder;
   /**
    * Agendador dos avisos (envio da fila, confirmação automática e limpeza). Desligado por padrão
    * (testes chamam o envio direto); precisa de `database`, `auth` (o e-mail) e dos dois senders
@@ -135,6 +138,7 @@ export async function buildApp({
   database,
   push,
   devRoutes = false,
+  geocoder,
   auth,
   notifications,
   invites = LOCAL_INVITE_LINKS,
@@ -212,7 +216,7 @@ export async function buildApp({
     // vem antes das rotas, para o gancho valer em todas.
     await app.register(async (scope) => {
       registerPanelAudit(scope, database);
-      registerPanelRoutes(scope, { db: database, storage, email: auth.email, invites });
+      registerPanelRoutes(scope, { db: database, storage, email: auth.email, invites, geocoder });
     });
     // Backoffice da equipe interna: escopo próprio, sem limite por IP.
     await app.register(async (scope) => {

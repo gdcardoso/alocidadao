@@ -29,6 +29,7 @@ vi.mock('../api', () => ({
     panelReactivateTeam: vi.fn(),
     panelTeamEvents: vi.fn(),
     panelTeamActiveWork: vi.fn(),
+    panelGeocode: vi.fn(),
   },
 }));
 // O MapLibre precisa de WebGL: o mapa vira um botão que "clica" num ponto fixo.
@@ -58,6 +59,7 @@ const resendInvite = vi.mocked(api.panelResendAgentInvite);
 const departments = vi.mocked(api.panelDepartments);
 const deactivateTeam = vi.mocked(api.panelDeactivateTeam);
 const reactivateTeam = vi.mocked(api.panelReactivateTeam);
+const geocode = vi.mocked(api.panelGeocode);
 const teamEvents = vi.mocked(api.panelTeamEvents);
 const activeWork = vi.mocked(api.panelTeamActiveWork);
 
@@ -231,6 +233,28 @@ describe('TeamsPage', () => {
     await user.click(await screen.findByRole('button', { name: /Obras · Zona Norte/ }));
     expect(await screen.findByText(metaText('Secretaria: Obras · sem base'))).toBeInTheDocument();
     expect(agentsList).toHaveBeenLastCalledWith(tenantId, teamB);
+  });
+
+  it('"Localizar no mapa" turns the address into the base point, or says it found nothing', async () => {
+    geocode.mockResolvedValueOnce({ result: null });
+    geocode.mockResolvedValueOnce({
+      result: { lat: -23.51, lng: -46.61, label: 'Rua B, Centro, São Paulo' },
+    });
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Nova equipe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nova equipe' });
+    const locate = within(dialog).getByRole('button', { name: 'Localizar no mapa' });
+    expect(locate).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Endereço da base'), 'Rua B, 2');
+    await user.click(locate);
+    expect(geocode).toHaveBeenLastCalledWith(tenantId, 'Rua B, 2');
+    expect(await within(dialog).findByText(/^Não achamos este endereço/)).toBeInTheDocument();
+    expect(within(dialog).getByTestId('map-value')).toHaveTextContent('nenhum');
+    await user.click(locate);
+    expect(
+      await within(dialog).findByText(/^Ponto marcado em: Rua B, Centro, São Paulo\./),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('map-value')).toHaveTextContent('-23.51,-46.61');
   });
 
   it('team dialog shows the department only on create and saves the base', async () => {

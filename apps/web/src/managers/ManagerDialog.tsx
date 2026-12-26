@@ -232,7 +232,7 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
               maxLength={PERSON_NAME_MAX}
               aria-describedby={describe('name')}
               onChange={(event) => setName(event.target.value)}
-              onBlur={() => setLeftName(true)}
+              onBlur={(event) => event.target.value.trim() && setLeftName(true)}
             />
             {missingNote('name')}
           </div>

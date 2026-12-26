@@ -318,7 +318,7 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
           maxLength={PERSON_NAME_MAX}
           aria-describedby={missingField === 'name' ? missingId : undefined}
           onChange={(event) => setName(event.target.value)}
-          onBlur={leaveName}
+          onBlur={(event) => event.target.value.trim() && leaveName()}
         />
         {missingField === 'name' && missingText ? (
           <MissingNote id={missingId} text={missingText} quiet={name.trim() === '' || !leftName} />

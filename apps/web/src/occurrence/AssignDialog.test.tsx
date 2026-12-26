@@ -113,7 +113,7 @@ describe('assign dialog', () => {
       await screen.findByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),
     ).toBeInTheDocument();
     const date = screen.getByLabelText('Prazo combinado');
-    fireEvent.change(date, { target: { value: '2099-02-01' } });
+    fireEvent.change(date, { target: { value: '01/02/2099' } });
     expect(
       screen.queryByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),
     ).not.toBeInTheDocument();
@@ -155,7 +155,7 @@ describe('assign dialog', () => {
     expect(
       screen.getByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Prazo combinado')).toHaveValue('2099-01-10');
+    expect(screen.getByLabelText('Prazo combinado')).toHaveValue('10/01/2099');
     expect(screen.getByRole('button', { name: 'Atribuir' })).toBeEnabled();
   });
 

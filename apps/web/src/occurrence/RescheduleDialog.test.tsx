@@ -2,6 +2,7 @@ import type { OccurrenceDetail } from '@alocidadao/shared';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { addDays, todayInSaoPaulo } from '../format/due-date';
+import { formatTyped } from '../ui/date-picker';
 import { RescheduleDialog } from './RescheduleDialog';
 
 const occurrence = { category: { name: 'Buraco na via' } } as OccurrenceDetail;
@@ -30,7 +31,7 @@ describe('Mudar prazo de parada de roteiro', () => {
   it('a sugestão não passa do fim do roteiro em dia', () => {
     const routeDue = new Date(Date.now() + 3 * DAY);
     const field = renderDialog(routeDue.toISOString());
-    expect(field).toHaveValue(todayInSaoPaulo(routeDue));
+    expect(field).toHaveValue(formatTyped(todayInSaoPaulo(routeDue)));
     expect(
       screen.getByText('Sugerido pelo fim do roteiro: a parada não passa do prazo dele.'),
     ).toBeInTheDocument();
@@ -38,7 +39,7 @@ describe('Mudar prazo de parada de roteiro', () => {
 
   it('com o roteiro vencido vale o prazo da etapa, e a frase diz que venceu', () => {
     const field = renderDialog(new Date(Date.now() - 2 * DAY).toISOString());
-    expect(field).toHaveValue(addDays(todayInSaoPaulo(new Date()), 7));
+    expect(field).toHaveValue(formatTyped(addDays(todayInSaoPaulo(new Date()), 7)));
     expect(screen.getByText(/o roteiro venceu em/)).toBeInTheDocument();
   });
 });

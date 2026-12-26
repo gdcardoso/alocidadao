@@ -723,7 +723,7 @@ describe('point panel', () => {
       ),
     ).toBeInTheDocument();
     await user.clear(field);
-    await user.type(field, '2099-10-30');
+    await user.type(field, '30/10/2099');
     await user.click(confirm);
     expect(panelReschedule).toHaveBeenCalledWith(tenantId, workOrderId, {
       dueDate: '2099-10-30',
@@ -759,7 +759,7 @@ describe('point panel', () => {
     ).toBeInTheDocument();
     // Trocada a data, deixa de ser a sugerida e a ajuda sai, como nos outros diálogos de prazo.
     fireEvent.change(within(dialog).getByLabelText('Novo prazo combinado'), {
-      target: { value: '2099-02-01' },
+      target: { value: '01/02/2099' },
     });
     expect(
       within(dialog).queryByText('Sugerido pelo prazo da etapa, contado a partir de hoje.'),

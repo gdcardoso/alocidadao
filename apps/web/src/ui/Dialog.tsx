@@ -145,6 +145,8 @@ export function Dialog({
     function onKeyDown(event: KeyboardEvent) {
       if (!dialog || topDialog() !== dialog) return;
       if (event.key === 'Escape') {
+        // Um calendário aberto dentro da janela (DatePicker) fecha sozinho com este Esc.
+        if (event.target instanceof Element && event.target.closest('[data-own-escape]')) return;
         // Captura na janela: a gaveta e os atalhos da página não veem este Esc.
         event.stopPropagation();
         event.preventDefault();

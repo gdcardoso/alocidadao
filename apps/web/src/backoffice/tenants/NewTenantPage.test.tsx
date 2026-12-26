@@ -80,7 +80,7 @@ async function fillRest(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Nome'), 'Maria Souza');
   await user.type(screen.getByLabelText('CPF'), '52998224725');
   await user.type(screen.getByLabelText('E-mail institucional'), 'Maria@Sorocaba.sp.gov.br');
-  await user.type(screen.getByLabelText('Início da vigência'), '2026-11-01');
+  await user.type(screen.getByLabelText('Início da vigência'), '01/11/2026');
 }
 
 beforeEach(() => {
@@ -357,7 +357,7 @@ describe('NewTenantPage', () => {
     renderPage();
     await pickMunicipality(user);
     await fillRest(user);
-    await user.type(screen.getByLabelText('Fim da vigência'), '2026-10-01');
+    await user.type(screen.getByLabelText('Fim da vigência'), '01/10/2026');
     await user.click(screen.getByRole('button', { name: 'Criar prefeitura' }));
     expect(
       await screen.findByText('O fim da vigência não pode ser antes do início.'),

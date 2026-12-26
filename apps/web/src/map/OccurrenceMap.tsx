@@ -9,6 +9,7 @@ import {
   clusterLayers,
   RISK_MARKER_IMAGE,
   riskMarkerImage,
+  MAP_LOCALE,
   MAP_STYLE_URL,
   PIN_LAYER_ID,
   pointsToGeoJson,
@@ -69,6 +70,7 @@ export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: Oc
     const map = new maplibregl.Map({
       container,
       style: MAP_STYLE_URL,
+      locale: MAP_LOCALE,
       ...(initialBounds ? { bounds: initialBounds, fitBoundsOptions: { padding: 40 } } : {}),
       attributionControl: { compact: true },
     });

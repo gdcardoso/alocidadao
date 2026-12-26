@@ -98,6 +98,19 @@
 }
 
 /*
+ * A coluna presa tem fundo próprio e fica por cima do contorno da linha: na linha aberta (ou com
+ * foco), ela desenha o pedaço dele que cobre. Com `:where`, os modos cartão, em que a coluna
+ * deixa de ser presa e zera a sombra, continuam valendo.
+ */
+:where(.table tr[data-selected='true'], .clickable:focus-visible) .stickyEnd {
+  box-shadow:
+    inset 1px 0 0 var(--border),
+    inset 0 2px 0 var(--primary),
+    inset 0 -2px 0 var(--primary),
+    inset -2px 0 0 var(--primary);
+}
+
+/*
  * Celular: cada linha vira um cartão. A primeira coluna é o título; a coluna presa (o ⋯) fica
  * à direita dele; as outras empilham embaixo com o nome da coluna antes do valor.
  */

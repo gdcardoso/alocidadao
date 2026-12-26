@@ -217,7 +217,7 @@ describe('requests page', () => {
       'Categoria',
       'Local',
       'Status para o cidadão',
-      'Aberta em',
+      'Data do relato',
       // Coluna da ação de linha ("Abrir"), com nome só para leitor de tela.
       'Ações',
     ]);

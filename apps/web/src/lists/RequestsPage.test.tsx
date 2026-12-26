@@ -235,6 +235,8 @@ describe('requests page', () => {
     panelRequests.mockResolvedValue({ total: 0, page: 1, pageSize: 50, items: [] });
     const user = renderListPage(<RequestsPage />, '/solicitacoes?q=zzzz');
     expect(await screen.findByText(/^Nenhum relato para “zzzz”\.$/)).toBeInTheDocument();
+    // O leitor de tela ouve o resultado pela região viva.
+    expect(screen.getByText('Nenhum relato encontrado.')).toHaveAttribute('role', 'status');
     expect(
       screen.getByText('Busque pelo número do protocolo (7 ou 2026-000007) ou pelo endereço.'),
     ).toBeInTheDocument();

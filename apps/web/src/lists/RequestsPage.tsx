@@ -340,6 +340,16 @@ export function RequestsPage() {
       />
       <div className={styles.area}>
         <div className={styles.content}>
+          {/* Região viva da busca, como a do mapa: o leitor de tela ouve o que ela achou. */}
+          <span role="status" className={styles.srOnly}>
+            {term && data && !list.isPlaceholderData
+              ? total === 0
+                ? 'Nenhum relato encontrado.'
+                : total === 1
+                  ? '1 relato encontrado.'
+                  : `${total} relatos encontrados.`
+              : ''}
+          </span>
           {error ? <LoadError message={error} onRetry={() => void list.refetch()} /> : null}
           {data && rows.length === 0 && !beyondLast ? (
             <div className={styles.emptyResult}>

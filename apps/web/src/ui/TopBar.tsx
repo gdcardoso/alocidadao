@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { textAsMeta } from './text-as-meta';
 import styles from './TopBar.module.css';
+import { useDocumentTitle } from './use-document-title';
 
 export interface TopBarProps {
   title: string;
@@ -55,6 +56,7 @@ export function TopBar({
   activeFilters,
   activeSummary,
 }: TopBarProps) {
+  useDocumentTitle(title);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
   const summaryId = useId();

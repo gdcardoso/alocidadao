@@ -156,6 +156,19 @@
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
+  /* Valor longo ("na triagem, em atendimento, pendentes…") corta com reticências em vez de
+     passar da tela no celular e perder a seta. */
+  max-width: 100%;
+}
+
+.filterText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.filterChevron {
+  flex: none;
 }
 
 .filter:focus-within {

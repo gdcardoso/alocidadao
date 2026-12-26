@@ -70,7 +70,11 @@ export function MapList({ items, selectedId, onSelect }: MapListProps) {
                   type="button"
                   className={styles.item}
                   aria-current={item.id === selectedId ? 'true' : undefined}
-                  onClick={() => onSelect(item.id)}
+                  onClick={() => {
+                    // A lista cobria o mapa e a gaveta: escolhida a ocorrência, ela sai da frente.
+                    setOpen(false);
+                    onSelect(item.id);
+                  }}
                 >
                   <CategorySquare
                     icon={item.icon ?? 'circle-ellipsis'}

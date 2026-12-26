@@ -24,7 +24,6 @@ import {
   Hourglass,
   ArrowRight,
   AlarmClock,
-  ImageIcon,
   Merge,
   Radius,
   Split,
@@ -55,6 +54,7 @@ import { REASON_ICONS } from '../ui/reason-icons';
 import { useToast } from '../ui/Toast';
 import { LoadError } from '../ui/LoadError';
 import styles from './PointPanel.module.css';
+import { ReportThumb } from './ReportThumb';
 import { ActivityCard } from './ActivityCard';
 import { FieldReports } from './FieldReports';
 import { AssignDialog } from './AssignDialog';
@@ -380,13 +380,7 @@ export function PointPanel({
                   <Check size={14} className={styles.checkIcon} aria-hidden="true" />
                 </span>
               ) : null}
-              {request.photoUrl ? (
-                <img className={styles.thumb} src={request.photoUrl} alt="" />
-              ) : (
-                <span className={`${styles.thumb} ${styles.thumbEmpty}`} aria-hidden="true">
-                  <ImageIcon size={20} />
-                </span>
-              )}
+              <ReportThumb url={request.photoUrl} />
               <div className={styles.reportTexts}>
                 <p className={styles.reportText}>{request.description ?? 'Sem observação'}</p>
                 <p className={styles.reportMeta}>{reportMeta(request)}</p>

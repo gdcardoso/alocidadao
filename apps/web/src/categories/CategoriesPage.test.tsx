@@ -188,7 +188,7 @@ describe('CategoriesPage', () => {
       'Tem sinalização?',
     ]);
     expect(within(panel).queryByRole('textbox', { name: /Está no meio/ })).toBeNull();
-    expect(within(panel).getByText(/fale com a equipe Alô Cidadão/)).toBeInTheDocument();
+    expect(within(panel).getByText(/fale com o suporte do Alô/)).toBeInTheDocument();
 
     // Salvar outro campo não manda as perguntas (só a equipe Alô Cidadão as grava).
     await user.type(within(panel).getByLabelText('Nome no app'), ' grande');

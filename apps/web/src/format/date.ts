@@ -40,24 +40,13 @@ export function formatDate(date: Date): string {
   return `${formatDayMonth(date)} ${year}`;
 }
 
-const NUMERIC_PARTS = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/Sao_Paulo',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-});
-
-/** Data numérica no horário de Brasília: `12/08/2026`. */
-export function formatNumericDate(date: Date): string {
-  const parts = NUMERIC_PARTS.formatToParts(date);
-  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
-  return `${pick('day')}/${pick('month')}/${pick('year')}`;
-}
-
-/** Data numérica e hora no horário de Brasília: `21/10/2026, 15:40`. */
-export function formatNumericDateTime(date: Date): string {
+/**
+ * Dia, mês abreviado, ano e hora no horário de Brasília: `21 out 2026, 15:40`. O backoffice usava
+ * `21/10/2026` e o painel `21 out 2026` para a mesma data (A265): um formato só.
+ */
+export function formatFullDateTime(date: Date): string {
   const parts = DATE_TIME_PARTS.formatToParts(date);
   const hour = parts.find((part) => part.type === 'hour')?.value ?? '00';
   const minute = parts.find((part) => part.type === 'minute')?.value ?? '00';
-  return `${formatNumericDate(date)}, ${hour}:${minute}`;
+  return `${formatDate(date)}, ${hour}:${minute}`;
 }

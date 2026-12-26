@@ -11,7 +11,7 @@ import { TopBar } from '../../ui/TopBar';
 import { useBackofficeContext } from '../use-backoffice-context';
 import { formatCount, formatDays, previousMonthName } from './format';
 import { StatCard } from './StatCard';
-import { tenantAlert } from './tenant-alert';
+import { tenantAlerts, type TenantAlert } from './tenant-alert';
 import { TenantStatusBadge } from './TenantStatusBadge';
 import styles from './TenantsPage.module.css';
 
@@ -38,6 +38,17 @@ function previousMonthText(previous: number): string {
 }
 
 /** Ordem da API: ativas, em implantação e suspensas, cada grupo por nome. */
+/** Um alerta da prefeitura: ícone pelo tom e o texto. */
+function AlertLine({ alert, className }: { alert: TenantAlert; className?: string }) {
+  const Icon = alert.tone === 'warning' ? TriangleAlert : Info;
+  return (
+    <span className={[styles.alert, styles[alert.tone], className].filter(Boolean).join(' ')}>
+      <Icon size={14} aria-hidden />
+      {alert.text}
+    </span>
+  );
+}
+
 export function TenantsPage() {
   const { session } = useSession();
   const navigate = useNavigate();
@@ -54,8 +65,7 @@ export function TenantsPage() {
    * não está ativa, e o alerta numa linha própria, em destaque.
    */
   const tenantCardMeta = (row: TenantSummary) => {
-    const alert = tenantAlert(row);
-    const AlertIcon = alert?.tone === 'warning' ? TriangleAlert : Info;
+    const alerts = tenantAlerts(row);
     return (
       <>
         <CardMeta
@@ -66,12 +76,9 @@ export function TenantsPage() {
             `${formatCount(row.openCount)} em aberto`,
           ]}
         />
-        {alert ? (
-          <span className={`${styles.alert} ${styles.cardAlert} ${styles[alert.tone]}`}>
-            <AlertIcon size={14} aria-hidden />
-            {alert.text}
-          </span>
-        ) : null}
+        {alerts.map((alert) => (
+          <AlertLine key={alert.text} alert={alert} className={styles.cardAlert} />
+        ))}
       </>
     );
   };
@@ -132,13 +139,13 @@ export function TenantsPage() {
       header: 'Alertas',
       width: 250,
       render: (row) => {
-        const alert = tenantAlert(row);
-        if (!alert) return <span className={styles.none}>—</span>;
-        const Icon = alert.tone === 'warning' ? TriangleAlert : Info;
+        const alerts = tenantAlerts(row);
+        if (alerts.length === 0) return <span className={styles.none}>—</span>;
         return (
-          <span className={`${styles.alert} ${styles[alert.tone]}`}>
-            <Icon size={14} aria-hidden />
-            {alert.text}
+          <span className={styles.alerts}>
+            {alerts.map((alert) => (
+              <AlertLine key={alert.text} alert={alert} />
+            ))}
           </span>
         );
       },

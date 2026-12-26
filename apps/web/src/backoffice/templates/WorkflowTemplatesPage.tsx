@@ -196,11 +196,15 @@ export function WorkflowTemplatesPage() {
                       ) : null}
                     </div>
                     <div className={wfTabStyles.badges}>
+                      {/* Selos que dizem o que são: "v2" em verde lia como "ativo", e a
+                          categoria igual ao nome só repetia o título (A285). */}
                       {tpl.latestVersionNumber !== null ? (
-                        <Badge tone="success">v{tpl.latestVersionNumber}</Badge>
-                      ) : null}
-                      {tpl.suggestedCategory ? (
-                        <Badge tone="primary">{tpl.suggestedCategory}</Badge>
+                        <Badge tone="muted">{`Versão ${tpl.latestVersionNumber} publicada`}</Badge>
+                      ) : (
+                        <Badge tone="muted">Sem versão publicada</Badge>
+                      )}
+                      {tpl.suggestedCategory && tpl.suggestedCategory !== tpl.name ? (
+                        <Badge tone="primary">{`Categoria: ${tpl.suggestedCategory}`}</Badge>
                       ) : null}
                     </div>
                   </div>

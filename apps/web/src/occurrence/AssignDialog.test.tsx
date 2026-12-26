@@ -147,7 +147,7 @@ describe('assign dialog', () => {
     expect(screen.getByRole('radio', { name: /Obras · Zona Norte/ })).not.toBeChecked();
     expect(screen.getByText('Sugerida: mais próxima')).toBeInTheDocument();
     expect(
-      screen.getByText(metaText('3 agentes · 4 atividades abertas · base a 1,1 km')),
+      screen.getByText(metaText('3 agentes ativos · 4 atividades abertas · base a 1,1 km')),
     ).toBeInTheDocument();
     expect(
       screen.getByText(metaText('Buraco na via · Rua das Flores, 120 · 6 relatos')),

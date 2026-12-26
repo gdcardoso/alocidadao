@@ -120,7 +120,11 @@ function suggestionTitle(count: number, distanceM: number): string {
 }
 
 function reportMeta(request: OccurrenceDetail['requests'][number]): string {
-  const where = request.distanceM < 1 ? 'no centro' : `a ${formatDistance(request.distanceM)}`;
+  // "No centro" lia como o bairro Centro: a referência é o ponto da ocorrência (A283).
+  const where =
+    request.distanceM < 1
+      ? 'no ponto da ocorrência'
+      : `a ${formatDistance(request.distanceM)} do ponto`;
   return `${request.protocol} · ${formatDayMonth(new Date(request.createdAt))} · ${where}`;
 }
 
@@ -718,7 +722,20 @@ export function PointPanel({
                 {/* "Outros caminhos" e Recusar dividem a linha: o rodapé não cresce com o fluxo. */}
                 {otherTransitions.length + refusals.length > 0 ? (
                   <div className={styles.footerRow}>
-                    {otherTransitions.length > 0 ? (
+                    {otherTransitions.length === 1 ? (
+                      // Um caminho só: o botão com o nome dele, sem o menu de um item (A267).
+                      // Fica na linha de baixo, meia largura, com o peso de antes (A208).
+                      <Button
+                        variant="secondary"
+                        size="md"
+                        className={styles.grow}
+                        icon={<TransitionIcon transition={otherTransitions[0]!} />}
+                        disabled={busy || (inTriage && hasUnchecked)}
+                        onClick={() => openTransition(otherTransitions[0]!)}
+                      >
+                        {otherTransitions[0]!.label}
+                      </Button>
+                    ) : otherTransitions.length > 1 ? (
                       <RowMenu
                         label="ocorrência"
                         buttonLabel="Outros caminhos"

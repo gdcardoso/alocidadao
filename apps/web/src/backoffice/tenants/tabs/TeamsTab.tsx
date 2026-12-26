@@ -88,7 +88,7 @@ export function TeamsTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
       hint="Equipes da prefeitura, quantos agentes cada uma tem e se está ativa. Para mudar a secretaria ou desativar, abra o painel."
       emptyText="Nenhuma equipe cadastrada."
       create={{
-        label: 'Cadastrar equipe',
+        label: 'Nova equipe',
         emptyText:
           'Equipes e agentes são cadastrados no painel da prefeitura. Comece pela equipe; os agentes são adicionados depois, dentro dela.',
       }}

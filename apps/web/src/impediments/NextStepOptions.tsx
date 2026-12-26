@@ -271,6 +271,9 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
   const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
   // Mesma ajuda de Mudar prazo: enquanto a data é a sugerida, diz de onde ela veio.
   const suggestedHelp = suggestedDueHelp(dueChoice === null && Boolean(data?.defaultDueDate));
+  const dueHelp = [suggestedHelp, 'Visível só para a prefeitura e a equipe.']
+    .filter(Boolean)
+    .join(' ');
   const trimmedReason = reason.trim();
 
   let step: NextStep | null = null;
@@ -415,8 +418,8 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
             <DueDateField
               // Reatribuir substitui o prazo que já existe.
               label="Novo prazo combinado"
-              hint="visível só para a prefeitura e a equipe"
-              help={suggestedHelp}
+              // A nota vai para a ajuda: na linha do rótulo, os dois quebravam (A275).
+              help={dueHelp}
               value={dueDate}
               onChange={setDueChoice}
               missing={{ id: missingId, text: missing === MISSING_DUE ? missing : null }}
@@ -461,8 +464,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         <DueDateField
           key={rescheduleId}
           label="Novo prazo combinado"
-          hint="visível só para a prefeitura e a equipe"
-          help={suggestedHelp}
+          help={dueHelp}
           value={dueDate}
           onChange={setDueChoice}
         />

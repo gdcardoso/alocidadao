@@ -111,7 +111,7 @@ describe('TeamsTab', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar');
   });
 
-  it('with teams, Cadastrar equipe enters the panel with the create dialog request', async () => {
+  it('with teams, Nova equipe enters the panel with the create dialog request', async () => {
     load.mockResolvedValue({
       items: [
         {
@@ -133,8 +133,8 @@ describe('TeamsTab', () => {
     const onOpenPanel = renderTab();
 
     await screen.findByText('Turno A');
-    expect(screen.getAllByRole('button', { name: 'Cadastrar equipe' })).toHaveLength(1);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Cadastrar equipe' }));
+    expect(screen.getAllByRole('button', { name: 'Nova equipe' })).toHaveLength(1);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Nova equipe' }));
     expect(onOpenPanel).toHaveBeenCalledWith('/equipes?cadastrar=1');
   });
 
@@ -146,24 +146,24 @@ describe('TeamsTab', () => {
     expect(
       screen.getByText(/Equipes e agentes são cadastrados no painel da prefeitura/),
     ).toBeVisible();
-    const buttons = screen.getAllByRole('button', { name: 'Cadastrar equipe' });
+    const buttons = screen.getAllByRole('button', { name: 'Nova equipe' });
     expect(buttons).toHaveLength(1);
     await userEvent.setup().click(buttons[0]!);
     expect(onOpenPanel).toHaveBeenCalledWith('/equipes?cadastrar=1');
   });
 
-  it('while loading, Cadastrar equipe is not shown yet', () => {
+  it('while loading, Nova equipe is not shown yet', () => {
     load.mockReturnValue(new Promise(() => {}));
     renderTab();
     expect(screen.getAllByText('Carregando…')[0]).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Cadastrar equipe' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nova equipe' })).toBeNull();
   });
 
-  it('when loading fails, Cadastrar equipe stays available at the top', async () => {
+  it('when loading fails, Nova equipe stays available at the top', async () => {
     load.mockRejectedValue(new Error('boom'));
     const onOpenPanel = renderTab();
     await screen.findByRole('alert');
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Cadastrar equipe' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Nova equipe' }));
     expect(onOpenPanel).toHaveBeenCalledWith('/equipes?cadastrar=1');
   });
 });

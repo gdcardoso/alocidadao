@@ -105,7 +105,14 @@ export function TeamsPage() {
   // A equipe aberta pela URL aparece mesmo desativada com o filtro desligado (ex.: logo depois de
   // desativá-la), para a tela não pular sozinha para outra.
   const teams = allTeams.filter((team) => team.active || showInactive || team.id === requested);
-  const selected = teams.find((team) => team.id === requested) ?? teams[0];
+  // Sem `?equipe=`, abre na equipe com mais atividades abertas (o trabalho do dia), não na
+  // primeira da ordem alfabética, que podia ser uma equipe parada (A277).
+  const busiest = teams.reduce<(typeof teams)[number] | undefined>(
+    (best, team) =>
+      team.active && (!best || team.openWorkOrderCount > best.openWorkOrderCount) ? team : best,
+    undefined,
+  );
+  const selected = teams.find((team) => team.id === requested) ?? busiest ?? teams[0];
   const activeTeams = allTeams.filter((team) => team.active);
 
   const agentsQuery = useQuery({

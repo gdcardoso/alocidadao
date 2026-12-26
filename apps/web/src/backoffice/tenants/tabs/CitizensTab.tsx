@@ -8,7 +8,7 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../../../api';
-import { formatNumericDateTime } from '../../../format/date';
+import { formatFullDateTime } from '../../../format/date';
 import { formatLastAccess } from '../../../format/last-active';
 import { useNow } from '../../../format/use-now';
 import { FilterSelect } from '../../../map/MapFilters';
@@ -86,7 +86,7 @@ export function CitizensTab({ tenant }: TenantTabProps) {
       header: 'Último relato',
       width: 160,
       render: (row) => (
-        <span className={styles.muted}>{formatNumericDateTime(new Date(row.lastRequestAt))}</span>
+        <span className={styles.muted}>{formatFullDateTime(new Date(row.lastRequestAt))}</span>
       ),
     },
     {

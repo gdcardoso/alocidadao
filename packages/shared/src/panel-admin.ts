@@ -220,6 +220,8 @@ export const managerRowSchema = z.object({
   role: panelRoleSchema,
   status: membershipStatusSchema,
   departments: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  /** Último acesso ao painel; nulo enquanto nunca entrou (convidado, A259). */
+  lastActiveAt: z.iso.datetime().nullable().optional(),
 });
 export type ManagerRow = z.infer<typeof managerRowSchema>;
 

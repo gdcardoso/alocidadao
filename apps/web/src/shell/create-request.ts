@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 
 /**
  * Parâmetro que pede ao painel para abrir o diálogo de cadastro da página (o atalho
- * "Cadastrar equipe" / "Cadastrar gestor" do backoffice usa `?cadastrar=1`).
+ * "Nova equipe" / "Novo gestor" do backoffice usa `?cadastrar=1`).
  */
 export const CREATE_PARAM = 'cadastrar';
 

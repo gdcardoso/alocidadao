@@ -34,3 +34,19 @@
 .warning .help {
   color: var(--warning-strong);
 }
+
+/* Celular baixo: cartão compacto, sem a linha de apoio (A281). */
+@media (max-width: 767px) and (max-height: 700px) {
+  .card {
+    gap: 2px;
+    padding: 10px 12px;
+  }
+
+  .value {
+    font-size: 20px;
+  }
+
+  .help {
+    display: none;
+  }
+}

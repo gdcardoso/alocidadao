@@ -112,10 +112,29 @@ describe('ManagersPage', () => {
     expect(
       screen.getByText(
         metaText(
-          /^O gestor entra no painel com o CPF e recebe o código neste e-mail e vê só as ocorrências das secretarias marcadas\. O admin da prefeitura não tem menu: para mudá-lo, fale com o suporte do Alô Cidadão pelo WhatsApp .+ ou .+@.+\.$/,
+          /^O gestor entra no painel com o CPF e recebe o código neste e-mail e vê só as ocorrências das secretarias marcadas\. Quem muda o admin da prefeitura é o suporte do Alô Cidadão: WhatsApp .+ ou .+@.+\.$/,
         ),
       ),
     ).toBeInTheDocument();
+  });
+
+  it('shows who already uses the panel; the invite is only resent to who never entered (A259)', async () => {
+    const ana = manager({
+      userId: '55555555-5555-4555-8555-555555555555',
+      name: 'Ana Souza',
+      lastActiveAt: new Date().toISOString(),
+    });
+    managers.mockResolvedValue({ items: [carlos, ana, rita] });
+    const user = renderAdminPage(<ManagersPage />, '/equipes/gestores');
+    const anaRow = (await screen.findByText('Ana Souza')).closest('tr')!;
+    expect(within(anaRow).getByText('Ativo')).toBeInTheDocument();
+    expect(within(anaRow).getByText(/^último acesso hoje/)).toBeInTheDocument();
+    const carlosRow = screen.getByText('Carlos Almeida').closest('tr')!;
+    expect(within(carlosRow).getByText('Convidado')).toBeInTheDocument();
+    expect(within(carlosRow).getByText('nunca entrou')).toBeInTheDocument();
+
+    await user.click(within(anaRow).getByRole('button', { name: 'Ações de Ana Souza' }));
+    expect(screen.queryByRole('menuitem', { name: 'Reenviar convite' })).not.toBeInTheDocument();
   });
 
   it('managers table has no "⋯" header text', async () => {

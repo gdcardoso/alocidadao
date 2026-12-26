@@ -181,12 +181,18 @@ describe('point panel', () => {
       screen.getByText(/^Relatos da mesma categoria a até 15 m são sugeridos/),
     ).toBeInTheDocument();
     expect(screen.getByText('Buraco grande perto da faixa de pedestres')).toBeInTheDocument();
-    expect(screen.getByText(metaText('2026-000123 · 20 out · no centro'))).toBeInTheDocument();
-    expect(screen.getByText(metaText('2026-000124 · 20 out · a 6 m'))).toBeInTheDocument();
-    expect(screen.queryByText(metaText('2026-000125 · 20 out · a 12 m'))).not.toBeInTheDocument();
+    expect(
+      screen.getByText(metaText('2026-000123 · 20 out · no ponto da ocorrência')),
+    ).toBeInTheDocument();
+    expect(screen.getByText(metaText('2026-000124 · 20 out · a 6 m do ponto'))).toBeInTheDocument();
+    expect(
+      screen.queryByText(metaText('2026-000125 · 20 out · a 12 m do ponto')),
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Ver os outros 4 relatos' }));
-    expect(screen.getByText(metaText('2026-000125 · 20 out · a 12 m'))).toBeInTheDocument();
+    expect(
+      screen.getByText(metaText('2026-000125 · 20 out · a 12 m do ponto')),
+    ).toBeInTheDocument();
     expect(screen.getByText('Sem observação')).toBeInTheDocument();
     expect(screen.getAllByRole('checkbox')).toHaveLength(6);
     for (const box of screen.getAllByRole('checkbox')) expect(box).toBeChecked();

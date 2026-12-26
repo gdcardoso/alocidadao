@@ -2,16 +2,23 @@ import type { TeamOption } from '@alocidadao/shared';
 import { formatDistance } from '../format/distance';
 
 /**
- * `3 agentes · 4 atividades abertas · base a 1,1 km` (sem base, sem o último trecho). A
+ * `3 agentes ativos · 4 atividades abertas · base a 1,1 km` (sem base, sem o último trecho). A
  * distância é até uma ocorrência: em lote (`withDistance` false) ela sai.
  */
 export function teamMeta(team: TeamOption, withDistance = true): string {
-  const agents = team.activeAgentCount === 1 ? '1 agente' : `${team.activeAgentCount} agentes`;
+  // O mesmo texto das Equipes ("2 agentes ativos"); sem nenhum, o selo "Sem agente ativo" já diz
+  // e a meta não repete com "0 agentes" (A263).
+  const agents =
+    team.activeAgentCount === 0
+      ? null
+      : team.activeAgentCount === 1
+        ? '1 agente ativo'
+        : `${team.activeAgentCount} agentes ativos`;
   const open =
     team.openWorkOrderCount === 1
       ? '1 atividade aberta'
       : `${team.openWorkOrderCount} atividades abertas`;
-  const parts = [agents, open];
+  const parts = agents ? [agents, open] : [open];
   if (withDistance && team.baseDistanceM !== null)
     parts.push(`base a ${formatDistance(team.baseDistanceM)}`);
   return parts.join(' · ');

@@ -190,7 +190,8 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
           <DialogCancelButton />
           <Button
             size="sm"
-            disabled={!valid || save.isPending}
+            // Editar sem mudança não tem o que salvar: o Salvar acende quando algo muda.
+            disabled={!valid || (editing && !dirty) || save.isPending}
             aria-describedby={!valid && missing ? missingId : undefined}
             onClick={() => save.mutate()}
           >

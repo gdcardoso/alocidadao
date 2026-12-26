@@ -72,6 +72,15 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
   }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
+  // Editar sem mudança não tem o que salvar: o Salvar acende quando algo muda (espaço nas
+  // pontas do nome não conta, porque não chega ao banco).
+  const unchanged =
+    editing &&
+    name.trim() === category.name &&
+    icon === category.icon &&
+    iconGroup === category.iconGroup &&
+    departmentId === category.departmentId;
+
   const deadlineNumber = Number(deadline);
   const valid =
     name.trim().length >= NAME_MIN &&
@@ -267,7 +276,11 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
         <Button variant="secondary" size="sm" onClick={onClose}>
           Cancelar
         </Button>
-        <Button size="sm" disabled={!valid || save.isPending} onClick={() => save.mutate()}>
+        <Button
+          size="sm"
+          disabled={!valid || unchanged || save.isPending}
+          onClick={() => save.mutate()}
+        >
           Salvar
         </Button>
       </footer>

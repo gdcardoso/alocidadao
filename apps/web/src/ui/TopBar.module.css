@@ -95,6 +95,24 @@
   order: 1;
 }
 
+/*
+ * Celular e tablet: título e ação principal na mesma linha; a busca e os filtros descem juntos.
+ * A 820, só o botão descia, sozinho à esquerda sob o título, e o conjunto parecia quebrado.
+ */
+@media (max-width: 1279px) {
+  .titleLine {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .titleLine .titles {
+    flex-basis: auto;
+  }
+}
+
 .filtersToggle,
 .filtersBar {
   display: none;
@@ -150,19 +168,6 @@
 
   .titles {
     flex-basis: 100%;
-  }
-
-  /* Celular: título e ação principal na mesma linha; o resto desce. */
-  .titleLine {
-    display: flex;
-    flex-basis: 100%;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-  }
-
-  .titleLine .titles {
-    flex-basis: auto;
   }
 }
 

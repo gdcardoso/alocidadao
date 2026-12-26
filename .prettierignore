@@ -7,3 +7,7 @@ packages/db/migrations/meta
 apps/mobile/android
 apps/mobile/ios
 packages/db/data/*.geojson
+
+# Skills e comandos de IA copiados de terceiros (rodrigobranas/iadevt6_4)
+.claude
+.agents

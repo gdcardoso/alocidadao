@@ -1,5 +1,5 @@
 import type { PanelCounts } from '@alocidadao/shared';
-import { ArrowRight, CircleCheck } from 'lucide-react';
+import { ArrowRight, CircleCheck, Inbox } from 'lucide-react';
 import { Link } from 'react-router';
 import { QUEUE_TABS } from '../shell/queue-tabs';
 import { usePanel } from '../shell/use-panel';
@@ -13,8 +13,9 @@ export interface EmptyQueueProps {
 }
 
 /**
- * Fila vazia: fecha o ciclo em verde ("Tudo em dia") e aponta para as outras filas que ainda
- * têm trabalho, com os mesmos números do menu.
+ * Fila vazia. Com as outras filas também vazias, fecha o ciclo em verde ("Tudo em dia"). Com
+ * trabalho em outra fila, diz só que esta está vazia, sem o verde (ele afirmava "tudo em dia"
+ * ao lado de 15 atrasadas), e aponta para elas com os mesmos números do menu.
  */
 export function EmptyQueue({ current, text }: EmptyQueueProps) {
   const { counts } = usePanel();
@@ -22,13 +23,15 @@ export function EmptyQueue({ current, text }: EmptyQueueProps) {
     (tab) => tab.counter !== current && !tab.waiting && (counts?.[tab.counter] ?? 0) > 0,
   );
 
+  const allDone = next.length === 0;
+
   return (
     <section className={styles.empty} aria-labelledby="empty-queue-title">
-      <span className={styles.mark} aria-hidden="true">
-        <CircleCheck size={28} />
+      <span className={allDone ? styles.mark : styles.markNeutral} aria-hidden="true">
+        {allDone ? <CircleCheck size={28} /> : <Inbox size={28} />}
       </span>
       <h2 id="empty-queue-title" className={styles.title}>
-        Tudo em dia
+        {allDone ? 'Tudo em dia' : 'Nada nesta fila'}
       </h2>
       <p className={styles.text}>{text}</p>
       {next.length > 0 ? (

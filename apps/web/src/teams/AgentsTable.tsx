@@ -101,6 +101,17 @@ function menuItems(
   return items;
 }
 
+/** A ação mais comum da situação: o mesmo item do menu, à vista na linha. */
+function quickAction(agent: AgentRow, props: AgentsTableProps): RowMenuItem | null {
+  const label =
+    agent.status === 'invited'
+      ? 'Reenviar convite'
+      : agent.status === 'inactive'
+        ? 'Reativar'
+        : null;
+  return menuItems(agent, props).find((item) => item.label === label) ?? null;
+}
+
 /** Tabela de agentes da equipe (W6): sem a coluna "Em aberto". */
 export function AgentsTable(props: AgentsTableProps) {
   const { agents, teamId } = props;
@@ -145,7 +156,34 @@ export function AgentsTable(props: AgentsTableProps) {
       ),
     },
     // Cabe o selo mais longo ("Convidado") com o detalhe da equipe a 1024 (tabela de ~620).
-    { key: 'status', header: 'Situação', width: 170, render: (agent) => statusBadge(agent.status) },
+    {
+      key: 'status',
+      header: 'Situação',
+      width: 170,
+      // A ação comum de cada situação fica à vista, embaixo do selo (antes, só no "⋯" e
+      // explicada num parágrafo): convidado reenvia o convite; desativado reativa.
+      render: (agent) => {
+        const quick = quickAction(agent, props);
+        return (
+          <div className={styles.statusCell}>
+            {statusBadge(agent.status)}
+            {quick ? (
+              <button
+                type="button"
+                className={styles.quickAction}
+                aria-label={`${quick.label}: ${agent.name}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  quick.onSelect();
+                }}
+              >
+                {quick.label}
+              </button>
+            ) : null}
+          </div>
+        );
+      },
+    },
     {
       key: 'last',
       header: 'Último acesso',

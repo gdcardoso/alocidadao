@@ -447,6 +447,15 @@ describe('TeamsPage', () => {
     expect(screen.queryByRole('menuitem', { name: 'Trocar número' })).not.toBeInTheDocument();
   });
 
+  it('a ação comum da situação fica à vista na linha: desativado reativa; ativo não tem', async () => {
+    renderPage();
+    await screen.findByText('Marcos Lima');
+    // Marcos (convidado) não tem e-mail: sem reenvio, nada à vista.
+    expect(screen.queryByRole('button', { name: 'Reenviar convite: Marcos Lima' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /: João Pereira$/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reativar: Carla Dias' })).toBeInTheDocument();
+  });
+
   it('resend invite is hidden while the tenant is still onboarding', async () => {
     const user = renderPage('manager', '/equipes', 'onboarding');
     await screen.findByText('Marcos Lima');

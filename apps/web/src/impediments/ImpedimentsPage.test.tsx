@@ -539,7 +539,7 @@ describe('ImpedimentsPage', () => {
     );
   });
 
-  it('com outro motivo, a pendência fica na ordem do fluxo, sem Sugerido', async () => {
+  it('com outro motivo, a pendência segue o fluxo, sem Sugerido, e Recusar vai por último', async () => {
     panelOccurrenceWorkflow.mockResolvedValue({
       availableTransitions: [
         transition('recusar', 'Recusar', { reason: true }),
@@ -552,7 +552,8 @@ describe('ImpedimentsPage', () => {
     renderPage();
     await screen.findByText('Próximo passo');
     const radios = await screen.findAllByRole('radio');
-    expect(radios[1]!.closest('label')?.textContent).toMatch(/^Pendente da concessionáriaLeva/);
+    expect(radios[0]!.closest('label')?.textContent).toMatch(/^Pendente da concessionáriaLeva/);
+    expect(radios.at(-1)!.closest('label')?.textContent).toMatch(/^Recusar/);
     expect(screen.queryByText('Sugerido')).not.toBeInTheDocument();
   });
 

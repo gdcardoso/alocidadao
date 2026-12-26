@@ -82,6 +82,12 @@ export function SearchBox({ onSelect }: SearchBoxProps) {
       }
       return;
     }
+    // Lista fechada pelo Esc, com texto: a seta a reabre, como no padrão de combobox.
+    if (!showList && (event.key === 'ArrowDown' || event.key === 'ArrowUp') && text.trim()) {
+      event.preventDefault();
+      setOpen(true);
+      return;
+    }
     if (!showList || items.length === 0) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -104,7 +110,8 @@ export function SearchBox({ onSelect }: SearchBoxProps) {
           role="combobox"
           aria-label="Buscar endereço ou protocolo"
           aria-expanded={showList && items.length > 0}
-          aria-controls={listId}
+          // Sem lista na tela, não aponta para um id que não existe.
+          aria-controls={showList && items.length > 0 ? listId : undefined}
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           placeholder="Buscar endereço ou protocolo"
           className={styles.searchInput}

@@ -207,7 +207,9 @@ export function Dialog({
             lastTextRef.current = event.target;
         }}
       >
-        <header className={styles.header}>
+        {/* div, não header/footer: dentro do diálogo, eles virariam os marcos banner e
+            contentinfo da página. */}
+        <div className={styles.header}>
           <div className={styles.titles}>
             <h2 id={titleId} className={styles.title}>
               {title}
@@ -223,7 +225,7 @@ export function Dialog({
           >
             <X size={18} />
           </button>
-        </header>
+        </div>
         <DialogDepth.Provider value={depth}>
           <DialogRequestClose.Provider value={requestClose}>
             {/* Com a pergunta aberta, o corpo não recebe foco nem texto: só a pergunta responde. */}
@@ -231,7 +233,7 @@ export function Dialog({
               {children}
             </div>
             {confirming ? (
-              <footer
+              <div
                 className={styles.footer}
                 role="alertdialog"
                 aria-labelledby={`${titleId}-discard`}
@@ -245,9 +247,9 @@ export function Dialog({
                 <Button variant="danger" size="sm" onClick={close}>
                   Descartar
                 </Button>
-              </footer>
+              </div>
             ) : footer ? (
-              <footer className={styles.footer}>{footer}</footer>
+              <div className={styles.footer}>{footer}</div>
             ) : null}
           </DialogRequestClose.Provider>
         </DialogDepth.Provider>

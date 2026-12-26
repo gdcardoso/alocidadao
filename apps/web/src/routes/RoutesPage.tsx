@@ -121,7 +121,8 @@ export function RoutesPage() {
       <TopBar
         title="Roteiros"
         subtitle={
-          list.data
+          // Vazio, o subtítulo "0 roteiros" só repetiria o aviso da área.
+          list.data && rows.length > 0
             ? `${rows.length === 1 ? '1 roteiro' : `${rows.length} roteiros`} ${
                 closed ? (rows.length === 1 ? 'encerrado' : 'encerrados') : 'em andamento'
               }`

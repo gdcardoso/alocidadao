@@ -73,7 +73,14 @@ const columns: DataTableColumn<RequestRow>[] = [
       </div>
     ),
   },
-  { key: 'place', header: 'Local', width: 280, render: (row) => row.address ?? '—' },
+  {
+    key: 'place',
+    header: 'Local',
+    width: 280,
+    // Endereço longo quebra em linhas: no cartão, o rótulo fica na altura da primeira.
+    stacked: true,
+    render: (row) => row.address ?? '—',
+  },
   {
     key: 'status',
     beside: true,
@@ -85,7 +92,8 @@ const columns: DataTableColumn<RequestRow>[] = [
   },
   {
     key: 'createdAt',
-    header: 'Aberta em',
+    // "Aberta em" repetia o selo "Aberta" no cartão do celular.
+    header: 'Data do relato',
     width: 130,
     // Sai no tablet (768–1279) para a tabela caber sem a coluna presa cobrir o Status.
     secondary: true,
@@ -338,7 +346,9 @@ export function RequestsPage() {
               <p className={styles.state}>
                 {emptyText(term, activeFilters > 0)}
                 {/* A mesma dica da busca do mapa: o formato que a busca aceita. */}
-                {term ? (
+                {/* Com filtro, quem pode ter esvaziado a lista é o filtro: a dica do formato
+                    culparia o número. */}
+                {term && activeFilters === 0 ? (
                   <span className={styles.stateHelp}>{emptySearchText(term).help}</span>
                 ) : null}
               </p>

@@ -73,7 +73,7 @@ describe('DepartmentCatalogPage', () => {
     expect(screen.getByText('1 de 4 no catálogo')).toBeVisible();
     await user.clear(screen.getByRole('searchbox', { name: 'Buscar secretaria' }));
     await user.type(screen.getByRole('searchbox', { name: 'Buscar secretaria' }), 'xyz');
-    expect(await screen.findByText('Nenhuma secretaria com "xyz".')).toBeVisible();
+    expect(await screen.findByText('Nenhuma secretaria com “xyz”.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Limpar busca' }));
     expect(await screen.findByText('Obras')).toBeVisible();
     expect(screen.getByRole('searchbox', { name: 'Buscar secretaria' })).toHaveValue('');
@@ -176,7 +176,8 @@ describe('DepartmentCatalogPage', () => {
     const { user } = renderWithBackoffice(<DepartmentCatalogPage />);
     await user.click(await screen.findByRole('button', { name: 'Nova secretaria' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nova secretaria no catálogo' });
-    const missing = 'Falta o nome da secretaria (pelo menos 2 letras).';
+    const missing = 'Escreva o nome da secretaria.';
+    const short = 'Escreva pelo menos 2 letras.';
     expect(within(dialog).getByText(missing)).toBeVisible();
     // Só vazio é o próximo passo, em cinza.
     expect(within(dialog).getByText(missing).className).toMatch(/quiet/);
@@ -184,9 +185,9 @@ describe('DepartmentCatalogPage', () => {
       expect.stringContaining(missing),
     );
     await user.type(within(dialog).getByLabelText('Nome da secretaria'), 'C');
-    expect(within(dialog).getByText(missing)).toBeVisible();
+    expect(within(dialog).getByText(short)).toBeVisible();
     await user.type(within(dialog).getByLabelText('Nome da secretaria'), 'u');
-    expect(within(dialog).queryByText(missing)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(short)).not.toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     expect(await screen.findByText('Descartar o que você escreveu?')).toBeVisible();

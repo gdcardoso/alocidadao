@@ -105,7 +105,9 @@ async function loadTenantDetail(tx: Transaction, tenantId: string) {
     .innerJoin(users, eq(users.id, staffAuditEvents.staffUserId))
     .where(eq(staffAuditEvents.tenantId, tenantId))
     .orderBy(desc(staffAuditEvents.createdAt))
-    .limit(5);
+    // O painel junta as repetidas em sequência ("Consultou os cidadãos · 5 vezes") e mostra 5
+    // grupos: com só 5 eventos, uma consulta repetida escondia o resto.
+    .limit(30);
   const detail = stats!;
   return {
     id: tenant.id,

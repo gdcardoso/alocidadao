@@ -128,8 +128,8 @@ export function AddStationsDialog({ tenantId, linkedCatalogIds, onClose }: AddSt
   });
 
   const trimmedName = name.trim();
-  const dirty =
-    selected.size > 0 || (creating && (trimmedName !== '' || description.trim() !== ''));
+  const written = creating && (trimmedName !== '' || description.trim() !== '');
+  const dirty = selected.size > 0 || written;
 
   function startCreating(query: string) {
     setCreating(true);
@@ -186,6 +186,9 @@ export function AddStationsDialog({ tenantId, linkedCatalogIds, onClose }: AddSt
       }
       onClose={onClose}
       dirty={dirty}
+      discard={
+        written ? undefined : { question: 'Descartar o que você marcou?', keep: 'Continuar' }
+      }
       footer={
         <>
           {generalError ? (
@@ -245,7 +248,11 @@ export function AddStationsDialog({ tenantId, linkedCatalogIds, onClose }: AddSt
               {nameMissing ? (
                 <MissingNote
                   id={`${id}-missing`}
-                  text={`Falta o nome da secretaria (pelo menos ${NAME_MIN} letras).`}
+                  text={
+                    trimmedName === ''
+                      ? 'Escreva o nome da secretaria.'
+                      : `Escreva pelo menos ${NAME_MIN} letras.`
+                  }
                   quiet={trimmedName === ''}
                 />
               ) : null}

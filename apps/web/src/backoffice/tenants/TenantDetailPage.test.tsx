@@ -186,6 +186,26 @@ describe('TenantDetailPage', () => {
     expect(screen.getByText('Nenhuma ação da equipe Alô Cidadão ainda.')).toBeInTheDocument();
   });
 
+  it('joins the same action in a row and still shows the older ones', async () => {
+    const repeated = Array.from({ length: 6 }, (_, index) => ({
+      action: 'support.enter',
+      staffName: 'Lucas Prado',
+      at: `2026-10-26T13:0${5 - index}:00Z`,
+    }));
+    tenant.mockResolvedValue(
+      detail({
+        recentStaffActions: [
+          ...repeated,
+          { action: 'tenant.create', staffName: 'Marina Dias', at: '2026-10-12T15:00:00Z' },
+        ],
+      }),
+    );
+    renderPage();
+    expect(await screen.findByText(/· 6 vezes$/)).toBeInTheDocument();
+    expect(screen.getByText(/\(a última\)$/)).toBeInTheDocument();
+    expect(screen.getByText('Marina Dias · 12 out')).toBeInTheDocument();
+  });
+
   it('review card turns warning only with late reviews', async () => {
     renderPage();
     const card = (await screen.findByText('Aguardando revisão')).parentElement!;

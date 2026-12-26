@@ -444,6 +444,7 @@ describe('TeamsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Ações de Carla Dias' }));
     expect(screen.queryByRole('menuitem', { name: 'Reenviar convite' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Trocar e-mail' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Trocar número' })).not.toBeInTheDocument();
   });
 
   it('resend invite is hidden while the tenant is still onboarding', async () => {

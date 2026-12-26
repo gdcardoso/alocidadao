@@ -88,13 +88,15 @@
 
 .blocks {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 16px;
 }
 
+/* Base de 280: a 820, três blocos davam ~210 e o valor vazava do cartão; dois por linha cabem. */
 .block {
   display: flex;
-  flex: 1;
+  flex: 1 1 280px;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
@@ -134,6 +136,7 @@
 .rowValue {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-secondary);
   text-align: right;
 }
@@ -199,6 +202,24 @@
 }
 
 /* Celular: ações do cabeçalho abaixo do título, abas roláveis, indicadores 2x2, blocos em coluna. */
+/*
+ * Tablet: as ações descem para baixo do título, à esquerda. Ao lado delas, o título quebrava em
+ * "Prefeitura de / Goiânia" e o selo de situação ficava solto.
+ */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .titleRow {
+    flex-wrap: wrap;
+  }
+
+  .titles {
+    flex: 1 1 100%;
+  }
+
+  .actions {
+    align-items: flex-start;
+  }
+}
+
 @media (max-width: 767px) {
   .header {
     padding: 16px 16px 0;

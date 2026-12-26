@@ -244,9 +244,7 @@ describe('StationsTab', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Editar Prefeitura' });
     const name = within(dialog).getByLabelText('Nome da secretaria');
     await user.clear(name);
-    expect(
-      within(dialog).getByText('Falta o nome da secretaria (pelo menos 2 letras).'),
-    ).toBeVisible();
+    expect(within(dialog).getByText('Escreva o nome da secretaria.')).toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeDisabled();
     await user.type(name, 'Central 156');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));

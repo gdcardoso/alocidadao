@@ -90,3 +90,7 @@
     height: 44px;
   }
 }
+
+.muted {
+  color: var(--text-secondary);
+}

@@ -146,7 +146,11 @@ export function CatalogEntryDialog({ entry, onClose }: CatalogEntryDialogProps) 
         {tooShort ? (
           <MissingNote
             id={`${id}-missing`}
-            text={`Falta o nome da secretaria (pelo menos ${NAME_MIN} letras).`}
+            text={
+              trimmedName === ''
+                ? 'Escreva o nome da secretaria.'
+                : `Escreva pelo menos ${NAME_MIN} letras.`
+            }
             quiet={trimmedName === ''}
           />
         ) : null}

@@ -140,7 +140,12 @@ export function DepartmentCatalogPage() {
       width: 110,
       cardHide: true,
       render: (row) =>
-        row.active ? <Badge tone="success">Ativa</Badge> : <Badge tone="muted">Inativa</Badge>,
+        // Selo só para o que foge do comum: a ativa é a regra e fica em texto.
+        row.active ? (
+          <span className={styles.muted}>Ativa</span>
+        ) : (
+          <Badge tone="muted">Inativa</Badge>
+        ),
     },
     ...(isAdmin
       ? [
@@ -239,7 +244,7 @@ export function DepartmentCatalogPage() {
                 {items.length === 0
                   ? 'Nenhuma secretaria no catálogo.'
                   : searchKey !== ''
-                    ? `Nenhuma secretaria com "${search.trim()}"${origin === ALL ? '' : ' nesta origem'}.`
+                    ? `Nenhuma secretaria com “${search.trim()}”${origin === ALL ? '' : ' nesta origem'}.`
                     : 'Nenhuma secretaria com esta origem.'}
               </p>
               {items.length === 0 ? null : searchKey !== '' ? (

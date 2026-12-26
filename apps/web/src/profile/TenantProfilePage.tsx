@@ -2,15 +2,15 @@ import { PLAN_LABELS, TENANT_STATUS_LABELS, type TenantProfile } from '@alocidad
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { api } from '../api';
+import { formatDate } from '../format/date';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { TopBar } from '../ui/TopBar';
 import styles from './TenantProfilePage.module.css';
 
-/** `2026-02-01` vira `01/02/2026`. */
-function formatDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-');
-  return `${day}/${month}/${year}`;
+/** `2026-02-01` vira `1 fev 2026`, o formato de data do painel (meio-dia: o dia não vira). */
+function formatIsoDay(isoDate: string): string {
+  return formatDate(new Date(`${isoDate}T12:00:00Z`));
 }
 
 function neighborhoodsText({ count, source }: TenantProfile['neighborhoods']): string {
@@ -69,7 +69,8 @@ export function TenantProfilePage() {
                 <Item label="Município e UF">{`${profile.city} · ${profile.state}`}</Item>
                 <Item label="Código IBGE">{profile.ibgeCode}</Item>
                 <Item label="Central de atendimento">
-                  {profile.centralPhone ?? 'Não informada'}
+                  {/* Falta de dado não pesa como dado: em cinza e sem negrito. */}
+                  {profile.centralPhone ?? <span className={styles.missing}>Não informada</span>}
                 </Item>
                 <Item label="Situação">{TENANT_STATUS_LABELS[profile.status]}</Item>
               </dl>
@@ -80,11 +81,11 @@ export function TenantProfilePage() {
                   <Item label="Plano">{PLAN_LABELS[profile.contract.plan]}</Item>
                   <Item label="Vigência">
                     {profile.contract.endsOn
-                      ? `${formatDate(profile.contract.startsOn)} a ${formatDate(profile.contract.endsOn)}`
-                      : `A partir de ${formatDate(profile.contract.startsOn)}`}
+                      ? `${formatIsoDay(profile.contract.startsOn)} a ${formatIsoDay(profile.contract.endsOn)}`
+                      : `A partir de ${formatIsoDay(profile.contract.startsOn)}`}
                   </Item>
                   <Item label="Gestores e agentes">
-                    {`${profile.panelUserCount} de ${profile.contract.includedPanelUsers} incluídos`}
+                    {`${profile.panelUserCount} em uso, de ${profile.contract.includedPanelUsers} no plano`}
                   </Item>
                 </dl>
               ) : (

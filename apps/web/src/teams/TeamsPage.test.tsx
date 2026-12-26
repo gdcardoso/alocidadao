@@ -638,7 +638,7 @@ describe('TeamsPage', () => {
     expect(
       within(dialog).getByText(
         metaText(
-          'Ele deixa de ver as atividades da equipe Obras · Centro e continua na equipe Obras · Zona Norte.',
+          'João Pereira deixa de ver as atividades da equipe Obras · Centro e continua na equipe Obras · Zona Norte.',
         ),
       ),
     ).toBeInTheDocument();
@@ -669,7 +669,7 @@ describe('TeamsPage', () => {
     expect(
       within(await screen.findByRole('dialog')).getByText(
         metaText(
-          'Ele deixa de ver as atividades no app em todas as equipes (Obras · Centro, Obras · Zona Norte). Dá para reativar depois.',
+          'João Pereira deixa de ver as atividades no app em todas as equipes (Obras · Centro, Obras · Zona Norte). Dá para reativar depois.',
         ),
       ),
     ).toBeInTheDocument();
@@ -717,7 +717,9 @@ describe('TeamsPage', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Desativar' }));
     const dialog = await screen.findByRole('dialog', { name: 'Desativar João Pereira?' });
     expect(
-      within(dialog).getByText('Ele deixa de ver as atividades no app. Dá para reativar depois.'),
+      within(dialog).getByText(
+        'João Pereira deixa de ver as atividades no app. Dá para reativar depois.',
+      ),
     ).toBeInTheDocument();
     expect(updateAgent).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Desativar' }));

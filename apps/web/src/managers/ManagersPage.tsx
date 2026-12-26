@@ -81,8 +81,8 @@ export function ManagersPage() {
       ]);
       toast.show(
         input.action === 'deactivate'
-          ? `${input.manager.name} desativado.`
-          : `${input.manager.name} reativado.`,
+          ? `Acesso de ${input.manager.name} desativado.`
+          : `Acesso de ${input.manager.name} reativado.`,
       );
       setDialog(null);
     },
@@ -252,7 +252,7 @@ export function ManagersPage() {
             />
             <p className={styles.note}>
               <Info size={16} aria-hidden="true" />O gestor entra no painel com o CPF e recebe o
-              código neste e-mail. Ele vê só as ocorrências das secretarias marcadas. O admin da
+              código neste e-mail e vê só as ocorrências das secretarias marcadas. O admin da
               prefeitura não tem menu: para mudá-lo, fale com o suporte do Alô Cidadão.
             </p>
           </>
@@ -264,7 +264,7 @@ export function ManagersPage() {
       {dialog?.kind === 'deactivate' ? (
         <ConfirmDialog
           title={`Desativar ${dialog.manager.name}?`}
-          text="Ele deixa de entrar no painel. Dá para reativar depois."
+          text={`${dialog.manager.name} deixa de entrar no painel. Dá para reativar depois.`}
           confirmLabel="Desativar"
           tone="danger"
           pending={toggle.isPending}

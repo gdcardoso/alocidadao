@@ -149,7 +149,7 @@ describe('TenantDetailPage', () => {
     expect(screen.getAllByRole('link', { name: /^Gerenciar/ })).toHaveLength(4);
 
     expect(screen.getByText('01/11/2026 a 31/10/2027')).toBeInTheDocument();
-    expect(screen.getByText('18 de 50 incluídos')).toBeInTheDocument();
+    expect(screen.getByText('18 em uso, de 50 no plano')).toBeInTheDocument();
     expect(screen.getByText('156')).toBeInTheDocument();
 
     expect(screen.getByText('Entrou no painel (suporte)')).toBeInTheDocument();

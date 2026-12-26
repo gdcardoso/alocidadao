@@ -155,7 +155,9 @@ export function CategoriesPage() {
         subtitle="O que o cidadão pode escolher ao registrar uma solicitação"
         subtitleShort="O que o cidadão pode escolher."
         actions={
+          // Contornado, como "Nova equipe" e "Novo gestor": criar é ação de configuração.
           <Button
+            variant="secondary"
             size="sm"
             icon={<Plus size={16} aria-hidden="true" />}
             onClick={() => changeEditing({ kind: 'create' })}

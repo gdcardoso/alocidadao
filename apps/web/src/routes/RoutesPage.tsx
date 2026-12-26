@@ -149,7 +149,7 @@ export function RoutesPage() {
               <div className={routeStyles.empty}>
                 <p className={styles.state}>
                   Nenhum roteiro em andamento. Na Triagem, selecione ocorrências próximas e use
-                  "Criar roteiro".
+                  “Criar roteiro”.
                 </p>
                 <Link to="/triagem" className={routeStyles.emptyLink}>
                   Ir para a Triagem

@@ -47,8 +47,8 @@ describe('TenantProfilePage', () => {
 
     const contract = screen.getByRole('region', { name: 'Contrato' });
     expect(within(contract).getByText('Completo')).toBeInTheDocument();
-    expect(within(contract).getByText('01/02/2026 a 01/02/2027')).toBeInTheDocument();
-    expect(within(contract).getByText('4 de 10 incluídos')).toBeInTheDocument();
+    expect(within(contract).getByText('1 fev 2026 a 1 fev 2027')).toBeInTheDocument();
+    expect(within(contract).getByText('4 em uso, de 10 no plano')).toBeInTheDocument();
 
     const neighborhoods = screen.getByRole('region', { name: 'Bairros' });
     expect(

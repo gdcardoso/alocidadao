@@ -149,9 +149,12 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
       </header>
       <div className={styles.editorBody}>
         <div className={fields.field}>
-          <label htmlFor={`${ids}-name`} className={fields.label}>
-            Nome no app
-          </label>
+          <div className={fields.labelRow}>
+            <label htmlFor={`${ids}-name`} className={fields.label}>
+              Nome no app
+            </label>
+            <span className={fields.hint}>obrigatório</span>
+          </div>
           <input
             id={`${ids}-name`}
             className={fields.input}
@@ -179,7 +182,7 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
             <CategorySquare icon={icon} iconGroup={iconGroup} size={36} />
             <select
               id={`${ids}-icon`}
-              className={fields.input}
+              className={fields.select}
               value={icon}
               onChange={(event) => setIcon(event.target.value)}
             >
@@ -198,7 +201,7 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
           </label>
           <select
             id={`${ids}-group`}
-            className={fields.input}
+            className={fields.select}
             value={iconGroup}
             onChange={(event) => setIconGroup(event.target.value as IconGroup)}
           >
@@ -211,12 +214,15 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
         </div>
 
         <div className={fields.field}>
-          <label htmlFor={`${ids}-department`} className={fields.label}>
-            Secretaria responsável
-          </label>
+          <div className={fields.labelRow}>
+            <label htmlFor={`${ids}-department`} className={fields.label}>
+              Secretaria responsável
+            </label>
+            <span className={fields.hint}>obrigatório</span>
+          </div>
           <select
             id={`${ids}-department`}
-            className={fields.input}
+            className={fields.select}
             value={departmentId}
             onChange={(event) => setDepartmentId(event.target.value)}
           >

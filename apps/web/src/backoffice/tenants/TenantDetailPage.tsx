@@ -183,7 +183,7 @@ export function TenantDetailPage() {
     {
       label: 'Gestores e agentes',
       value: contract
-        ? `${stats.panelUserCount} de ${contract.includedPanelUsers} incluídos`
+        ? `${stats.panelUserCount} em uso, de ${contract.includedPanelUsers} no plano`
         : String(stats.panelUserCount),
     },
     { label: 'Central de atendimento', value: tenant.centralPhone ?? 'Não informada' },

@@ -156,10 +156,17 @@
 
 .note {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   color: var(--text-secondary);
   font-size: 13px;
+  line-height: 1.4;
+}
+
+/* O ícone não encolhe quando a nota quebra em linhas e fica na altura da primeira. */
+.note > svg {
+  flex: none;
+  margin-top: 1px;
 }
 
 .field {
@@ -283,6 +290,47 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--primary-soft);
+}
+
+.appNotice {
+  position: relative;
+}
+
+/* Espaço para o x no canto, longe dos botões do app. */
+.appNotice:not(.appNoticeCompact) {
+  padding-right: 44px;
+}
+
+/* Fechado: uma linha só, sem a explicação; os botões do app continuam. */
+.appNoticeCompact {
+  align-items: center;
+  padding-block: 8px;
+  background: var(--surface);
+}
+
+.appNoticeClose {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.appNoticeClose:hover {
+  background: var(--surface);
+}
+
+.appNoticeClose:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .appNoticeIcon {

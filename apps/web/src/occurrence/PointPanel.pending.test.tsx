@@ -28,6 +28,7 @@ const context: PanelContext = {
 
 function detail(status: OccurrenceDetail['status']): OccurrenceDetail {
   return {
+    publication: null,
     id: occurrenceId,
     status,
     statusSince: new Date(Date.now() - 20 * day).toISOString(),

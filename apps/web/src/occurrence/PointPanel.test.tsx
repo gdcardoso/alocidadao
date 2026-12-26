@@ -69,6 +69,7 @@ const context: PanelContext = {
 
 function detail(overrides: Partial<OccurrenceDetail> = {}): OccurrenceDetail {
   return {
+    publication: null,
     id: occurrenceId,
     status: 'triage',
     statusSince: new Date(Date.now() - 2 * 86_400_000 - 60_000).toISOString(),
@@ -256,6 +257,27 @@ describe('point panel', () => {
       expect(await screen.findByRole('heading', { name: 'Buraco na via' })).toBeInTheDocument();
       expect(screen.queryByText('Sem respostas')).toBeNull();
     });
+  });
+
+  it('concluída: mostra o que quem relatou recebeu (texto, data, equipe e fotos)', async () => {
+    panelOccurrence.mockResolvedValue(
+      detail({
+        status: 'completed',
+        publication: {
+          publicNote: 'Buraco tapado pela equipe.',
+          publishedAt: '2026-11-02T15:00:00.000Z',
+          teamName: 'Equipe Obras – Centro',
+          photoUrls: ['https://storage.test/foto-1.jpg'],
+        },
+      }),
+    );
+    renderPanel();
+    const card = (
+      await screen.findByRole('heading', { name: 'O que quem relatou recebeu' })
+    ).closest('section') as HTMLElement;
+    expect(within(card).getByText('Buraco tapado pela equipe.')).toBeInTheDocument();
+    expect(within(card).getByText(/^Publicado em .* · Equipe Obras – Centro$/)).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Foto publicada 1' })).toBeInTheDocument();
   });
 
   it('shows the deadline tag only when there is a dueAt', async () => {

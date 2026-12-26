@@ -87,3 +87,22 @@
   bottom: 100%;
   margin: 0 0 4px;
 }
+
+/* Com o nome escrito ("Outros caminhos"): botão secundário de rodapé, da largura do texto. */
+.triggerText {
+  gap: 6px;
+  width: auto;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* O botão escrito fica à esquerda do rodapé: o menu abre a partir da borda dele, para dentro. */
+.menuStart {
+  right: auto;
+  left: 0;
+  min-width: max(100%, 220px);
+}

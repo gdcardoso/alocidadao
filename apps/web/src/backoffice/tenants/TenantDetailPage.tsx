@@ -31,6 +31,7 @@ import { TENANT_TABS, tabFromSearch, tabSearch, type TenantTab } from './tenant-
 import { TenantStatusActions } from './TenantStatusActions';
 import { TenantStatusBadge } from './TenantStatusBadge';
 import { textAsMeta } from '../../ui/text-as-meta';
+import { useDocumentTitle } from '../../ui/use-document-title';
 
 const SUSPENDED_ENTER_MESSAGE = 'Reative a prefeitura para entrar no painel.';
 const FALLBACK_ACTION_LABEL = 'Fez uma alteração';
@@ -94,6 +95,7 @@ export function TenantDetailPage() {
     queryFn: () => session.withAuth(() => api.backofficeTenant(id)),
   });
   const tenant = query.data;
+  useDocumentTitle(tenant?.displayName ?? null);
   // No celular a faixa de abas rola de lado: a ativa não fica fora da vista (as abas só existem
   // depois que a prefeitura carrega, por isso a chave inclui o carregamento).
   const tabsRef = useRef<HTMLElement>(null);

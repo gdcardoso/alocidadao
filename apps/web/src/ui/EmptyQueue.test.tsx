@@ -26,7 +26,9 @@ function renderEmpty(counts: PanelCounts | undefined) {
 describe('empty queue', () => {
   it('points to the other queues that still have work', () => {
     renderEmpty({ triage: 0, awaitingReview: 2, impeded: 0, stationQueue: 5, utilityPending: 0 });
-    expect(screen.getByRole('heading', { name: 'Tudo em dia' })).toBeInTheDocument();
+    // Com trabalho em outra fila, não é "Tudo em dia".
+    expect(screen.getByRole('heading', { name: 'Nada nesta fila' })).toBeInTheDocument();
+    expect(screen.queryByText('Tudo em dia')).toBeNull();
     const links = within(screen.getByRole('list')).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/fila', '/revisao']);
     expect(links[1]).toHaveTextContent('Aguardando revisão2');
@@ -39,6 +41,7 @@ describe('empty queue', () => {
 
   it('shows no suggestions when every queue is empty', () => {
     renderEmpty({ triage: 0, awaitingReview: 0, impeded: 0, stationQueue: 0, utilityPending: 0 });
+    expect(screen.getByRole('heading', { name: 'Tudo em dia' })).toBeInTheDocument();
     expect(screen.getByText('Nenhuma ocorrência nova.')).toBeInTheDocument();
     expect(screen.queryByText('Ainda tem trabalho em')).not.toBeInTheDocument();
   });

@@ -15,3 +15,5 @@
 - **O número do sino conta só os não lidos de ocorrências ainda abertas** (decisão do usuário, 2026-12-27, A145): os avisos de ocorrência concluída, recusada, cancelada ou juntada ficam no grupo "Já encerradas", sem contar no número. Não reabrir como "o número não bate com os não lidos".
 
 - **Recusar com pesos diferentes conforme a etapa** (A180, crítica 68): na triagem, recusar é decisão comum e usa `danger-outline`; depois de atribuída é exceção e vai em `danger-text`; nos Impedimentos é uma das opções do próximo passo. Regra registrada em `docs/design-system.md` (Decisão pública num caminho só). Não reabrir como "três formas de Recusar".
+
+- **Gestores e Secretarias como abas** (decisão do usuário, 2026-12-26, A215/A216, crítica 69): Gestores continua aba de "Equipes e agentes" e Secretarias, aba de Categorias. Não reabrir como "escondidos no menu".

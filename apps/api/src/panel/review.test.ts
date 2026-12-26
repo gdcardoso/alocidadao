@@ -1,5 +1,6 @@
 import { createDatabase, schema } from '@alocidadao/db';
 import {
+  occurrenceDetailSchema,
   requestDetailSchema,
   reviewDetailSchema,
   workOrderResultSchema,
@@ -387,6 +388,20 @@ describe('revisão na API', () => {
     expect(detail.completion!.photos).toHaveLength(1);
     expect(detail.completion!.photos[0]!.url).toContain(keepRow!.storageKey);
     expect(detail.completion!.photos[0]!.purpose).toBe('completion');
+
+    // A gaveta do painel mostra o mesmo que quem relatou recebeu (para responder à contestação).
+    const panel = await call(
+      'GET',
+      `/panel/occurrences/${review.occurrenceId}`,
+      base.adminId,
+      base.tenantId,
+    );
+    expect(panel.statusCode).toBe(200);
+    expect(panel.body).not.toContain(dropRow!.storageKey);
+    const occurrence = occurrenceDetailSchema.parse(panel.json());
+    expect(occurrence.publication).toMatchObject({ publicNote: 'Buraco tapado pela equipe.' });
+    expect(occurrence.publication!.photoUrls).toHaveLength(1);
+    expect(occurrence.publication!.photoUrls[0]).toContain(keepRow!.storageKey);
   });
 
   it('rework records reasons and message in the event and discards the chosen photos', async () => {

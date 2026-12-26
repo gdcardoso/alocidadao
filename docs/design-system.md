@@ -322,5 +322,11 @@ Os avisos do sino do painel seguem a mesma regra: "Ocorrência 2026-000024: cheg
 - **"Abrir" da tabela:** de 1280 para cima, com mouse, a pílula fica só no texto e ganha o contorno no hover e no foco da linha; a linha já aberta na gaveta não mostra "Abrir"/"Editar".
 - **Aviso que ensina uma vez** (app dos agentes em Equipes): tem "Fechar"; fechado, guarda a escolha no navegador e vira uma linha curta com os botões de baixar e copiar o link (sem link, some).
 - **Gênero neutro com nome:** confirmações e avisos sobre uma pessoa usam o nome em vez de "Ele" ("Carlos Almeida deixa de entrar no painel", "Acesso de Carlos Almeida desativado.").
+- **Rodapé da gaveta com fluxo:** à vista só o que resolve (Atribuir, Reatribuir/Mudar prazo ou a transição principal). As outras idas do fluxo (ex.: "Pendente da concessionária") vão para "Outros caminhos" (`RowMenu showLabel`, abrindo para cima), na mesma linha de Recusar. Sem nenhuma ação à vista, as idas ficam como botões.
+- **Selecionar próximos** vem depois dos relatos e da sugestão de juntar: os relatos são o que decide.
+- **Concluída:** a gaveta mostra "O que quem relatou recebeu" (texto, data, equipe e fotos publicadas), antes dos relatos.
+- **Fila vazia:** "Tudo em dia" em verde só quando todas as filas estão vazias; com trabalho em outra fila, "Nada nesta fila" em cinza e os atalhos para as outras.
+- **Título da aba do navegador:** "{título da tela} — Alô Cidadão" (`TopBar` faz sozinho); com a gaveta aberta, "{categoria}, {endereço} · " na frente.
+- **Ação comum à vista na linha:** na tabela de agentes, embaixo do selo da situação, "Reenviar convite" (convidado com e-mail) ou "Reativar" (desativado); o resto fica no "⋯".
 - Animações de 150–300 ms, só para dar continuidade; respeitar "reduzir movimento".
 - Leitores de tela: todo ícone tocável tem `accessibilityLabel` (ex.: "Remover foto").

@@ -367,8 +367,15 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
           className={styles.input}
           value={address}
           maxLength={BASE_ADDRESS_MAX}
+          aria-describedby={`${ids}-address-hint`}
           onChange={(event) => setAddress(event.target.value)}
         />
+        {/* O endereço não vira ponto sozinho: sem o ponto, a sugestão não sabe onde a base fica. */}
+        <p id={`${ids}-address-hint`} className={styles.hint}>
+          {address.trim() && !point
+            ? 'Marque também o ponto no mapa abaixo: a sugestão da equipe mais próxima usa o ponto, não o endereço.'
+            : 'Para a equipe se orientar. A sugestão da equipe mais próxima usa o ponto no mapa.'}
+        </p>
       </div>
 
       <BasePicker value={point} onChange={setPoint} bounds={context.tenant.bounds} />

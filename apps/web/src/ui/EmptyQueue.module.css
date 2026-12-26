@@ -10,7 +10,8 @@
 }
 
 /* O verde da marca fecha o ciclo: só aparece quando não há nada pendente. */
-.mark {
+.mark,
+.markNeutral {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -86,4 +87,10 @@
 
 .arrow {
   color: var(--primary);
+}
+
+/* Esta fila vazia, mas há trabalho em outra: sem o verde de "Tudo em dia". */
+.markNeutral {
+  background: var(--bg);
+  color: var(--text-secondary);
 }

@@ -59,6 +59,7 @@ const context: PanelContext = {
 };
 
 const detail: OccurrenceDetail = {
+  publication: null,
   id: occurrenceId,
   status: 'triage',
   statusSince: new Date().toISOString(),
@@ -396,11 +397,14 @@ describe('PointPanel workflow integration', () => {
     const user = renderPanel();
     // Fora da triagem, recusar é exceção: vem depois do que avança, mesmo listado antes.
     const refuse = await screen.findByRole('button', { name: 'Indeferir' });
-    const advance = screen.getByRole('button', { name: 'Encaminhar para Obras' });
-    expect(advance.compareDocumentPosition(refuse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Com a equipe em campo, mudar de etapa é desvio: nenhuma transição é o botão principal.
-    expect(advance.className).not.toMatch(/primary/);
-    expect(advance.className).toMatch(/secondary/);
+    // Com a equipe em campo, mudar de etapa é desvio: nenhuma transição é o botão principal, e
+    // com Reatribuir e Mudar prazo à vista as outras idas ficam em "Outros caminhos".
+    expect(screen.queryByRole('button', { name: 'Encaminhar para Obras' })).toBeNull();
+    const others = screen.getByRole('button', { name: 'Outros caminhos' });
+    expect(others.compareDocumentPosition(refuse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(others);
+    expect(screen.getByRole('menuitem', { name: 'Encaminhar para Obras' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     await user.click(refuse);
     const dialog = await screen.findByRole('dialog', { name: 'Recusar ocorrência' });
     expect(

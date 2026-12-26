@@ -54,6 +54,7 @@ const {
   departments,
   occurrenceWorkflows,
   occurrences,
+  photos,
   requests,
   routes,
   statusEvents,
@@ -676,7 +677,51 @@ export async function loadOccurrenceDetail(
 
     const fieldReports = await loadFieldReports(tx, occurrenceId, storage);
 
+    // Concluída: o texto e as fotos que a Revisão publicou para quem relatou (a mesma regra do
+    // app do cidadão: a última atividade concluída, se já publicada).
+    let publication: {
+      publicNote: string | null;
+      publishedAt: Date;
+      teamName: string | null;
+      photoKeys: string[];
+    } | null = null;
+    if (occurrence.status === 'awaiting_confirmation' || occurrence.status === 'completed') {
+      const [order] = await tx
+        .select({
+          id: workOrders.id,
+          publicNote: workOrders.publicNote,
+          publishedAt: workOrders.publishedAt,
+          teamName: teams.name,
+        })
+        .from(workOrders)
+        .leftJoin(teams, eq(teams.id, workOrders.teamId))
+        .where(and(eq(workOrders.occurrenceId, occurrenceId), eq(workOrders.status, 'completed')))
+        .orderBy(sql`${workOrders.completedAt} desc nulls last`, desc(workOrders.createdAt))
+        .limit(1);
+      if (order?.publishedAt) {
+        const published = await tx
+          .select({ storageKey: photos.storageKey })
+          .from(photos)
+          .where(
+            and(
+              eq(photos.workOrderId, order.id),
+              eq(photos.purpose, 'completion'),
+              eq(photos.review, 'published'),
+              isNull(photos.fieldReportId),
+            ),
+          )
+          .orderBy(asc(photos.createdAt), asc(photos.id));
+        publication = {
+          publicNote: order.publicNote?.trim() ? order.publicNote : null,
+          publishedAt: order.publishedAt,
+          teamName: order.teamName,
+          photoKeys: published.map((photo) => photo.storageKey),
+        };
+      }
+    }
+
     return {
+      publication,
       occurrence,
       hasQuestions: (questions?.extraFields.length ?? 0) > 0,
       reports,
@@ -690,6 +735,7 @@ export async function loadOccurrenceDetail(
   });
   if (!loaded) return undefined;
   const {
+    publication,
     occurrence,
     hasQuestions,
     reports,
@@ -702,6 +748,18 @@ export async function loadOccurrenceDetail(
   } = loaded;
 
   return {
+    publication: publication
+      ? {
+          publicNote: publication.publicNote,
+          publishedAt: publication.publishedAt.toISOString(),
+          teamName: publication.teamName,
+          photoUrls: storage
+            ? await Promise.all(
+                publication.photoKeys.map((key) => storage.presignGet(key, PHOTO_URL_SECONDS)),
+              )
+            : [],
+        }
+      : null,
     id: occurrence.id,
     status: occurrence.status,
     statusSince: occurrence.statusSince.toISOString(),

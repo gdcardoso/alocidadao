@@ -348,3 +348,8 @@
     padding-block: 0;
   }
 }
+
+.noPhotosNote {
+  color: var(--text-secondary);
+  font-size: 14px;
+}

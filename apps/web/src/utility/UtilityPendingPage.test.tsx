@@ -36,6 +36,7 @@ const rows: UtilityPendingItem[] = [
 
 function detail(): OccurrenceDetail {
   return {
+    publication: null,
     id: holeId,
     status: 'pending_utility',
     statusSince: new Date(Date.now() - 16 * day).toISOString(),

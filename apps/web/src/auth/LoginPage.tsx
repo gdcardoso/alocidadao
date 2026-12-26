@@ -18,6 +18,7 @@ import {
   loginErrorMessage,
 } from './login-errors';
 import styles from './LoginPage.module.css';
+import { useDocumentTitle } from '../ui/use-document-title';
 
 const HOME_PATH = '/mapa';
 const BACKOFFICE_PATH = '/backoffice/prefeituras';
@@ -28,6 +29,7 @@ type Step = { kind: 'cpf' } | { kind: 'code'; challenge: PanelChallengeResponse;
 
 /** W0a (CPF) e W0b (código do e-mail) na mesma rota, por etapa. */
 export function LoginPage() {
+  useDocumentTitle('Entrar');
   const agentApp = useAgentApp();
   const { status, expiredNotice, session } = useSession();
   const navigate = useNavigate();

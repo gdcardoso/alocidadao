@@ -113,6 +113,7 @@ const rows: TriageRow[] = [
 
 function detail(): OccurrenceDetail {
   return {
+    publication: null,
     id: holeId,
     status: 'triage',
     statusSince: rows[0]!.statusSince,

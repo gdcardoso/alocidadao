@@ -171,6 +171,25 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
             <span className={styles.hint}>interno · não é enviado</span>
           </div>
           <p className={styles.agentNote}>{review.agentNote || 'O agente não escreveu relato.'}</p>
+          {/* Sem foto, o cidadão não vê o "depois". O aviso vem logo acima do texto: na coluna das
+              fotos, empilhado a 1280, ficava abaixo do campo e se publicava sem vê-lo. */}
+          {review.pendingPhotos.length === 0 ? (
+            <div className={styles.noPhotos} role="status">
+              <p>
+                <ImageOff size={18} aria-hidden="true" />
+                Sem foto do serviço: quem relatou não vai ver o resultado.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Undo2 size={16} aria-hidden="true" />}
+                disabled={pending}
+                onClick={() => setReworking(['new_photos'])}
+              >
+                Devolver: tirar novas fotos
+              </Button>
+            </div>
+          ) : null}
           <div className={styles.titleRow}>
             <label htmlFor={noteId} className={styles.sectionTitle}>
               Texto para quem relatou
@@ -239,22 +258,8 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
               ))}
             </div>
           ) : (
-            // Sem foto, o cidadão não vê o "depois": o aviso oferece devolver pedindo fotos.
-            <div className={styles.noPhotos} role="status">
-              <p>
-                <ImageOff size={18} aria-hidden="true" />
-                Sem foto do serviço: quem relatou não vai ver o resultado.
-              </p>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Undo2 size={16} aria-hidden="true" />}
-                disabled={pending}
-                onClick={() => setReworking(['new_photos'])}
-              >
-                Devolver: tirar novas fotos
-              </Button>
-            </div>
+            // O aviso (com devolver pedindo fotos) fica acima do texto, onde se decide publicar.
+            <p className={styles.noPhotosNote}>O agente não enviou foto.</p>
           )}
           {/* O aviso de privacidade só aparece quando há foto para conferir. */}
           {review.pendingPhotos.length > 0 ? (

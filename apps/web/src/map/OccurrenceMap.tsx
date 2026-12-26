@@ -38,12 +38,23 @@ export interface OccurrenceMapProps {
 
 /** Zoom de quem vem da busca: acima do `clusterMaxZoom`, o ponto aparece sozinho. */
 const FOCUS_ZOOM = 17;
+/** Zoom mínimo ao deslizar até o ponto aberto. */
+const OPENED_ZOOM = 15;
 const FIRST_POINT_ZOOM = 14;
 
 /**
  * Mapa real (MapLibre) com os pinos agrupados. Clicar num grupo aproxima; clicar num ponto
  * chama `onSelect`. Zoom e legenda do Pencil por cima. Não roda no jsdom: sem teste unitário.
  */
+/**
+ * Folgas da parte do mapa que fica à vista: no desktop, a legenda ocupa o canto de baixo à
+ * esquerda e o botão "Ver em lista" o de cima à direita.
+ */
+function visibleArea(width: number, height: number) {
+  if (width < 768) return { top: 70, right: 40, bottom: 90, left: 40 };
+  return { top: 70, right: 60, bottom: Math.min(240, height / 3), left: 60 };
+}
+
 export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: OccurrenceMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -188,6 +199,37 @@ export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: Oc
     const map = mapRef.current;
     if (!ready || !map) return;
     for (const id of SELECTION_LAYER_IDS) map.setFilter(id, selectionFilter(selectedId));
+  }, [ready, selectedId]);
+
+  // Ponto aberto pela lista, pelo J/K ou pela URL: se ficou atrás da legenda, da gaveta ou fora
+  // da vista, o mapa desliza até ele. Clicado no próprio mapa, já está à vista e nada se mexe.
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  });
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !selectedId) return;
+    const opened = itemsRef.current.find((item) => item.id === selectedId);
+    if (!opened) return;
+    // A gaveta ao lado acabou de abrir: mede o mapa de novo antes de decidir.
+    map.resize();
+    const { clientWidth: width, clientHeight: height } = map.getContainer();
+    const safe = visibleArea(width, height);
+    const point = map.project([opened.location.lng, opened.location.lat]);
+    const inside =
+      point.x >= safe.left &&
+      point.x <= width - safe.right &&
+      point.y >= safe.top &&
+      point.y <= height - safe.bottom;
+    if (inside) return;
+    map.easeTo({
+      center: [opened.location.lng, opened.location.lat],
+      // Perto o bastante para o ponto sair do grupo, sem o salto do zoom da busca.
+      zoom: Math.max(map.getZoom(), OPENED_ZOOM),
+      padding: safe,
+      duration: 400,
+    });
   }, [ready, selectedId]);
 
   useEffect(() => {

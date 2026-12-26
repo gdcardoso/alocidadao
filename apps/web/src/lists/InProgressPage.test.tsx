@@ -63,6 +63,7 @@ const rows: InProgressRow[] = [
 
 function detail(): OccurrenceDetail {
   return {
+    publication: null,
     id: holeId,
     status: 'in_progress',
     statusSince: hoursAgo(50),

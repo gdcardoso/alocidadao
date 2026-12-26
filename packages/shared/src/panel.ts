@@ -324,6 +324,19 @@ export const occurrenceDetailSchema = z.object({
     .nullable(),
   /** Registros de campo não dispensados, do mais recente para o mais antigo (#22). */
   fieldReports: z.array(fieldReportViewSchema).default([]),
+  /**
+   * O que quem relatou recebeu na conclusão: o texto e as fotos publicadas na Revisão. Nulo antes
+   * de publicar (e fora de concluída/aguardando confirmação). Para responder a uma contestação.
+   */
+  publication: z
+    .object({
+      publicNote: z.string().nullable(),
+      publishedAt: z.iso.datetime(),
+      teamName: z.string().nullable(),
+      photoUrls: z.array(z.string()),
+    })
+    .nullable()
+    .default(null),
 });
 export type OccurrenceDetail = z.infer<typeof occurrenceDetailSchema>;
 

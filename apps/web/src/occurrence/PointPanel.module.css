@@ -399,3 +399,9 @@
     height: 44px;
   }
 }
+
+/* "Outros caminhos" ocupa a sua metade da linha, como os botões ao lado. */
+.footerRow [aria-haspopup='menu'] {
+  width: 100%;
+  justify-content: center;
+}

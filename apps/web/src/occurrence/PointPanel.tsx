@@ -54,7 +54,10 @@ import { REASON_ICONS } from '../ui/reason-icons';
 import { useToast } from '../ui/Toast';
 import { LoadError } from '../ui/LoadError';
 import styles from './PointPanel.module.css';
+import { PublicationCard } from './PublicationCard';
 import { ReportThumb } from './ReportThumb';
+import { RowMenu } from '../ui/RowMenu';
+import { useDocumentTitlePrefix } from '../ui/use-document-title';
 import { ActivityCard } from './ActivityCard';
 import { FieldReports } from './FieldReports';
 import { AssignDialog } from './AssignDialog';
@@ -186,6 +189,9 @@ export function PointPanel({
     enabled: hasWorkflowEndpoint && Boolean(query.data),
   });
   const detail = query.data;
+  useDocumentTitlePrefix(
+    detail ? [detail.category.name, detail.address].filter(Boolean).join(', ') : null,
+  );
   const workflow = workflowQuery.data;
   // A ocorrência sumiu do alcance (outro gestor juntou ou ela mudou de setor): fecha com o
   // aviso, mesmo com o detalhe antigo ainda no cache.
@@ -355,9 +361,8 @@ export function PointPanel({
         {detail.activeWorkOrder ? (
           <ActivityCard workOrder={detail.activeWorkOrder} now={now} />
         ) : null}
-        {onSelectNearby && detail.status === 'triage' ? (
-          <NearbySelect occurrenceId={detail.id} onSelect={onSelectNearby} />
-        ) : null}
+        {/* Concluída: o resultado vem antes dos relatos (é o que se consulta numa contestação). */}
+        {detail.publication ? <PublicationCard publication={detail.publication} /> : null}
         <h3 className={styles.sectionTitle}>Relatos desta ocorrência</h3>
         {/* Com um relato só não há o que separar: sem caixas e sem explicação. */}
         {canSeparate ? (
@@ -476,6 +481,12 @@ export function PointPanel({
             )}
           </section>
         ))}
+
+        {/* Selecionar próximos depois dos relatos e da sugestão: acima deles, a 1024 ele tomava o
+            espaço entre o cabeçalho e o rodapé e os relatos (o que decide) só apareciam rolando. */}
+        {onSelectNearby && detail.status === 'triage' ? (
+          <NearbySelect occurrenceId={detail.id} onSelect={onSelectNearby} />
+        ) : null}
 
         {/* Trabalho de campo que chegou depois de uma mudança na atividade (#22). */}
         <FieldReports occurrenceId={occurrenceId} reports={detail.fieldReports} />
@@ -633,10 +644,26 @@ export function PointPanel({
         // avançar). Na triagem é decisão comum e mantém a caixa vermelha; fora dela é exceção,
         // sem caixa.
         const quietRefusal = !inTriage;
-        const orderedTransitions = [
-          ...dynamicTransitions.filter((t) => !isRefusal(t)),
-          ...dynamicTransitions.filter(isRefusal),
-        ];
+        const refusals = dynamicTransitions.filter(isRefusal);
+        const forward = dynamicTransitions.filter((t) => !isRefusal(t));
+        // Rodapé com uma ação à vista (Reatribuir/Mudar prazo, Atribuir ou a transição principal):
+        // as outras idas do fluxo vão para "Outros caminhos". Três botões de largura total
+        // tomavam ~1/4 da gaveta, e "Pendente da concessionária" pesava como Reatribuir em
+        // qualquer categoria. Sem nada à vista, as idas ficam como botões.
+        const hasVisibleAction =
+          redirectRow !== null ||
+          Boolean(workflow?.needsFieldAssignment) ||
+          primaryId !== undefined;
+        const shownTransitions = hasVisibleAction
+          ? forward.filter((t) => t.id === primaryId)
+          : forward;
+        const otherTransitions = hasVisibleAction ? forward.filter((t) => t.id !== primaryId) : [];
+        const openTransition = (transition: (typeof dynamicTransitions)[number]) =>
+          setDialog(
+            isRefusal(transition)
+              ? { kind: 'reject', transition }
+              : { kind: 'transition', transition },
+          );
         if (hasCustomTransitions) {
           return (
             <footer className={styles.footer}>
@@ -652,7 +679,7 @@ export function PointPanel({
                 </Button>
               ) : null}
               <div className={wfStyles.transitions}>
-                {orderedTransitions.map((transition) => (
+                {shownTransitions.map((transition) => (
                   <Button
                     key={transition.id}
                     variant={
@@ -671,17 +698,43 @@ export function PointPanel({
                     }
                     icon={<TransitionIcon transition={transition} />}
                     disabled={busy || (inTriage && hasUnchecked)}
-                    onClick={() =>
-                      setDialog(
-                        isRefusal(transition)
-                          ? { kind: 'reject', transition }
-                          : { kind: 'transition', transition },
-                      )
-                    }
+                    onClick={() => openTransition(transition)}
                   >
                     {transition.label}
                   </Button>
                 ))}
+                {/* "Outros caminhos" e Recusar dividem a linha: o rodapé não cresce com o fluxo. */}
+                {otherTransitions.length + refusals.length > 0 ? (
+                  <div className={styles.footerRow}>
+                    {otherTransitions.length > 0 ? (
+                      <RowMenu
+                        label="ocorrência"
+                        buttonLabel="Outros caminhos"
+                        showLabel
+                        placement="up"
+                        items={otherTransitions.map((transition) => ({
+                          label: transition.label,
+                          onSelect: () => {
+                            if (!busy && !(inTriage && hasUnchecked)) openTransition(transition);
+                          },
+                        }))}
+                      />
+                    ) : null}
+                    {refusals.map((transition) => (
+                      <Button
+                        key={transition.id}
+                        variant={quietRefusal ? 'danger-text' : 'danger-outline'}
+                        size="md"
+                        className={quietRefusal ? styles.quietRefusal : styles.grow}
+                        icon={<TransitionIcon transition={transition} />}
+                        disabled={busy || (inTriage && hasUnchecked)}
+                        onClick={() => openTransition(transition)}
+                      >
+                        {transition.label}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
               </div>
               {inTriage && hasUnchecked ? (
                 <Button

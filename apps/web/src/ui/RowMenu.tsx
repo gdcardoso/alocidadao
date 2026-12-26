@@ -1,4 +1,4 @@
-import { Check, Ellipsis } from 'lucide-react';
+import { Check, ChevronUp, Ellipsis } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import styles from './RowMenu.module.css';
 
@@ -18,10 +18,19 @@ export interface RowMenuProps {
   buttonLabel?: string;
   /** Rodapé grudado no fim da tela: o menu abre para cima e o botão tem 44 com borda. */
   placement?: 'down' | 'up';
+  /** Mostra `buttonLabel` escrito no botão (ex.: "Outros caminhos"), em vez do `⋯` sozinho. */
+  showLabel?: boolean;
 }
 
 /** Botão `⋯` que abre uma lista `role="menu"`. `Esc` e o clique fora fecham. */
-export function RowMenu({ label, items, buttonLabel, placement = 'down' }: RowMenuProps) {
+export function RowMenu({
+  label,
+  items,
+  buttonLabel,
+  placement = 'down',
+  showLabel = false,
+}: RowMenuProps) {
+  const written = showLabel && buttonLabel !== undefined;
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -58,8 +67,10 @@ export function RowMenu({ label, items, buttonLabel, placement = 'down' }: RowMe
       <button
         ref={buttonRef}
         type="button"
-        className={`${styles.trigger} ${placement === 'up' ? styles.triggerFooter : ''}`}
-        aria-label={buttonLabel ?? `Ações de ${label}`}
+        className={`${styles.trigger} ${placement === 'up' ? styles.triggerFooter : ''} ${
+          written ? styles.triggerText : ''
+        }`}
+        aria-label={written ? undefined : (buttonLabel ?? `Ações de ${label}`)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -68,13 +79,22 @@ export function RowMenu({ label, items, buttonLabel, placement = 'down' }: RowMe
           setOpen((current) => !current);
         }}
       >
-        <Ellipsis size={20} aria-hidden="true" />
+        {written ? (
+          <>
+            {buttonLabel}
+            <ChevronUp size={16} aria-hidden="true" />
+          </>
+        ) : (
+          <Ellipsis size={20} aria-hidden="true" />
+        )}
       </button>
       {open ? (
         <ul
           id={menuId}
           role="menu"
-          className={`${styles.menu} ${placement === 'up' ? styles.menuUp : ''}`}
+          className={`${styles.menu} ${placement === 'up' ? styles.menuUp : ''} ${
+            written ? styles.menuStart : ''
+          }`}
         >
           {items.map((item) => (
             <li key={item.label} role="none">

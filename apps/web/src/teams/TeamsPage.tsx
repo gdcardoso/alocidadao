@@ -381,9 +381,10 @@ export function TeamsPage() {
                 ) : null}
                 <p className={styles.note}>
                   <Info size={16} aria-hidden="true" />O agente entra no app com o celular
-                  cadastrado aqui. Ele pode estar em mais de uma equipe. Em "⋯": trocar número,
-                  trocar e-mail, reenviar convite, adicionar a outra equipe, remover desta equipe ou
-                  desativar.
+                  cadastrado aqui. Ele pode estar em mais de uma equipe. Em "⋯": trocar e-mail,
+                  reenviar convite, adicionar a outra equipe ou desativar. Trocar o número só
+                  aparece antes do primeiro acesso, e remover desta equipe, quando ele está em
+                  outra.
                 </p>
                 <TeamHistory teamId={selected.id} />
               </section>

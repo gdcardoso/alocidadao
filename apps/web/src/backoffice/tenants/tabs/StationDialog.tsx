@@ -147,7 +147,7 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
               setNameError(null);
               setGeneralError(null);
             }}
-            onBlur={() => setLeftName(true)}
+            onBlur={(event) => event.target.value.trim() && setLeftName(true)}
           />
           <p id={`${id}-name-help`} className={fields.help}>
             Só o nome, sem “Secretaria de”: o painel mostra “Secretaria: Atendimento”.

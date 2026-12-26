@@ -136,7 +136,7 @@ export function CatalogEntryDialog({ entry, onClose }: CatalogEntryDialogProps) 
             setNameError(null);
             setGeneralError(null);
           }}
-          onBlur={() => setLeftName(true)}
+          onBlur={(event) => event.target.value.trim() && setLeftName(true)}
         />
         <p id={`${id}-name-help`} className={fields.help}>
           Só o nome da área, sem “Secretaria de”: o painel mostra “Secretaria: Obras”.

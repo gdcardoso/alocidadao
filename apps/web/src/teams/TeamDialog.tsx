@@ -278,7 +278,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
             setName(event.target.value);
             setNameError(null);
           }}
-          onBlur={() => setLeftName(true)}
+          onBlur={(event) => event.target.value.trim() && setLeftName(true)}
         />
         {nameError ? (
           <p id={`${ids}-name-error`} className={styles.error}>

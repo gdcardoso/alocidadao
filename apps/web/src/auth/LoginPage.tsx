@@ -12,10 +12,12 @@ import { useSession } from '../session/SessionProvider';
 import { Button } from '../ui/Button';
 import { CODE_LENGTH, CodeInput } from './CodeInput';
 import {
+  codeRateLimitSeconds,
   formatCountdown,
   INVALID_CPF_MESSAGE,
   isCodeRateLimit,
   loginErrorMessage,
+  waitLabel,
 } from './login-errors';
 import styles from './LoginPage.module.css';
 import { useDocumentTitle } from '../ui/use-document-title';
@@ -39,6 +41,9 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   // Espera pelo limite de pedidos: aviso neutro, sem marcar o CPF nem o código como errados.
   const [waiting, setWaiting] = useState(false);
+  // Até quando o limite de pedidos segura o "Enviar código": o botão conta e fica desligado (antes
+  // continuava ativo e cada clique só repetia o aviso).
+  const [blockedUntil, setBlockedUntil] = useState(0);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   // Evita enviar o mesmo código duas vezes (auto-envio + clique).
@@ -60,6 +65,20 @@ export function LoginPage() {
     return () => clearInterval(interval);
   }, [resendAt]);
 
+  const blockedSeconds = Math.max(0, Math.ceil((blockedUntil - now) / 1000));
+  useEffect(() => {
+    if (blockedUntil === 0) return;
+    const interval = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= blockedUntil) {
+        clearInterval(interval);
+        setBlockedUntil(0);
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [blockedUntil]);
+
   if (status === 'loading') return null;
   // Sessão restaurada: o painel (`PanelLayout`) manda a equipe interna sem modo suporte ao
   // backoffice e mantém quem está no modo suporte na prefeitura.
@@ -78,6 +97,12 @@ export function LoginPage() {
     } catch (caught) {
       setError(loginErrorMessage(caught));
       setWaiting(isCodeRateLimit(caught));
+      const wait = codeRateLimitSeconds(caught);
+      if (wait > 0) {
+        const current = Date.now();
+        setNow(current);
+        setBlockedUntil(current + wait * 1000);
+      }
     } finally {
       setBusy(false);
     }
@@ -204,6 +229,8 @@ export function LoginPage() {
                 onChange={(event) => {
                   setCpfDigits(event.target.value.replace(/\D/g, '').slice(0, 11));
                   setError(null);
+                  // O limite é do CPF: outro CPF pode pedir.
+                  setBlockedUntil(0);
                 }}
               />
               {error && (
@@ -219,8 +246,12 @@ export function LoginPage() {
                 Vamos enviar um código para o e-mail cadastrado.
               </p>
             </div>
-            <Button type="submit" fullWidth disabled={busy}>
-              {busy ? 'Enviando…' : 'Enviar código'}
+            <Button type="submit" fullWidth disabled={busy || blockedSeconds > 0}>
+              {busy
+                ? 'Enviando…'
+                : blockedSeconds > 0
+                  ? `Enviar código ${waitLabel(blockedSeconds)}`
+                  : 'Enviar código'}
             </Button>
             <p className={styles.footnote}>
               Não recebeu acesso? Fale com o administrador do Alô Cidadão na sua prefeitura.

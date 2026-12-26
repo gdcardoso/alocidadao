@@ -1,7 +1,7 @@
 import { ApiError } from '@alocidadao/api-client';
 import { routeProgressText, type RouteRow } from '@alocidadao/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Route as RouteIcon } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -15,6 +15,7 @@ import { RiskBadge } from '../ui/RiskBadge';
 import { Tabs } from '../ui/Tabs';
 import { TopBar } from '../ui/TopBar';
 import styles from '../lists/Lists.module.css';
+import emptyStyles from '../ui/EmptyQueue.module.css';
 import { routesKey } from './route-keys';
 import { RouteDue } from './RouteDue';
 import routeStyles from './RouteDetailPage.module.css';
@@ -143,20 +144,26 @@ export function RoutesPage() {
         <div className={styles.content}>
           {error ? <LoadError message={error} onRetry={() => void list.refetch()} /> : null}
           {list.data && rows.length === 0 ? (
-            closed ? (
-              <p className={styles.state}>Nenhum roteiro encerrado.</p>
-            ) : (
-              <div className={routeStyles.empty}>
-                <p className={styles.state}>
-                  Nenhum roteiro em andamento. Na Triagem, selecione ocorrências próximas e use
-                  “Criar roteiro”.
-                </p>
+            // O mesmo vazio das filas: ícone, título e o próximo passo (eram frases soltas).
+            <section className={emptyStyles.empty} aria-labelledby="routes-empty-title">
+              <span className={emptyStyles.markNeutral} aria-hidden="true">
+                <RouteIcon size={26} />
+              </span>
+              <h2 id="routes-empty-title" className={emptyStyles.title}>
+                {closed ? 'Nenhum roteiro encerrado' : 'Nenhum roteiro em andamento'}
+              </h2>
+              <p className={emptyStyles.text}>
+                {closed
+                  ? 'Os roteiros aparecem aqui quando todas as paradas terminam ou quando são encerrados.'
+                  : 'Na Triagem, selecione ocorrências próximas e use “Criar roteiro”.'}
+              </p>
+              {closed ? null : (
                 <Link to="/triagem" className={routeStyles.emptyLink}>
                   Ir para a Triagem
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
-              </div>
-            )
+              )}
+            </section>
           ) : null}
           {rows.length > 0 ? (
             <DataTable

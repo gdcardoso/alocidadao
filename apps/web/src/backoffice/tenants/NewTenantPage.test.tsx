@@ -197,7 +197,7 @@ describe('NewTenantPage', () => {
     expect(screen.getByLabelText('Central de atendimento')).toHaveValue('156');
     expect(screen.getByText('Limite do município importado do IBGE')).toBeInTheDocument();
     expect(
-      screen.getByText('Usado para saber em qual prefeitura cai cada solicitação.'),
+      screen.getByText('Usado para saber em qual prefeitura cai cada relato.'),
     ).toBeInTheDocument();
   });
 

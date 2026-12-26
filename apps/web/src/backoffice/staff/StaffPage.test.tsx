@@ -123,7 +123,7 @@ describe('StaffPage', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Entra em qualquer prefeitura e faz a gestão dela (equipes, gestores, agentes, solicitações). Não mexe em contratos nem na equipe interna.',
+        'Entra em qualquer prefeitura e faz a gestão dela (equipes, gestores, agentes, relatos). Não mexe em contratos nem na equipe interna.',
       ),
     ).toBeInTheDocument();
   });

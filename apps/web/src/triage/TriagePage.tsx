@@ -141,6 +141,16 @@ export function TriagePage() {
   const selected = selectable.filter((row) => checked.has(row.occurrenceId));
   const stations = [...new Set(selected.map((row) => row.departmentId))];
   const sameStation = stations.length === 1;
+  // Seleção misturada: a secretaria com mais selecionadas vira a saída de um clique ("Manter só
+  // Obras (2)"), em vez de desmarcar uma por uma.
+  const keepGroup = sameStation
+    ? null
+    : stations
+        .map((departmentId) => {
+          const group = selected.filter((row) => row.departmentId === departmentId);
+          return { departmentId, name: group[0]!.departmentName, count: group.length };
+        })
+        .toSorted((a, b) => b.count - a.count)[0]!;
   const allChecked = selectable.length > 0 && selected.length === selectable.length;
 
   function toggleRow(id: string, on: boolean) {
@@ -550,6 +560,23 @@ export function TriagePage() {
                       ? ` · ${selected[0]!.departmentName}`
                       : ' · de secretarias diferentes'}
                   </p>
+                  {keepGroup ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        setChecked(
+                          new Set(
+                            selected
+                              .filter((row) => row.departmentId === keepGroup.departmentId)
+                              .map((row) => row.occurrenceId),
+                          ),
+                        )
+                      }
+                    >
+                      {`Manter só ${keepGroup.name} (${keepGroup.count})`}
+                    </Button>
+                  ) : null}
                   <Button variant="secondary" size="sm" onClick={() => setChecked(new Set())}>
                     Limpar
                   </Button>

@@ -734,14 +734,14 @@ describe('TeamsPage', () => {
     expect(updateAgent).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Desativar' }));
     expect(updateAgent).toHaveBeenCalledWith(tenantId, joao.userId, { action: 'deactivate' });
-    expect(await screen.findByText('João Pereira desativado.')).toBeInTheDocument();
+    expect(await screen.findByText('Acesso de João Pereira desativado.')).toBeInTheDocument();
 
     updateAgent.mockClear();
     await user.click(screen.getByRole('button', { name: 'Ações de Carla Dias' }));
     await user.click(screen.getByRole('menuitem', { name: 'Reativar' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(updateAgent).toHaveBeenCalledWith(tenantId, carla.userId, { action: 'reactivate' });
-    expect(await screen.findByText('Carla Dias reativado.')).toBeInTheDocument();
+    expect(await screen.findByText('Acesso de Carla Dias reativado.')).toBeInTheDocument();
   });
 
   it('gestores tab is hidden for the manager', async () => {

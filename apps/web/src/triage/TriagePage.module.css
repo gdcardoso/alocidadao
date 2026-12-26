@@ -592,6 +592,19 @@
  * O cartão já aberto não oferece "Abrir" (a gaveta ao lado é ele). O botão some só da vista: é
  * para ele que o foco volta quando a gaveta fecha com Esc, e aí ele reaparece.
  */
+/* Desktop com mouse: como o "Abrir" das outras tabelas, só texto; contorno no hover e no foco. */
+@media (min-width: 1280px) and (hover: hover) {
+  .analyze {
+    border-color: transparent;
+  }
+
+  tr:hover .analyze,
+  .analyze:hover,
+  .analyze:focus-visible {
+    border-color: var(--primary);
+  }
+}
+
 .cards tr[data-selected='true'] .analyze:not(:focus-visible) {
   opacity: 0;
   pointer-events: none;

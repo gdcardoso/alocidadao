@@ -114,6 +114,8 @@ describe('LoginPage', () => {
     const notice = await screen.findByText('Você já pediu vários códigos. Peça outro em 19 min.');
     expect(notice).toHaveAttribute('role', 'status');
     expect(screen.getByLabelText('CPF')).not.toHaveAttribute('aria-invalid');
+    // O botão fica desligado e diz quanto falta (antes continuava ativo).
+    expect(screen.getByRole('button', { name: 'Enviar código em 19 min' })).toBeDisabled();
   });
 
   it('login shows the masked email and counts down to the resend link', async () => {

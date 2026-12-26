@@ -264,7 +264,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
         <div className={styles.column}>
           <div className={styles.titleRow}>
             <h3 className={styles.sectionTitle}>Relato do agente</h3>
-            <span className={styles.hint}>interno</span>
+            <span className={styles.hint}>interno · não é enviado</span>
           </div>
           <div className={styles.report}>
             <p className={styles.reason}>

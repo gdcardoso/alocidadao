@@ -34,6 +34,11 @@ export interface DataTableColumn<T> {
    * primeira coluna sem `cardHide`.
    */
   cardHide?: boolean;
+  /**
+   * `false`: no cartão, a célula vai sem o rótulo "Coluna:" (o conteúdo já se explica, como o selo
+   * de status ou "Atrasada há 3 dias").
+   */
+  cardLabel?: boolean;
 }
 
 export interface DataTableProps<T> {
@@ -43,6 +48,8 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   /** Nome acessível da linha clicável. */
   rowLabel: (row: T) => string;
+  /** Linhas de 48 px (registro de uma linha só, como a Auditoria); o padrão é 64. */
+  dense?: boolean;
   /**
    * Rótulo da ação de linha, mostrado numa coluna no fim ("Abrir" por padrão; "Editar" onde a
    * linha abre um editor). A linha inteira continua clicável; o rótulo só deixa isso à vista.
@@ -87,6 +94,7 @@ export function DataTable<T>({
   rowKey,
   onRowClick,
   rowLabel,
+  dense = false,
   openLabel = 'Abrir',
   isSelected,
   cards = false,
@@ -127,7 +135,11 @@ export function DataTable<T>({
           : '0%',
     }) as CSSProperties;
   return (
-    <div className={cards ? `${styles.wrap} ${styles.cards}` : styles.wrap}>
+    <div
+      className={[styles.wrap, cards && styles.cards, dense && styles.dense]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <table
         className={styles.table}
         style={
@@ -200,7 +212,7 @@ export function DataTable<T>({
                       .filter(Boolean)
                       .join(' ') || undefined
                   }
-                  data-label={column.header}
+                  data-label={column.cardLabel === false ? '' : column.header}
                 >
                   {column.render(row)}
                   {index === titleIndex && cardMeta ? (

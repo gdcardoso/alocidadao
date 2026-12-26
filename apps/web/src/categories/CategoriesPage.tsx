@@ -152,7 +152,7 @@ export function CategoriesPage() {
     <div className={styles.page}>
       <TopBar
         title="Categorias"
-        subtitle="O que o cidadão pode escolher ao registrar uma solicitação"
+        subtitle="O que o cidadão pode escolher ao fazer um relato"
         subtitleShort="O que o cidadão pode escolher."
         actions={
           // Contornado, como "Nova equipe" e "Novo gestor": criar é ação de configuração.

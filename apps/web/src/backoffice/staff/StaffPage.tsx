@@ -229,7 +229,7 @@ export function StaffPage() {
                 <h2 className={styles.roleTitle}>Suporte</h2>
                 <p className={styles.roleText}>
                   Entra em qualquer prefeitura e faz a gestão dela (equipes, gestores, agentes,
-                  solicitações). Não mexe em contratos nem na equipe interna.
+                  relatos). Não mexe em contratos nem na equipe interna.
                 </p>
               </section>
             </div>

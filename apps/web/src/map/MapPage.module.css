@@ -391,3 +391,10 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Celular: na linha de filtros que rola, o Status longo não toma a linha inteira. */
+@media (max-width: 767px) {
+  .filter {
+    max-width: 260px;
+  }
+}

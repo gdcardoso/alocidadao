@@ -87,6 +87,7 @@ export function OccurrenceDrawer({
       {occurrenceId ? (
         <div
           ref={drawerRef}
+          data-occurrence-drawer=""
           className={beside ? `${styles.drawer} ${styles.beside}` : styles.drawer}
           tabIndex={-1}
         >

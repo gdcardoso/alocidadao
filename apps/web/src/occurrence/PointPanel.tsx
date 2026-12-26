@@ -25,7 +25,6 @@ import {
   ArrowRight,
   AlarmClock,
   Merge,
-  Radius,
   Split,
   Tags,
   UserCheck,
@@ -101,6 +100,11 @@ export interface PointPanelProps {
 
 /** Relatos visíveis antes de "Ver os outros…". */
 const VISIBLE_REPORTS = 2;
+
+/** "Fluxo padrão" (o fluxo criado para toda prefeitura): o nome não é mostrado ao gestor. */
+function isDefaultWorkflowName(name: string): boolean {
+  return /^fluxo padr[aã]o$/i.test(name.trim());
+}
 
 function reportsLabel(count: number): string {
   return count === 1 ? '1 relato' : `${count} relatos`;
@@ -345,12 +349,6 @@ export function PointPanel({
           <Badge tone="subtle" icon={<Users />}>
             {reportsLabel(detail.requestCount)}
           </Badge>
-          {/* Juntar é decisão da triagem: depois dela, o raio é só configuração da categoria. */}
-          {detail.status === 'triage' ? (
-            <Badge tone="subtle" icon={<Radius />}>
-              Junta até {detail.category.clusterRadiusM} m
-            </Badge>
-          ) : null}
         </div>
       </header>
 
@@ -365,9 +363,20 @@ export function PointPanel({
         {detail.publication ? <PublicationCard publication={detail.publication} /> : null}
         <h3 className={styles.sectionTitle}>Relatos desta ocorrência</h3>
         {/* Com um relato só não há o que separar: sem caixas e sem explicação. */}
-        {canSeparate ? (
+        {/* O raio de juntar é configuração da categoria, não situação: vai na ajuda dos relatos
+            (como selo no cabeçalho, parecia status). Só na triagem, onde juntar é decisão. */}
+        {detail.status === 'triage' || canSeparate ? (
           <p className={styles.sectionHelp}>
-            Todos entram juntos. Desmarque o relato que for outro problema para separá-lo.
+            {[
+              detail.status === 'triage'
+                ? `Relatos da mesma categoria a até ${detail.category.clusterRadiusM} m são sugeridos como esta ocorrência.`
+                : null,
+              canSeparate
+                ? 'Todos entram juntos. Desmarque o relato que for outro problema para separá-lo.'
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
           </p>
         ) : null}
         <ul className={styles.reports}>
@@ -496,7 +505,10 @@ export function PointPanel({
           <section className={wfStyles.box} aria-label="Andamento no fluxo">
             <div className={wfStyles.top}>
               <div>
-                <div className={wfStyles.wfName}>{workflow.workflowName}</div>
+                {/* O nome do fluxo só diz algo quando não é o padrão (é configuração). */}
+                {isDefaultWorkflowName(workflow.workflowName) ? null : (
+                  <div className={wfStyles.wfName}>{workflow.workflowName}</div>
+                )}
                 <div className={wfStyles.stepTitle}>{workflow.currentStep.name}</div>
               </div>
               {/* Onde está, na língua do gestor (não "Análise/Campo"). Rótulo, não alerta: o âmbar

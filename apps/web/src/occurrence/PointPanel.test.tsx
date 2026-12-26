@@ -175,7 +175,11 @@ describe('point panel', () => {
     // O status vai sem tempo: o único relógio é o prazo.
     expect(screen.getByText('Na triagem')).toBeInTheDocument();
     expect(screen.getByText('6 relatos')).toBeInTheDocument();
-    expect(screen.getByText('Junta até 15 m')).toBeInTheDocument();
+    // O raio de juntar vai na ajuda dos relatos (no cabeçalho, como selo, parecia status).
+    expect(screen.queryByText('Junta até 15 m')).toBeNull();
+    expect(
+      screen.getByText(/^Relatos da mesma categoria a até 15 m são sugeridos/),
+    ).toBeInTheDocument();
     expect(screen.getByText('Buraco grande perto da faixa de pedestres')).toBeInTheDocument();
     expect(screen.getByText(metaText('2026-000123 · 20 out · no centro'))).toBeInTheDocument();
     expect(screen.getByText(metaText('2026-000124 · 20 out · a 6 m'))).toBeInTheDocument();
@@ -341,7 +345,7 @@ describe('point panel', () => {
     renderPanel();
     expect(
       await screen.findByText(
-        'Todos entram juntos. Desmarque o relato que for outro problema para separá-lo.',
+        /Todos entram juntos\. Desmarque o relato que for outro problema para separá-lo\.$/,
       ),
     ).toBeInTheDocument();
   });

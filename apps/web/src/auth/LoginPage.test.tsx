@@ -1,6 +1,6 @@
 import { ApiError } from '@alocidadao/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -62,6 +62,7 @@ beforeEach(() => {
   panelStart.mockReset();
   panelVerify.mockReset();
   me.mockReset();
+  sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -116,6 +117,38 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('CPF')).not.toHaveAttribute('aria-invalid');
     // O botão fica desligado e diz quanto falta (antes continuava ativo).
     expect(screen.getByRole('button', { name: 'Enviar código em 19 min' })).toBeDisabled();
+  });
+
+  it('a short wait says what to do; the countdown is only on the button (A282)', async () => {
+    panelStart.mockRejectedValue(
+      new ApiError(429, { code: 'rate_limited', retryAfterSeconds: 50 }),
+    );
+    const { user } = renderLogin();
+    await sendCpf(user);
+
+    expect(
+      await screen.findByText('Um código foi pedido há pouco para este CPF. Confira o e-mail.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar código em 50 s' })).toBeDisabled();
+  });
+
+  it('after a reload on the code step, the rate limit reopens the code still valid (A256)', async () => {
+    panelStart.mockResolvedValueOnce(challenge);
+    const first = renderLogin();
+    await sendCpf(first.user);
+    expect(await screen.findByRole('heading', { name: 'Confira seu e-mail' })).toBeInTheDocument();
+    cleanup();
+
+    // A página recarregou: pedir de novo cai no limite, e o código que já chegou ainda vale.
+    panelStart.mockRejectedValueOnce(
+      new ApiError(429, { code: 'rate_limited', retryAfterSeconds: 40 }),
+    );
+    panelVerify.mockResolvedValue({ session: { accessToken: 't', accessExpiresInSeconds: 900 } });
+    me.mockResolvedValue({ platformRole: null } as never);
+    const second = renderLogin();
+    await sendCpf(second.user);
+    expect(await screen.findByRole('heading', { name: 'Confira seu e-mail' })).toBeInTheDocument();
+    expect(screen.getByText('Não chegou? Veja o spam ou reenvie em 0:40.')).toBeInTheDocument();
   });
 
   it('login shows the masked email and counts down to the resend link', async () => {

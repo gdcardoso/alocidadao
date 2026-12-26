@@ -7,6 +7,7 @@ import { ICON_GROUPS, MEMBERSHIP_STATUSES, TENANT_STATUSES, type IconGroup } fro
 import { geoPointSchema } from './geo.js';
 import { PANEL_ROLES } from './panel.js';
 import { departmentKindSchema } from './workflow.js';
+import { workOrderStatusSchema } from './work-order-status.js';
 
 export const NAME_MIN = 2;
 export const TEAM_NAME_MAX = 80;
@@ -125,6 +126,8 @@ export const teamActiveWorkItemSchema = z.object({
   occurrenceId: z.uuid(),
   protocol: z.string(),
   title: z.string(),
+  /** Situação da atividade: o que falta muda (publicar, decidir o impedimento, reatribuir). */
+  status: workOrderStatusSchema.optional(),
 });
 export type TeamActiveWorkItem = z.infer<typeof teamActiveWorkItemSchema>;
 

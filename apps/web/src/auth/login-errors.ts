@@ -35,7 +35,8 @@ function retryAfter(body: unknown): number {
  */
 export function codeRateLimitMessage(error: ApiError): string {
   const seconds = Math.max(1, Math.ceil(retryAfter(error.body)));
-  if (seconds < 60) return `Peça outro código em ${seconds} s.`;
+  // A contagem já está no botão ("Enviar código em 45 s"): aqui, o que fazer enquanto isso (A282).
+  if (seconds < 60) return 'Um código foi pedido há pouco para este CPF. Confira o e-mail.';
   return `Você já pediu vários códigos. Peça outro em ${Math.ceil(seconds / 60)} min.`;
 }
 

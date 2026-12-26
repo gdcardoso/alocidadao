@@ -252,10 +252,18 @@ describe('TenantDetailPage', () => {
     expect(await screen.findByText('Prefeitura ativada.')).toBeInTheDocument();
   });
 
+  it('suspend lives in the Contrato tab, away from the header (A278)', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('button', { name: 'Entrar no painel da prefeitura' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Suspender' })).not.toBeInTheDocument();
+  });
+
   it('suspend asks for confirmation; reactivate does not', async () => {
     vi.useRealTimers();
     setStatus.mockResolvedValue({ status: 'suspended' });
-    renderPage();
+    renderPage('?aba=contrato');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Suspender' }));
     const dialog = screen.getByRole('dialog', { name: 'Suspender Prefeitura de São Paulo?' });

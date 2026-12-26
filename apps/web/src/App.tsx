@@ -28,6 +28,7 @@ import { RequestsPage } from './lists/RequestsPage';
 import { ReviewPage } from './review/ReviewPage';
 import { StationQueuePage } from './stations/StationQueuePage';
 import { TeamsPage } from './teams/TeamsPage';
+import { AccountPage } from './profile/AccountPage';
 import { TriagePage } from './triage/TriagePage';
 import { TermsGate } from './legal/TermsGate';
 import { RequireSession } from './session/RequireSession';
@@ -59,6 +60,9 @@ export default function App() {
             <Route path="/roteiros/:id" element={<RouteDetailPage />} />
             <Route path="/equipes" element={<TeamsPage />} />
             <Route path="/dados" element={<TenantProfilePage />} />
+            <Route path="/minha-conta" element={<AccountPage />} />
+            {/* Endereço antigo e intuitivo da própria conta: caía no Mapa sem aviso (A258). */}
+            <Route path="/perfil" element={<Navigate to="/minha-conta" replace />} />
             <Route element={<AdminOnly fallback="/equipes" />}>
               <Route path="/equipes/gestores" element={<ManagersPage />} />
             </Route>

@@ -1,5 +1,6 @@
 import maplibregl, { type GeoJSONSource, type MapLayerMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { collapseAttribution } from './attribution';
 import { MAP_LOCALE, MAP_STYLE_URL } from './map-style';
@@ -70,6 +71,8 @@ export function SelectionMap({
   const callbacks = useRef({ onToggle, onSelectArea, onVisibleChange, points });
   const [ready, setReady] = useState(false);
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  /** Dica do pino sob o mouse: posição na tela e as linhas do `hint`. */
+  const [tip, setTip] = useState<{ x: number; y: number; lines: readonly string[] } | null>(null);
   const [street, setStreet] = useState<{ key: string; legs: LngLat[][] } | null>(null);
   const stops = routeStops(points, order);
   const key = stops.length >= 2 ? stopsKey(stops) : '';
@@ -123,12 +126,20 @@ export function SelectionMap({
         const id = event.features?.[0]?.properties?.id as string | undefined;
         if (id) callbacks.current.onToggle?.(id);
       });
-      map.on('mouseenter', SELECTION_PIN_LAYER_ID, () => {
+      map.on('mousemove', SELECTION_PIN_LAYER_ID, (event: MapLayerMouseEvent) => {
         map.getCanvas().style.cursor = 'pointer';
+        const feature = event.features?.[0];
+        const id = feature?.properties?.id as string | undefined;
+        const hint = callbacks.current.points.find((item) => item.id === id)?.hint;
+        if (!feature || feature.geometry.type !== 'Point' || !hint?.length) return;
+        const at = map.project(feature.geometry.coordinates as [number, number]);
+        setTip({ x: at.x, y: at.y, lines: hint });
       });
       map.on('mouseleave', SELECTION_PIN_LAYER_ID, () => {
         map.getCanvas().style.cursor = '';
+        setTip(null);
       });
+      map.on('movestart', () => setTip(null));
       setReady(true);
     });
     map.on('moveend', reportVisible);
@@ -240,6 +251,39 @@ export function SelectionMap({
       aria-label={label}
     >
       <div ref={containerRef} className={styles.canvas} />
+      {/* O mesmo zoom do Mapa: juntar uma área não depende da rodinha nem do gesto (A252). */}
+      <div className={styles.zoom}>
+        <button
+          type="button"
+          className={styles.zoomButton}
+          aria-label="Aproximar"
+          onClick={() => mapRef.current?.zoomIn()}
+        >
+          <Plus size={18} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className={styles.zoomButton}
+          aria-label="Afastar"
+          onClick={() => mapRef.current?.zoomOut()}
+        >
+          <Minus size={18} aria-hidden="true" />
+        </button>
+      </div>
+      {tip ? (
+        <div
+          // Perto do topo, a dica abre para baixo do pino: para cima, a borda do mapa a cortava.
+          className={tip.y < 110 ? `${styles.tip} ${styles.tipBelow}` : styles.tip}
+          style={{ left: tip.x, top: tip.y }}
+          aria-hidden="true"
+        >
+          {tip.lines.map((line, index) => (
+            <span key={index} className={index === 0 ? styles.tipTitle : undefined}>
+              {line}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {box ? (
         <div
           className={styles.box}

@@ -147,6 +147,9 @@ export function InProgressPage() {
       beside: true,
       header: 'Ocorrência',
       width: 200,
+      // Ao lado da gaveta, a Ocorrência fica com a sobra: com a fatia de 200, o endereço
+      // quebrava em pedaços (A254).
+      besideWidth: 290,
       render: (row) => (
         <div className={styles.cell}>
           <CategorySquare
@@ -194,6 +197,7 @@ export function InProgressPage() {
       cardLabel: false,
       // Cabe o selo mais longo ("Aguardando revisão") a 820, sem invadir o Prazo.
       width: 210,
+      besideWidth: 160,
       render: (row) => (
         <div className={styles.activity}>
           <Badge tone={workOrderTone(row.workOrderStatus)}>
@@ -222,6 +226,7 @@ export function InProgressPage() {
       // O prazo em cima e, embaixo, desde quando está em atendimento, em todas as larguras (como a
       // Fila faz com "na etapa há"): uma coluna a menos, e Local e Equipe deixam de quebrar.
       width: 240,
+      besideWidth: 210,
       render: (row) => (
         <div className={styles.activity}>
           {row.dueAt ? (

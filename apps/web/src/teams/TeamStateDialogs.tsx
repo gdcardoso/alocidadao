@@ -90,7 +90,7 @@ export function DeactivateTeamDialog({
   if (blocked) {
     return (
       <Dialog
-        title={`Não dá para desativar ${team.name}`}
+        title={`Não dá para desativar a ${teamRef(team.name)}`}
         onClose={onClose}
         footer={
           <Button size="sm" onClick={onClose}>

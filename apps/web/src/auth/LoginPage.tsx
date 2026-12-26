@@ -19,6 +19,11 @@ import {
   loginErrorMessage,
   waitLabel,
 } from './login-errors';
+import {
+  clearPendingChallenge,
+  loadPendingChallenge,
+  savePendingChallenge,
+} from './pending-challenge';
 import styles from './LoginPage.module.css';
 import { useDocumentTitle } from '../ui/use-document-title';
 
@@ -93,13 +98,25 @@ export function LoginPage() {
       const current = Date.now();
       setNow(current);
       setCode(emptyCode());
+      savePendingChallenge(cpfDigits, challenge, current);
       setStep({ kind: 'code', challenge, resendAt: current + challenge.resendInSeconds * 1000 });
     } catch (caught) {
+      const wait = codeRateLimitSeconds(caught);
+      const current = Date.now();
+      // No limite de reenvio, com um código deste CPF ainda valendo (a página recarregou na
+      // etapa do código): volta para digitá-lo, com a contagem só no reenvio (A256).
+      const pending = wait > 0 ? loadPendingChallenge(cpfDigits, current) : null;
+      if (pending) {
+        setNow(current);
+        setCode(emptyCode());
+        setError(null);
+        setWaiting(false);
+        setStep({ kind: 'code', challenge: pending, resendAt: current + wait * 1000 });
+        return;
+      }
       setError(loginErrorMessage(caught));
       setWaiting(isCodeRateLimit(caught));
-      const wait = codeRateLimitSeconds(caught);
       if (wait > 0) {
-        const current = Date.now();
         setNow(current);
         setBlockedUntil(current + wait * 1000);
       }
@@ -129,6 +146,7 @@ export function LoginPage() {
         challengeId: step.challenge.challengeId,
         code: digits.join(''),
       });
+      clearPendingChallenge();
       session.signIn(access);
       // Equipe interna entra no backoffice; qualquer falha na consulta cai no mapa.
       const me = await session.withAuth(() => api.me()).catch(() => null);

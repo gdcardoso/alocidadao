@@ -1,5 +1,9 @@
 import { ApiError } from '@alocidadao/api-client';
-import { teamErrorBodySchema, type TeamActiveWorkItem } from '@alocidadao/shared';
+import {
+  teamErrorBodySchema,
+  type TeamActiveWorkItem,
+  type WorkOrderStatus,
+} from '@alocidadao/shared';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 
 /** Campo extra de texto do corpo de um `ApiError` (ex.: `teamName`). */
@@ -79,3 +83,24 @@ export const TEAM_ALREADY_ACTIVE_MESSAGE =
   'Esta equipe já foi reativada por outra pessoa. A lista foi atualizada.';
 export const TEAM_INACTIVE_MESSAGE =
   'Esta equipe está desativada. Para colocá-la em outra secretaria, reative-a escolhendo a nova.';
+
+/**
+ * O que fazer depende da situação: "conclua ou reatribua" mandava reatribuir o que só espera a
+ * revisão do próprio gestor (A255). Com a lista incompleta, cobre todos os casos.
+ */
+export function activeWorkTodo(work: TeamActiveWork): string | null {
+  const statuses = new Set<WorkOrderStatus | undefined>(work.items.map((item) => item.status));
+  // Sem a situação (resposta antiga): a frase geral de antes.
+  if (work.items.every((item) => item.status === undefined)) return null;
+  const complete = work.items.length === work.count && !statuses.has(undefined);
+  const has = (...wanted: WorkOrderStatus[]) =>
+    !complete || wanted.some((status) => statuses.has(status));
+  const parts = [
+    has('awaiting_review') && 'publique ou devolva o que espera revisão',
+    has('impeded') && 'decida o próximo passo das impedidas',
+    has('assigned', 'in_execution', 'rework_requested') &&
+      'reatribua ou espere a equipe concluir as que estão em campo',
+  ].filter((part): part is string => Boolean(part));
+  if (parts.length === 1) return parts[0]!;
+  return `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)!}`;
+}

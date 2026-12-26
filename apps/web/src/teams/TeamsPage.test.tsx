@@ -257,6 +257,34 @@ describe('TeamsPage', () => {
     expect(within(dialog).getByTestId('map-value')).toHaveTextContent('-23.51,-46.61');
   });
 
+  it('a new address that is not found takes the old found point off the map (A250)', async () => {
+    geocode.mockResolvedValueOnce({
+      result: { lat: -23.51, lng: -46.61, label: 'Rua B, Centro, São Paulo' },
+    });
+    geocode.mockResolvedValueOnce({ result: null });
+    const user = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Nova equipe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nova equipe' });
+    const address = within(dialog).getByLabelText('Endereço da base');
+    const locate = within(dialog).getByRole('button', { name: 'Localizar no mapa' });
+    // Desativado, diz por quê (A274).
+    expect(locate).toHaveAccessibleDescription(/^Escreva o endereço para localizar/);
+    await user.type(address, 'Rua B, 2');
+    await user.click(locate);
+    expect(within(dialog).getByTestId('map-value')).toHaveTextContent('-23.51,-46.61');
+
+    await user.clear(address);
+    await user.type(address, 'Rua Inexistente, 9');
+    expect(within(dialog).getByText(/^O ponto no mapa é do endereço anterior/)).toBeInTheDocument();
+    await user.click(locate);
+    expect(
+      await within(dialog).findByText(
+        'Não achamos este endereço no município. O ponto do endereço anterior saiu do mapa. Marque o ponto clicando no mapa.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('map-value')).toHaveTextContent('nenhum');
+  });
+
   it('team dialog shows the department only on create and saves the base', async () => {
     createTeam.mockResolvedValue(
       team({ id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', name: 'Nova' }),
@@ -1324,7 +1352,7 @@ describe('TeamsPage: mover, desativar e reativar equipe (#23)', () => {
     const user = renderPage('manager', `/equipes?equipe=${teamA}`);
     await user.click(await screen.findByRole('button', { name: 'Desativar equipe' }));
     const dialog = await screen.findByRole('dialog', {
-      name: 'Não dá para desativar Obras · Centro',
+      name: 'Não dá para desativar a equipe Obras · Centro',
     });
     expect(activeWork).toHaveBeenCalledWith(tenantId, teamA);
     expect(within(dialog).getByRole('alert')).toHaveTextContent(

@@ -1,5 +1,5 @@
 import type { PanelContext, PanelCounts } from '@alocidadao/shared';
-import { Ellipsis, LogOut } from 'lucide-react';
+import { CircleUser, Ellipsis, LogOut } from 'lucide-react';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import simbolo from '../assets/simbolo.png';
@@ -134,6 +134,12 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
               </NavLink>
             ))}
             {support ? null : (
+              <NavLink to="/minha-conta" className={styles.moreLink}>
+                <CircleUser size={18} aria-hidden="true" />
+                Minha conta
+              </NavLink>
+            )}
+            {support ? null : (
               <button type="button" className={styles.moreLink} onClick={onSignOut}>
                 <LogOut size={18} aria-hidden="true" />
                 Sair
@@ -147,15 +153,32 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
       <div className={styles.spacer} />
 
       <div className={styles.user}>
-        <span className={styles.avatar} aria-hidden="true">
-          {initialsOf(context.user.name)}
-        </span>
-        <div className={styles.userText}>
-          <span className={styles.userName}>{context.user.name}</span>
-          <span className={styles.userRole}>
-            {support ? 'Equipe Alô Cidadão' : roleLabel(context)}
+        {support ? (
+          <span className={styles.userLink}>
+            <span className={styles.avatar} aria-hidden="true">
+              {initialsOf(context.user.name)}
+            </span>
+            <span className={styles.userText}>
+              <span className={styles.userName}>{context.user.name}</span>
+              <span className={styles.userRole}>Equipe Alô Cidadão</span>
+            </span>
           </span>
-        </div>
+        ) : (
+          // A caixa do usuário leva à própria conta: nome, e-mail e quem muda o quê (A258).
+          <NavLink
+            to="/minha-conta"
+            className={styles.userLink}
+            aria-label={`Minha conta: ${context.user.name}, ${roleLabel(context)}`}
+          >
+            <span className={styles.avatar} aria-hidden="true">
+              {initialsOf(context.user.name)}
+            </span>
+            <span className={styles.userText}>
+              <span className={styles.userName}>{context.user.name}</span>
+              <span className={styles.userRole}>{roleLabel(context)}</span>
+            </span>
+          </NavLink>
+        )}
         {support ? null : (
           <button
             type="button"

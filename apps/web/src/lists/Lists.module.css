@@ -85,14 +85,17 @@
 }
 
 @media (min-width: 1280px) {
+  /* Até duas linhas: numa só, "Av. República do Lí…" cortava o que identifica o lugar. */
   .inlineAddress {
-    display: block;
+    display: -webkit-box;
     overflow: hidden;
     margin-top: 2px;
     color: var(--text-secondary);
     font-size: 13px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 }
 

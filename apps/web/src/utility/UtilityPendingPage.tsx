@@ -7,6 +7,8 @@ import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-e
 import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import styles from '../lists/Lists.module.css';
+import { useRowShortcuts } from '../ui/use-row-shortcuts';
+import { ShortcutsHint } from '../ui/ShortcutsHint';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useSession } from '../session/SessionProvider';
 import { QueueTabs } from '../shell/QueueTabs';
@@ -50,6 +52,19 @@ export function UtilityPendingPage() {
   });
   const data = list.data;
   const rows = data?.items ?? [];
+  useRowShortcuts(
+    rows.map((row) => row.occurrenceId),
+    occurrenceId,
+    (id) =>
+      setParams(
+        (previous) => {
+          const search = new URLSearchParams(previous);
+          search.set('ocorrencia', id);
+          return search;
+        },
+        { replace: true },
+      ),
+  );
   const error = list.error
     ? list.error instanceof ApiError
       ? UNEXPECTED_ERROR_MESSAGE
@@ -138,6 +153,7 @@ export function UtilityPendingPage() {
               />
               <p className={styles.footer}>
                 Mostrando {rows.length} de {data?.total ?? rows.length}
+                <ShortcutsHint />
               </p>
             </>
           ) : null}

@@ -1,0 +1,21 @@
+/* As dicas de teclado (J/K/Esc) só fazem sentido com teclado: na tela de toque, somem. */
+@media (hover: none) and (pointer: coarse) {
+  .shortcuts {
+    display: none;
+  }
+}
+
+.shortcuts kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}

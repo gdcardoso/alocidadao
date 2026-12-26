@@ -30,7 +30,10 @@ import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { TopBar } from '../ui/TopBar';
 import { LoadError } from '../ui/LoadError';
 import { emptySearchText } from '../map/search-text';
+import { CardMeta } from '../ui/CardMeta';
 import styles from './Lists.module.css';
+import { useRowShortcuts } from '../ui/use-row-shortcuts';
+import { ShortcutsHint } from '../ui/ShortcutsHint';
 import { filterSummary, neighborhoodLabel } from '../ui/filter-summary';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,6 +58,8 @@ const columns: DataTableColumn<RequestRow>[] = [
   {
     key: 'protocol',
     beside: true,
+    // No cartão, o protocolo vai para a linha de apoio e a categoria (com ícone) vira o título.
+    cardHide: true,
     header: 'Protocolo',
     width: 150,
     render: (row) => <span className={styles.name}>{row.protocol}</span>,
@@ -77,13 +82,13 @@ const columns: DataTableColumn<RequestRow>[] = [
     key: 'place',
     header: 'Local',
     width: 280,
-    // Endereço longo quebra em linhas: no cartão, o rótulo fica na altura da primeira.
-    stacked: true,
+    cardHide: true,
     render: (row) => row.address ?? '—',
   },
   {
     key: 'status',
     beside: true,
+    cardHide: true,
     header: 'Status para o cidadão',
     width: 200,
     render: (row) => (
@@ -97,9 +102,30 @@ const columns: DataTableColumn<RequestRow>[] = [
     width: 130,
     // Sai no tablet (768–1279) para a tabela caber sem a coluna presa cobrir o Status.
     secondary: true,
+    cardHide: true,
     render: (row) => <span className={styles.muted}>{formatDate(new Date(row.createdAt))}</span>,
   },
 ];
+
+/**
+ * Cartão (celular e ao lado da gaveta): sem três rótulos de "Local:", "Status…" e "Data…"; o
+ * "Local:" ficava sozinho quando o endereço quebrava. Uma linha de apoio que pode quebrar.
+ */
+function requestCardMeta(row: RequestRow) {
+  return (
+    <CardMeta
+      wrap
+      items={[
+        <Badge key="status" tone={statusTone(row.status)}>
+          {REQUEST_STATUS_LABELS[row.status]}
+        </Badge>,
+        row.protocol,
+        row.address,
+        formatDate(new Date(row.createdAt)),
+      ]}
+    />
+  );
+}
 
 /** W · Todas as solicitações: lista paginada com filtros na URL e a gaveta do ponto. */
 /** O vazio diz o que o deixou vazio: a busca, os filtros ou os dois. */
@@ -210,6 +236,9 @@ export function RequestsPage() {
 
   const data = list.data;
   const rows = data?.items ?? [];
+  useRowShortcuts([...new Set(rows.map((row) => row.occurrenceId))], occurrenceParam, (id) =>
+    update({ occurrenceId: id }),
+  );
   const total = data?.total ?? 0;
   const from = (page - 1) * REQUESTS_PAGE_SIZE + 1;
   const to = from + rows.length - 1;
@@ -389,11 +418,13 @@ export function RequestsPage() {
                 rowLabel={(row) => `Abrir ${row.protocol}`}
                 isSelected={(row) => row.occurrenceId === occurrenceParam}
                 onRowClick={(row) => update({ occurrenceId: row.occurrenceId })}
+                cardMeta={requestCardMeta}
               />
               <div className={styles.footer}>
                 <span>
                   {from}–{to} de {total}
                 </span>
+                <ShortcutsHint />
                 <div className={styles.pager}>
                   <button
                     type="button"

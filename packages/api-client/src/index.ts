@@ -47,6 +47,7 @@ import {
   agentWorkOrderCardSchema,
   agentRowSchema,
   agentsResponseSchema,
+  geocodeResponseSchema,
   inviteResendResponseSchema,
   type InviteResendResponse,
   categoriesResponseSchema,
@@ -124,6 +125,7 @@ import {
   type AgentRow,
   type AgentUpdateBody,
   type AgentsResponse,
+  type GeocodeResponse,
   type ApplyTemplateBody,
   type CategoriesResponse,
   type CategoryCreateBody,
@@ -1662,6 +1664,19 @@ export function createApiClient({
     ): Promise<TeamEventsResponse> =>
       teamEventsResponseSchema.parse(
         await send('GET', `/panel/teams/${encodeURIComponent(id)}/events`, undefined, {
+          ...options,
+          tenantId,
+        }),
+      ),
+
+    /** Ponto de um endereço, dentro do município da prefeitura (null: não achou). */
+    panelGeocode: async (
+      tenantId: string,
+      address: string,
+      options?: RequestOptions,
+    ): Promise<GeocodeResponse> =>
+      geocodeResponseSchema.parse(
+        await send('GET', `/panel/geocode?${new URLSearchParams({ q: address })}`, undefined, {
           ...options,
           tenantId,
         }),

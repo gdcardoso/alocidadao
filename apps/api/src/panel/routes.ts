@@ -1,6 +1,8 @@
 import type { Database } from '@alocidadao/db';
 import {
   apiErrorSchema,
+  geocodeQuerySchema,
+  geocodeResponseSchema,
   assignBodySchema,
   agentCreateBodySchema,
   agentRowSchema,
@@ -57,6 +59,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireAuth } from '../auth/plugin.js';
 import { registerPanelInviteRoutes } from '../invites/routes.js';
+import { loadGeocodeArea, type Geocoder } from './geocode.js';
 import { sendInvite } from '../invites/send.js';
 import type { EmailSender } from '../messaging/email.js';
 import type { InviteLinks } from '../messaging/invites.js';
@@ -124,6 +127,8 @@ export interface PanelDeps {
   email: EmailSender;
   /** Endereços dos botões do convite. */
   invites: InviteLinks;
+  /** Endereço → ponto da base (A214). Sem ele, /panel/geocode responde 503. */
+  geocoder?: Geocoder;
 }
 
 const occurrenceParamsSchema = z.object({ id: z.uuid() });
@@ -178,7 +183,7 @@ const logTeamRefusal = (
  */
 export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) {
   const app = instance.withTypeProvider<ZodTypeProvider>();
-  const { db, storage, email, invites } = deps;
+  const { db, storage, email, invites, geocoder } = deps;
   const panelAuth = requireAuth(['panel']);
 
   app.get(
@@ -717,6 +722,36 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
     409: teamErrorBodySchema,
     422: teamErrorBodySchema,
   } as const;
+
+  // Endereço da base → ponto (A214). Só o endereço e o município saem para o serviço.
+  app.get(
+    '/panel/geocode',
+    {
+      preHandler: panelAuth,
+      schema: {
+        querystring: geocodeQuerySchema,
+        response: { 200: geocodeResponseSchema, ...panelErrors, 503: apiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const identity = await requirePanelMember(db, request, reply);
+      if (!identity) return reply;
+      if (!geocoder) return reply.code(503).send({ code: 'geocoder_unavailable' });
+      const area = await loadGeocodeArea(db, identity);
+      if (!area) return reply.code(503).send({ code: 'geocoder_unavailable' });
+      const query = request.query.q;
+      // A cidade vai junto quando o endereço não a traz (o serviço procura no país todo).
+      const withCity = query.toLowerCase().includes(area.city.toLowerCase())
+        ? query
+        : `${query}, ${area.city} - ${area.state}`;
+      try {
+        return { result: await geocoder.geocode(withCity, area.bounds) };
+      } catch (error) {
+        request.log.warn({ err: error }, 'geocodificação falhou');
+        return reply.code(503).send({ code: 'geocoder_unavailable' });
+      }
+    },
+  );
 
   app.get(
     '/panel/teams',

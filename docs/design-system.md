@@ -329,6 +329,7 @@ Os avisos do sino do painel seguem a mesma regra: "Ocorrência 2026-000024: cheg
 - **Título da aba do navegador:** "{título da tela} — Alô Cidadão" (`TopBar` faz sozinho); com a gaveta aberta, "{categoria}, {endereço} · " na frente.
 - **Ação comum à vista na linha:** na tabela de agentes, embaixo do selo da situação, "Reenviar convite" (convidado com e-mail) ou "Reativar" (desativado); o resto fica no "⋯".
 - **Tabela:** `dense` (linhas de 48 px) para registros de uma linha só, como a Auditoria; `cardLabel: false` tira o "Coluna:" do cartão quando o conteúdo já se explica (selo de status, "Atrasada há 3 dias"). A divisória da coluna presa só aparece com rolagem lateral.
+- **Muitas seções numa página:** até 5 abas no topo; mais que isso vira grupo, com as abas do grupo em pílulas numa segunda linha (página da prefeitura no backoffice: Pessoas e Configuração). Os endereços das abas não mudam.
 - **Filtros no celular:** abertos, ficam numa linha só que rola de lado; não empilham em várias linhas sobre a lista ou o mapa.
 - **Falar com o suporte tem canal:** toda frase que manda "falar com o suporte do Alô Cidadão" traz o contato do site (o mesmo da página de apresentação, editado no backoffice em Site, rota pública `/public/site-contact`): `SupportLinks` (WhatsApp e e-mail como links) onde cabe link, `supportPhrase()` nas mensagens de erro em texto. Em Dados da prefeitura, o bloco "Suporte do Alô Cidadão".
 - Animações de 150–300 ms, só para dar continuidade; respeitar "reduzir movimento".

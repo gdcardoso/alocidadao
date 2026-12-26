@@ -59,6 +59,11 @@ export function BasePickerMap({ value, bounds, onPick }: BasePickerMapProps) {
       markerRef.current = new maplibregl.Marker({ color: '#0057B8' })
         .setLngLat([value.lng, value.lat])
         .addTo(map);
+      // Ponto vindo do endereço ("Localizar no mapa") pode cair fora da vista ou longe demais para
+      // conferir a rua: o mapa vai até ele, no zoom de rua.
+      if (!map.getBounds().contains([value.lng, value.lat]) || map.getZoom() < 13) {
+        map.easeTo({ center: [value.lng, value.lat], zoom: Math.max(map.getZoom(), 15) });
+      }
     }
   }, [value]);
 

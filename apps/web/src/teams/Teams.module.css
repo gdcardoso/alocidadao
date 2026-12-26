@@ -511,3 +511,15 @@
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* Endereço da base com o "Localizar no mapa" ao lado; no celular, o botão desce. */
+.inputRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inputRow > input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}

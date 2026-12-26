@@ -6,6 +6,7 @@ import {
   type TeamSummary,
 } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { MapPin } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../api';
 import { selectableDepartments } from '../categories/selectable-departments';
@@ -55,6 +56,29 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
   const [departmentId, setDepartmentId] = useState(team?.departmentId ?? '');
   const [address, setAddress] = useState(team?.baseAddress ?? '');
   const [point, setPoint] = useState<GeoPoint | null>(team?.baseLocation ?? null);
+  // "Localizar no mapa" (A214): o endereço vira ponto, e o gestor confere no mapa.
+  const [geo, setGeo] = useState<
+    | { kind: 'idle' }
+    | { kind: 'loading' }
+    | { kind: 'found'; label: string }
+    | { kind: 'not_found' }
+    | { kind: 'error' }
+  >({ kind: 'idle' });
+  const locate = async () => {
+    setGeo({ kind: 'loading' });
+    try {
+      const { result } = await session.withAuth(() => api.panelGeocode(tenantId, address.trim()));
+      if (!result) {
+        setGeo({ kind: 'not_found' });
+        return;
+      }
+      setPoint({ lat: result.lat, lng: result.lng });
+      // "Avenida Anhanguera, Setor Santos Dumont, Goiânia": rua, bairro e cidade bastam para conferir.
+      setGeo({ kind: 'found', label: result.label.split(', ').slice(0, 3).join(', ') });
+    } catch {
+      setGeo({ kind: 'error' });
+    }
+  };
   const [nameError, setNameError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [activeWork, setActiveWork] = useState<TeamActiveWork | null>(null);
@@ -362,19 +386,38 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
           </label>
           <span className={styles.hint}>opcional</span>
         </div>
-        <input
-          id={`${ids}-address`}
-          className={styles.input}
-          value={address}
-          maxLength={BASE_ADDRESS_MAX}
-          aria-describedby={`${ids}-address-hint`}
-          onChange={(event) => setAddress(event.target.value)}
-        />
-        {/* O endereço não vira ponto sozinho: sem o ponto, a sugestão não sabe onde a base fica. */}
-        <p id={`${ids}-address-hint`} className={styles.hint}>
-          {address.trim() && !point
-            ? 'Marque também o ponto no mapa abaixo: a sugestão da equipe mais próxima usa o ponto, não o endereço.'
-            : 'Para a equipe se orientar. A sugestão da equipe mais próxima usa o ponto no mapa.'}
+        <div className={styles.inputRow}>
+          <input
+            id={`${ids}-address`}
+            className={styles.input}
+            value={address}
+            maxLength={BASE_ADDRESS_MAX}
+            aria-describedby={`${ids}-address-hint`}
+            onChange={(event) => {
+              setAddress(event.target.value);
+              if (geo.kind !== 'loading') setGeo({ kind: 'idle' });
+            }}
+          />
+          <Button
+            variant="secondary"
+            size="md"
+            icon={<MapPin size={16} aria-hidden="true" />}
+            disabled={address.trim().length < 3 || geo.kind === 'loading'}
+            onClick={() => void locate()}
+          >
+            {geo.kind === 'loading' ? 'Localizando…' : 'Localizar no mapa'}
+          </Button>
+        </div>
+        <p id={`${ids}-address-hint`} className={styles.hint} aria-live="polite">
+          {geo.kind === 'found'
+            ? `Ponto marcado em: ${geo.label}. Confira no mapa e, se precisar, clique no lugar certo.`
+            : geo.kind === 'not_found'
+              ? 'Não achamos este endereço no município. Marque o ponto clicando no mapa.'
+              : geo.kind === 'error'
+                ? 'Não foi possível localizar agora. Marque o ponto clicando no mapa.'
+                : address.trim() && !point
+                  ? 'Use "Localizar no mapa" ou clique no mapa: a sugestão da equipe mais próxima usa o ponto.'
+                  : 'Para a equipe se orientar. A sugestão da equipe mais próxima usa o ponto no mapa.'}
         </p>
       </div>
 

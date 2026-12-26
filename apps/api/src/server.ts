@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { createDatabase } from '@alocidadao/db';
+import { createNominatimGeocoder } from './panel/geocode.js';
 import { buildApp } from './app.js';
 import { parseEnv, type ApiEnv } from './env.js';
 import {
@@ -63,6 +64,7 @@ const app = await buildApp({
   database: databaseHandle?.db,
   push,
   devRoutes: env.devRoutes,
+  geocoder: env.geocoderUrl ? createNominatimGeocoder({ baseUrl: env.geocoderUrl }) : undefined,
   // Envio dos avisos, confirmação automática e limpeza; para no preClose, antes do pool fechar.
   notifications: { scheduler: true },
   // Conta sem aceite dos termos é recusada (terms_required) até aceitar.

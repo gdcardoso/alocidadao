@@ -34,6 +34,28 @@ export const TENANT_TABS: readonly TenantTabDef[] = [
   { key: 'audit', param: 'auditoria', label: 'Auditoria', adminOnly: true },
 ];
 
+/**
+ * As 10 abas em 5 grupos (A229): no topo, só os grupos; dentro de Pessoas e Configuração, uma
+ * segunda linha com as abas. Os endereços (`?aba=`) não mudam: links antigos continuam valendo.
+ */
+export interface TenantTabGroup {
+  key: string;
+  label: string;
+  tabs: readonly TenantTab[];
+}
+
+export const TENANT_TAB_GROUPS: readonly TenantTabGroup[] = [
+  { key: 'overview', label: 'Visão geral', tabs: ['overview'] },
+  { key: 'contract', label: 'Contrato', tabs: ['contract'] },
+  { key: 'people', label: 'Pessoas', tabs: ['teams', 'managers', 'citizens'] },
+  {
+    key: 'setup',
+    label: 'Configuração',
+    tabs: ['stations', 'categories', 'workflows', 'parameters'],
+  },
+  { key: 'audit', label: 'Auditoria', tabs: ['audit'] },
+];
+
 /** Aba escolhida por `?aba=`; sem parâmetro (ou com valor desconhecido) é a Visão geral. */
 export function tabFromSearch(params: URLSearchParams): TenantTab {
   const param = params.get('aba');

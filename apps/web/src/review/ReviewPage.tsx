@@ -80,7 +80,14 @@ export function ReviewPage() {
       <TopBar
         title="Minha fila"
         subtitle={data ? subtitle(data.total) : undefined}
-        subtitleShort={data ? 'O cidadão só recebe depois que você publicar.' : undefined}
+        // A linha curta guarda o número, que é o que importa no celular baixo.
+        subtitleShort={
+          data
+            ? data.total === 1
+              ? '1 para revisar antes do cidadão.'
+              : `${data.total} para revisar antes do cidadão.`
+            : undefined
+        }
         tabs={<QueueTabs />}
       />
       {error ? (

@@ -26,7 +26,8 @@ function subtitle(total: number): string {
 
 /** Linha curta do celular baixo: a frase inteira cortava em "…de água e e…". */
 function subtitleShort(total: number): string {
-  if (total === 0) return 'Nenhuma aguarda a concessionária.';
+  // Vazia, a área já diz que nada aguarda: a linha curta só nomeia a fila.
+  if (total === 0) return 'Fila da concessionária de água e esgoto.';
   return total === 1 ? '1 aguarda a concessionária.' : `${total} aguardam a concessionária.`;
 }
 

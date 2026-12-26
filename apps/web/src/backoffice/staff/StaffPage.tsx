@@ -149,7 +149,8 @@ export function StaffPage() {
       header: 'Papel',
       width: 140,
       render: (row) => (
-        <Badge tone={row.platformRole === 'admin' ? 'dark' : 'subtle'}>
+        // O mesmo selo de papel dos gestores do painel: azul claro, sem pesar mais que o nome (A300).
+        <Badge tone={row.platformRole === 'admin' ? 'primary' : 'subtle'}>
           {PLATFORM_ROLE_LABELS[row.platformRole]}
         </Badge>
       ),

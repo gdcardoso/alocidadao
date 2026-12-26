@@ -129,7 +129,9 @@ describe('TenantDetailPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Ativa')).toBeInTheDocument();
     expect(
-      screen.getByText(metaText('SP · IBGE 3550308 · cliente desde 1 nov 2026 · plano Completo')),
+      screen.getByText(
+        metaText('SP · IBGE 3550308 · central 156 · cliente desde 1 nov 2026 · plano Completo'),
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Visão geral')).toBeInTheDocument();
 
@@ -150,7 +152,6 @@ describe('TenantDetailPage', () => {
 
     expect(screen.getByText('1 nov 2026 a 31 out 2027')).toBeInTheDocument();
     expect(screen.getByText('18 em uso, de 50 no plano')).toBeInTheDocument();
-    expect(screen.getByText('156')).toBeInTheDocument();
 
     expect(screen.getByText('Entrou no painel (suporte)')).toBeInTheDocument();
     expect(screen.getByText('Lucas Prado · hoje, 10:02')).toBeInTheDocument();
@@ -327,18 +328,18 @@ describe('TenantDetailPage', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Visão geral', 'Contrato', 'Pessoas', 'Configuração', 'Auditoria']);
+    ).toEqual(['Visão geral', 'Dados e contrato', 'Pessoas', 'Configuração', 'Auditoria']);
     expect(within(nav).getByRole('link', { name: 'Visão geral' })).toHaveAttribute(
       'aria-current',
       'page',
     );
     expect(screen.getByText('Pessoas da prefeitura')).toBeInTheDocument();
 
-    await user.click(within(nav).getByRole('link', { name: 'Contrato' }));
+    await user.click(within(nav).getByRole('link', { name: 'Dados e contrato' }));
     expect(screen.getByTestId('location')).toHaveTextContent('?aba=contrato');
     expect(await screen.findByRole('button', { name: 'Salvar contrato' })).toBeInTheDocument();
     expect(screen.queryByText('Pessoas da prefeitura')).not.toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Contrato' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Dados e contrato' })).toHaveAttribute(
       'aria-current',
       'page',
     );

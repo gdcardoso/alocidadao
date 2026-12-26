@@ -35,6 +35,7 @@ export function DueDateField({ value, onChange, label, hint, help, missing }: Du
       <div className={styles.dateRow}>
         <DatePicker
           id={id}
+          label={label}
           className={styles.dateBox}
           min={today}
           value={value}

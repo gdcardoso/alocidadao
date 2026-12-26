@@ -186,13 +186,45 @@ export function ManagersPage() {
               Convidado
             </Badge>
           )}
-          {row.status === 'inactive' ? null : (
-            <span className={styles.muted}>
-              {row.lastActiveAt
-                ? `último acesso ${formatLastActive(new Date(row.lastActiveAt), now)}`
-                : 'nunca entrou'}
-            </span>
+          {/* A ação comum da situação, à vista como em Agentes (A296): convidado reenvia o
+              convite; desativado reativa. O admin da prefeitura só muda pelo suporte. */}
+          {row.role === 'tenant_admin' ? null : row.status === 'inactive' ? (
+            <button
+              type="button"
+              className={styles.quickAction}
+              aria-label={`Reativar: ${row.name}`}
+              onClick={() => {
+                setActionError(null);
+                toggle.mutate({ manager: row, action: 'reactivate' });
+              }}
+            >
+              Reativar
+            </button>
+          ) : row.lastActiveAt ? null : (
+            <button
+              type="button"
+              className={styles.quickAction}
+              aria-label={`Reenviar convite: ${row.name}`}
+              disabled={resend.isPending}
+              onClick={() => {
+                setActionError(null);
+                resend.mutate(row);
+              }}
+            >
+              Reenviar convite
+            </button>
           )}
+        </span>
+      ),
+    },
+    {
+      // No mesmo lugar que em Agentes: coluna própria (A296).
+      key: 'last',
+      header: 'Último acesso',
+      width: 140,
+      render: (row) => (
+        <span className={styles.muted}>
+          {formatLastActive(row.lastActiveAt ? new Date(row.lastActiveAt) : null, now)}
         </span>
       ),
     },

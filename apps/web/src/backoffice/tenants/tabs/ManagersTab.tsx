@@ -133,6 +133,7 @@ export function ManagersTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
       }}
       errorText="Não foi possível carregar os gestores."
       panelPath="/equipes/gestores"
+      panelLabel="Abrir Gestores no painel"
       onOpenPanel={onOpenPanel}
     >
       {actionError ? <p role="alert">{actionError}</p> : null}

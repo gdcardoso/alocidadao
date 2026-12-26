@@ -6,6 +6,7 @@
 
 .labelRow {
   display: flex;
+  gap: 8px;
   align-items: baseline;
   justify-content: space-between;
 }

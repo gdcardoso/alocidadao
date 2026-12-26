@@ -262,9 +262,12 @@ export function NewTenantPage() {
             ) : null}
             <div className={styles.row}>
               <div className={`${fields.field} ${styles.grow}`}>
-                <label htmlFor={`${ids}-display`} className={fields.label}>
-                  Nome de exibição
-                </label>
+                <div className={fields.labelRow}>
+                  <label htmlFor={`${ids}-display`} className={fields.label}>
+                    Nome de exibição
+                  </label>
+                  <span className={fields.hint}>obrigatório</span>
+                </div>
                 <input
                   id={`${ids}-display`}
                   className={fields.input}
@@ -279,9 +282,12 @@ export function NewTenantPage() {
                 {errorText('displayName')}
               </div>
               <div className={`${fields.field} ${styles.narrow}`}>
-                <label htmlFor={`${ids}-phone`} className={fields.label}>
-                  Central de atendimento
-                </label>
+                <div className={fields.labelRow}>
+                  <label htmlFor={`${ids}-phone`} className={fields.label}>
+                    Central de atendimento
+                  </label>
+                  <span className={fields.hint}>opcional</span>
+                </div>
                 <input
                   id={`${ids}-phone`}
                   className={fields.input}
@@ -299,9 +305,12 @@ export function NewTenantPage() {
               Admin da prefeitura
             </h2>
             <div className={fields.field}>
-              <label htmlFor={`${ids}-name`} className={fields.label}>
-                Nome
-              </label>
+              <div className={fields.labelRow}>
+                <label htmlFor={`${ids}-name`} className={fields.label}>
+                  Nome
+                </label>
+                <span className={fields.hint}>obrigatório</span>
+              </div>
               <input
                 id={`${ids}-name`}
                 className={fields.input}
@@ -318,9 +327,12 @@ export function NewTenantPage() {
             </div>
             <div className={styles.row}>
               <div className={`${fields.field} ${styles.grow}`}>
-                <label htmlFor={`${ids}-cpf`} className={fields.label}>
-                  CPF
-                </label>
+                <div className={fields.labelRow}>
+                  <label htmlFor={`${ids}-cpf`} className={fields.label}>
+                    CPF
+                  </label>
+                  <span className={fields.hint}>obrigatório</span>
+                </div>
                 <input
                   id={`${ids}-cpf`}
                   className={fields.input}
@@ -338,9 +350,12 @@ export function NewTenantPage() {
                 {errorText('cpf')}
               </div>
               <div className={`${fields.field} ${styles.grow}`}>
-                <label htmlFor={`${ids}-email`} className={fields.label}>
-                  E-mail institucional
-                </label>
+                <div className={fields.labelRow}>
+                  <label htmlFor={`${ids}-email`} className={fields.label}>
+                    E-mail institucional
+                  </label>
+                  <span className={fields.hint}>obrigatório</span>
+                </div>
                 <input
                   id={`${ids}-email`}
                   type="email"
@@ -359,8 +374,8 @@ export function NewTenantPage() {
               </div>
             </div>
             <p className={styles.help}>
-              Ele entra no painel com o CPF e recebe o código neste e-mail. Depois cadastra
-              gestores, equipes e agentes.
+              Quem for o admin entra no painel com o CPF e recebe o código neste e-mail. Depois
+              cadastra gestores, equipes e agentes.
             </p>
             {frozen ? (
               // A prefeitura ainda não existe: a recuperação vai sem prefeitura.
@@ -390,7 +405,7 @@ export function NewTenantPage() {
               onChange={changeContract}
             />
             <p className={styles.help}>
-              Registro do que foi contratado. Cobrança fica fora do MVP.
+              Só o registro do que foi contratado. A cobrança não passa pelo Alô Cidadão.
             </p>
           </section>
 

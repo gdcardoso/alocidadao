@@ -52,8 +52,8 @@ export function TenantProfilePage() {
     <div className={styles.page}>
       <TopBar
         title="Dados da prefeitura"
-        subtitle="Para alterar estes dados, fale com o suporte do Alô Cidadão."
-        subtitleShort="Para alterar, fale com o suporte."
+        // Quem altera fica só no último cartão, com o canal (A308).
+        subtitle="Como a prefeitura está cadastrada no Alô Cidadão."
       />
       <div className={styles.area}>
         {query.isPending ? <p className={styles.state}>Carregando…</p> : null}
@@ -96,9 +96,9 @@ export function TenantProfilePage() {
             <Block title="Bairros">
               <p className={styles.value}>{neighborhoodsText(profile.neighborhoods)}</p>
             </Block>
-            {/* O subtítulo manda falar com o suporte: aqui está o canal (o mesmo do site). */}
+            {/* Quem altera estes dados e o canal (o mesmo do site). */}
             <Block title="Suporte do Alô Cidadão">
-              <p className={styles.value}>
+              <p className={styles.note}>
                 Para alterar estes dados: <SupportLinks />.
               </p>
             </Block>

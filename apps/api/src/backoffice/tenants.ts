@@ -1,5 +1,6 @@
 import { schema, withContext, type Database, type Transaction } from '@alocidadao/db';
 import {
+  AUDIT_READ_ONLY_ACTIONS,
   apiErrorSchema,
   contractBodySchema,
   tenantDetailSchema,
@@ -9,7 +10,7 @@ import {
   type StaffAuditAction,
   type TenantStatus,
 } from '@alocidadao/shared';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, notInArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -88,6 +89,10 @@ async function loadTenantDetail(tx: Transaction, tenantId: string) {
   const [stats] = (
     await tx.execute<DetailRow>(sql`select * from platform_tenant_detail(${tenantId})`)
   ).rows;
+  // Os alertas da Visão geral vêm da mesma conta da lista (A287): impedimento parado incluído.
+  const summary = (
+    await tx.execute<SummaryRow>(sql`select * from platform_tenant_summaries()`)
+  ).rows.find((row) => row.tenant_id === tenantId);
   // Contrato vigente: o de `starts_on` mais recente.
   const [contract] = await tx
     .select()
@@ -103,7 +108,14 @@ async function loadTenantDetail(tx: Transaction, tenantId: string) {
     })
     .from(staffAuditEvents)
     .innerJoin(users, eq(users.id, staffAuditEvents.staffUserId))
-    .where(eq(staffAuditEvents.tenantId, tenantId))
+    // Só mudanças: entrar e sair do suporte e consultar cidadãos tomavam os 5 itens do cartão
+    // (A288). A Auditoria completa continua com tudo.
+    .where(
+      and(
+        eq(staffAuditEvents.tenantId, tenantId),
+        notInArray(staffAuditEvents.action, AUDIT_READ_ONLY_ACTIONS),
+      ),
+    )
     .orderBy(desc(staffAuditEvents.createdAt))
     // O painel junta as repetidas em sequência ("Consultou os cidadãos · 5 vezes") e mostra 5
     // grupos: com só 5 eventos, uma consulta repetida escondia o resto.
@@ -128,6 +140,7 @@ async function loadTenantDetail(tx: Transaction, tenantId: string) {
       citizenCount: detail.citizen_count,
       openCount: detail.open_count,
       staleTriageCount: detail.stale_triage_count,
+      staleImpedimentCount: summary?.stale_impediment_count ?? 0,
       awaitingReviewCount: detail.awaiting_review_count,
       lateReviewCount: detail.late_review_count,
       avgResolutionDays: num(detail.avg_resolution_days),

@@ -4,9 +4,11 @@ import { todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import {
   clampDate,
+  completeTyped,
   dayLabel,
   formatTyped,
   inRange,
+  invalidDateMessage,
   maskTyped,
   monthTitle,
   monthWeeks,
@@ -34,6 +36,8 @@ export interface DatePickerProps {
   size?: 'md' | 'sm';
   /** Classe da caixa (largura). */
   className?: string;
+  /** Nome do campo, para o botão do calendário ("Abrir calendário: Fim da vigência", A311). */
+  label?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
 }
@@ -59,6 +63,7 @@ export function DatePicker({
   clearable = false,
   size = 'md',
   className,
+  label,
   'aria-describedby': describedBy,
   'aria-invalid': invalid,
 }: DatePickerProps) {
@@ -68,17 +73,24 @@ export function DatePicker({
   const inputId = id ?? fallbackId;
   const popoverId = useId();
   const titleId = useId();
+  const errorId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLTableElement>(null);
 
-  // O texto segue o valor de fora, menos enquanto a pessoa digita uma data ainda incompleta.
-  const [shown, setShown] = useState({ value, text: formatTyped(value) });
+  // O texto segue o valor de fora, menos enquanto a pessoa digita uma data ainda incompleta ou
+  // deixou uma que não existe (aí `error` diz por quê, e o valor de fora não muda).
+  const [shown, setShown] = useState<{ value: string; text: string; error?: string }>({
+    value,
+    text: formatTyped(value),
+  });
   let text = shown.text;
+  let error = shown.error;
   if (shown.value !== value) {
     text = formatTyped(value);
+    error = undefined;
     setShown({ value, text });
   }
 
@@ -108,9 +120,20 @@ export function DatePicker({
     setShown({ value, text: masked });
   }
 
-  /** Saiu do campo com uma data pela metade: volta para a que vale. */
+  /**
+   * Saiu do campo com uma data pela metade ou que não existe: completa o ano quando dá ("15/12");
+   * senão o texto fica, marcado, com o motivo embaixo. Antes ele sumia sem aviso (A290).
+   */
   function onBlurText() {
-    if (text !== '' && !parseTyped(text)) setShown({ value, text: formatTyped(value) });
+    if (text === '' || parseTyped(text)) return;
+    const completed = completeTyped(text, today);
+    const parsed = parseTyped(completed);
+    if (parsed) {
+      setShown({ value: parsed, text: completed });
+      if (parsed !== value) onChange(parsed);
+      return;
+    }
+    setShown({ value, text, error: invalidDateMessage(text) });
   }
 
   function openCalendar() {
@@ -141,7 +164,10 @@ export function DatePicker({
       const height = popover.offsetHeight;
       const below = box.bottom + GAP;
       const above = box.top - GAP - height;
-      const fitsBelow = below + height <= window.innerHeight - 8;
+      // Dentro de um diálogo, embaixo só se couber nele: senão cobria o Cancelar do rodapé (A310).
+      const frame = boxRef.current?.closest('[role="dialog"]')?.getBoundingClientRect();
+      const floor = Math.min(window.innerHeight - 8, frame ? frame.bottom : Infinity);
+      const fitsBelow = below + height <= floor;
       // Embaixo; senão em cima; sem lugar nos dois (celular), preso ao pé da tela, por cima do
       // que for preciso, para o "Hoje" não ficar de fora.
       const top = fitsBelow
@@ -238,50 +264,57 @@ export function DatePicker({
 
   return (
     <div
-      ref={boxRef}
-      className={[styles.box, size === 'sm' ? styles.sm : null, className]
+      className={[styles.root, size === 'sm' ? styles.sm : null, className]
         .filter(Boolean)
         .join(' ')}
-      data-disabled={disabled || undefined}
       // O diálogo em volta não fecha junto com o calendário (ver Dialog).
       data-own-escape={open ? '' : undefined}
       onKeyDown={onRootKeyDown}
     >
-      <input
-        ref={inputRef}
-        id={inputId}
-        className={styles.input}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder="dd/mm/aaaa"
-        maxLength={10}
-        value={text}
-        disabled={disabled}
-        aria-describedby={describedBy}
-        aria-invalid={invalid || undefined}
-        onChange={(event) => onType(event.target.value)}
-        onBlur={onBlurText}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' && event.altKey) {
-            event.preventDefault();
-            openCalendar();
+      <div ref={boxRef} className={styles.box} data-disabled={disabled || undefined}>
+        <input
+          ref={inputRef}
+          id={inputId}
+          className={styles.input}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="dd/mm/aaaa"
+          maxLength={10}
+          value={text}
+          disabled={disabled}
+          aria-describedby={
+            [describedBy, error ? errorId : null].filter(Boolean).join(' ') || undefined
           }
-        }}
-      />
-      <button
-        ref={toggleRef}
-        type="button"
-        className={styles.toggle}
-        aria-label="Abrir calendário"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? popoverId : undefined}
-        disabled={disabled}
-        onClick={() => (open ? closeCalendar(true) : openCalendar())}
-      >
-        <Calendar size={size === 'sm' ? 14 : 16} aria-hidden />
-      </button>
+          aria-invalid={invalid || error ? true : undefined}
+          onChange={(event) => onType(event.target.value)}
+          onBlur={onBlurText}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown' && event.altKey) {
+              event.preventDefault();
+              openCalendar();
+            }
+          }}
+        />
+        <button
+          ref={toggleRef}
+          type="button"
+          className={styles.toggle}
+          aria-label={label ? `Abrir calendário: ${label}` : 'Abrir calendário'}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={open ? popoverId : undefined}
+          disabled={disabled}
+          onClick={() => (open ? closeCalendar(true) : openCalendar())}
+        >
+          <Calendar size={size === 'sm' ? 14 : 16} aria-hidden />
+        </button>
+      </div>
+      {error ? (
+        <p id={errorId} className={styles.error}>
+          {error}
+        </p>
+      ) : null}
 
       {open ? (
         <div

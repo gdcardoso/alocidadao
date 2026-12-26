@@ -1,6 +1,6 @@
 import { PLAN_LABELS, type TenantSummary } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Info, Plus, TriangleAlert } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { api } from '../../api';
 import { useSession } from '../../session/SessionProvider';
@@ -9,9 +9,11 @@ import { CardMeta } from '../../ui/CardMeta';
 import { DataTable, type DataTableColumn } from '../../ui/DataTable';
 import { TopBar } from '../../ui/TopBar';
 import { useBackofficeContext } from '../use-backoffice-context';
-import { formatCount, formatDays, previousMonthName } from './format';
+import { currentMonthName, formatCount, formatDays, previousMonthName } from './format';
+import { useNow } from '../../format/use-now';
 import { StatCard } from './StatCard';
-import { tenantAlerts, type TenantAlert } from './tenant-alert';
+import { tenantAlerts } from './tenant-alert';
+import { TenantAlertLine } from './TenantAlertLine';
 import { TenantStatusBadge } from './TenantStatusBadge';
 import styles from './TenantsPage.module.css';
 
@@ -32,24 +34,14 @@ function subtitleOf(total: number, active: number, onboarding: number, suspended
  * O mês anterior inteiro, em número: o percentual comparava o mês em curso com um fechado e, no
  * dia 25, dizia "-100% sobre novembro" para um mês que ainda não acabou.
  */
-function previousMonthText(previous: number): string {
-  const month = previousMonthName(new Date());
+function previousMonthText(previous: number, now: Date): string {
+  const month = previousMonthName(now);
   return previous === 0 ? `nenhuma em ${month}` : `${formatCount(previous)} em ${month} inteiro`;
 }
 
 /** Ordem da API: ativas, em implantação e suspensas, cada grupo por nome. */
-/** Um alerta da prefeitura: ícone pelo tom e o texto. */
-function AlertLine({ alert, className }: { alert: TenantAlert; className?: string }) {
-  const Icon = alert.tone === 'warning' ? TriangleAlert : Info;
-  return (
-    <span className={[styles.alert, styles[alert.tone], className].filter(Boolean).join(' ')}>
-      <Icon size={14} aria-hidden />
-      {alert.text}
-    </span>
-  );
-}
-
 export function TenantsPage() {
+  const now = useNow();
   const { session } = useSession();
   const navigate = useNavigate();
   const context = useBackofficeContext();
@@ -77,7 +69,7 @@ export function TenantsPage() {
           ]}
         />
         {alerts.map((alert) => (
-          <AlertLine key={alert.text} alert={alert} className={styles.cardAlert} />
+          <TenantAlertLine key={alert.text} alert={alert} className={styles.cardAlert} />
         ))}
       </>
     );
@@ -144,7 +136,7 @@ export function TenantsPage() {
         return (
           <span className={styles.alerts}>
             {alerts.map((alert) => (
-              <AlertLine key={alert.text} alert={alert} />
+              <TenantAlertLine key={alert.text} alert={alert} />
             ))}
           </span>
         );
@@ -208,14 +200,20 @@ export function TenantsPage() {
                 help="fizeram ao menos 1 relato"
               />
               <StatCard
-                label="Relatos no mês"
+                // O mês pelo nome: "no mês" não dizia qual (A313).
+                label={`Relatos em ${currentMonthName(now)}`}
                 value={formatCount(overview.requestsThisMonth)}
-                help={previousMonthText(overview.requestsLastMonth)}
+                help={previousMonthText(overview.requestsLastMonth, now)}
               />
               <StatCard
                 label="Tempo médio até a conclusão"
                 value={formatDays(overview.avgResolutionDays)}
-                help="média das ativas, últimos 30 dias"
+                // O traço diz por quê (A313).
+                help={
+                  overview.avgResolutionDays === null
+                    ? 'nenhuma concluída nos últimos 30 dias'
+                    : 'média das ativas, últimos 30 dias'
+                }
               />
             </div>
             {data.items.length === 0 ? (

@@ -63,7 +63,7 @@ describe('TeamsTab', () => {
     expect(load).toHaveBeenCalledWith(tenant.id);
     expect(screen.queryByRole('button', { name: /⋯|menu|editar/i })).toBeNull();
 
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Abrir no painel' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Abrir Equipes no painel' }));
     expect(onOpenPanel).toHaveBeenCalledWith('/equipes');
   });
 

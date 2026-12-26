@@ -90,3 +90,28 @@
     flex: 0 0 260px;
   }
 }
+
+/* Celular baixo (até 700 de altura): a faixa de cartões fica numa linha curta, só com o título e
+   a primeira linha de cada um, para sobrar espaço para o detalhe e o que ele pede (A295). */
+@media (max-width: 767px) and (max-height: 700px) {
+  .queue {
+    gap: 6px;
+    padding: 8px 12px;
+  }
+
+  .queue > * {
+    flex-basis: 220px;
+  }
+
+  .card {
+    padding: 8px 12px;
+  }
+
+  .card[data-selected='true'] {
+    padding: 7px 11px;
+  }
+
+  .card > :nth-child(n + 3) {
+    display: none;
+  }
+}

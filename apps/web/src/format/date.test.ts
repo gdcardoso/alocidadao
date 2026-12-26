@@ -8,6 +8,15 @@ describe('formatDayMonth', () => {
     // 02:00 UTC ainda é o dia anterior em Brasília (UTC-3).
     expect(formatDayMonth(new Date('2026-03-01T02:00:00Z'))).toBe('28 fev');
   });
+
+  it('adds the year only to dates outside the current year (A305)', () => {
+    const now = new Date('2026-12-26T12:00:00Z');
+    expect(formatDayMonth(new Date('2026-11-02T12:00:00Z'), now)).toBe('2 nov');
+    expect(formatDayMonth(new Date('2025-11-02T12:00:00Z'), now)).toBe('2 nov 2025');
+    expect(formatDayMonth(new Date('2027-01-10T12:00:00Z'), now)).toBe('10 jan 2027');
+    // 31/12 às 23h em Brasília ainda é deste ano, mesmo já sendo 1º de janeiro em UTC.
+    expect(formatDayMonth(new Date('2027-01-01T02:00:00Z'), now)).toBe('31 dez');
+  });
 });
 
 describe('formatDateTime', () => {

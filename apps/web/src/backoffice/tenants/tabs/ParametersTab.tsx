@@ -11,6 +11,7 @@ import { DataTable, type DataTableColumn } from '../../../ui/DataTable';
 import cardStyles from '../NewTenantPage.module.css';
 import type { TenantTabProps } from '../tenant-tabs';
 import { ClusterRadiusDialog } from './ClusterRadiusDialog';
+import { NeighborhoodsSection } from './NeighborhoodsSection';
 import styles from './ReadOnlyTab.module.css';
 
 /**
@@ -123,6 +124,8 @@ export function ParametersTab({ tenant, isAdmin }: TenantTabProps) {
           </p>
         )}
       </section>
+
+      <NeighborhoodsSection tenant={tenant} isAdmin={isAdmin} />
 
       {editing ? (
         <ClusterRadiusDialog

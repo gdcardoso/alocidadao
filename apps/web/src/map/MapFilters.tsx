@@ -8,6 +8,7 @@ import {
 } from '@alocidadao/shared';
 import { ChevronDown } from 'lucide-react';
 import { NO_NEIGHBORHOOD_LABEL, neighborhoodLabel } from '../ui/filter-summary';
+import { SearchFilter } from './SearchFilter';
 import {
   DEADLINE_FILTER_LABELS,
   periodLabel,
@@ -79,10 +80,14 @@ interface NeighborhoodFilterProps {
   onChange: (value: string | null) => void;
 }
 
-/** Filtro "Bairro: todos", com "Sem bairro" por último. Quem usa só o mostra se houver bairros. */
+/**
+ * Filtro "Bairro: todos", com busca (são centenas de bairros, A291) e "Sem bairro" por último.
+ * Quem usa só o mostra se houver bairros.
+ */
 export function NeighborhoodFilter({ neighborhoods, value, onChange }: NeighborhoodFilterProps) {
   return (
-    <FilterSelect
+    <SearchFilter
+      pinnedLast={1}
       name="Bairro"
       valueLabel={value === null ? 'todos' : neighborhoodLabel(value)}
       value={value ?? ALL_NEIGHBORHOODS}

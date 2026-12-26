@@ -1,0 +1,26 @@
+.alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.alert > svg {
+  flex-shrink: 0;
+}
+
+.warning {
+  color: var(--warning-strong);
+}
+
+.warning svg {
+  color: var(--warning);
+}
+
+.info {
+  color: var(--text-secondary);
+}
+
+.info svg {
+  color: var(--primary);
+}

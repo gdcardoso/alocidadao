@@ -532,7 +532,7 @@ describe('PointPanel workflow integration', () => {
     expect(await within(dialog).findByRole('radio', { name: /Obras · Centro/ })).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: /Sem agente ativo/ })).not.toBeChecked();
     // Dia antes de hoje não se escolhe no calendário.
-    await user.click(within(dialog).getByRole('button', { name: 'Abrir calendário' }));
+    await user.click(within(dialog).getByRole('button', { name: /^Abrir calendário/ }));
     const days = screen.getByRole('grid').querySelectorAll('[data-date]');
     const today = screen.getByRole('grid').querySelector('[aria-current="date"]');
     if (today && today !== days[0]) {

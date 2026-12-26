@@ -128,11 +128,16 @@ describe('ManagersPage', () => {
     const user = renderAdminPage(<ManagersPage />, '/equipes/gestores');
     const anaRow = (await screen.findByText('Ana Souza')).closest('tr')!;
     expect(within(anaRow).getByText('Ativo')).toBeInTheDocument();
-    expect(within(anaRow).getByText(/^último acesso hoje/)).toBeInTheDocument();
+    expect(within(anaRow).getByText(/^hoje, \d{2}:\d{2}$/)).toBeInTheDocument();
     const carlosRow = screen.getByText('Carlos Almeida').closest('tr')!;
     expect(within(carlosRow).getByText('Convidado')).toBeInTheDocument();
     expect(within(carlosRow).getByText('nunca entrou')).toBeInTheDocument();
 
+    // O convite à vista na linha só para quem nunca entrou, como em Agentes (A296).
+    expect(
+      within(carlosRow).getByRole('button', { name: 'Reenviar convite: Carlos Almeida' }),
+    ).toBeInTheDocument();
+    expect(within(anaRow).queryByRole('button', { name: /Reenviar convite/ })).toBeNull();
     await user.click(within(anaRow).getByRole('button', { name: 'Ações de Ana Souza' }));
     expect(screen.queryByRole('menuitem', { name: 'Reenviar convite' })).not.toBeInTheDocument();
   });

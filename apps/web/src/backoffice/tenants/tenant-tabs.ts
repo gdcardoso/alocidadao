@@ -23,7 +23,7 @@ export interface TenantTabDef {
 
 export const TENANT_TABS: readonly TenantTabDef[] = [
   { key: 'overview', param: null, label: 'Visão geral', adminOnly: false },
-  { key: 'contract', param: 'contrato', label: 'Contrato', adminOnly: false },
+  { key: 'contract', param: 'contrato', label: 'Dados e contrato', adminOnly: false },
   { key: 'teams', param: 'equipes', label: 'Equipes e agentes', adminOnly: false },
   { key: 'managers', param: 'gestores', label: 'Gestores', adminOnly: false },
   { key: 'stations', param: 'postos', label: 'Secretarias', adminOnly: false },
@@ -46,7 +46,7 @@ export interface TenantTabGroup {
 
 export const TENANT_TAB_GROUPS: readonly TenantTabGroup[] = [
   { key: 'overview', label: 'Visão geral', tabs: ['overview'] },
-  { key: 'contract', label: 'Contrato', tabs: ['contract'] },
+  { key: 'contract', label: 'Dados e contrato', tabs: ['contract'] },
   { key: 'people', label: 'Pessoas', tabs: ['teams', 'managers', 'citizens'] },
   {
     key: 'setup',

@@ -399,7 +399,7 @@ describe('ImpedimentsPage', () => {
         expectedStatus: 'impeded',
       }),
     );
-    expect(await screen.findByText('Reagendada para 10 jan.')).toBeInTheDocument();
+    expect(await screen.findByText('Reagendada para 10 jan 2099.')).toBeInTheDocument();
   });
 
   it('reject from impediment sends the reason and shows the notice', async () => {

@@ -33,14 +33,8 @@ export function AccountPage() {
     <div className={styles.page}>
       <TopBar
         title="Minha conta"
-        subtitle={
-          admin
-            ? 'Para alterar seus dados, fale com o suporte do Alô Cidadão.'
-            : 'Para alterar seus dados, fale com o admin da prefeitura.'
-        }
-        subtitleShort={
-          admin ? 'Para alterar, fale com o suporte.' : 'Para alterar, fale com o admin.'
-        }
+        // Quem altera o quê fica só no cartão "Para alterar", com o canal (A308).
+        subtitle="Seus dados de entrada no painel."
       />
       <div className={styles.area}>
         <section className={styles.card} aria-label="Seus dados">
@@ -76,23 +70,37 @@ export function AccountPage() {
         <section className={styles.card} aria-label="Para alterar">
           <h2 className={styles.cardTitle}>Para alterar</h2>
           {admin ? (
-            <p className={styles.value}>
+            <p className={styles.note}>
               Nome e e-mail do admin da prefeitura são alterados pelo suporte do Alô Cidadão:{' '}
               <SupportLinks />.
             </p>
           ) : (
-            <p className={styles.value}>
+            <p className={styles.note}>
               Nome, e-mail e secretarias são alterados pelo admin da prefeitura, em{' '}
               <span className={styles.missing}>Equipes e agentes › Gestores</span>. O e-mail é por
               onde chega o código de entrada: por segurança, ele não é trocado por aqui.
             </p>
           )}
           {admin ? (
-            <p className={styles.value}>
+            <p className={styles.note}>
               Gestores você altera em{' '}
-              <Link to="/equipes/gestores">Equipes e agentes › Gestores</Link>.
+              <Link to="/equipes/gestores" className={styles.link}>
+                Equipes e agentes › Gestores
+              </Link>
+              .
             </p>
           ) : null}
+        </section>
+        {/* Onde conferir as palavras do painel (A314). */}
+        <section className={styles.card} aria-label="Como funciona">
+          <h2 className={styles.cardTitle}>Como funciona</h2>
+          <p className={styles.note}>
+            Ocorrência, relato, etapa, prazo combinado:{' '}
+            <Link to="/como-funciona" className={styles.link}>
+              veja o que quer dizer cada palavra do painel
+            </Link>
+            .
+          </p>
         </section>
       </div>
     </div>

@@ -90,7 +90,9 @@ describe('CityInterestPage', () => {
     expect(within(row).getAllByText('812')[0]).toBeInTheDocument();
     expect(within(row).getAllByText('+214')[0]).toBeInTheDocument();
     expect(within(row).getAllByText('12 ago 2026')[0]).toBeInTheDocument();
-    expect(within(row).getAllByText('Em negociação')[0]).toBeInTheDocument();
+    // Cliente não tem situação comercial a seguir (A312).
+    expect(within(row).queryByText('Em negociação')).toBeNull();
+    expect(within(row).getAllByText('Cliente')[0]).toBeInTheDocument();
     expect(within(row).getAllByText('Já é cliente')[0]).toBeInTheDocument();
     const other = screen.getByText('Bauru — SP').closest('tr')!;
     expect(within(other).getAllByText('Sem contato')[0]).toBeInTheDocument();

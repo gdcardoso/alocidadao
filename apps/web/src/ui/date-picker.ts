@@ -123,3 +123,30 @@ export function clampDate(iso: string, min?: string, max?: string): string {
   if (max && iso > max) return max;
   return iso;
 }
+
+/**
+ * Completa o que dá para entender ao sair do campo (A290): `15/12` vira o ano de `today`, e
+ * `15/12/26`, 2026. O resto volta como veio.
+ */
+export function completeTyped(text: string, today: string): string {
+  const year = today.slice(0, 4);
+  if (/^\d{2}\/\d{2}$/.test(text)) return `${text}/${year}`;
+  if (/^\d{2}\/\d{2}\/\d{2}$/.test(text))
+    return `${text.slice(0, 6)}${year.slice(0, 2)}${text.slice(6)}`;
+  return text;
+}
+
+/** Por que o texto não é uma data, para dizer embaixo do campo (A290). */
+export function invalidDateMessage(text: string): string {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  if (!match) return 'Data incompleta: use dd/mm/aaaa.';
+  const [, day, month, year] = match;
+  const m = Number(month);
+  if (m < 1 || m > 12) return `O mês ${month} não existe: use de 01 a 12.`;
+  const last = new Date(Date.UTC(Number(year), m, 0)).getUTCDate();
+  const name = MONTH_NAMES[m - 1]!;
+  if (Number(day) < 1 || Number(day) > last) {
+    return `${text} não existe: ${name} de ${year} vai até o dia ${last}.`;
+  }
+  return 'Use uma data a partir de 1900.';
+}

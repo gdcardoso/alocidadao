@@ -1,5 +1,5 @@
 import type { PanelContext, PanelCounts } from '@alocidadao/shared';
-import { CircleUser, Ellipsis, LogOut } from 'lucide-react';
+import { CircleHelp, CircleUser, Ellipsis, LogOut } from 'lucide-react';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import simbolo from '../assets/simbolo.png';
@@ -139,6 +139,10 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
                 Minha conta
               </NavLink>
             )}
+            <NavLink to="/como-funciona" className={styles.moreLink}>
+              <CircleHelp size={18} aria-hidden="true" />
+              Como funciona
+            </NavLink>
             {support ? null : (
               <button type="button" className={styles.moreLink} onClick={onSignOut}>
                 <LogOut size={18} aria-hidden="true" />

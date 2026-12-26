@@ -12,6 +12,7 @@ import { PanelValueContext } from '../shell/use-panel';
 import { ToastProvider } from '../ui/Toast';
 import { MapPage } from './MapPage';
 import { metaText } from '../test/meta-text';
+import { neighborhoodOptions, pickNeighborhood } from '../test/neighborhood';
 
 vi.mock('../api', () => ({
   api: {
@@ -175,16 +176,11 @@ describe('map page', () => {
   });
 
   it('shows "Sem bairro" as the last option and sends the neighborhood', async () => {
-    const user = renderPage();
-    const select = (await screen.findByLabelText('Bairro')) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.text)).toEqual([
-      'todos',
-      'Centro',
-      'Vila Nova',
-      'Sem bairro',
-    ]);
+    renderPage();
+    await screen.findByRole('button', { name: /^Bairro:/ });
+    expect(await neighborhoodOptions()).toEqual(['todos', 'Centro', 'Vila Nova', 'Sem bairro']);
     expect(screen.getByText('Bairro: todos')).toBeInTheDocument();
-    await user.selectOptions(select, 'Vila Nova');
+    await pickNeighborhood('Vila Nova');
     expect(screen.getByTestId('location')).toHaveTextContent('?bairro=Vila+Nova');
     await waitFor(() =>
       expect(panelOccurrences).toHaveBeenCalledWith(tenantId, {
@@ -193,7 +189,7 @@ describe('map page', () => {
         neighborhood: 'Vila Nova',
       }),
     );
-    await user.selectOptions(select, NO_NEIGHBORHOOD);
+    await pickNeighborhood(NO_NEIGHBORHOOD);
     expect(await screen.findByText('Bairro: Sem bairro')).toBeInTheDocument();
     await waitFor(() =>
       expect(panelOccurrences).toHaveBeenCalledWith(tenantId, {
@@ -225,16 +221,11 @@ describe('map page', () => {
 
   it('ignores ?bairro not in the tenant list', async () => {
     renderPage('/mapa?bairro=Inexistente');
-    const select = (await screen.findByLabelText('Bairro')) as HTMLSelectElement;
+    await screen.findByRole('button', { name: /^Bairro:/ });
     await screen.findByText(
       metaText('2 ocorrências na triagem, em atendimento ou pendentes · todo o período'),
     );
-    expect([...select.options].map((o) => o.text)).toEqual([
-      'todos',
-      'Centro',
-      'Vila Nova',
-      'Sem bairro',
-    ]);
+    expect(await neighborhoodOptions()).toEqual(['todos', 'Centro', 'Vila Nova', 'Sem bairro']);
     expect(screen.getByText('Bairro: todos')).toBeInTheDocument();
     for (const call of panelOccurrences.mock.calls.slice(-1)) {
       expect(call[1]).not.toHaveProperty('neighborhood');

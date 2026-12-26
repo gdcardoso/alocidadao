@@ -130,7 +130,7 @@ describe('prefeituras do backoffice', () => {
     expect(body.overview.activeTenants).toBeGreaterThanOrEqual(3);
   });
 
-  it('tenant detail brings stats, contract and the latest staff actions (up to 30, for the panel to group)', async () => {
+  it('tenant detail brings stats, contract and the latest staff changes (up to 30, for the panel to group)', async () => {
     const adminId = await fx.newStaff('admin', 'Ana Admin');
     const supportId = await fx.newStaff('support', 'Sérgio Suporte');
     const tenantId = await readyTenant('active');
@@ -147,8 +147,17 @@ describe('prefeituras do backoffice', () => {
         await tx.insert(staffAuditEvents).values({
           tenantId,
           staffUserId: i === 5 ? supportId : adminId,
-          action: i === 5 ? 'support.leave' : 'support.enter',
+          action: i === 5 ? 'tenant.contract_update' : 'tenant.neighborhoods_replace',
           createdAt: new Date(Date.now() - (10 - i) * 60_000),
+        });
+      }
+      // Entrar e sair do suporte só consultam: ficam fora das ações recentes (A288).
+      for (const action of ['support.enter', 'support.leave'] as const) {
+        await tx.insert(staffAuditEvents).values({
+          tenantId,
+          staffUserId: supportId,
+          action,
+          createdAt: new Date(),
         });
       }
     });
@@ -165,11 +174,17 @@ describe('prefeituras do backoffice', () => {
         startsOn: '2026-02-01',
         endsOn: '2027-02-01',
       },
-      stats: { teamCount: 1, activeCategoryCount: 1, managerCount: 1, panelUserCount: 1 },
+      stats: {
+        teamCount: 1,
+        activeCategoryCount: 1,
+        managerCount: 1,
+        panelUserCount: 1,
+        staleImpedimentCount: 0,
+      },
     });
     expect(body.recentStaffActions).toHaveLength(6);
     expect(body.recentStaffActions[0]).toMatchObject({
-      action: 'support.leave',
+      action: 'tenant.contract_update',
       staffName: 'Sérgio Suporte',
     });
     expect(body.recentStaffActions[1]).toMatchObject({ staffName: 'Ana Admin' });

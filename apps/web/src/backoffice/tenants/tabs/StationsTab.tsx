@@ -219,8 +219,11 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
     },
     {
       key: 'workflows',
-      header: 'Workflows ativos',
-      width: 140,
+      // Conta só os workflows publicados com etapa fixada nesta secretaria (o que prende o
+      // desligar). O fluxo padrão segue a secretaria da categoria e não entra: "Workflows ativos
+      // 0" parecia erro.
+      header: 'Workflows com etapa fixa',
+      width: 200,
       cardHide: true,
       render: (r) => r.publishedWorkflowCount,
     },

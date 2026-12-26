@@ -130,7 +130,7 @@ describe('AuditPage', () => {
     expect(within(second).getAllByText('Bia Lima')[0]).toBeInTheDocument();
     // Sem prefeitura e com alvo: só o traço da prefeitura.
     expect(within(second).getAllByText('—')).toHaveLength(1);
-    expect(audit).toHaveBeenCalledWith({ page: 1 });
+    expect(audit).toHaveBeenCalledWith({ kind: 'changes', page: 1 });
   });
 
   it('unknown action shows Fez uma alteração', async () => {
@@ -148,22 +148,30 @@ describe('AuditPage', () => {
     audit.mockResolvedValue({ items: [row()], total: 120, page: 3, pageSize: 50 });
     const user = renderPage('/backoffice/auditoria?pagina=3');
     await screen.findByText('Prefeitura de Atibaia', { selector: 'td' });
-    expect(audit).toHaveBeenLastCalledWith({ page: 3 });
+    expect(audit).toHaveBeenLastCalledWith({ kind: 'changes', page: 3 });
 
     await user.selectOptions(screen.getByLabelText('Prefeitura'), tenantId);
-    await waitFor(() => expect(audit).toHaveBeenLastCalledWith({ page: 1, tenantId }));
+    await waitFor(() =>
+      expect(audit).toHaveBeenLastCalledWith({ kind: 'changes', page: 1, tenantId }),
+    );
     expect(screen.getByTestId('search')).toHaveTextContent(`prefeitura=${tenantId}`);
     expect(screen.getByTestId('search')).not.toHaveTextContent('pagina');
 
     await user.selectOptions(screen.getByLabelText('Pessoa'), marinaId);
     await waitFor(() =>
-      expect(audit).toHaveBeenLastCalledWith({ page: 1, tenantId, staffUserId: marinaId }),
+      expect(audit).toHaveBeenLastCalledWith({
+        kind: 'changes',
+        page: 1,
+        tenantId,
+        staffUserId: marinaId,
+      }),
     );
 
     await user.type(screen.getByLabelText('De'), '01/10/2026');
     await user.type(screen.getByLabelText('Até'), '31/10/2026');
     await waitFor(() =>
       expect(audit).toHaveBeenLastCalledWith({
+        kind: 'changes',
         page: 1,
         tenantId,
         staffUserId: marinaId,
@@ -173,17 +181,19 @@ describe('AuditPage', () => {
     );
   });
 
-  it('"só mudanças" leaves the support sessions out (A280)', async () => {
+  it('opens on "só mudanças"; "todas" brings the support sessions back (A280, A288)', async () => {
     const user = renderPage();
+    await waitFor(() => expect(audit).toHaveBeenLastCalledWith({ kind: 'changes', page: 1 }));
+    await user.selectOptions(screen.getByLabelText('Ação'), 'todas');
     await waitFor(() => expect(audit).toHaveBeenLastCalledWith({ page: 1 }));
-    await user.selectOptions(screen.getByLabelText('Ação'), 'mudancas');
-    await waitFor(() => expect(audit).toHaveBeenLastCalledWith({ page: 1, kind: 'changes' }));
+    expect(screen.getByTestId('search')).toHaveTextContent('acao=todas');
   });
 
   it('reads the filters from the url', async () => {
     renderPage(`/backoffice/auditoria?pessoa=${marinaId}&de=2026-10-01&ate=2026-10-31`);
     await waitFor(() =>
       expect(audit).toHaveBeenCalledWith({
+        kind: 'changes',
         page: 1,
         staffUserId: marinaId,
         from: '2026-10-01',
@@ -200,10 +210,10 @@ describe('AuditPage', () => {
     expect(await screen.findByText('1–1 de 120')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Próxima' }));
-    await waitFor(() => expect(audit).toHaveBeenLastCalledWith({ page: 2 }));
+    await waitFor(() => expect(audit).toHaveBeenLastCalledWith({ kind: 'changes', page: 2 }));
     expect(screen.getByTestId('search')).toHaveTextContent('pagina=2');
     await user.click(await screen.findByRole('button', { name: 'Anterior' }));
-    await waitFor(() => expect(audit).toHaveBeenLastCalledWith({ page: 1 }));
+    await waitFor(() => expect(audit).toHaveBeenLastCalledWith({ kind: 'changes', page: 1 }));
   });
 
   it('shows the empty state', async () => {
@@ -245,13 +255,13 @@ describe('AuditPage', () => {
     renderPage('/backoffice/auditoria?pagina=9');
     expect(await screen.findByText('1–1 de 1')).toBeInTheDocument();
     expect(screen.getByTestId('search')).not.toHaveTextContent('pagina');
-    expect(audit).toHaveBeenLastCalledWith({ page: 1 });
+    expect(audit).toHaveBeenLastCalledWith({ kind: 'changes', page: 1 });
   });
 
   it('ignores invalid url params', async () => {
     renderPage('/backoffice/auditoria?prefeitura=x&pessoa=y&de=2026-13-45&ate=ontem');
     await screen.findByText('Prefeitura de Atibaia', { selector: 'td' });
-    expect(audit).toHaveBeenCalledWith({ page: 1 });
+    expect(audit).toHaveBeenCalledWith({ kind: 'changes', page: 1 });
     expect(audit).toHaveBeenCalledTimes(1);
   });
 });

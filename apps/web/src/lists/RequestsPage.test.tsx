@@ -6,6 +6,7 @@ import { api } from '../api';
 import { RequestsPage } from './RequestsPage';
 import { renderListPage, tenantId } from './test-render';
 import { metaText } from '../test/meta-text';
+import { neighborhoodOptions, pickNeighborhood } from '../test/neighborhood';
 
 vi.mock('../api', () => ({
   api: {
@@ -270,15 +271,10 @@ describe('requests page', () => {
   });
 
   it('sends neighborhood to the API', async () => {
-    const user = renderListPage(<RequestsPage />, '/solicitacoes');
-    const select = (await screen.findByLabelText('Bairro')) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.text)).toEqual([
-      'todos',
-      'Centro',
-      'Vila Nova',
-      'Sem bairro',
-    ]);
-    await user.selectOptions(select, 'Centro');
+    renderListPage(<RequestsPage />, '/solicitacoes');
+    await screen.findByRole('button', { name: /^Bairro:/ });
+    expect(await neighborhoodOptions()).toEqual(['todos', 'Centro', 'Vila Nova', 'Sem bairro']);
+    await pickNeighborhood('Centro');
     expect(screen.getByTestId('location')).toHaveTextContent('bairro=Centro');
     await waitFor(() =>
       expect(panelRequests).toHaveBeenCalledWith(
@@ -286,7 +282,7 @@ describe('requests page', () => {
         expect.objectContaining({ neighborhood: 'Centro' }),
       ),
     );
-    await user.selectOptions(select, NO_NEIGHBORHOOD);
+    await pickNeighborhood(NO_NEIGHBORHOOD);
     await waitFor(() =>
       expect(panelRequests).toHaveBeenCalledWith(
         tenantId,
@@ -307,9 +303,9 @@ describe('requests page', () => {
 
   it('ignores ?bairro not in the tenant list', async () => {
     renderListPage(<RequestsPage />, '/solicitacoes?bairro=Inexistente');
-    const select = (await screen.findByLabelText('Bairro')) as HTMLSelectElement;
+    await screen.findByRole('button', { name: /^Bairro:/ });
     await waitFor(() => expect(panelRequests).toHaveBeenCalled());
-    expect([...select.options].map((o) => o.text)).not.toContain('Inexistente');
+    expect(await neighborhoodOptions()).not.toContain('Inexistente');
     expect(screen.getByText('Bairro: todos')).toBeInTheDocument();
     for (const call of panelRequests.mock.calls) {
       expect(call[1]).not.toHaveProperty('neighborhood');

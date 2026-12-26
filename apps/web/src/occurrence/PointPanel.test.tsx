@@ -729,7 +729,7 @@ describe('point panel', () => {
       dueDate: '2099-10-30',
       expectedStatus: 'rework_requested',
     });
-    expect(await screen.findByText('Prazo mudado para 30 out.')).toBeInTheDocument();
+    expect(await screen.findByText('Prazo mudado para 30 out 2099.')).toBeInTheDocument();
   });
 
   it('overdue: change the due date starts at today plus the step deadline, not today', async () => {

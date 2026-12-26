@@ -467,7 +467,7 @@ export function StationQueuePage() {
                           {/* Prazo e permanência juntos: o prazo em cima, o tempo na etapa embaixo. */}
                           <div className={own.stage}>
                             {row.stepDueAt ? (
-                              <LateText band={bandOf(row)}>
+                              <LateText band={bandOf(row)} marker={false}>
                                 {deadlineFor(
                                   row.activeWorkOrder?.status,
                                   deadlineTag(row.stepDueAt, now),
@@ -476,9 +476,12 @@ export function StationQueuePage() {
                             ) : (
                               <span>Sem prazo</span>
                             )}
-                            <span className={`${styles.muted} ${own.sub}`}>
-                              na etapa {formatElapsed(new Date(row.enteredAt), now)}
-                            </span>
+                            {/* Só no prazo: atrasada, o atraso já diz a urgência (A304). */}
+                            {bandOf(row) === 'none' ? (
+                              <span className={`${styles.muted} ${own.sub}`}>
+                                na etapa {formatElapsed(new Date(row.enteredAt), now)}
+                              </span>
+                            ) : null}
                           </div>
                         </td>
                         <td className={styles.actions}>

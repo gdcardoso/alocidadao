@@ -45,9 +45,12 @@ export function ContractFields({
     <>
       <div className={styles.row}>
         <div className={`${fields.field} ${styles.grow}`}>
-          <label htmlFor={`${idPrefix}-plan`} className={fields.label}>
-            Plano
-          </label>
+          <div className={fields.labelRow}>
+            <label htmlFor={`${idPrefix}-plan`} className={fields.label}>
+              Plano
+            </label>
+            <span className={fields.hint}>obrigatório</span>
+          </div>
           <select
             id={`${idPrefix}-plan`}
             className={fields.input}
@@ -63,9 +66,12 @@ export function ContractFields({
           </select>
         </div>
         <div className={`${fields.field} ${styles.grow}`}>
-          <label htmlFor={`${idPrefix}-included`} className={fields.label}>
-            Agentes e gestores incluídos
-          </label>
+          <div className={fields.labelRow}>
+            <label htmlFor={`${idPrefix}-included`} className={fields.label}>
+              Agentes e gestores incluídos
+            </label>
+            <span className={fields.hint}>obrigatório</span>
+          </div>
           <input
             id={`${idPrefix}-included`}
             type="number"
@@ -82,11 +88,15 @@ export function ContractFields({
       </div>
       <div className={styles.row}>
         <div className={`${fields.field} ${styles.grow}`}>
-          <label htmlFor={`${idPrefix}-starts`} className={fields.label}>
-            Início da vigência
-          </label>
+          <div className={fields.labelRow}>
+            <label htmlFor={`${idPrefix}-starts`} className={fields.label}>
+              Início da vigência
+            </label>
+            <span className={fields.hint}>obrigatório</span>
+          </div>
           <DatePicker
             id={`${idPrefix}-starts`}
+            label="Início da vigência"
             value={startsOn}
             disabled={disabled}
             {...described('startsOn')}
@@ -95,11 +105,15 @@ export function ContractFields({
           {errorText('startsOn')}
         </div>
         <div className={`${fields.field} ${styles.grow}`}>
-          <label htmlFor={`${idPrefix}-ends`} className={fields.label}>
-            Fim da vigência
-          </label>
+          <div className={fields.labelRow}>
+            <label htmlFor={`${idPrefix}-ends`} className={fields.label}>
+              Fim da vigência
+            </label>
+            <span className={fields.hint}>opcional</span>
+          </div>
           <DatePicker
             id={`${idPrefix}-ends`}
+            label="Fim da vigência"
             value={endsOn}
             disabled={disabled}
             {...described('endsOn')}

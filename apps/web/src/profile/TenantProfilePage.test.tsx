@@ -34,8 +34,9 @@ describe('TenantProfilePage', () => {
     renderAdminPage(<TenantProfilePage />, '/dados');
 
     expect(await screen.findByRole('heading', { name: 'Dados da prefeitura' })).toBeInTheDocument();
+    // O subtítulo diz o que é a página; quem altera fica só no cartão do suporte (A308).
     expect(
-      screen.getByText('Para alterar estes dados, fale com o suporte do Alô Cidadão.'),
+      screen.getByText('Como a prefeitura está cadastrada no Alô Cidadão.'),
     ).toBeInTheDocument();
 
     // O canal do suporte (o mesmo contato do site): WhatsApp e e-mail como links.

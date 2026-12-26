@@ -70,7 +70,7 @@ describe('DatePicker', () => {
     expect(onChange).toHaveBeenLastCalledWith('2026-11-01');
   });
 
-  it('a half typed date goes back to the valid one on blur; clearing sends empty', async () => {
+  it('on blur, day and month take the current year; a wrong date stays marked with the reason (A290)', async () => {
     const user = userEvent.setup();
     render(<Harness initial="2026-11-01" />);
     const field = screen.getByLabelText('Prazo');
@@ -79,7 +79,29 @@ describe('DatePicker', () => {
     expect(screen.getByTestId('value')).toHaveTextContent('');
     await user.type(field, '1203');
     await user.tab();
-    expect(field).toHaveValue('');
+    expect(field).toHaveValue('12/03/2026');
+    expect(screen.getByTestId('value')).toHaveTextContent('2026-03-12');
+
+    await user.clear(field);
+    await user.type(field, '31022026');
+    await user.tab();
+    expect(field).toHaveValue('31/02/2026');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription(
+      '31/02/2026 não existe: fevereiro de 2026 vai até o dia 28.',
+    );
+
+    await user.clear(field);
+    await user.type(field, '1');
+    await user.tab();
+    expect(field).toHaveAccessibleDescription('Data incompleta: use dd/mm/aaaa.');
+  });
+
+  it('names the calendar button after the field (A311)', () => {
+    render(<DatePicker id="x" value="" onChange={() => {}} label="Fim da vigência" />);
+    expect(
+      screen.getByRole('button', { name: 'Abrir calendário: Fim da vigência' }),
+    ).toBeInTheDocument();
   });
 
   it('the calendar opens on the value, moves with the keyboard and picks with Enter', async () => {

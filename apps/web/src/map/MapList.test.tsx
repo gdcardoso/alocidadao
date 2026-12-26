@@ -64,6 +64,6 @@ describe('risco no mapa (#11)', () => {
     expect(
       screen.getByText('Marca vermelha no canto: algum relato indicou risco'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Com anel: grupo, número de ocorrências')).toBeInTheDocument();
+    expect(screen.getByText('Com anel e número: grupo de ocorrências')).toBeInTheDocument();
   });
 });

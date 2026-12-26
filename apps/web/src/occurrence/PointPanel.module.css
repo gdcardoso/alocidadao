@@ -82,6 +82,8 @@
   margin: -4px 0 0;
   color: var(--text-secondary);
   font-size: 13px;
+  /* Sem palavra sozinha na última linha (A315). */
+  text-wrap: pretty;
 }
 
 .sectionTitle {
@@ -181,6 +183,7 @@
 .reportText {
   font-size: 14px;
   font-weight: 600;
+  text-wrap: pretty;
 }
 
 .reportMeta {
@@ -274,6 +277,13 @@
 .footerRow > .grow {
   flex: 1 1 160px;
   min-width: 0;
+}
+
+/* Botão nunca menor que o próprio rótulo: sem lugar, desce para a linha de baixo em vez de
+   espremer "Pendente da concessionária" contra a borda (A286). */
+.footerRow > button,
+.footerRow > button.grow {
+  min-width: max-content;
 }
 
 .grow {

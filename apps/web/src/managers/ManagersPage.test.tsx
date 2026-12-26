@@ -110,7 +110,7 @@ describe('ManagersPage', () => {
     expect(screen.queryByText('12345678909')).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'O gestor entra no painel com o CPF e recebe o código neste e-mail. Ele vê só as ocorrências das secretarias marcadas. O admin da prefeitura não tem menu: para mudá-lo, fale com o suporte do Alô Cidadão.',
+        'O gestor entra no painel com o CPF e recebe o código neste e-mail e vê só as ocorrências das secretarias marcadas. O admin da prefeitura não tem menu: para mudá-lo, fale com o suporte do Alô Cidadão.',
       ),
     ).toBeInTheDocument();
   });
@@ -327,18 +327,20 @@ describe('ManagersPage', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Desativar' }));
     const confirm = await screen.findByRole('dialog', { name: 'Desativar Carlos Almeida?' });
     expect(
-      within(confirm).getByText('Ele deixa de entrar no painel. Dá para reativar depois.'),
+      within(confirm).getByText(
+        'Carlos Almeida deixa de entrar no painel. Dá para reativar depois.',
+      ),
     ).toBeInTheDocument();
     await user.click(within(confirm).getByRole('button', { name: 'Desativar' }));
     expect(updateManager).toHaveBeenCalledWith(tenantId, carlos.userId, { action: 'deactivate' });
-    expect(await screen.findByText('Carlos Almeida desativado.')).toBeInTheDocument();
+    expect(await screen.findByText('Acesso de Carlos Almeida desativado.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Ações de Paulo Nunes' }));
     await user.click(screen.getByRole('menuitem', { name: 'Reativar' }));
     expect(updateManager).toHaveBeenLastCalledWith(tenantId, paulo.userId, {
       action: 'reactivate',
     });
-    expect(await screen.findByText('Paulo Nunes reativado.')).toBeInTheDocument();
+    expect(await screen.findByText('Acesso de Paulo Nunes reativado.')).toBeInTheDocument();
   });
 
   it('opens Novo gestor when the panel is entered with the create request', async () => {

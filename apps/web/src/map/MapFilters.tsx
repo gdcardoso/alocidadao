@@ -48,7 +48,7 @@ interface FilterSelectProps {
 export function FilterSelect({ name, valueLabel, value, options, onChange }: FilterSelectProps) {
   return (
     <span className={styles.filter}>
-      <span aria-hidden="true">
+      <span aria-hidden="true" className={styles.filterText}>
         {name}: {valueLabel}
       </span>
       <ChevronDown size={16} aria-hidden="true" className={styles.filterChevron} />

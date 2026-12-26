@@ -158,6 +158,11 @@
   margin: 0;
 }
 
+/* Só no celular baixo (abaixo). */
+.moreActions {
+  display: none;
+}
+
 /* Recusar é exceção: fica no canto oposto às ações que resolvem. */
 .refuse {
   margin-right: auto;
@@ -309,28 +314,12 @@
 
 /*
  * Celular baixo (até 700 de altura): o rodapé grudado mais a barra inferior tomavam um terço da
- * tela e escondiam o campo de texto. O rodapé fica mais justo: menos respiro e botões de 44 (o
- * mínimo de toque), sem mudar a ordem nem o que fica à vista.
+ * tela e escondiam o campo de texto. Fica uma linha só de botões, de 44 (o mínimo de toque):
+ * Publicar à vista e, ao lado, "Mais ações" com Devolver e Recusar. O aviso, se houver, vem acima.
  */
 @media (max-width: 767px) and (max-height: 700px) {
   .footer {
-    gap: 6px 12px;
-    padding-block: 8px;
-  }
-
-  .footer > :not(.footerHint) {
-    min-height: 44px;
-    padding-block: 4px;
-  }
-}
-
-/*
- * Celular baixo (até 700 de altura): o rodapé grudado fica mais enxuto (aviso menor, botões de 44)
- * para sobrar tela para o detalhe ao abrir.
- */
-@media (max-width: 767px) and (max-height: 700px) {
-  .footer {
-    row-gap: 6px;
+    gap: 6px 8px;
     padding-block: 8px;
   }
 
@@ -341,5 +330,21 @@
 
   .footerHint {
     font-size: 13px;
+  }
+
+  .refuse,
+  .rework {
+    display: none;
+  }
+
+  .footer > .publish {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .footer > .moreActions {
+    display: block;
+    flex: none;
+    padding-block: 0;
   }
 }

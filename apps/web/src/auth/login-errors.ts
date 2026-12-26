@@ -29,9 +29,19 @@ function retryAfter(body: unknown): number {
   return typeof body.retryAfterSeconds === 'number' ? body.retryAfterSeconds : 0;
 }
 
-/** Aviso do 429 no pedido de código: `Aguarde 0:45 para pedir outro código.` */
+/**
+ * Aviso do 429 no pedido de código. "Aguarde 18:50" parecia um horário e não dizia o motivo:
+ * agora diz que foram vários pedidos e quando dá para pedir de novo, em minutos ou segundos.
+ */
 export function codeRateLimitMessage(error: ApiError): string {
-  return `Aguarde ${formatCountdown(retryAfter(error.body))} para pedir outro código.`;
+  const seconds = Math.max(1, Math.ceil(retryAfter(error.body)));
+  if (seconds < 60) return `Peça outro código em ${seconds} s.`;
+  return `Você já pediu vários códigos. Peça outro em ${Math.ceil(seconds / 60)} min.`;
+}
+
+/** Espera por limite de pedidos: não é erro do que a pessoa digitou, e o campo não fica inválido. */
+export function isCodeRateLimit(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 429;
 }
 
 /** Mensagem do login para um erro do pedido de código ou da verificação. */

@@ -257,6 +257,11 @@
     font-size: 11px;
   }
 
+  /* Em 72 px, "Termos de Uso" quebrava em três linhas: fica a palavra que identifica cada um. */
+  .legal [data-legal-extra] {
+    display: none;
+  }
+
   /*
    * Dica com o nome, ao lado do ícone: o `title` demorava e não aparecia no foco do teclado.
    * `position: fixed` sai do recorte do menu (que rola); o `top` vem do item na hora do hover ou

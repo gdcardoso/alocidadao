@@ -91,7 +91,7 @@ beforeEach(() => {
 describe('requests page', () => {
   it('category options come from the scope route, not from the rows', async () => {
     renderListPage(<RequestsPage />, '/solicitacoes');
-    await screen.findByText('2026-000123');
+    await screen.findByRole('row', { name: 'Abrir 2026-000123' });
     const select = screen.getByLabelText('Categoria') as HTMLSelectElement;
     expect([...select.options].map((o) => o.text)).toEqual([
       'todas',
@@ -106,7 +106,7 @@ describe('requests page', () => {
       <RequestsPage />,
       `/solicitacoes?status=open&categoria=${holesCategory}&periodo=7&q=flores&pagina=2`,
     );
-    await screen.findByText('2026-000123');
+    await screen.findByRole('row', { name: 'Abrir 2026-000123' });
     expect(panelRequests).toHaveBeenCalledWith(tenantId, {
       status: 'open',
       categoryId: holesCategory,
@@ -129,7 +129,7 @@ describe('requests page', () => {
       <RequestsPage />,
       `/solicitacoes?status=open&categoria=${holesCategory}&periodo=7&q=flores`,
     );
-    await screen.findByText('2026-000123');
+    await screen.findByRole('row', { name: 'Abrir 2026-000123' });
     await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/solicitacoes\?q=flores$/);
     expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument();
@@ -139,7 +139,7 @@ describe('requests page', () => {
     panelRequests.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const user = renderListPage(<RequestsPage />, '/solicitacoes');
     await user.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
-    expect(await screen.findByText('2026-000123')).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: 'Abrir 2026-000123' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
   });
 
@@ -175,24 +175,28 @@ describe('requests page', () => {
       items: params.page > 3 ? [] : rows,
     }));
     renderListPage(<RequestsPage />, '/solicitacoes?pagina=9');
-    await screen.findByText('2026-000123');
+    await screen.findByRole('row', { name: 'Abrir 2026-000123' });
     expect(screen.getByTestId('location')).toHaveTextContent('?pagina=3');
   });
 
   it('shows status badge and date, and the default period is all time', async () => {
     renderListPage(<RequestsPage />, '/solicitacoes');
-    const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
-    expect(within(row).getByText('Em atendimento')).toBeInTheDocument();
-    expect(within(row).getByText('20 out 2026')).toBeInTheDocument();
+    const row = (await screen.findByRole('row', { name: 'Abrir 2026-000123' })).closest(
+      'tr',
+    ) as HTMLElement;
+    expect(within(row).getAllByText('Em atendimento')[0]).toBeInTheDocument();
+    expect(within(row).getAllByText('20 out 2026')[0]).toBeInTheDocument();
     expect(panelRequests).toHaveBeenCalledWith(tenantId, { days: null, q: '', page: 1 });
     expect(screen.getByText(metaText('120 relatos · todo o período'))).toBeInTheDocument();
   });
 
   it('o relato que indicou risco mostra o selo "Risco"; o outro, não', async () => {
     renderListPage(<RequestsPage />, '/solicitacoes');
-    const risky = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
+    const risky = (await screen.findByRole('row', { name: 'Abrir 2026-000123' })).closest(
+      'tr',
+    ) as HTMLElement;
     expect(within(risky).getByText('Risco')).toBeInTheDocument();
-    const calm = screen.getByText('2026-000088').closest('tr') as HTMLElement;
+    const calm = screen.getByRole('row', { name: 'Abrir 2026-000088' });
     expect(within(calm).queryByText('Risco')).toBeNull();
   });
 
@@ -204,13 +208,15 @@ describe('requests page', () => {
       items: [{ ...rows[0]!, status: 'cancelled', hasRisk: true }],
     });
     renderListPage(<RequestsPage />, '/solicitacoes');
-    const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
+    const row = (await screen.findByRole('row', { name: 'Abrir 2026-000123' })).closest(
+      'tr',
+    ) as HTMLElement;
     expect(within(row).queryByText('Risco')).toBeNull();
   });
 
   it('requests table never shows citizen data', async () => {
     renderListPage(<RequestsPage />, '/solicitacoes');
-    await screen.findByText('2026-000123');
+    await screen.findByRole('row', { name: 'Abrir 2026-000123' });
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
     expect(headers).toEqual([
       'Protocolo',

@@ -14,10 +14,14 @@ export interface RowMenuProps {
   /** Nome da linha: o botão fica `Ações de {label}`. */
   label: string;
   items: RowMenuItem[];
+  /** Nome inteiro do botão, quando não é o de uma linha (ex.: "Mais ações" num rodapé). */
+  buttonLabel?: string;
+  /** Rodapé grudado no fim da tela: o menu abre para cima e o botão tem 44 com borda. */
+  placement?: 'down' | 'up';
 }
 
 /** Botão `⋯` que abre uma lista `role="menu"`. `Esc` e o clique fora fecham. */
-export function RowMenu({ label, items }: RowMenuProps) {
+export function RowMenu({ label, items, buttonLabel, placement = 'down' }: RowMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -54,8 +58,8 @@ export function RowMenu({ label, items }: RowMenuProps) {
       <button
         ref={buttonRef}
         type="button"
-        className={styles.trigger}
-        aria-label={`Ações de ${label}`}
+        className={`${styles.trigger} ${placement === 'up' ? styles.triggerFooter : ''}`}
+        aria-label={buttonLabel ?? `Ações de ${label}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -67,7 +71,11 @@ export function RowMenu({ label, items }: RowMenuProps) {
         <Ellipsis size={20} aria-hidden="true" />
       </button>
       {open ? (
-        <ul id={menuId} role="menu" className={styles.menu}>
+        <ul
+          id={menuId}
+          role="menu"
+          className={`${styles.menu} ${placement === 'up' ? styles.menuUp : ''}`}
+        >
           {items.map((item) => (
             <li key={item.label} role="none">
               <button

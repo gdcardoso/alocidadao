@@ -28,6 +28,7 @@ import { LoadError } from '../ui/LoadError';
 import styles from './ReviewDetail.module.css';
 import { withTeam } from '../format/team';
 import { MissingLink } from '../ui/MissingNote';
+import { RowMenu } from '../ui/RowMenu';
 
 const reviewKey = (tenantId: string, id: string) => ['review', tenantId, id] as const;
 
@@ -309,6 +310,18 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
         >
           Publicar para os cidadãos
         </Button>
+        {/* Celular baixo: só a ação principal fica à vista; Devolver e Recusar vão para cá. */}
+        <div className={styles.moreActions}>
+          <RowMenu
+            label="revisão"
+            buttonLabel="Mais ações"
+            placement="up"
+            items={[
+              { label: 'Devolver ao agente', onSelect: () => setReworking([]) },
+              { label: 'Recusar', tone: 'danger', onSelect: () => setRejecting(true) },
+            ]}
+          />
+        </div>
       </footer>
       {rejecting ? (
         <RejectDialog

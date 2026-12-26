@@ -29,6 +29,8 @@ import { workOrderTone } from '../ui/status-tone';
 import { TopBar } from '../ui/TopBar';
 import { LoadError } from '../ui/LoadError';
 import styles from './Lists.module.css';
+import { useRowShortcuts } from '../ui/use-row-shortcuts';
+import { ShortcutsHint } from '../ui/ShortcutsHint';
 import { filterSummary, neighborhoodLabel } from '../ui/filter-summary';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -110,6 +112,20 @@ export function InProgressPage() {
 
   const data = list.data;
   const rows = data?.items ?? [];
+  // J/K como na Triagem e na fila: abre a próxima e a anterior sem tirar a mão do teclado.
+  useRowShortcuts(
+    rows.map((row) => row.occurrenceId),
+    occurrenceId,
+    (id) =>
+      setParams(
+        (previous) => {
+          const search = new URLSearchParams(previous);
+          search.set('ocorrencia', id);
+          return search;
+        },
+        { replace: true },
+      ),
+  );
   const bandOf = queueBands(
     rows,
     (row) => row.occurrenceId,
@@ -306,6 +322,7 @@ export function InProgressPage() {
               />
               <p className={styles.footer}>
                 Mostrando {rows.length} de {data?.total ?? rows.length}
+                <ShortcutsHint />
               </p>
             </>
           ) : null}

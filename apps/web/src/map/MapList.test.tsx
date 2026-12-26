@@ -45,6 +45,20 @@ describe('risco no mapa (#11)', () => {
     expect(within(calm).queryByText('Risco')).toBeNull();
   });
 
+  it('escolher uma ocorrência fecha a lista, para a gaveta ficar à vista', async () => {
+    const onSelect = vi.fn();
+    render(<MapList items={[point({})]} selectedId={null} onSelect={onSelect} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Ver em lista (1)' }));
+    await user.click(screen.getByText('Buraco na via').closest('button') as HTMLElement);
+    expect(onSelect).toHaveBeenCalledWith(point({}).id);
+    expect(screen.queryByRole('region', { name: 'Ocorrências no mapa' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ver em lista (1)' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
   it('a legenda explica a marca vermelha (o anel fica só para o grupo)', () => {
     render(<MapLegend />);
     expect(

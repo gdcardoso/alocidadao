@@ -47,9 +47,9 @@ function subtitle(teams: TeamSummary[], activeAgents: number): string {
 /** Texto da confirmação de desativar: com mais de uma equipe, diz que sai de todas. */
 function deactivateText(agent: AgentRow): string {
   if (agent.teams.length <= 1) {
-    return 'Ele deixa de ver as atividades no app. Dá para reativar depois.';
+    return `${agent.name} deixa de ver as atividades no app. Dá para reativar depois.`;
   }
-  return `Ele deixa de ver as atividades no app em todas as equipes (${agent.teams
+  return `${agent.name} deixa de ver as atividades no app em todas as equipes (${agent.teams
     .map((team) => team.name)
     .join(', ')}). Dá para reativar depois.`;
 }
@@ -58,9 +58,12 @@ function cardMeta(team: TeamSummary): string {
   if (!team.active) return [team.departmentName, agentsText(team)].join(' · ');
   return [
     team.departmentName,
-    agentsText(team),
+    // Sem agente nenhum, o selo "Sem agente ativo" logo abaixo já diz: a linha não repete.
+    team.agentCount === 0 ? null : agentsText(team),
     plural(team.openWorkOrderCount, 'atividade aberta', 'atividades abertas'),
-  ].join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 type Dialogs =
@@ -381,10 +384,9 @@ export function TeamsPage() {
                 ) : null}
                 <p className={styles.note}>
                   <Info size={16} aria-hidden="true" />O agente entra no app com o celular
-                  cadastrado aqui. Ele pode estar em mais de uma equipe. Em "⋯": trocar e-mail,
+                  cadastrado aqui e pode estar em mais de uma equipe. Em “⋯”: trocar e-mail,
                   reenviar convite, adicionar a outra equipe ou desativar. Trocar o número só
-                  aparece antes do primeiro acesso, e remover desta equipe, quando ele está em
-                  outra.
+                  aparece antes do primeiro acesso, e remover desta equipe, quando há outra.
                 </p>
                 <TeamHistory teamId={selected.id} />
               </section>
@@ -432,7 +434,7 @@ export function TeamsPage() {
       {dialog?.kind === 'remove-team' ? (
         <ConfirmDialog
           title={`Remover ${dialog.agent.name} da ${teamRef(dialog.team.name)}?`}
-          text={`Ele deixa de ver as atividades da ${teamRef(dialog.team.name)} e continua na ${teamsLabel(
+          text={`${dialog.agent.name} deixa de ver as atividades da ${teamRef(dialog.team.name)} e continua na ${teamsLabel(
             dialog.agent.teams
               .filter((team) => team.id !== dialog.team.id)
               .map((team) => team.name),

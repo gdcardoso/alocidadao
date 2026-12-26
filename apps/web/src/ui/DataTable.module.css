@@ -131,6 +131,26 @@
   background: var(--primary-soft);
 }
 
+/*
+ * Desktop com mouse: a pílula fica só no texto e ganha o contorno no hover e no foco da linha.
+ * Quinze contornos iguais disputavam com a coluna Prazo; a linha inteira já abre.
+ */
+@media (min-width: 1280px) and (hover: hover) {
+  .open {
+    border-color: transparent;
+  }
+
+  .clickable:hover .open,
+  .clickable:focus-visible .open {
+    border-color: var(--primary);
+  }
+}
+
+/* A linha já aberta na gaveta não oferece "Abrir"/"Editar" de novo, em qualquer modo. */
+.table tr[data-selected='true'] .open {
+  visibility: hidden;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

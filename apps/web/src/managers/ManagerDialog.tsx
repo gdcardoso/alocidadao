@@ -182,8 +182,13 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
       onClose={onClose}
       dirty={dirty}
       // Só secretarias marcadas: "o que você escreveu" não seria verdade.
+      // Editando, a mudança pode ser desmarcar ou trocar: "as mudanças" vale para todas.
       discard={
-        written ? undefined : { question: 'Descartar o que você marcou?', keep: 'Continuar' }
+        editing
+          ? { question: 'Descartar as mudanças?', keep: 'Continuar editando' }
+          : written
+            ? undefined
+            : { question: 'Descartar o que você marcou?', keep: 'Continuar' }
       }
       footer={
         <>
@@ -298,7 +303,10 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
       </div>
 
       <fieldset className={styles.checks}>
-        <legend className={fields.label}>Secretarias</legend>
+        <legend className={`${fields.label} ${fields.labelRow}`}>
+          Secretarias
+          <span className={fields.hint}>obrigatório</span>
+        </legend>
         {departments.isError ? (
           <p className={fields.error} role="alert">
             {generalErrorMessage(departments.error)}

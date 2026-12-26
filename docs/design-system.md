@@ -316,5 +316,11 @@ Os avisos do sino do painel seguem a mesma regra: "Ocorrência 2026-000024: cheg
 - Botão de envio mostra carregando e fica desativado durante o envio; sem rede, a solicitação vai para a fila e a tela diz isso.
 - Fechar uma tela com dados preenchidos pede confirmação. Nos diálogos: `dirty` no `Dialog` e `DialogCancelButton` no rodapé; com texto digitado, Esc, o `x` e Cancelar trocam o rodapé por "Descartar o que você escreveu?" (foco em "Continuar escrevendo"; Esc volta ao campo).
 - **Valor que outra pessoa define: texto, não campo.** Quando quem está na tela não pode mudar um valor (nome de secretaria que vem do catálogo, raio de duplicidade definido pela equipe Alô Cidadão), mostrar rótulo e valor como texto (`fields.readonly`), sem campo desabilitado, e dizer na ajuda quem define e onde muda (`StationDialog`, `CategoryEditor`).
+- **Descartar ao editar:** no diálogo de editar (gestor, equipe), a pergunta é "Descartar as mudanças?" com "Continuar editando", porque a mudança pode ser desmarcar ou trocar. Ao criar sem texto, continua "Descartar o que você marcou?".
+- **Rodapé no celular baixo (até 700 de altura):** só a ação principal fica à vista; as outras vão para "Mais ações" (`RowMenu` com `buttonLabel` e `placement="up"`, botão de 44 com borda, menu abrindo para cima). Na Revisão: Publicar à vista; Devolver ao agente e Recusar no menu.
+- **J/K em toda lista com gaveta** (Minha fila, Triagem, Em atendimento, Todos os relatos, Concessionária): `useRowShortcuts` e a dica `ShortcutsHint` no rodapé da lista, que some na tela de toque.
+- **"Abrir" da tabela:** de 1280 para cima, com mouse, a pílula fica só no texto e ganha o contorno no hover e no foco da linha; a linha já aberta na gaveta não mostra "Abrir"/"Editar".
+- **Aviso que ensina uma vez** (app dos agentes em Equipes): tem "Fechar"; fechado, guarda a escolha no navegador e vira uma linha curta com os botões de baixar e copiar o link (sem link, some).
+- **Gênero neutro com nome:** confirmações e avisos sobre uma pessoa usam o nome em vez de "Ele" ("Carlos Almeida deixa de entrar no painel", "Acesso de Carlos Almeida desativado.").
 - Animações de 150–300 ms, só para dar continuidade; respeitar "reduzir movimento".
 - Leitores de tela: todo ícone tocável tem `accessibilityLabel` (ex.: "Remover foto").

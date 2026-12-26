@@ -9,7 +9,7 @@ import {
   type WorkflowTransitionBody,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRightLeft, CalendarClock, CircleX, Users } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, CircleX, Droplets, Users } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../api';
@@ -231,9 +231,14 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
             transitions?.find((t) => `t:${t.key}` === key)?.toPublicStatus === 'pending_utility',
         ) ?? null)
       : null;
+  // Recusar é a saída de exceção: vai por último, como na gaveta (depois de Reatribuir e Mudar prazo).
+  const ordered = [
+    ...flowKeys.filter((key) => key !== 'reject'),
+    ...flowKeys.filter((key) => key === 'reject'),
+  ];
   const optionKeys = suggestedKey
-    ? [suggestedKey, ...flowKeys.filter((key) => key !== suggestedKey)]
-    : flowKeys;
+    ? [suggestedKey, ...ordered.filter((key) => key !== suggestedKey)]
+    : ordered;
   const generic = (key: Kind) =>
     key.startsWith('t:') ? transitions?.find((t) => `t:${t.key}` === key) : undefined;
 
@@ -502,7 +507,14 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         selected={kind === key}
         onSelect={() => setKind(key)}
         suggested={key === suggestedKey}
-        icon={<ArrowRightLeft size={18} aria-hidden="true" />}
+        // A pendência da concessionária tem o seu ícone; as demais idas, o de mudar de etapa.
+        icon={
+          t.toPublicStatus === 'pending_utility' ? (
+            <Droplets size={18} aria-hidden="true" />
+          ) : (
+            <ArrowRightLeft size={18} aria-hidden="true" />
+          )
+        }
         title={t.label}
         subtitle={`Leva para ${t.toStepName}${t.toDepartmentName ? ` · ${t.toDepartmentName}` : ''}`}
       >

@@ -15,7 +15,7 @@ describe('summary strip', () => {
       'false',
     );
     expect(screen.getByRole('button', { name: 'Em atendimento: 30' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Vencem em 2 dias: 4' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vencem em até 2 dias: 4' })).toBeInTheDocument();
     const overdue = screen.getByRole('button', { name: 'Atrasadas: 3' });
     expect(overdue).toHaveAttribute('aria-pressed', 'true');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Na triagem: 12' }));

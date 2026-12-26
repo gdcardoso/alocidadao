@@ -234,8 +234,13 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
       title={editing ? 'Editar equipe' : 'Nova equipe'}
       onClose={onClose}
       dirty={dirty}
+      // Editando, a mudança pode ser desmarcar ou trocar: "as mudanças" vale para todas.
       discard={
-        written ? undefined : { question: 'Descartar o que você marcou?', keep: 'Continuar' }
+        editing
+          ? { question: 'Descartar as mudanças?', keep: 'Continuar editando' }
+          : written
+            ? undefined
+            : { question: 'Descartar o que você marcou?', keep: 'Continuar' }
       }
       footer={
         <>

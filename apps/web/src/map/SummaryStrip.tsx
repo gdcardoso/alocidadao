@@ -7,7 +7,7 @@ import styles from './SummaryStrip.module.css';
 const ITEMS: { key: SummaryKey; label: string; tone?: 'warning' }[] = [
   { key: 'triage', label: 'Na triagem' },
   { key: 'inProgress', label: 'Em atendimento' },
-  { key: 'dueSoon', label: 'Vencem em 2 dias' },
+  { key: 'dueSoon', label: 'Vencem em até 2 dias' },
   { key: 'overdue', label: 'Atrasadas', tone: 'warning' },
 ];
 

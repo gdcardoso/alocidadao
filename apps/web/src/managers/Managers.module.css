@@ -69,10 +69,17 @@
 
 .note {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   color: var(--text-secondary);
   font-size: 13px;
+  line-height: 1.4;
+}
+
+/* O ícone não encolhe quando a nota quebra em linhas e fica na altura da primeira. */
+.note > svg {
+  flex: none;
+  margin-top: 1px;
 }
 
 .checks {
@@ -95,4 +102,10 @@
   width: 18px;
   height: 18px;
   accent-color: var(--primary);
+}
+
+/* A legenda ocupa a linha toda, para o "obrigatório" ir à direita como nos outros campos. */
+.checks > legend {
+  width: 100%;
+  padding: 0;
 }

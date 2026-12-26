@@ -8,11 +8,22 @@ export function LegalLinks({ color }: { color?: string }) {
   return (
     <>
       <div className={styles.links} style={color ? { color } : undefined}>
-        <button type="button" className={styles.link} onClick={() => setOpen('termos')}>
-          Termos de Uso
+        {/* `data-legal-extra`: o trilho de 72 esconde esta parte ("Termos", "Privacidade"). */}
+        <button
+          type="button"
+          className={styles.link}
+          aria-label="Termos de Uso"
+          onClick={() => setOpen('termos')}
+        >
+          Termos<span data-legal-extra=""> de Uso</span>
         </button>
-        <button type="button" className={styles.link} onClick={() => setOpen('privacidade')}>
-          Política de Privacidade
+        <button
+          type="button"
+          className={styles.link}
+          aria-label="Política de Privacidade"
+          onClick={() => setOpen('privacidade')}
+        >
+          <span data-legal-extra="">Política de </span>Privacidade
         </button>
       </div>
       {open ? <LegalDialog slug={open} onClose={() => setOpen(null)} /> : null}

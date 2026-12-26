@@ -63,3 +63,8 @@
   font-size: 15px;
   font-weight: 600;
 }
+
+.missing {
+  color: var(--text-secondary);
+  font-weight: 400;
+}

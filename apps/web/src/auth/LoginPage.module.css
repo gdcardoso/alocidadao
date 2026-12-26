@@ -313,3 +313,15 @@
     padding: 32px 16px 40px;
   }
 }
+
+/* Espera pelo limite de pedidos de código: informa, não acusa (sem vermelho). */
+.wait {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+/* Sem palavra sozinha na última linha ("…pela sua / prefeitura."). */
+.card p {
+  text-wrap: pretty;
+}

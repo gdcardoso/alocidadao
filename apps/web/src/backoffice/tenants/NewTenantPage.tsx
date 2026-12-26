@@ -255,7 +255,7 @@ export function NewTenantPage() {
                 <div>
                   <p className={styles.noticeTitle}>Limite do município importado do IBGE</p>
                   <p className={styles.noticeText}>
-                    Usado para saber em qual prefeitura cai cada solicitação.
+                    Usado para saber em qual prefeitura cai cada relato.
                   </p>
                 </div>
               </div>

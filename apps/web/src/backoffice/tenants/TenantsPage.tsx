@@ -198,10 +198,10 @@ export function TenantsPage() {
               <StatCard
                 label="Cidadãos"
                 value={formatCount(overview.citizens)}
-                help="fizeram ao menos 1 solicitação"
+                help="fizeram ao menos 1 relato"
               />
               <StatCard
-                label="Solicitações no mês"
+                label="Relatos no mês"
                 value={formatCount(overview.requestsThisMonth)}
                 help={previousMonthText(overview.requestsLastMonth)}
               />

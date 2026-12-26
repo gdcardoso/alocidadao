@@ -31,7 +31,7 @@ describe('empty queue', () => {
     expect(screen.queryByText('Tudo em dia')).toBeNull();
     const links = within(screen.getByRole('list')).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/fila', '/revisao']);
-    expect(links[1]).toHaveTextContent('Aguardando revisão2');
+    expect(links[1]).toHaveTextContent('Revisão2');
   });
 
   it('does not suggest the utility pending tab: it is waiting, not work to do (#14)', () => {

@@ -14,6 +14,7 @@ import { generalErrorMessage } from '../../teams/team-errors';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
+import { TopBar } from '../../ui/TopBar';
 import fields from '../../ui/Field.module.css';
 import { useToast } from '../../ui/Toast';
 import sharedTabStyles from '../tenants/tabs/ReadOnlyTab.module.css';
@@ -155,94 +156,90 @@ export function WorkflowTemplatesPage() {
   const items: WorkflowTemplateSummary[] = query.data?.items ?? [];
 
   return (
-    <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <header className={sharedTabStyles.header}>
-        <div>
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, fontWeight: 600 }}>
-            Templates de workflow
-          </h1>
-          <p className={sharedTabStyles.hint}>
-            Fluxos modelo com papéis de secretaria que podem ser aplicados a qualquer prefeitura com
-            mapeamento das secretarias locais.
-          </p>
-        </div>
-        {isAdmin ? (
-          <Button
-            size="sm"
-            icon={<Plus size={16} aria-hidden="true" />}
-            onClick={() => setCreating(true)}
-          >
-            Novo template
-          </Button>
-        ) : null}
-      </header>
-
-      {query.isError ? (
-        <div role="alert" className={sharedTabStyles.error}>
-          <span>Não foi possível carregar o catálogo de templates.</span>
-          <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
-            Tentar de novo
-          </Button>
-        </div>
-      ) : query.data ? (
-        items.length === 0 ? (
-          <p className={sharedTabStyles.state}>Nenhum template cadastrado ainda.</p>
-        ) : (
-          <div className={wfTabStyles.grid}>
-            {items.map((tpl) => (
-              <article key={tpl.id} className={wfTabStyles.card}>
-                <div className={wfTabStyles.cardTop}>
-                  <div>
-                    <h2 className={wfTabStyles.cardTitle}>{tpl.name}</h2>
-                    {tpl.description ? (
-                      <p className={wfTabStyles.cardDesc}>{tpl.description}</p>
-                    ) : null}
-                  </div>
-                  <div className={wfTabStyles.badges}>
-                    {tpl.latestVersionNumber !== null ? (
-                      <Badge tone="success">v{tpl.latestVersionNumber}</Badge>
-                    ) : null}
-                    {tpl.suggestedCategory ? (
-                      <Badge tone="primary">{tpl.suggestedCategory}</Badge>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div>
-                  <div className={wfTabStyles.sectionLabel}>Papéis de secretaria necessários</div>
-                  {tpl.stationRoles.length === 0 ? (
-                    <p className={sharedTabStyles.muted} style={{ fontSize: 13, marginTop: 4 }}>
-                      Nenhum papel de secretaria definido.
-                    </p>
-                  ) : (
-                    <div className={wfTabStyles.chips}>
-                      {tpl.stationRoles.map((role) => (
-                        <span key={role} className={wfTabStyles.chip}>
-                          {role}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className={wfTabStyles.cardFooter}>
-                  <Link to={`/backoffice/templates/${tpl.id}`}>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      icon={<GitBranch size={15} aria-hidden="true" />}
-                    >
-                      {isAdmin ? 'Abrir editor' : 'Visualizar'}
-                    </Button>
-                  </Link>
-                </div>
-              </article>
-            ))}
+    <>
+      {/* O cabeçalho padrão das páginas do backoffice (era um título com estilo próprio). */}
+      <TopBar
+        title="Templates de workflow"
+        subtitle="Fluxos modelo, aplicáveis a qualquer prefeitura ao mapear as secretarias locais"
+        actions={
+          isAdmin ? (
+            <Button
+              size="md"
+              icon={<Plus size={16} aria-hidden="true" />}
+              onClick={() => setCreating(true)}
+            >
+              Novo template
+            </Button>
+          ) : undefined
+        }
+      />
+      <main style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {query.isError ? (
+          <div role="alert" className={sharedTabStyles.error}>
+            <span>Não foi possível carregar o catálogo de templates.</span>
+            <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
+              Tentar de novo
+            </Button>
           </div>
-        )
-      ) : null}
+        ) : query.data ? (
+          items.length === 0 ? (
+            <p className={sharedTabStyles.state}>Nenhum template cadastrado ainda.</p>
+          ) : (
+            <div className={wfTabStyles.grid}>
+              {items.map((tpl) => (
+                <article key={tpl.id} className={wfTabStyles.card}>
+                  <div className={wfTabStyles.cardTop}>
+                    <div>
+                      <h2 className={wfTabStyles.cardTitle}>{tpl.name}</h2>
+                      {tpl.description ? (
+                        <p className={wfTabStyles.cardDesc}>{tpl.description}</p>
+                      ) : null}
+                    </div>
+                    <div className={wfTabStyles.badges}>
+                      {tpl.latestVersionNumber !== null ? (
+                        <Badge tone="success">v{tpl.latestVersionNumber}</Badge>
+                      ) : null}
+                      {tpl.suggestedCategory ? (
+                        <Badge tone="primary">{tpl.suggestedCategory}</Badge>
+                      ) : null}
+                    </div>
+                  </div>
 
+                  <div>
+                    <div className={wfTabStyles.sectionLabel}>Papéis de secretaria necessários</div>
+                    {tpl.stationRoles.length === 0 ? (
+                      <p className={sharedTabStyles.muted} style={{ fontSize: 13, marginTop: 4 }}>
+                        Nenhum papel de secretaria definido.
+                      </p>
+                    ) : (
+                      <div className={wfTabStyles.chips}>
+                        {tpl.stationRoles.map((role) => (
+                          <span key={role} className={wfTabStyles.chip}>
+                            {role}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className={wfTabStyles.cardFooter}>
+                    <Link to={`/backoffice/templates/${tpl.id}`}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<GitBranch size={15} aria-hidden="true" />}
+                      >
+                        {isAdmin ? 'Abrir editor' : 'Visualizar'}
+                      </Button>
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )
+        ) : null}
+      </main>
       {creating ? <CreateTemplateDialog onClose={() => setCreating(false)} /> : null}
-    </div>
+    </>
   );
 }

@@ -199,6 +199,8 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
   const reasonId = useId();
   const reasonHelpId = useId();
   const [kind, setKind] = useState<Kind | null>(null);
+  // Mais de 3 caminhos: os 2 primeiros (o sugerido, Reatribuir) à vista, o resto sob demanda.
+  const [showAll, setShowAll] = useState(false);
   const [teamChoice, setTeamChoice] = useState<string | null>(null);
   const [dueChoice, setDueChoice] = useState<string | null>(null);
   // Começa vazio, como no Reatribuir da gaveta: "Usar as instruções atuais" copia de propósito.
@@ -239,6 +241,12 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
   const optionKeys = suggestedKey
     ? [suggestedKey, ...ordered.filter((key) => key !== suggestedKey)]
     : ordered;
+  const collapsed = !showAll && optionKeys.length > 3;
+  // O escolhido nunca fica escondido.
+  const visibleKeys = collapsed
+    ? optionKeys.filter((key, index) => index < 2 || key === kind)
+    : optionKeys;
+  const hiddenCount = optionKeys.length - visibleKeys.length;
   const generic = (key: Kind) =>
     key.startsWith('t:') ? transitions?.find((t) => `t:${t.key}` === key) : undefined;
 
@@ -551,9 +559,18 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
       {workflowQuery.isPending ? (
         <p className={styles.message}>Carregando as opções do fluxo…</p>
       ) : (
-        optionKeys.map((key) =>
-          key.startsWith('t:') ? genericCard(key) : cards[key as keyof typeof cards],
-        )
+        <>
+          {visibleKeys.map((key) =>
+            key.startsWith('t:') ? genericCard(key) : cards[key as keyof typeof cards],
+          )}
+          {hiddenCount > 0 ? (
+            <button type="button" className={styles.moreOptions} onClick={() => setShowAll(true)}>
+              {hiddenCount === 1
+                ? 'Mostrar outro caminho'
+                : `Mostrar outros ${hiddenCount} caminhos`}
+            </button>
+          ) : null}
+        </>
       )}
     </div>
   );

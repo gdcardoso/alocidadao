@@ -123,7 +123,7 @@ export function CategoryQuestionsDialog({
   return (
     <Dialog
       title={`Perguntas na abertura · ${category.name}`}
-      subtitle={`O cidadão responde Sim ou Não a cada pergunta ao abrir uma solicitação. Até ${CATEGORY_QUESTIONS_MAX} perguntas.`}
+      subtitle={`O cidadão responde Sim ou Não a cada pergunta ao fazer um relato. Até ${CATEGORY_QUESTIONS_MAX} perguntas.`}
       onClose={onClose}
       dirty={dirty}
       footer={

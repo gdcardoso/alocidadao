@@ -134,7 +134,7 @@ describe('TenantDetailPage', () => {
     expect(screen.getByText('Visão geral')).toBeInTheDocument();
 
     expect(screen.getByText('8.912')).toBeInTheDocument();
-    expect(screen.getByText('fizeram ao menos 1 solicitação')).toBeInTheDocument();
+    expect(screen.getByText('fizeram ao menos 1 relato')).toBeInTheDocument();
     expect(screen.getByText('148')).toBeInTheDocument();
     expect(screen.getByText('32 na triagem há mais de 3 dias')).toBeInTheDocument();
     expect(screen.getByText('2 há mais de 1 dia')).toBeInTheDocument();
@@ -233,7 +233,7 @@ describe('TenantDetailPage', () => {
     const dialog = screen.getByRole('dialog', { name: 'Ativar Prefeitura de São Paulo?' });
     expect(
       within(dialog).getByText(
-        'Ela passa a aparecer para os cidadãos do município, que poderão registrar solicitações.',
+        'Ela passa a aparecer para os cidadãos do município, que poderão registrar relatos.',
       ),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Ativar' }));
@@ -261,7 +261,7 @@ describe('TenantDetailPage', () => {
     const dialog = screen.getByRole('dialog', { name: 'Suspender Prefeitura de São Paulo?' });
     expect(
       within(dialog).getByText(
-        'Os cidadãos deixam de conseguir registrar solicitações no município, e gestores e agentes perdem o acesso. As solicitações abertas ficam como estão.',
+        'Os cidadãos deixam de conseguir registrar relatos no município, e gestores e agentes perdem o acesso. Os relatos abertos ficam como estão.',
       ),
     ).toBeInTheDocument();
     expect(setStatus).not.toHaveBeenCalled();

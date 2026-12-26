@@ -39,6 +39,16 @@ export function codeRateLimitMessage(error: ApiError): string {
   return `Você já pediu vários códigos. Peça outro em ${Math.ceil(seconds / 60)} min.`;
 }
 
+/** Segundos até poder pedir outro código (429), ou 0. */
+export function codeRateLimitSeconds(error: unknown): number {
+  return isCodeRateLimit(error) ? Math.max(1, Math.ceil(retryAfter((error as ApiError).body))) : 0;
+}
+
+/** Quanto falta, no botão: "em 45 s", "em 19 min" (m:ss parecia horário). */
+export function waitLabel(seconds: number): string {
+  return seconds < 60 ? `em ${seconds} s` : `em ${Math.ceil(seconds / 60)} min`;
+}
+
 /** Espera por limite de pedidos: não é erro do que a pessoa digitou, e o campo não fica inválido. */
 export function isCodeRateLimit(error: unknown): boolean {
   return error instanceof ApiError && error.status === 429;

@@ -122,8 +122,9 @@ describe('in progress page', () => {
     renderListPage(<InProgressPage />, '/em-atendimento');
     await screen.findByText('2026-000123');
     const [hole, light] = screen.getAllByRole('row').slice(1) as [HTMLElement, HTMLElement];
-    // Na coluna Equipe (desktop) e embaixo da Atividade (tablet); o CSS mostra uma.
-    expect(within(hole).getAllByText('Equipe Pavimentação')).toHaveLength(2);
+    // Na coluna Equipe (desktop), embaixo da Atividade (tablet) e na linha de apoio do cartão
+    // (celular); o CSS mostra uma.
+    expect(within(hole).getAllByText('Equipe Pavimentação')).toHaveLength(3);
     expect(within(hole).getByText('Em execução')).toBeInTheDocument();
     // O tempo em atendimento vem embaixo do prazo, em todas as larguras.
     expect(within(hole).getByText('em atendimento há 2 dias')).toBeInTheDocument();
@@ -157,8 +158,9 @@ describe('in progress page', () => {
     expect(panelOccurrence).toHaveBeenCalledWith(tenantId, holeId);
     // A gaveta fica ao lado da lista, que vira cartões para o Prazo não sumir.
     expect(row.closest('table')!.parentElement!.className).toMatch(/cards/);
-    // No cartão, a equipe tem linha própria: a cópia embaixo da Atividade (do tablet) sai.
-    expect(within(row).getAllByText(/^Equipe (Pavimentação|Elétrica)$/)).toHaveLength(1);
+    // No cartão, a equipe vai na linha de apoio (a coluna fica escondida pelo CSS): a cópia
+    // embaixo da Atividade (do tablet) sai.
+    expect(within(row).getAllByText(/^Equipe (Pavimentação|Elétrica)$/)).toHaveLength(2);
     // De 1280 para cima, a lista ao lado da gaveta é uma tabela compacta: só Ocorrência e Prazo
     // ficam sempre; a Atividade, a partir de 1440; Local e Equipe saem.
     const header = (name: string) => screen.getByRole('columnheader', { name }).className;

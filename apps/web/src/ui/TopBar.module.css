@@ -159,6 +159,26 @@
     display: none;
   }
 
+  /*
+   * Os filtros numa linha só, que rola de lado: em duas ou três linhas, empurravam a lista da
+   * Triagem (2 cartões a 390×667) e o mapa para baixo. A linha vai de borda a borda.
+   */
+  .filters {
+    flex-wrap: nowrap;
+    margin-inline: -16px;
+    padding: 2px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filters > * {
+    flex: none;
+  }
+
   .withFilters,
   .simple,
   .withAction {

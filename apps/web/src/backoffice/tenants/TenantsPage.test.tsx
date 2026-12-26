@@ -83,7 +83,7 @@ describe('TenantsPage', () => {
     expect(screen.getByText('Prefeituras ativas')).toBeInTheDocument();
     expect(screen.queryByText(/em implantação/)).not.toBeInTheDocument();
     expect(screen.getByText('12.480')).toBeInTheDocument();
-    expect(screen.getByText('fizeram ao menos 1 solicitação')).toBeInTheDocument();
+    expect(screen.getByText('fizeram ao menos 1 relato')).toBeInTheDocument();
     expect(screen.getByText('4,2 dias')).toBeInTheDocument();
     expect(screen.getByText('média das ativas, últimos 30 dias')).toBeInTheDocument();
   });
@@ -182,7 +182,9 @@ describe('TenantsPage', () => {
       'Prefeitura de BauruSP',
     ]);
     expect(within(rows[0]!).getAllByText('Ativa')[0]).toBeInTheDocument();
-    expect(within(rows[0]!).getAllByText('5 aguardando revisão há +1 dia')[0]).toBeInTheDocument();
+    expect(
+      within(rows[0]!).getAllByText('5 aguardando revisão há mais de 1 dia')[0],
+    ).toBeInTheDocument();
     expect(within(rows[1]!).getAllByText('1 impedimento parado')[0]).toBeInTheDocument();
     expect(within(rows[2]!).getAllByText('Em implantação')[0]).toBeInTheDocument();
     expect(within(rows[2]!).getAllByText('Completo')[0]).toBeInTheDocument();

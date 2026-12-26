@@ -121,7 +121,13 @@ export function MapFilters({
     <>
       <FilterSelect
         name="Status"
-        valueLabel={STATUS_FILTER_LABELS[state.status]}
+        // Fechada, a pílula diz o recorte em poucas palavras ("todas em aberto"); a lista traz o
+        // texto inteiro de cada opção.
+        valueLabel={
+          state.status === 'open_and_in_progress'
+            ? 'todas em aberto'
+            : STATUS_FILTER_LABELS[state.status]
+        }
         value={state.status}
         options={MAP_STATUS_FILTERS.map((status) => ({
           value: status,

@@ -147,7 +147,7 @@ describe('RoutesPage', () => {
     expect(panelRoutes).toHaveBeenCalledWith(tenantId, { state: 'open' });
 
     await user.click(screen.getByRole('link', { name: 'Encerrados' }));
-    expect(await screen.findByText('Nenhum roteiro encerrado.')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum roteiro encerrado')).toBeInTheDocument();
     expect(panelRoutes).toHaveBeenCalledWith(tenantId, { state: 'closed' });
   });
 

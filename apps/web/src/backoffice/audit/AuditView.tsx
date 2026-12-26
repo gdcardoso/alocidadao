@@ -67,7 +67,9 @@ const allColumns: DataTableColumn<AuditRow>[] = [
     header: 'Alvo',
     width: 220,
     cardHide: true,
-    render: (row) => row.targetLabel || '—',
+    // Quando o alvo é a própria prefeitura, a coluna Prefeitura já diz: não repete.
+    render: (row) =>
+      row.targetLabel && row.targetLabel !== row.tenantName ? row.targetLabel : '—',
   },
 ];
 
@@ -261,6 +263,7 @@ export function AuditView({
             rowKey={(row) => row.id}
             rowLabel={(row) => `${row.staffName}, ${actionLabel(row.action)}`}
             cardMeta={(row) => auditCardMeta(row, fixed)}
+            dense
           />
           <div className={styles.footer}>
             <span>

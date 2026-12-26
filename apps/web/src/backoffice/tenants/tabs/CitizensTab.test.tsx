@@ -71,9 +71,9 @@ describe('CitizensTab', () => {
       'Nome',
       'Celular',
       'E-mail',
-      'Solicitações',
+      'Relatos',
       'Em aberto',
-      'Última solicitação',
+      'Último relato',
       'Último acesso',
       'Situação',
     ]) {
@@ -124,9 +124,7 @@ describe('CitizensTab', () => {
   it('shows the empty message when nobody asked yet', async () => {
     load.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 50 });
     renderTab();
-    expect(
-      await screen.findByText('Ninguém fez solicitação nesta cidade ainda.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Ninguém fez relato nesta cidade ainda.')).toBeInTheDocument();
   });
 
   it('paginates by 50', async () => {

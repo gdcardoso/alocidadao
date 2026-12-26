@@ -539,6 +539,24 @@ describe('ImpedimentsPage', () => {
     );
   });
 
+  it('com mais de 3 caminhos, 2 ficam à vista e o resto vem em "Mostrar outros"', async () => {
+    panelOccurrenceWorkflow.mockResolvedValue({
+      availableTransitions: [
+        transition('reatribuir', 'Reatribuir', {}),
+        transition('reagendar', 'Mudar prazo', {}),
+        transition('devolver_triagem', 'Devolver para triagem', {}),
+        transition('recusar', 'Recusar', { reason: true }),
+      ],
+    } as unknown as Awaited<ReturnType<typeof api.panelOccurrenceWorkflow>>);
+    const { user } = renderPage();
+    await screen.findByText('Próximo passo');
+    expect(await screen.findAllByRole('radio')).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Mostrar outros 2 caminhos' }));
+    const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(4);
+    expect(radios.at(-1)!.closest('label')?.textContent).toMatch(/^Recusar/);
+  });
+
   it('com outro motivo, a pendência segue o fluxo, sem Sugerido, e Recusar vai por último', async () => {
     panelOccurrenceWorkflow.mockResolvedValue({
       availableTransitions: [

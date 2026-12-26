@@ -36,7 +36,7 @@ export const QUEUE_TABS: QueueTab[] = [
   {
     to: '/fila',
     label: 'Todas',
-    longLabel: 'Fila das suas secretarias',
+    longLabel: 'Todas (suas secretarias)',
     icon: Layers,
     counter: 'stationQueue',
     unit: OCCURRENCES,
@@ -52,7 +52,7 @@ export const QUEUE_TABS: QueueTab[] = [
   {
     to: '/revisao',
     label: 'Revisão',
-    longLabel: 'Aguardando revisão',
+    longLabel: 'Revisão',
     icon: ClipboardCheck,
     counter: 'awaitingReview',
     unit: ACTIVITIES,
@@ -68,7 +68,7 @@ export const QUEUE_TABS: QueueTab[] = [
   {
     to: '/concessionaria',
     label: 'Concessionária',
-    longLabel: 'Pendentes da concessionária',
+    longLabel: 'Concessionária',
     icon: Droplets,
     counter: 'utilityPending',
     unit: OCCURRENCES,

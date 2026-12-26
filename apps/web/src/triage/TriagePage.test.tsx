@@ -456,6 +456,16 @@ describe('triage page', () => {
     expect(within(bar).getByRole('button', { name: 'Atribuir as 2 selecionadas' })).toBeDisabled();
     // A seleção não abre a gaveta.
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/triagem$/);
+    // Saída de um clique: manter só a secretaria com mais selecionadas (empate: a primeira).
+    const keep = within(bar).getByRole('button', { name: /^Manter só .+ \(1\)$/ });
+    await user.click(keep);
+    expect(within(bar).getByText('1 selecionada')).toBeInTheDocument();
+    expect(within(bar).queryByRole('button', { name: /^Manter só/ })).toBeNull();
+    // Volta a misturada: marca de novo a que saiu.
+    const dropped = ['Selecionar 2026-000088', 'Selecionar 2026-000123']
+      .map((name) => screen.getByRole('checkbox', { name }))
+      .find((box) => !(box as HTMLInputElement).checked)!;
+    await user.click(dropped);
 
     await user.click(screen.getByRole('checkbox', { name: 'Selecionar 2026-000088' }));
     await user.click(screen.getByRole('checkbox', { name: 'Selecionar 2026-000130' }));

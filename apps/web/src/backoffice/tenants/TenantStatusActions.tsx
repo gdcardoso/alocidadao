@@ -122,7 +122,7 @@ export function TenantStatusActions({
       {confirming === 'activate' ? (
         <ConfirmDialog
           title={`Ativar ${displayName}?`}
-          text="Ela passa a aparecer para os cidadãos do município, que poderão registrar solicitações."
+          text="Ela passa a aparecer para os cidadãos do município, que poderão registrar relatos."
           confirmLabel="Ativar"
           tone="primary"
           pending={change.isPending}
@@ -133,7 +133,7 @@ export function TenantStatusActions({
       {confirming === 'suspend' ? (
         <ConfirmDialog
           title={`Suspender ${displayName}?`}
-          text="Os cidadãos deixam de conseguir registrar solicitações no município, e gestores e agentes perdem o acesso. As solicitações abertas ficam como estão."
+          text="Os cidadãos deixam de conseguir registrar relatos no município, e gestores e agentes perdem o acesso. Os relatos abertos ficam como estão."
           confirmLabel="Suspender"
           tone="danger"
           pending={change.isPending}

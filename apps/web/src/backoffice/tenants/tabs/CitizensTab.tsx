@@ -79,11 +79,11 @@ export function CitizensTab({ tenant }: TenantTabProps) {
       width: 190,
       render: (row) => <span className={styles.muted}>{row.emailMasked ?? '—'}</span>,
     },
-    { key: 'requests', header: 'Solicitações', width: 110, render: (row) => row.requestCount },
+    { key: 'requests', header: 'Relatos', width: 110, render: (row) => row.requestCount },
     { key: 'open', header: 'Em aberto', width: 80, render: (row) => row.openCount },
     {
       key: 'lastRequest',
-      header: 'Última solicitação',
+      header: 'Último relato',
       width: 160,
       render: (row) => (
         <span className={styles.muted}>{formatNumericDateTime(new Date(row.lastRequestAt))}</span>
@@ -159,7 +159,7 @@ export function CitizensTab({ tenant }: TenantTabProps) {
         <p className={styles.state}>
           {filtered
             ? 'Nenhum cidadão com estes filtros.'
-            : 'Ninguém fez solicitação nesta cidade ainda.'}
+            : 'Ninguém fez relato nesta cidade ainda.'}
         </p>
       ) : null}
       {rows.length > 0 ? (

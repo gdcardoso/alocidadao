@@ -126,6 +126,9 @@ export function TeamsPage() {
     );
   }
 
+  // No celular a lista e o detalhe empilham: tocar numa equipe leva até o detalhe dela (antes, ele
+  // mudava fora da tela e parecia que nada tinha acontecido).
+  const detailRef = useRef<HTMLElement>(null);
   function select(teamId: string) {
     setParams(
       (previous) => {
@@ -135,6 +138,12 @@ export function TeamsPage() {
       },
       { replace: true },
     );
+    if (window.matchMedia?.('(max-width: 767px)').matches) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(() =>
+        detailRef.current?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' }),
+      );
+    }
   }
 
   const toggle = useMutation({
@@ -146,8 +155,8 @@ export function TeamsPage() {
       await queryClient.invalidateQueries({ queryKey: teamsKey(tenantId) });
       toast.show(
         input.action === 'deactivate'
-          ? `${input.agent.name} desativado.`
-          : `${input.agent.name} reativado.`,
+          ? `Acesso de ${input.agent.name} desativado.`
+          : `Acesso de ${input.agent.name} reativado.`,
       );
       setDialog(null);
     },
@@ -303,7 +312,7 @@ export function TeamsPage() {
               )}
             </div>
             {selected ? (
-              <section className={styles.detail} aria-label={selected.name}>
+              <section ref={detailRef} className={styles.detail} aria-label={selected.name}>
                 <div className={styles.detailHeader}>
                   <div className={styles.detailTitles}>
                     <h2 className={styles.detailTitle}>

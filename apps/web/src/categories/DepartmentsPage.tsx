@@ -69,8 +69,8 @@ export function DepartmentsPage() {
     <div className={styles.page}>
       <TopBar
         title="Categorias"
-        subtitle="O que o cidadão pode escolher ao registrar uma solicitação"
-        subtitleShort="O que o cidadão pode escolher."
+        subtitle="As secretarias da prefeitura, com as categorias, equipes e gestores de cada uma"
+        subtitleShort="As secretarias da prefeitura."
       />
       <Tabs items={CATEGORY_TABS} />
       <div className={styles.area}>

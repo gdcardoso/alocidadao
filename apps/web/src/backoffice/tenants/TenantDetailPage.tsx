@@ -256,7 +256,7 @@ export function TenantDetailPage() {
               <StatCard
                 label="Cidadãos"
                 value={formatCount(stats.citizenCount)}
-                help="fizeram ao menos 1 solicitação"
+                help="fizeram ao menos 1 relato"
               />
               <StatCard
                 label="Na triagem e em atendimento"

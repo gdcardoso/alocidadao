@@ -18,7 +18,8 @@
   gap: 3px;
   padding: 1px 6px;
   border-radius: 9px;
-  font-size: 11px;
+  /* 12, o mínimo do sistema (o selo compacto tinha 11). */
+  font-size: 12px;
   line-height: 16px;
 }
 

@@ -41,6 +41,9 @@ function subtitle(total: number): string {
 }
 
 /** W · Em atendimento: ocorrências com atividade ativa, pelo prazo, com a gaveta do ponto. */
+/** Cartão do celular: endereço e equipe numa linha de apoio, sem "Local:" e "Equipe:". */
+const inProgressCardMeta = (row: InProgressRow) => <CardMeta items={[row.address, row.teamName]} />;
+
 export function InProgressPage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
@@ -165,11 +168,19 @@ export function InProgressPage() {
         </div>
       ),
     },
-    { key: 'place', header: 'Local', width: 200, render: (row) => row.address ?? '—' },
+    {
+      key: 'place',
+      header: 'Local',
+      width: 200,
+      // No cartão, endereço e equipe vão numa linha de apoio sob o título (sem "Local:").
+      cardHide: true,
+      render: (row) => row.address ?? '—',
+    },
     {
       key: 'team',
       header: 'Equipe',
       width: 160,
+      cardHide: true,
       // No tablet sai da tabela e aparece embaixo da Atividade.
       secondary: true,
       render: (row) => <span className={styles.muted}>{row.teamName}</span>,
@@ -180,6 +191,7 @@ export function InProgressPage() {
       // ("Revisão atrasada", "Decisão atrasada") e o "Abrir" precisa do espaço.
       beside: 'wide',
       header: 'Atividade',
+      cardLabel: false,
       // Cabe o selo mais longo ("Aguardando revisão") a 820, sem invadir o Prazo.
       width: 210,
       render: (row) => (
@@ -205,6 +217,7 @@ export function InProgressPage() {
       key: 'due',
       beside: true,
       header: 'Prazo',
+      cardLabel: false,
       stacked: true,
       // O prazo em cima e, embaixo, desde quando está em atendimento, em todas as larguras (como a
       // Fila faz com "na etapa há"): uma coluna a menos, e Local e Equipe deixam de quebrar.
@@ -309,6 +322,7 @@ export function InProgressPage() {
                 rowKey={(row) => row.occurrenceId}
                 rowLabel={(row) => `Abrir ${row.protocol}`}
                 isSelected={(row) => row.occurrenceId === occurrenceId}
+                cardMeta={inProgressCardMeta}
                 onRowClick={(row) =>
                   setParams(
                     (previous) => {

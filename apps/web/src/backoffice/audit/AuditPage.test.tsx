@@ -119,7 +119,7 @@ describe('AuditPage', () => {
     const first = (await screen.findByText('Prefeitura de Atibaia', { selector: 'td' })).closest(
       'tr',
     )!;
-    expect(within(first).getAllByText('21/10/2026, 15:40')[0]).toBeInTheDocument();
+    expect(within(first).getAllByText('21 out 2026, 15:40')[0]).toBeInTheDocument();
     expect(within(first).getAllByText('Lucas Prado')[0]).toBeInTheDocument();
     expect(within(first).getAllByText('Entrou no painel (suporte)')[0]).toBeInTheDocument();
     expect(within(first).getAllByText('—')[0]).toBeInTheDocument();
@@ -171,6 +171,13 @@ describe('AuditPage', () => {
         to: '2026-10-31',
       }),
     );
+  });
+
+  it('"só mudanças" leaves the support sessions out (A280)', async () => {
+    const user = renderPage();
+    await waitFor(() => expect(audit).toHaveBeenLastCalledWith({ page: 1 }));
+    await user.selectOptions(screen.getByLabelText('Ação'), 'mudancas');
+    await waitFor(() => expect(audit).toHaveBeenLastCalledWith({ page: 1, kind: 'changes' }));
   });
 
   it('reads the filters from the url', async () => {

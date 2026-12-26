@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../api';
-import { formatNumericDate } from '../../format/date';
+import { formatDate } from '../../format/date';
 import { useSession } from '../../session/SessionProvider';
 import { Badge, type BadgeTone } from '../../ui/Badge';
 import { CardMeta } from '../../ui/CardMeta';
@@ -129,9 +129,7 @@ export function CityInterestPage() {
       header: 'Primeiro pedido',
       width: 160,
       cardHide: true,
-      render: (row) => (
-        <span className={styles.muted}>{formatNumericDate(new Date(row.firstAt))}</span>
-      ),
+      render: (row) => <span className={styles.muted}>{formatDate(new Date(row.firstAt))}</span>,
     },
     {
       key: 'status',

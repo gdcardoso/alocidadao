@@ -658,6 +658,8 @@ export const auditQuerySchema = z.object({
   staffUserId: z.uuid().optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
+  /** `changes`: só mudanças, sem entrar e sair do suporte nem consultar cidadãos (A280). */
+  kind: z.enum(['changes']).optional(),
   page: z.coerce.number().int().min(1).default(1),
 });
 export type AuditQuery = z.infer<typeof auditQuerySchema>;

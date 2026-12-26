@@ -512,11 +512,20 @@ export function TriagePage() {
                                     ) : null}
                                   </span>
                                   {row.suggestionCount > 0 ? (
-                                    <span className={styles.suggestion}>
-                                      <Merge size={12} aria-hidden="true" />
-                                      {row.suggestionCount === 1
-                                        ? '+1 parecida'
-                                        : `+${row.suggestionCount} parecidas`}
+                                    <span
+                                      className={styles.suggestion}
+                                      title={
+                                        row.suggestionCount === 1
+                                          ? '1 parecida'
+                                          : `${row.suggestionCount} parecidas`
+                                      }
+                                    >
+                                      <Merge size={12} aria-hidden="true" />+{row.suggestionCount}
+                                      {/* Ao lado da gaveta, só "+1": com a palavra, a linha do
+                                          protocolo quebrava e a linha ficava mais alta (A268). */}
+                                      <span className={styles.suggestionWord}>
+                                        {row.suggestionCount === 1 ? ' parecida' : ' parecidas'}
+                                      </span>
                                     </span>
                                   ) : null}
                                 </span>

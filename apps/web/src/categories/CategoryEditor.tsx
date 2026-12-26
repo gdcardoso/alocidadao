@@ -26,6 +26,7 @@ import fields from '../ui/Field.module.css';
 import { useToast } from '../ui/Toast';
 import { categoriesKey } from './category-keys';
 import { DEPARTMENT_UNAVAILABLE_MESSAGE, selectableDepartments } from './selectable-departments';
+import { SupportLinks } from '../support/SupportLinks';
 import styles from './Categories.module.css';
 
 export interface CategoryEditorProps {
@@ -268,7 +269,8 @@ export function CategoryEditor({ category, onClose, onDirtyChange }: CategoryEdi
               </ol>
             )}
             <p className={fields.help}>
-              O cidadão responde Sim ou Não. Para mudar as perguntas, fale com a equipe Alô Cidadão.
+              O cidadão responde Sim ou Não. Para mudar as perguntas, fale com o suporte do Alô
+              Cidadão: <SupportLinks />.
             </p>
           </div>
         ) : null}

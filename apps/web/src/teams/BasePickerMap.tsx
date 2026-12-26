@@ -2,6 +2,7 @@ import type { GeoPoint } from '@alocidadao/shared';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef } from 'react';
+import { collapseAttribution } from '../map/attribution';
 import { MAP_LOCALE, MAP_STYLE_URL } from '../map/map-style';
 import styles from './Teams.module.css';
 
@@ -42,6 +43,8 @@ export function BasePickerMap({ value, bounds, onPick }: BasePickerMapProps) {
           : {}),
     });
     mapRef.current = map;
+    // O crédito aberto cobria a faixa de baixo do mapa de 220 px (A284).
+    map.on('load', () => collapseAttribution(map));
     map.on('click', (event) => onPickRef.current({ lat: event.lngLat.lat, lng: event.lngLat.lng }));
     return () => {
       map.remove();

@@ -288,7 +288,9 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
           className={fields.input}
           value={email}
           aria-invalid={emailError !== null}
-          aria-describedby={describe('email', `${ids}-email-error`)}
+          aria-describedby={[describe('email', `${ids}-email-error`), `${ids}-email-help`]
+            .filter(Boolean)
+            .join(' ')}
           onChange={(event) => {
             setEmail(event.target.value);
             setEmailError(null);
@@ -301,6 +303,10 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
           </p>
         ) : null}
         {missingNote('email')}
+        {/* A tabela diz "E-mail (recebe o código)": o campo diz o mesmo (A270). */}
+        <p id={`${ids}-email-help`} className={fields.help}>
+          O código de entrada chega neste e-mail.
+        </p>
       </div>
 
       <fieldset className={styles.checks}>

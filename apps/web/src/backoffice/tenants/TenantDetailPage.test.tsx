@@ -129,7 +129,7 @@ describe('TenantDetailPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Ativa')).toBeInTheDocument();
     expect(
-      screen.getByText(metaText('SP · IBGE 3550308 · cliente desde 01/11/2026 · plano Completo')),
+      screen.getByText(metaText('SP · IBGE 3550308 · cliente desde 1 nov 2026 · plano Completo')),
     ).toBeInTheDocument();
     expect(screen.getByText('Visão geral')).toBeInTheDocument();
 
@@ -148,7 +148,7 @@ describe('TenantDetailPage', () => {
     expect(screen.getByText('9 ativas')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /^Gerenciar/ })).toHaveLength(4);
 
-    expect(screen.getByText('01/11/2026 a 31/10/2027')).toBeInTheDocument();
+    expect(screen.getByText('1 nov 2026 a 31 out 2027')).toBeInTheDocument();
     expect(screen.getByText('18 em uso, de 50 no plano')).toBeInTheDocument();
     expect(screen.getByText('156')).toBeInTheDocument();
 

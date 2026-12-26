@@ -133,7 +133,7 @@ describe('ManagersTab', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar');
   });
 
-  it('empty state offers Cadastrar gestor, which enters the panel with the create request', async () => {
+  it('empty state offers Novo gestor, which enters the panel with the create request', async () => {
     load.mockResolvedValue({ items: [] });
     const onOpenPanel = renderTab();
 
@@ -141,11 +141,11 @@ describe('ManagersTab', () => {
     expect(
       screen.getByText(/Gestores e admins são cadastrados no painel da prefeitura/),
     ).toBeVisible();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Cadastrar gestor' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Novo gestor' }));
     expect(onOpenPanel).toHaveBeenCalledWith('/equipes/gestores?cadastrar=1');
   });
 
-  it('with managers, Cadastrar gestor stays at the top and enters the panel with the request', async () => {
+  it('with managers, Novo gestor stays at the top and enters the panel with the request', async () => {
     load.mockResolvedValue({
       items: [
         {
@@ -162,15 +162,15 @@ describe('ManagersTab', () => {
     const onOpenPanel = renderTab();
 
     await screen.findByText('Gestora de Obras');
-    expect(screen.getAllByRole('button', { name: 'Cadastrar gestor' })).toHaveLength(1);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Cadastrar gestor' }));
+    expect(screen.getAllByRole('button', { name: 'Novo gestor' })).toHaveLength(1);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Novo gestor' }));
     expect(onOpenPanel).toHaveBeenCalledWith('/equipes/gestores?cadastrar=1');
   });
 
-  it('while loading, Cadastrar gestor is not shown yet', () => {
+  it('while loading, Novo gestor is not shown yet', () => {
     load.mockReturnValue(new Promise(() => {}));
     renderTab();
     expect(screen.getAllByText('Carregando…')[0]).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Cadastrar gestor' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Novo gestor' })).toBeNull();
   });
 });

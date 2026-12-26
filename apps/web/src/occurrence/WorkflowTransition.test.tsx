@@ -398,13 +398,11 @@ describe('PointPanel workflow integration', () => {
     // Fora da triagem, recusar é exceção: vem depois do que avança, mesmo listado antes.
     const refuse = await screen.findByRole('button', { name: 'Indeferir' });
     // Com a equipe em campo, mudar de etapa é desvio: nenhuma transição é o botão principal, e
-    // com Reatribuir e Mudar prazo à vista as outras idas ficam em "Outros caminhos".
-    expect(screen.queryByRole('button', { name: 'Encaminhar para Obras' })).toBeNull();
-    const others = screen.getByRole('button', { name: 'Outros caminhos' });
-    expect(others.compareDocumentPosition(refuse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await user.click(others);
-    expect(screen.getByRole('menuitem', { name: 'Encaminhar para Obras' })).toBeInTheDocument();
-    await user.keyboard('{Escape}');
+    // com Reatribuir e Mudar prazo à vista a outra ida fica na linha de baixo. Um caminho só vira
+    // o botão com o nome dele, sem o menu de um item (A267).
+    expect(screen.queryByRole('button', { name: 'Outros caminhos' })).toBeNull();
+    const other = screen.getByRole('button', { name: 'Encaminhar para Obras' });
+    expect(other.compareDocumentPosition(refuse) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(refuse);
     const dialog = await screen.findByRole('dialog', { name: 'Recusar ocorrência' });
     expect(

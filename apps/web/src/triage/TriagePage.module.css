@@ -645,6 +645,18 @@
   display: none;
 }
 
+/* Ao lado da gaveta (1280+), a palavra "parecida" sai da vista (fica para o leitor de tela). */
+@media (min-width: 1280px) {
+  .cards .suggestionWord {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .cards .address {
   display: block;
   white-space: nowrap;

@@ -46,14 +46,15 @@ export function registerAuditRoutes(
     async (request, reply) => {
       const staff = await requirePlatformStaff(db, request, reply, ['admin']);
       if (!staff) return reply;
-      const { tenantId, staffUserId, from, to, page } = request.query;
+      const { tenantId, staffUserId, from, to, kind, page } = request.query;
 
       const load = (limit: number, offset: number) =>
         withContext(db, staff, async (tx) => {
           const { rows } = await tx.execute<AuditDbRow>(sql`
             select * from platform_audit_events(
               ${tenantId ?? null}::uuid, ${staffUserId ?? null}::uuid,
-              ${from ?? null}::date, ${to ?? null}::date, ${limit}, ${offset}
+              ${from ?? null}::date, ${to ?? null}::date, ${kind === 'changes'},
+              ${limit}, ${offset}
             )
           `);
           return rows;

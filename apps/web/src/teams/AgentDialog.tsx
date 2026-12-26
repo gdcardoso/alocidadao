@@ -75,7 +75,8 @@ function PhoneField({ label, value, onChange, error, help, missing }: PhoneField
         type="tel"
         inputMode="numeric"
         autoComplete="off"
-        placeholder="(11) 98877-1020"
+        // Sem DDD de verdade: um DDD de outra cidade parecia o esperado (A262).
+        placeholder="(DDD) 90000-0000"
         className={styles.input}
         value={value}
         aria-invalid={error !== null}
@@ -332,7 +333,7 @@ export function AddAgentDialog({ team, onClose }: AddAgentDialogProps) {
           setPhoneError(null);
         }}
         error={phoneError}
-        help="Ele recebe o código de acesso pelo WhatsApp neste número."
+        help="O código de acesso chega pelo WhatsApp neste número."
         missing={missingFor('phone')}
       />
       <EmailField

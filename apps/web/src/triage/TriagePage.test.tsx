@@ -198,7 +198,13 @@ describe('triage page', () => {
 
     expect(within(hole).getByText('6')).toBeInTheDocument();
     // Duas vezes no DOM: na coluna (desktop) e embaixo do protocolo (tablet); o CSS mostra uma.
-    expect(within(hole).getAllByText('+2 parecidas')).toHaveLength(2);
+    // No cartão ao lado da gaveta a palavra some da vista: o texto vem em pedaços (A268).
+    expect(
+      within(hole).getAllByText(
+        (_, el) =>
+          el?.tagName === 'SPAN' && el.textContent === '+2 parecidas' && !!el.querySelector('svg'),
+      ),
+    ).toHaveLength(2);
     // A secretaria vai num span à parte (sai na tabela compacta, ao lado da gaveta).
     expect(within(hole).getByText('6 relatos')).toHaveTextContent('6 relatos · Obras');
     expect(within(hole).getByText(/^Vence/)).toHaveAttribute('data-late', 'false');
@@ -553,7 +559,7 @@ describe('triage page', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Atribuir 2 ocorrências' });
     // Em lote a distância da base valeria para uma ocorrência só: fica de fora.
     expect(
-      await within(dialog).findByText(metaText('2 agentes · 1 atividade aberta')),
+      await within(dialog).findByText(metaText('2 agentes ativos · 1 atividade aberta')),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Tirar esta da seleção' }));
     expect(screen.getByRole('dialog', { name: 'Atribuir 1 ocorrência' })).toBeInTheDocument();

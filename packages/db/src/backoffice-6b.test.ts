@@ -745,6 +745,7 @@ function auditEvents(
     staffUserId?: string | null;
     from?: string | null;
     to?: string | null;
+    hideSupport?: boolean;
     limit?: number;
     offset?: number;
   },
@@ -756,6 +757,7 @@ function auditEvents(
       ${filters.staffUserId ?? null}::uuid,
       ${filters.from ?? null}::date,
       ${filters.to ?? null}::date,
+      ${filters.hideSupport ?? false},
       ${filters.limit ?? 50},
       ${filters.offset ?? 0}
     )`,
@@ -898,6 +900,14 @@ describe('auditoria', () => {
     const byTenant = await auditEvents(asAdmin(), { ...period, tenantId: seed.tenantId });
     expect(byTenant).toHaveLength(9);
     expect(byTenant.every((row) => row.tenant_id === seed.tenantId)).toBe(true);
+
+    // Sem as entradas e saídas do modo suporte (A280): só as mudanças.
+    const changes = await auditEvents(asAdmin(), { ...period, hideSupport: true });
+    expect(
+      changes.some((row) => row.action.startsWith('support.') || row.action.endsWith('_view')),
+    ).toBe(false);
+    expect(changes.length).toBeGreaterThan(0);
+    expect(Number(changes[0]!.total)).toBe(changes.length);
 
     // Sem período: entram as duas de fora; paginação mantém o total.
     const page = await auditEvents(asAdmin(), { staffUserId: staff, limit: 5, offset: 10 });

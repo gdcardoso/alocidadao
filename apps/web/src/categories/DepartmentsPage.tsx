@@ -12,6 +12,7 @@ import { Tabs } from '../ui/Tabs';
 import { TopBar } from '../ui/TopBar';
 import { activeAgentsByDepartment } from './active-agents';
 import { CATEGORY_TABS } from './category-tabs';
+import { SupportLinks } from '../support/SupportLinks';
 import styles from './Categories.module.css';
 
 /** W7 · aba Secretarias (somente leitura: as secretarias são escolhidas pela equipe Alô Cidadão). */
@@ -77,7 +78,8 @@ export function DepartmentsPage() {
         <div className={styles.list}>
           <p className={styles.state}>
             As secretarias desta prefeitura são escolhidas pela equipe Alô Cidadão, num catálogo
-            comum a todas as prefeituras. Para incluir ou tirar uma, fale com a equipe.
+            comum a todas as prefeituras. Para incluir ou tirar uma, fale com o suporte do Alô
+            Cidadão: <SupportLinks />.
           </p>
           {query.isError ? (
             <p className={styles.state} role="alert">

@@ -53,6 +53,7 @@ import {
   type TemplateTransitionPatch,
 } from './template-field-rules';
 import { TemplateStepFields } from './TemplateStepFields';
+import { formatDate } from '../../format/date';
 import { TemplateTransitionFields } from './TemplateTransitionFields';
 
 interface TemplateFormState extends TemplateGraphState {
@@ -331,7 +332,7 @@ export function WorkflowTemplateEditorPage() {
               >
                 {detail.versions.map((v) => (
                   <option key={v.id} value={v.id}>
-                    v{v.versionNumber} ({new Date(v.publishedAt).toLocaleDateString('pt-BR')})
+                    v{v.versionNumber} ({formatDate(new Date(v.publishedAt))})
                   </option>
                 ))}
               </select>

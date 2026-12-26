@@ -1,7 +1,7 @@
 import type { ManagerRow } from '@alocidadao/shared';
 import { maskCpf } from '@alocidadao/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Info, Plus } from 'lucide-react';
+import { CircleCheck, CircleOff, Info, Mail, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { api } from '../api';
 import { errorCode } from '../occurrence/use-occurrence-actions';
@@ -10,7 +10,10 @@ import { useCreateRequest } from '../shell/create-request';
 import { usePanel } from '../shell/use-panel';
 import { initialsOf } from '../shell/menu';
 import { generalErrorMessage } from '../teams/team-errors';
+import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { formatLastActive } from '../format/last-active';
+import { useNow } from '../format/use-now';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '../ui/DataTable';
 import { RowMenu } from '../ui/RowMenu';
@@ -108,6 +111,7 @@ export function ManagersPage() {
     onError: (error) => setActionError(inviteErrorMessage(error)),
   });
 
+  const now = useNow();
   const columns: DataTableColumn<ManagerRow>[] = [
     {
       key: 'name',
@@ -154,13 +158,43 @@ export function ManagersPage() {
       header: 'Papel',
       width: 130,
       render: (row) =>
-        row.status === 'inactive' ? (
-          <span className={styles.badge}>Desativado</span>
-        ) : row.role === 'tenant_admin' ? (
+        row.role === 'tenant_admin' ? (
           <span className={`${styles.badge} ${styles.admin}`}>Admin</span>
         ) : (
           <span className={styles.badge}>Gestor</span>
         ),
+    },
+    {
+      // Como na tabela de agentes: quem já entra e quem ainda não usou o convite (A259).
+      key: 'status',
+      header: 'Situação',
+      width: 170,
+      stacked: true,
+      cardLabel: false,
+      render: (row) => (
+        <span className={styles.status}>
+          {row.status === 'inactive' ? (
+            <Badge tone="muted" icon={<CircleOff aria-hidden="true" />}>
+              Desativado
+            </Badge>
+          ) : row.lastActiveAt ? (
+            <Badge tone="success" icon={<CircleCheck aria-hidden="true" />}>
+              Ativo
+            </Badge>
+          ) : (
+            <Badge tone="muted" icon={<Mail aria-hidden="true" />}>
+              Convidado
+            </Badge>
+          )}
+          {row.status === 'inactive' ? null : (
+            <span className={styles.muted}>
+              {row.lastActiveAt
+                ? `último acesso ${formatLastActive(new Date(row.lastActiveAt), now)}`
+                : 'nunca entrou'}
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       key: 'actions',
@@ -174,7 +208,8 @@ export function ManagersPage() {
             label={row.name}
             items={[
               { label: 'Editar', onSelect: () => setDialog({ kind: 'edit', manager: row }) },
-              ...(row.status === 'inactive'
+              // Convite só para quem ainda não entrou: quem já usa o painel não precisa (A259).
+              ...(row.status === 'inactive' || row.lastActiveAt
                 ? []
                 : [
                     {
@@ -256,8 +291,8 @@ export function ManagersPage() {
               {/* Um só bloco de texto: a nota é flex, e os links virariam colunas soltas. */}
               <span>
                 O gestor entra no painel com o CPF e recebe o código neste e-mail e vê só as
-                ocorrências das secretarias marcadas. O admin da prefeitura não tem menu: para
-                mudá-lo, fale com o suporte do Alô Cidadão pelo <SupportLinks />.
+                ocorrências das secretarias marcadas. Quem muda o admin da prefeitura é o suporte do
+                Alô Cidadão: <SupportLinks />.
               </span>
             </p>
           </>

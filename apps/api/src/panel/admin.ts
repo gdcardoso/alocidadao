@@ -119,6 +119,7 @@ type MembershipRow = {
   email: string | null;
   role: ManagerRow['role'];
   status: ManagerRow['status'];
+  last_active_ms: number | null;
 };
 
 /** Admins e gestores da prefeitura; `userId` limita a uma pessoa. Quem tem os dois papéis conta como admin. */
@@ -128,7 +129,8 @@ async function queryManagers(
   userId?: string,
 ): Promise<ManagerRow[]> {
   const people = await tx.execute<MembershipRow>(sql`
-    SELECT u.id AS user_id, u.name, u.cpf, u.email, m.role, m.status
+    SELECT u.id AS user_id, u.name, u.cpf, u.email, m.role, m.status,
+      (extract(epoch FROM u.last_active_at) * 1000)::float8 AS last_active_ms
     FROM memberships m
     JOIN users u ON u.id = m.user_id
     WHERE m.tenant_id = ${identity.tenantId}
@@ -156,6 +158,7 @@ async function queryManagers(
     email: row.email,
     role: row.role,
     status: row.status,
+    lastActiveAt: row.last_active_ms === null ? null : new Date(row.last_active_ms).toISOString(),
     departments:
       row.role === 'tenant_admin'
         ? []

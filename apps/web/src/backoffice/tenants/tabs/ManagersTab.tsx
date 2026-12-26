@@ -127,7 +127,7 @@ export function ManagersTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
       hint="Gestores e admins da prefeitura, com as secretarias de cada um."
       emptyText="Nenhum gestor cadastrado."
       create={{
-        label: 'Cadastrar gestor',
+        label: 'Novo gestor',
         emptyText:
           'Gestores e admins são cadastrados no painel da prefeitura, com as secretarias que cada um acompanha.',
       }}

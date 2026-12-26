@@ -56,6 +56,7 @@ import { SaveProblemsAlert } from './SaveProblemsAlert';
 import { StepFields } from './StepFields';
 import { TransitionFields } from './TransitionFields';
 import { ValidationResult } from './ValidationResult';
+import { formatDate } from '../../format/date';
 import styles from './WorkflowEditorPage.module.css';
 
 function toFormState(detail: WorkflowDetail, version: WorkflowVersionDetail): DraftFormState {
@@ -494,7 +495,7 @@ export function WorkflowEditorPage() {
               </select>
               {activeVersion.publishedAt ? (
                 <span className={styles.subtitle}>
-                  Publicada em {new Date(activeVersion.publishedAt).toLocaleDateString('pt-BR')}
+                  Publicada em {formatDate(new Date(activeVersion.publishedAt))}
                   {activeVersion.publishedByName ? ` por ${activeVersion.publishedByName}` : ''}
                 </span>
               ) : null}

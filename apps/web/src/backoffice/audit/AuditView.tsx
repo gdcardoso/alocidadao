@@ -8,7 +8,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../api';
-import { formatNumericDateTime } from '../../format/date';
+import { formatFullDateTime } from '../../format/date';
 import { FilterSelect } from '../../map/MapFilters';
 import { useSession } from '../../session/SessionProvider';
 import { Button } from '../../ui/Button';
@@ -20,7 +20,7 @@ import styles from './AuditPage.module.css';
 const ALL = '';
 const FALLBACK_ACTION_LABEL = 'Fez uma alteração';
 
-type FilterKey = 'prefeitura' | 'pessoa' | 'de' | 'ate';
+type FilterKey = 'prefeitura' | 'pessoa' | 'acao' | 'de' | 'ate';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,9 +44,7 @@ const allColumns: DataTableColumn<AuditRow>[] = [
     header: 'Quando',
     width: 170,
     cardHide: true,
-    render: (row) => (
-      <span className={styles.muted}>{formatNumericDateTime(new Date(row.at))}</span>
-    ),
+    render: (row) => <span className={styles.muted}>{formatFullDateTime(new Date(row.at))}</span>,
   },
   { key: 'staff', header: 'Pessoa', width: 180, cardHide: true, render: (row) => row.staffName },
   {
@@ -85,7 +83,7 @@ function auditCardMeta(row: AuditRow, fixedTenant: boolean) {
         fixedTenant ? null : row.tenantName,
         // O alvo some quando é a própria prefeitura (já dita antes).
         row.targetLabel && row.targetLabel !== row.tenantName ? row.targetLabel : null,
-        formatNumericDateTime(new Date(row.at)),
+        formatFullDateTime(new Date(row.at)),
       ]}
     />
   );
@@ -123,6 +121,9 @@ export function AuditView({
   const staffUserId = validUuid(params.get('pessoa'));
   const from = validDate(params.get('de'));
   const to = validDate(params.get('ate'));
+  // "Só mudanças": sem o que só consulta (entrar e sair do suporte, ver cidadãos), que tomava a
+  // lista (A280).
+  const onlyChanges = params.get('acao') === 'mudancas';
   const requested = Number(params.get('pagina'));
   const page = Number.isInteger(requested) && requested >= 1 ? requested : 1;
 
@@ -131,6 +132,7 @@ export function AuditView({
   if (staffUserId) query.staffUserId = staffUserId;
   if (from) query.from = from;
   if (to) query.to = to;
+  if (onlyChanges) query.kind = 'changes';
 
   const audit = useQuery({
     queryKey: ['backoffice', 'audit', query],
@@ -220,6 +222,16 @@ export function AuditView({
           ...(staffUserId && !staffName ? [{ value: staffUserId, label: '…' }] : []),
         ]}
         onChange={(value) => setFilter('pessoa', value)}
+      />
+      <FilterSelect
+        name="Ação"
+        valueLabel={onlyChanges ? 'só mudanças' : 'todas'}
+        value={onlyChanges ? 'mudancas' : ALL}
+        options={[
+          { value: ALL, label: 'todas' },
+          { value: 'mudancas', label: 'só mudanças (sem consultas e entradas no painel)' },
+        ]}
+        onChange={(value) => setFilter('acao', value)}
       />
       <label className={styles.dateField}>
         De

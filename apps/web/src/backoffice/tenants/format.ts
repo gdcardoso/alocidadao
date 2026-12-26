@@ -1,3 +1,4 @@
+import { formatDate } from '../../format/date';
 const numberFormat = new Intl.NumberFormat('pt-BR');
 
 export function formatCount(value: number): string {
@@ -28,8 +29,7 @@ export function previousMonthName(now: Date): string {
   return new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(previous);
 }
 
-/** `2026-11-01` vira `01/11/2026`. */
+/** `2026-11-01` vira `1 nov 2026`, o formato de data do painel (meio-dia: o dia não vira). */
 export function formatIsoDate(value: string): string {
-  const [year, month, day] = value.split('-');
-  return `${day}/${month}/${year}`;
+  return formatDate(new Date(`${value}T12:00:00Z`));
 }

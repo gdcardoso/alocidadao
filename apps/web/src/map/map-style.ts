@@ -192,9 +192,13 @@ export function clusterLayers(selectedId: string | null = null): LayerSpecificat
       },
     },
     {
+      // Número só no grupo, e sempre de ocorrências (o que o resumo conta). No pino sozinho, o
+      // número de relatos fazia o mesmo círculo contar duas coisas (A298): os relatos ficam no
+      // tamanho do pino, na lista e na gaveta.
       id: 'occurrence-pin-labels',
       type: 'symbol',
       source: SOURCE_ID,
+      filter: ['has', 'point_count'],
       layout: {
         'text-field': ['to-string', PIN_NUMBER],
         'text-font': ['Noto Sans Bold'],

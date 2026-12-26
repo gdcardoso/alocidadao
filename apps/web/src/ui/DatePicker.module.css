@@ -1,6 +1,20 @@
+/* Campo e, embaixo, o motivo de uma data que não existe (A290). */
+.root {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
 /* Caixa do campo: texto `dd/mm/aaaa` e o botão do calendário dentro da mesma borda. */
 .box {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   width: 100%;
   height: 44px;
@@ -73,6 +87,9 @@
 /* Linha de filtros: 32 de altura e texto 13. */
 .sm {
   width: 140px;
+}
+
+.sm .box {
   height: 32px;
 }
 

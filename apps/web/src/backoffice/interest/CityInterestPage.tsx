@@ -35,16 +35,18 @@ const STATUS_TONE: Record<CityInterestRow['commercialStatus'], BadgeTone> = {
 const cityLabel = (row: CityInterestRow) => `${row.name} — ${row.state}`;
 
 /** P5 · Interesse por cidade: ranking do comercial. Admin e Suporte. */
-/** Cartão do celular: "3 pedidos · +0 em 30 dias" e a situação comercial. */
+/** Cartão do celular: "3 pedidos · +2 em 30 dias" e a situação comercial (não para cliente). */
 function interestCardMeta(row: CityInterestRow) {
   return (
     <CardMeta
       items={[
         `${row.requestCount} ${row.requestCount === 1 ? 'pedido' : 'pedidos'}`,
-        `+${row.last30Days} em 30 dias`,
-        <Badge key="status" tone={STATUS_TONE[row.commercialStatus]}>
-          {COMMERCIAL_STATUS_LABELS[row.commercialStatus]}
-        </Badge>,
+        row.last30Days > 0 ? `+${row.last30Days} em 30 dias` : 'nenhum em 30 dias',
+        row.isCustomer ? null : (
+          <Badge key="status" tone={STATUS_TONE[row.commercialStatus]}>
+            {COMMERCIAL_STATUS_LABELS[row.commercialStatus]}
+          </Badge>
+        ),
       ]}
     />
   );
@@ -122,7 +124,13 @@ export function CityInterestPage() {
       header: 'Últimos 30 dias',
       width: 150,
       cardHide: true,
-      render: (row) => <span className={styles.recent}>+{row.last30Days}</span>,
+      // Zero não é sucesso: só o que cresceu vai em verde, com "+" (A312).
+      render: (row) =>
+        row.last30Days > 0 ? (
+          <span className={styles.recent}>+{row.last30Days}</span>
+        ) : (
+          <span className={styles.muted}>0</span>
+        ),
     },
     {
       key: 'first',
@@ -136,11 +144,16 @@ export function CityInterestPage() {
       header: 'Situação comercial',
       width: 220,
       cardHide: true,
-      render: (row) => (
-        <Badge tone={STATUS_TONE[row.commercialStatus]}>
-          {COMMERCIAL_STATUS_LABELS[row.commercialStatus]}
-        </Badge>
-      ),
+      // Quem já é cliente não tem situação comercial a seguir: "Sem contato" ao lado de "Já é
+      // cliente" se contradizia (A312).
+      render: (row) =>
+        row.isCustomer ? (
+          <span className={styles.muted}>Cliente</span>
+        ) : (
+          <Badge tone={STATUS_TONE[row.commercialStatus]}>
+            {COMMERCIAL_STATUS_LABELS[row.commercialStatus]}
+          </Badge>
+        ),
     },
     {
       key: 'actions',

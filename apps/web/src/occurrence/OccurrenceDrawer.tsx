@@ -50,19 +50,28 @@ export function OccurrenceDrawer({
   const openerRef = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
   useEffect(() => {
+    // A linha selecionada, se ela mesma recebe foco (as tabelas com clique na linha); senão o
+    // botão dela. Sem isso, Esc em Em atendimento jogava o foco no body (A294).
+    const selectedRow = () => {
+      const row = document.querySelector<HTMLElement>('tr[data-selected="true"]');
+      if (!row) return null;
+      return row.tabIndex >= 0 ? row : row.querySelector<HTMLElement>('button');
+    };
     const isOpen = occurrenceId !== null;
     if (isOpen && !wasOpen.current) {
       const active = document.activeElement;
       // Aberta pelo atalho J/K (foco no body), quem "abriu" é o botão da linha selecionada:
       // ao fechar com Esc, o foco volta para a linha e o teclado não perde a posição.
-      const rowButton = document.querySelector<HTMLElement>('tr[data-selected="true"] button');
+      const rowButton = selectedRow();
       openerRef.current =
         active instanceof HTMLElement && active !== document.body ? active : rowButton;
       drawerRef.current?.focus({ preventScroll: true });
     } else if (isOpen && wasOpen.current) {
       // J/K trocou de linha com a gaveta aberta: ao fechar, o foco volta para a linha atual.
-      const rowButton = document.querySelector<HTMLElement>('tr[data-selected="true"] button');
-      if (rowButton && openerRef.current?.closest('tr')) openerRef.current = rowButton;
+      const rowButton = selectedRow();
+      if (rowButton && (!openerRef.current || openerRef.current.closest('tr'))) {
+        openerRef.current = rowButton;
+      }
     } else if (!isOpen && wasOpen.current) {
       const opener = openerRef.current;
       openerRef.current = null;

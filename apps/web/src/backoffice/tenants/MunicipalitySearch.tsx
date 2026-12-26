@@ -96,9 +96,12 @@ export function MunicipalitySearch({
 
   return (
     <div className={styles.wrap}>
-      <label htmlFor={`${ids}-input`} className={fields.label}>
-        Buscar município (IBGE)
-      </label>
+      <div className={fields.labelRow}>
+        <label htmlFor={`${ids}-input`} className={fields.label}>
+          Buscar município (IBGE)
+        </label>
+        <span className={fields.hint}>obrigatório</span>
+      </div>
       <input
         id={`${ids}-input`}
         className={fields.input}

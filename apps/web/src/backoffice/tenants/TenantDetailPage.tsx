@@ -34,6 +34,8 @@ import {
   tabSearch,
   type TenantTab,
 } from './tenant-tabs';
+import { tenantAlerts } from './tenant-alert';
+import { TenantAlertLine } from './TenantAlertLine';
 import { TenantStatusActions } from './TenantStatusActions';
 import { TenantStatusBadge } from './TenantStatusBadge';
 import { textAsMeta } from '../../ui/text-as-meta';
@@ -46,10 +48,16 @@ function countLabel(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** "GO · IBGE 5208707 · central 156 · cliente desde 1 nov 2026 · plano Completo". */
 function subtitleOf(tenant: TenantDetail): string {
-  const base = `${tenant.state} · IBGE ${tenant.ibgeCode}`;
-  if (!tenant.contract) return base;
-  return `${base} · cliente desde ${formatIsoDate(tenant.contract.startsOn)} · plano ${PLAN_LABELS[tenant.contract.plan]}`;
+  const parts = [`${tenant.state} · IBGE ${tenant.ibgeCode}`];
+  // A central é dado da prefeitura, não do contrato (A292): fica no cabeçalho.
+  if (tenant.centralPhone) parts.push(`central ${tenant.centralPhone}`);
+  if (tenant.contract) {
+    parts.push(`cliente desde ${formatIsoDate(tenant.contract.startsOn)}`);
+    parts.push(`plano ${PLAN_LABELS[tenant.contract.plan]}`);
+  }
+  return parts.join(' · ');
 }
 
 type StaffAction = { action: string; staffName: string; at: string };
@@ -199,10 +207,10 @@ export function TenantDetailPage() {
         ? `${stats.panelUserCount} em uso, de ${contract.includedPanelUsers} no plano`
         : String(stats.panelUserCount),
     },
-    { label: 'Central de atendimento', value: tenant.centralPhone ?? 'Não informada' },
   ];
 
   const lateReviews = stats.lateReviewCount > 0;
+  const alerts = tenantAlerts(stats);
 
   return (
     <div className={styles.page}>
@@ -309,9 +317,24 @@ export function TenantDetailPage() {
               <StatCard
                 label="Tempo médio até a conclusão"
                 value={formatDays(stats.avgResolutionDays)}
-                help="últimos 30 dias"
+                help={
+                  stats.avgResolutionDays === null
+                    ? 'nenhuma concluída nos últimos 30 dias'
+                    : 'últimos 30 dias'
+                }
               />
             </div>
+
+            {/* Os mesmos alertas da lista de prefeituras, da mesma conta (A287). */}
+            {alerts.length > 0 ? (
+              <ul className={styles.alerts} aria-label="Alertas da prefeitura">
+                {alerts.map((alert) => (
+                  <li key={alert.text}>
+                    <TenantAlertLine alert={alert} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
             <div className={styles.blocks}>
               <section className={styles.block} aria-labelledby="block-people">

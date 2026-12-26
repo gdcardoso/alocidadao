@@ -1,0 +1,35 @@
+/* Glossário em uma coluna: termo em cima, explicação embaixo, na largura de leitura (A314). */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.term {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.text {
+  max-width: 64ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}

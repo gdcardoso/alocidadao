@@ -131,6 +131,16 @@
   gap: 16px;
 }
 
+/* Alertas da prefeitura, entre os números e os blocos (A287). */
+.alerts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .blocks {
   display: flex;
   flex-wrap: wrap;

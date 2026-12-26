@@ -26,33 +26,10 @@
   font-size: 12px;
 }
 
-.alert {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-}
-
 /* O alerta no cartão do celular: linha própria, embaixo da linha de apoio. */
 .cardAlert {
   display: flex;
   margin-top: 4px;
-}
-
-.warning {
-  color: var(--warning-strong);
-}
-
-.warning svg {
-  color: var(--warning);
-}
-
-.info {
-  color: var(--text-secondary);
-}
-
-.info svg {
-  color: var(--primary);
 }
 
 .none {

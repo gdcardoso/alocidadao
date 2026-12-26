@@ -174,7 +174,7 @@ export function CategoriesTab({ tenant, isAdmin, onOpenPanel }: ReadOnlyTabProps
         </p>
         {tenant.status !== 'suspended' ? (
           <Button variant="secondary" size="sm" onClick={() => onOpenPanel('/categorias')}>
-            Abrir no painel
+            Abrir Categorias no painel
           </Button>
         ) : null}
       </div>

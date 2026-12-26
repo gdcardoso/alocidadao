@@ -6,6 +6,12 @@ import styles from './LateText.module.css';
 export interface LateTextProps {
   band: LateBand;
   children: ReactNode;
+  /**
+   * Mostra o marcador "Mais atrasada". Falso nas listas já ordenadas por atraso (Minha fila, Em
+   * atendimento): as mais atrasadas já estão no topo e o subtítulo diz o maior atraso (A304).
+   * O texto continua em âmbar forte e o leitor de tela continua ouvindo.
+   */
+  marker?: boolean;
 }
 
 /**
@@ -14,7 +20,7 @@ export interface LateTextProps {
  * `SEVERE_LATE_DAYS` dias) e nas que mais passaram do prazo na fila (`worst`), que ganham também
  * o marcador "Mais atrasada" (texto, não outra cor); no atraso leve, o texto fica neutro.
  */
-export function LateText({ band, children }: LateTextProps) {
+export function LateText({ band, children, marker = true }: LateTextProps) {
   if (band === 'none') {
     return (
       <span className={styles.text} data-late="false">
@@ -32,7 +38,7 @@ export function LateText({ band, children }: LateTextProps) {
           {band === 'worst' ? ' (entre as mais atrasadas desta lista)' : ' (atrasada)'}
         </span>
       </span>
-      {band === 'worst' ? (
+      {band === 'worst' && marker ? (
         // Visual: o texto já dito acima para leitor de tela fica fora da árvore de acessibilidade.
         // O resumo da fila ("a mais atrasada há N dias") usa a mesma palavra.
         <span className={styles.priority} aria-hidden="true">

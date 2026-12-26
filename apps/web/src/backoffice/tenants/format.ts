@@ -16,6 +16,20 @@ export function formatDays(value: number | null): string {
   return `${daysFormat.format(value)} dias`;
 }
 
+/** Nome do mês de `now`, em minúsculas, no horário de Brasília ("dezembro"). */
+export function currentMonthName(now: Date): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(now);
+  const year = Number(parts.find((p) => p.type === 'year')?.value);
+  const month = Number(parts.find((p) => p.type === 'month')?.value);
+  return new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, 15)),
+  );
+}
+
 /** Nome do mês anterior ao de `now`, em minúsculas, no horário de Brasília. */
 export function previousMonthName(now: Date): string {
   const parts = new Intl.DateTimeFormat('en-US', {

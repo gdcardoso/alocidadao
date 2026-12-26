@@ -140,12 +140,8 @@ export function DepartmentCatalogPage() {
       width: 110,
       cardHide: true,
       render: (row) =>
-        // Selo só para o que foge do comum: a ativa é a regra e fica em texto.
-        row.active ? (
-          <span className={styles.muted}>Ativa</span>
-        ) : (
-          <Badge tone="muted">Inativa</Badge>
-        ),
+        // O mesmo selo de situação de Prefeituras e Equipes (A299).
+        row.active ? <Badge tone="success">Ativa</Badge> : <Badge tone="muted">Inativa</Badge>,
     },
     ...(isAdmin
       ? [

@@ -6,6 +6,7 @@ import { api } from '../api';
 import { InProgressPage } from './InProgressPage';
 import { renderListPage, tenantId } from './test-render';
 import { metaText } from '../test/meta-text';
+import { neighborhoodOptions, pickNeighborhood } from '../test/neighborhood';
 
 vi.mock('../api', () => ({
   api: {
@@ -127,7 +128,8 @@ describe('in progress page', () => {
     expect(within(hole).getAllByText('Equipe Pavimentação')).toHaveLength(3);
     expect(within(hole).getByText('Em execução')).toBeInTheDocument();
     // O tempo em atendimento vem embaixo do prazo, em todas as larguras.
-    expect(within(hole).getByText('em atendimento há 2 dias')).toBeInTheDocument();
+    // Atrasada, o atraso já diz a urgência: "em atendimento há" só para as que estão no prazo (A304).
+    expect(within(hole).queryByText(/^em atendimento há/)).toBeNull();
     // O prazo vai como texto ("Atrasada há N dias"), com a faixa de atraso.
     const due = within(hole).getByText(/^Atrasada (há \d+ dias?|hoje)$/);
     expect(due).toHaveAttribute('data-late', 'true');
@@ -198,15 +200,10 @@ describe('in progress page', () => {
   });
 
   it('sends neighborhood to the API', async () => {
-    const user = renderListPage(<InProgressPage />, '/em-atendimento');
-    const select = (await screen.findByLabelText('Bairro')) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.text)).toEqual([
-      'todos',
-      'Centro',
-      'Vila Nova',
-      'Sem bairro',
-    ]);
-    await user.selectOptions(select, 'Centro');
+    renderListPage(<InProgressPage />, '/em-atendimento');
+    await screen.findByRole('button', { name: /^Bairro:/ });
+    expect(await neighborhoodOptions()).toEqual(['todos', 'Centro', 'Vila Nova', 'Sem bairro']);
+    await pickNeighborhood('Centro');
     expect(screen.getByTestId('location')).toHaveTextContent('bairro=Centro');
     await waitFor(() =>
       expect(panelInProgress).toHaveBeenCalledWith(
@@ -214,7 +211,7 @@ describe('in progress page', () => {
         expect.objectContaining({ neighborhood: 'Centro' }),
       ),
     );
-    await user.selectOptions(select, NO_NEIGHBORHOOD);
+    await pickNeighborhood(NO_NEIGHBORHOOD);
     await waitFor(() =>
       expect(panelInProgress).toHaveBeenCalledWith(
         tenantId,
@@ -235,9 +232,9 @@ describe('in progress page', () => {
 
   it('ignores ?bairro not in the tenant list', async () => {
     renderListPage(<InProgressPage />, '/em-atendimento?bairro=Inexistente');
-    const select = (await screen.findByLabelText('Bairro')) as HTMLSelectElement;
+    await screen.findByRole('button', { name: /^Bairro:/ });
     await waitFor(() => expect(panelInProgress).toHaveBeenCalled());
-    expect([...select.options].map((o) => o.text)).not.toContain('Inexistente');
+    expect(await neighborhoodOptions()).not.toContain('Inexistente');
     expect(screen.getByText('Bairro: todos')).toBeInTheDocument();
     for (const call of panelInProgress.mock.calls) {
       expect(call[1]).not.toHaveProperty('neighborhood');

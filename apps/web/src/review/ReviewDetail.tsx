@@ -179,15 +179,16 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
                 <ImageOff size={18} aria-hidden="true" />
                 Sem foto do serviço: quem relatou não vai ver o resultado.
               </p>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Undo2 size={16} aria-hidden="true" />}
+              {/* Link, não botão: é o mesmo "Devolver ao agente" do rodapé, com o motivo já marcado.
+                  Um segundo botão de contorno brigava com o rodapé (A306). */}
+              <button
+                type="button"
+                className={styles.noPhotosLink}
                 disabled={pending}
                 onClick={() => setReworking(['new_photos'])}
               >
-                Devolver: tirar novas fotos
-              </Button>
+                Pedir novas fotos ao agente
+              </button>
             </div>
           ) : null}
           <div className={styles.titleRow}>
@@ -320,6 +321,8 @@ function ReviewForm({ review }: { review: ReviewDetail }) {
           <RowMenu
             label="revisão"
             buttonLabel="Mais ações"
+            // Escrito: só "⋯" escondia Devolver e Recusar de quem não sabe que estão ali (A309).
+            showLabel
             placement="up"
             items={[
               { label: 'Devolver ao agente', onSelect: () => setReworking([]) },

@@ -1,0 +1,129 @@
+.root {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+/* A mesma pílula "Nome: valor" dos outros filtros (`MapPage.module.css` `.filter`). */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 10px 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.pill > svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.popover {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #0f172a26;
+}
+
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  color: var(--text-secondary);
+}
+
+.searchBox:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+}
+
+.search::placeholder {
+  color: var(--text-placeholder);
+}
+
+.list {
+  max-height: min(320px, 50vh);
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.option {
+  padding: 9px 10px;
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.option[data-active] {
+  background: var(--primary-soft);
+}
+
+.option[aria-selected='true'] {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.empty {
+  padding: 12px 10px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.count {
+  margin: 6px 10px 2px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .pill {
+    height: 44px;
+    max-width: 260px;
+  }
+
+  .option {
+    padding-block: 12px;
+  }
+}

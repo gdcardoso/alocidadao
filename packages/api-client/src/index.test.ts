@@ -573,6 +573,7 @@ describe('backoffice calls', () => {
         staleTriageCount: 0,
         awaitingReviewCount: 0,
         lateReviewCount: 0,
+        staleImpedimentCount: 0,
         avgResolutionDays: null,
         teamCount: 0,
         activeAgentCount: 0,

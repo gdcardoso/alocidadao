@@ -19,6 +19,8 @@ export interface ReadOnlyTabProps<T> {
   emptyText: string;
   errorText: string;
   panelPath: string;
+  /** Rótulo do botão que entra no painel na seção certa ("Abrir Gestores no painel", A307). */
+  panelLabel: string;
   onOpenPanel: (path: string) => void;
   /**
    * Cadastro que só existe no painel: o botão entra nele com o diálogo de cadastro aberto. Fica no
@@ -43,6 +45,7 @@ export function ReadOnlyTab<T>({
   emptyText,
   errorText,
   panelPath,
+  panelLabel,
   onOpenPanel,
   create,
   children,
@@ -73,7 +76,7 @@ export function ReadOnlyTab<T>({
           {/* Com a lista (ou o erro) na tela; sem linhas, o botão fica no estado vazio. */}
           {rows.length > 0 || query.isError ? createButton : null}
           <Button variant="secondary" size="sm" onClick={() => onOpenPanel(panelPath)}>
-            Abrir no painel
+            {panelLabel}
           </Button>
         </div>
       </div>

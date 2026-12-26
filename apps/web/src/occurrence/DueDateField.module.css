@@ -23,7 +23,8 @@
 
 .dateRow {
   display: flex;
-  align-items: center;
+  /* Topo: com o aviso de data inválida embaixo do campo, "(7 dias)" fica na linha do campo. */
+  align-items: flex-start;
   gap: 10px;
 }
 
@@ -33,6 +34,7 @@
 }
 
 .dateHint {
+  line-height: 44px;
   color: var(--text-secondary);
   /* "(7 dias)" inteiro: a 360 quebrava em "(7" / "dias)". */
   white-space: nowrap;

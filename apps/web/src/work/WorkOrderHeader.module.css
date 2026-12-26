@@ -45,3 +45,23 @@
     padding: 16px;
   }
 }
+
+/* Celular baixo: cabeçalho mais curto, com os dados em linhas corridas (A295). */
+@media (max-width: 767px) and (max-height: 700px) {
+  .header {
+    gap: 4px;
+    padding: 10px 16px;
+  }
+
+  .title {
+    font-size: 17px;
+  }
+
+  .meta {
+    gap: 2px 14px;
+  }
+
+  .item {
+    font-size: 13px;
+  }
+}

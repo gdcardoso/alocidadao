@@ -551,7 +551,7 @@ describe('ReviewPage', () => {
     expect(
       await screen.findByText('Sem foto do serviço: quem relatou não vai ver o resultado.'),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Devolver: tirar novas fotos' }));
+    await user.click(screen.getByRole('button', { name: 'Pedir novas fotos ao agente' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('checkbox', { name: /Tirar novas fotos/ })).toBeChecked();
   });

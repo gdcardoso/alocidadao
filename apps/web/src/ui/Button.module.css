@@ -10,6 +10,11 @@
   white-space: nowrap;
 }
 
+/* O ícone nunca encolhe: num botão apertado, ele sumia e o texto encostava na borda (A286). */
+.button > svg {
+  flex-shrink: 0;
+}
+
 /*
  * Desativado é um estado próprio, não o botão esmaecido: texto legível (7:1) sobre fundo
  * neutro, sem a cor da variante, para não parecer clicável nem sumir.

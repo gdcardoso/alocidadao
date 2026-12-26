@@ -123,9 +123,9 @@ export function AuditView({
   const staffUserId = validUuid(params.get('pessoa'));
   const from = validDate(params.get('de'));
   const to = validDate(params.get('ate'));
-  // "Só mudanças": sem o que só consulta (entrar e sair do suporte, ver cidadãos), que tomava a
-  // lista (A280).
-  const onlyChanges = params.get('acao') === 'mudancas';
+  // Abre em "só mudanças": entrar e sair do suporte e ver cidadãos tomavam a lista (A280, A288).
+  // `?acao=todas` traz tudo.
+  const onlyChanges = params.get('acao') !== 'todas';
   const requested = Number(params.get('pagina'));
   const page = Number.isInteger(requested) && requested >= 1 ? requested : 1;
 
@@ -228,10 +228,10 @@ export function AuditView({
       <FilterSelect
         name="Ação"
         valueLabel={onlyChanges ? 'só mudanças' : 'todas'}
-        value={onlyChanges ? 'mudancas' : ALL}
+        value={onlyChanges ? ALL : 'todas'}
         options={[
-          { value: ALL, label: 'todas' },
-          { value: 'mudancas', label: 'só mudanças (sem consultas e entradas no painel)' },
+          { value: ALL, label: 'só mudanças' },
+          { value: 'todas', label: 'todas, com entradas no painel e consultas' },
         ]}
         onChange={(value) => setFilter('acao', value)}
       />
@@ -239,6 +239,7 @@ export function AuditView({
         <label htmlFor={`${ids}-de`}>De</label>
         <DatePicker
           id={`${ids}-de`}
+          label="De"
           size="sm"
           clearable
           value={from ?? ''}
@@ -250,6 +251,7 @@ export function AuditView({
         <label htmlFor={`${ids}-ate`}>Até</label>
         <DatePicker
           id={`${ids}-ate`}
+          label="Até"
           size="sm"
           clearable
           value={to ?? ''}

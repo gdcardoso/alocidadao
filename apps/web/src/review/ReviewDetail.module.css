@@ -111,6 +111,29 @@
   color: var(--warning);
 }
 
+.noPhotosLink {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--warning-strong);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.noPhotosLink:disabled {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+
+.noPhotosLink:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .agentNote {
   padding: 14px 16px;
   border: 1px solid var(--border);

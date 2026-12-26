@@ -120,6 +120,16 @@ export const STAFF_AUDIT_ACTIONS = [
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
+/**
+ * Ações que só consultam (entrar e sair do suporte, ver cidadãos): ficam fora de "só mudanças" na
+ * Auditoria e do cartão "Últimas ações" (A280, A288). A migração 0067 lista as mesmas.
+ */
+export const AUDIT_READ_ONLY_ACTIONS: StaffAuditAction[] = [
+  'support.enter',
+  'support.leave',
+  'tenant.citizens_view',
+];
+
 export const STAFF_AUDIT_ACTION_LABELS: Record<StaffAuditAction, string> = {
   'support.enter': 'Entrou no painel (suporte)',
   'support.leave': 'Saiu do painel',
@@ -431,6 +441,8 @@ export const tenantDetailSchema = z.object({
     citizenCount: count,
     openCount: count,
     staleTriageCount: count,
+    /** Impedimentos parados: a mesma conta do alerta da lista de prefeituras (A287). */
+    staleImpedimentCount: count,
     awaitingReviewCount: count,
     lateReviewCount: count,
     avgResolutionDays: avgDays,

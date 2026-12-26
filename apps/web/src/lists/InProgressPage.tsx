@@ -231,15 +231,19 @@ export function InProgressPage() {
         <div className={styles.activity}>
           {row.dueAt ? (
             // Aguardando revisão ou impedida, o prazo é da decisão do painel, não da equipe.
-            <LateText band={bandOf(row)}>
+            <LateText band={bandOf(row)} marker={false}>
               {deadlineFor(row.workOrderStatus, deadlineTag(row.dueAt, now))}
             </LateText>
           ) : (
             <span>Sem prazo</span>
           )}
-          <span className={styles.elapsed}>
-            em atendimento {formatElapsed(new Date(row.statusSince), now)}
-          </span>
+          {/* Atrasada, o atraso já diz a urgência e "em atendimento há" repetia quase o mesmo
+              número (A304): a permanência só aparece para as que estão no prazo. */}
+          {bandOf(row) === 'none' ? (
+            <span className={styles.elapsed}>
+              em atendimento {formatElapsed(new Date(row.statusSince), now)}
+            </span>
+          ) : null}
         </div>
       ),
     },

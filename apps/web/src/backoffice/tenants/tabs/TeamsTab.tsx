@@ -94,6 +94,7 @@ export function TeamsTab({ tenant, onOpenPanel }: ReadOnlyTabProps) {
       }}
       errorText="Não foi possível carregar as equipes."
       panelPath="/equipes"
+      panelLabel="Abrir Equipes no painel"
       onOpenPanel={onOpenPanel}
     />
   );

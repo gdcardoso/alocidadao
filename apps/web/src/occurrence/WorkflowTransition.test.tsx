@@ -531,7 +531,14 @@ describe('PointPanel workflow integration', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Enviar para campo' });
     expect(await within(dialog).findByRole('radio', { name: /Obras · Centro/ })).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: /Sem agente ativo/ })).not.toBeChecked();
-    expect(within(dialog).getByLabelText('Prazo combinado')).toHaveAttribute('min');
+    // Dia antes de hoje não se escolhe no calendário.
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir calendário' }));
+    const days = screen.getByRole('grid').querySelectorAll('[data-date]');
+    const today = screen.getByRole('grid').querySelector('[aria-current="date"]');
+    if (today && today !== days[0]) {
+      expect(days[0]).toHaveAttribute('aria-disabled', 'true');
+    }
+    await user.keyboard('{Escape}');
     expect(within(dialog).getByText('(4 dias)')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Enviar para campo' }));
     expect(panelExecuteTransition).toHaveBeenCalledWith(

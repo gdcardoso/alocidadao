@@ -1,8 +1,8 @@
-import { Calendar } from 'lucide-react';
 import { useId } from 'react';
 import { dueDateHint, todayInSaoPaulo } from '../format/due-date';
 import { useNow } from '../format/use-now';
 import styles from './DueDateField.module.css';
+import { DatePicker } from '../ui/DatePicker';
 import { MissingNote } from '../ui/MissingNote';
 
 export interface DueDateFieldProps {
@@ -33,21 +33,17 @@ export function DueDateField({ value, onChange, label, hint, help, missing }: Du
         {hint ? <span className={styles.hint}>{hint}</span> : null}
       </div>
       <div className={styles.dateRow}>
-        <span className={styles.dateBox}>
-          <Calendar size={16} aria-hidden="true" />
-          <input
-            id={id}
-            type="date"
-            className={styles.dateInput}
-            min={today}
-            value={value}
-            aria-describedby={
-              [help ? helpId : null, missing?.text ? missing.id : null].filter(Boolean).join(' ') ||
-              undefined
-            }
-            onChange={(event) => onChange(event.target.value)}
-          />
-        </span>
+        <DatePicker
+          id={id}
+          className={styles.dateBox}
+          min={today}
+          value={value}
+          aria-describedby={
+            [help ? helpId : null, missing?.text ? missing.id : null].filter(Boolean).join(' ') ||
+            undefined
+          }
+          onChange={onChange}
+        />
         {value && dueDateHint(value, today) ? (
           <span className={styles.dateHint}>{dueDateHint(value, today)}</span>
         ) : null}

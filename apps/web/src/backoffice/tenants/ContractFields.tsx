@@ -1,5 +1,6 @@
 import { INCLUDED_USERS_MAX, PLANS, PLAN_LABELS } from '@alocidadao/shared';
 import type { ContractFieldKey } from './contract-form';
+import { DatePicker } from '../../ui/DatePicker';
 import fields from '../../ui/Field.module.css';
 import styles from './NewTenantPage.module.css';
 
@@ -84,14 +85,12 @@ export function ContractFields({
           <label htmlFor={`${idPrefix}-starts`} className={fields.label}>
             Início da vigência
           </label>
-          <input
+          <DatePicker
             id={`${idPrefix}-starts`}
-            type="date"
-            className={fields.input}
             value={startsOn}
             disabled={disabled}
             {...described('startsOn')}
-            onChange={(event) => onChange('startsOn', event.target.value)}
+            onChange={(value) => onChange('startsOn', value)}
           />
           {errorText('startsOn')}
         </div>
@@ -99,14 +98,12 @@ export function ContractFields({
           <label htmlFor={`${idPrefix}-ends`} className={fields.label}>
             Fim da vigência
           </label>
-          <input
+          <DatePicker
             id={`${idPrefix}-ends`}
-            type="date"
-            className={fields.input}
             value={endsOn}
             disabled={disabled}
             {...described('endsOn')}
-            onChange={(event) => onChange('endsOn', event.target.value)}
+            onChange={(value) => onChange('endsOn', value)}
           />
           {errorText('endsOn')}
         </div>

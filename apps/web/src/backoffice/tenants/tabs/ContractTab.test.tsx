@@ -102,7 +102,7 @@ describe('ContractTab', () => {
     const included = screen.getByLabelText('Agentes e gestores incluídos');
     await user.clear(included);
     await user.type(included, '0');
-    fireEnds('2026-10-01');
+    fireEnds('01/10/2026');
     await user.click(screen.getByRole('button', { name: 'Salvar contrato' }));
     expect(screen.getByText('Informe de 1 a 10000.')).toBeInTheDocument();
     expect(screen.getByText('O fim da vigência não pode ser antes do início.')).toBeInTheDocument();

@@ -160,8 +160,8 @@ describe('AuditPage', () => {
       expect(audit).toHaveBeenLastCalledWith({ page: 1, tenantId, staffUserId: marinaId }),
     );
 
-    await user.type(screen.getByLabelText('De'), '2026-10-01');
-    await user.type(screen.getByLabelText('Até'), '2026-10-31');
+    await user.type(screen.getByLabelText('De'), '01/10/2026');
+    await user.type(screen.getByLabelText('Até'), '31/10/2026');
     await waitFor(() =>
       expect(audit).toHaveBeenLastCalledWith({
         page: 1,
@@ -191,7 +191,7 @@ describe('AuditPage', () => {
       }),
     );
     expect(screen.getByLabelText('Pessoa')).toHaveValue(marinaId);
-    expect(screen.getByLabelText('De')).toHaveValue('2026-10-01');
+    expect(screen.getByLabelText('De')).toHaveValue('01/10/2026');
   });
 
   it('paginates', async () => {

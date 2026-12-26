@@ -28,22 +28,6 @@
   font-size: 13px;
 }
 
-.dateInput {
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--border-input);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 13px;
-}
-
-.dateInput:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
 .footer {
   display: flex;
   align-items: center;

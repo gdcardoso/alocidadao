@@ -327,7 +327,7 @@ describe('ImpedimentsPage', () => {
     expect(instructions).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Usar as instruções atuais' }));
     expect(instructions).toHaveValue('Levar a massa fria.');
-    expect(screen.getByLabelText('Novo prazo combinado')).toHaveValue('2099-01-10');
+    expect(screen.getByLabelText('Novo prazo combinado')).toHaveValue('10/01/2099');
     await user.click(within(group).getByRole('radio', { name: /^Sul/ }));
     await user.clear(instructions);
     await user.type(instructions, 'Levar rolo.');
@@ -386,7 +386,7 @@ describe('ImpedimentsPage', () => {
     await screen.findByText('Próximo passo');
     await user.click(await screen.findByRole('radio', { name: /Reagendar com a mesma equipe/ }));
     const date = await screen.findByLabelText('Novo prazo combinado');
-    await waitFor(() => expect(date).toHaveValue('2099-01-10'));
+    await waitFor(() => expect(date).toHaveValue('10/01/2099'));
     // O rodapé diz quem fica com a atividade, como no Mudar prazo da gaveta.
     expect(
       screen.getByText('A equipe Centro continua com a atividade e vê o novo prazo combinado.'),
@@ -439,7 +439,7 @@ describe('ImpedimentsPage', () => {
     await screen.findByText('Próximo passo');
     await user.click(await screen.findByRole('radio', { name: /Reagendar com a mesma equipe/ }));
     await waitFor(() =>
-      expect(screen.getByLabelText('Novo prazo combinado')).toHaveValue('2099-01-10'),
+      expect(screen.getByLabelText('Novo prazo combinado')).toHaveValue('10/01/2099'),
     );
     panelImpediments.mockResolvedValue({ total: 1, items: [lamp] });
     await user.click(confirm());

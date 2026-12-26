@@ -5,7 +5,7 @@ import {
   type AuditRow,
 } from '@alocidadao/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../api';
 import { formatFullDateTime } from '../../format/date';
@@ -14,6 +14,7 @@ import { useSession } from '../../session/SessionProvider';
 import { Button } from '../../ui/Button';
 import { CardMeta } from '../../ui/CardMeta';
 import { DataTable, type DataTableColumn } from '../../ui/DataTable';
+import { DatePicker } from '../../ui/DatePicker';
 import { STAFF_KEY } from '../staff/staff-keys';
 import styles from './AuditPage.module.css';
 
@@ -115,6 +116,7 @@ export function AuditView({
   const isAdmin = enabled;
   const [params, setParams] = useSearchParams();
   const fixed = fixedTenantId !== undefined;
+  const ids = useId();
   const columns = fixed ? allColumns.filter((column) => column.key !== 'tenant') : allColumns;
 
   const tenantId = fixed ? fixedTenantId : validUuid(params.get('prefeitura'));
@@ -233,26 +235,28 @@ export function AuditView({
         ]}
         onChange={(value) => setFilter('acao', value)}
       />
-      <label className={styles.dateField}>
-        De
-        <input
-          type="date"
-          className={styles.dateInput}
+      <span className={styles.dateField}>
+        <label htmlFor={`${ids}-de`}>De</label>
+        <DatePicker
+          id={`${ids}-de`}
+          size="sm"
+          clearable
           value={from ?? ''}
           max={to}
-          onChange={(event) => setFilter('de', event.target.value)}
+          onChange={(value) => setFilter('de', value)}
         />
-      </label>
-      <label className={styles.dateField}>
-        Até
-        <input
-          type="date"
-          className={styles.dateInput}
+      </span>
+      <span className={styles.dateField}>
+        <label htmlFor={`${ids}-ate`}>Até</label>
+        <DatePicker
+          id={`${ids}-ate`}
+          size="sm"
+          clearable
           value={to ?? ''}
           min={from}
-          onChange={(event) => setFilter('ate', event.target.value)}
+          onChange={(value) => setFilter('ate', value)}
         />
-      </label>
+      </span>
     </>,
     <>
       {audit.isError ? (

@@ -130,7 +130,7 @@ describe('prefeituras do backoffice', () => {
     expect(body.overview.activeTenants).toBeGreaterThanOrEqual(3);
   });
 
-  it('tenant detail brings stats, contract and the 5 latest staff actions', async () => {
+  it('tenant detail brings stats, contract and the latest staff actions (up to 30, for the panel to group)', async () => {
     const adminId = await fx.newStaff('admin', 'Ana Admin');
     const supportId = await fx.newStaff('support', 'Sérgio Suporte');
     const tenantId = await readyTenant('active');
@@ -167,7 +167,7 @@ describe('prefeituras do backoffice', () => {
       },
       stats: { teamCount: 1, activeCategoryCount: 1, managerCount: 1, panelUserCount: 1 },
     });
-    expect(body.recentStaffActions).toHaveLength(5);
+    expect(body.recentStaffActions).toHaveLength(6);
     expect(body.recentStaffActions[0]).toMatchObject({
       action: 'support.leave',
       staffName: 'Sérgio Suporte',

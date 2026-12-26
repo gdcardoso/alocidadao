@@ -45,6 +45,28 @@ function subtitleOf(tenant: TenantDetail): string {
   return `${base} · cliente desde ${formatIsoDate(tenant.contract.startsOn)} · plano ${PLAN_LABELS[tenant.contract.plan]}`;
 }
 
+type StaffAction = { action: string; staffName: string; at: string };
+
+/**
+ * Junta a mesma ação da mesma pessoa em sequência (a mais recente fica com a hora) e devolve os
+ * 5 primeiros grupos: cinco "Consultou os cidadãos" seguidos escondiam o que importava.
+ */
+function groupStaffActions(items: readonly StaffAction[], max = 5) {
+  const groups: (StaffAction & { count: number; more: boolean })[] = [];
+  for (const item of items) {
+    const last = groups.at(-1);
+    if (last && last.action === item.action && last.staffName === item.staffName) last.count += 1;
+    else groups.push({ ...item, count: 1, more: false });
+  }
+  // A API manda até 30: o grupo que chega ao fim de uma lista cheia pode continuar além dela.
+  const last = groups.at(-1);
+  if (last && items.length >= STAFF_ACTIONS_FETCHED) last.more = true;
+  return groups.slice(0, max);
+}
+
+/** Quantas ações a API manda (`apps/api/src/backoffice/tenants.ts`). */
+const STAFF_ACTIONS_FETCHED = 30;
+
 function actionLabel(action: string): string {
   return (STAFF_AUDIT_ACTION_LABELS as Record<string, string>)[action] ?? FALLBACK_ACTION_LABEL;
 }
@@ -164,7 +186,7 @@ export function TenantDetailPage() {
         ? `${stats.panelUserCount} de ${contract.includedPanelUsers} incluídos`
         : String(stats.panelUserCount),
     },
-    { label: 'Central', value: tenant.centralPhone ?? 'Não informada' },
+    { label: 'Central de atendimento', value: tenant.centralPhone ?? 'Não informada' },
   ];
 
   const lateReviews = stats.lateReviewCount > 0;
@@ -305,11 +327,16 @@ export function TenantDetailPage() {
                   <p className={styles.empty}>Nenhuma ação da equipe Alô Cidadão ainda.</p>
                 ) : (
                   <ul className={styles.actionsList}>
-                    {tenant.recentStaffActions.map((item, index) => (
+                    {groupStaffActions(tenant.recentStaffActions).map((item, index) => (
                       <li key={`${item.at}-${index}`} className={styles.actionItem}>
-                        <span className={styles.actionName}>{actionLabel(item.action)}</span>
+                        <span className={styles.actionName}>
+                          {actionLabel(item.action)}
+                          {item.count > 1
+                            ? ` · ${item.count} vezes${item.more ? ' ou mais' : ''}`
+                            : ''}
+                        </span>
                         <span className={styles.actionMeta}>
-                          {`${item.staffName} · ${formatLastActive(new Date(item.at), now)}`}
+                          {`${item.staffName} · ${formatLastActive(new Date(item.at), now)}${item.count > 1 ? ' (a última)' : ''}`}
                         </span>
                       </li>
                     ))}

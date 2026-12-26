@@ -153,6 +153,8 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
   }, [focusRequest]);
 
   const nameValid = name.trim().length >= NAME_MIN;
+  // Nome curto fica em cinza enquanto se digita; âmbar só depois de sair do campo (A123).
+  const [leftName, setLeftName] = useState(false);
   const canSave = nameValid && departmentId !== '' && !save.isPending;
   // O que falta, sob o campo que resolve (o botão lê o mesmo aviso). Só vazio, em cinza.
   const missingId = useId();
@@ -160,7 +162,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
     name.trim() === ''
       ? { at: 'name', text: 'Escreva o nome da equipe.', quiet: true }
       : !nameValid
-        ? { at: 'name', text: `Escreva pelo menos ${NAME_MIN} letras.`, quiet: false }
+        ? { at: 'name', text: `Escreva pelo menos ${NAME_MIN} letras.`, quiet: !leftName }
         : departmentId === ''
           ? { at: 'department', text: 'Escolha a secretaria.', quiet: true }
           : null;
@@ -276,6 +278,7 @@ export function TeamDialog({ team, onClose, onSaved }: TeamDialogProps) {
             setName(event.target.value);
             setNameError(null);
           }}
+          onBlur={() => setLeftName(true)}
         />
         {nameError ? (
           <p id={`${ids}-name-error`} className={styles.error}>

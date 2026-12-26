@@ -46,6 +46,8 @@ export function CatalogEntryDialog({ entry, onClose }: CatalogEntryDialogProps) 
   const describing = entry !== undefined && trimmedDescription !== (entry.description ?? '');
   const dirty = entry ? renaming || describing : trimmedName !== '' || trimmedDescription !== '';
   const tooShort = trimmedName.length < NAME_MIN;
+  // Nome curto fica em cinza enquanto se digita; âmbar só depois de sair do campo (A123).
+  const [leftName, setLeftName] = useState(false);
   const canSave = !tooShort && (entry === undefined || dirty) && !save.isPending;
 
   function submit() {
@@ -134,6 +136,7 @@ export function CatalogEntryDialog({ entry, onClose }: CatalogEntryDialogProps) 
             setNameError(null);
             setGeneralError(null);
           }}
+          onBlur={() => setLeftName(true)}
         />
         <p id={`${id}-name-help`} className={fields.help}>
           Só o nome da área, sem “Secretaria de”: o painel mostra “Secretaria: Obras”.
@@ -151,7 +154,7 @@ export function CatalogEntryDialog({ entry, onClose }: CatalogEntryDialogProps) 
                 ? 'Escreva o nome da secretaria.'
                 : `Escreva pelo menos ${NAME_MIN} letras.`
             }
-            quiet={trimmedName === ''}
+            quiet={trimmedName === '' || !leftName}
           />
         ) : null}
       </div>

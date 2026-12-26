@@ -127,7 +127,7 @@ describe('TenantsPage', () => {
       items: [],
     } as never);
     renderPage();
-    expect(await screen.findByText('+12% sobre setembro')).toBeInTheDocument();
+    expect(await screen.findByText('100 em setembro inteiro')).toBeInTheDocument();
   });
 
   it('month change shows minus', async () => {
@@ -136,7 +136,8 @@ describe('TenantsPage', () => {
       items: [],
     } as never);
     renderPage();
-    expect(await screen.findByText('-5% sobre setembro')).toBeInTheDocument();
+    expect(await screen.findByText('100 em setembro inteiro')).toBeInTheDocument();
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument();
   });
 
   it('month change shows no comparison without a base', async () => {
@@ -145,7 +146,7 @@ describe('TenantsPage', () => {
       items: [],
     } as never);
     renderPage();
-    expect(await screen.findByText('sem comparação com setembro')).toBeInTheDocument();
+    expect(await screen.findByText('nenhuma em setembro')).toBeInTheDocument();
     expect(screen.getByText('Nenhuma prefeitura cadastrada.')).toBeInTheDocument();
   });
 

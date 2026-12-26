@@ -84,7 +84,14 @@ export function ImpedimentsPage() {
       <TopBar
         title="Minha fila"
         subtitle={data ? subtitle(data.total) : undefined}
-        subtitleShort={data ? 'Decida o próximo passo.' : undefined}
+        // A linha curta guarda o número, que é o que importa no celular baixo.
+        subtitleShort={
+          data
+            ? data.total === 1
+              ? '1 impedida: decida o próximo passo.'
+              : `${data.total} impedidas: decida o próximo passo.`
+            : undefined
+        }
         tabs={<QueueTabs />}
       />
       {error ? (

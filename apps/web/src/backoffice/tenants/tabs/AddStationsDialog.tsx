@@ -144,6 +144,8 @@ export function AddStationsDialog({ tenantId, linkedCatalogIds, onClose }: AddSt
 
   const takenLinked = taken !== null && linkedCatalogIds.has(taken.id);
   const nameMissing = trimmedName.length < NAME_MIN;
+  // Nome curto fica em cinza enquanto se digita; âmbar só depois de sair do campo (A123).
+  const [leftName, setLeftName] = useState(false);
   const nothingMarked = selected.size === 0 && catalogLoaded && !catalog.isError;
   /** Só aponta para o que está na tela: o que falta, senão o efeito do rodapé. */
   function describedBy(missing: boolean): string | undefined {
@@ -236,6 +238,7 @@ export function AddStationsDialog({ tenantId, linkedCatalogIds, onClose }: AddSt
                   setTaken(null);
                   setGeneralError(null);
                 }}
+                onBlur={() => setLeftName(true)}
               />
               <p id={`${id}-name-help`} className={fields.help}>
                 Só o nome da área, sem “Secretaria de”: o painel mostra “Secretaria: Obras”.
@@ -253,7 +256,7 @@ export function AddStationsDialog({ tenantId, linkedCatalogIds, onClose }: AddSt
                       ? 'Escreva o nome da secretaria.'
                       : `Escreva pelo menos ${NAME_MIN} letras.`
                   }
-                  quiet={trimmedName === ''}
+                  quiet={trimmedName === '' || !leftName}
                 />
               ) : null}
               {taken ? (

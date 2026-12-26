@@ -77,6 +77,8 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
   // O que falta, um aviso por vez sob o campo que resolve (o botão lê o mesmo). Só vazio ou
   // ainda digitando, em cinza; preenchido e sem servir, âmbar (o e-mail, depois de sair dele).
   const [leftEmail, setLeftEmail] = useState(false);
+  // Nome curto fica em cinza enquanto se digita; âmbar só depois de sair do campo (A123).
+  const [leftName, setLeftName] = useState(false);
   const missingId = useId();
   const emailOk = managerCreateBodySchema.shape.email.safeParse(email).success;
   type At = 'name' | 'cpf' | 'email' | 'departments';
@@ -84,7 +86,7 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
     !editing && name.trim() === ''
       ? { at: 'name', text: 'Escreva o nome.', quiet: true }
       : !editing && name.trim().length < NAME_MIN
-        ? { at: 'name', text: `Escreva pelo menos ${NAME_MIN} letras.`, quiet: false }
+        ? { at: 'name', text: `Escreva pelo menos ${NAME_MIN} letras.`, quiet: !leftName }
         : !editing && cpf === ''
           ? { at: 'cpf', text: 'Informe o CPF.', quiet: true }
           : !editing && cpf.length < 11
@@ -230,6 +232,7 @@ export function ManagerDialog({ manager, onClose }: ManagerDialogProps) {
               maxLength={PERSON_NAME_MAX}
               aria-describedby={describe('name')}
               onChange={(event) => setName(event.target.value)}
+              onBlur={() => setLeftName(true)}
             />
             {missingNote('name')}
           </div>

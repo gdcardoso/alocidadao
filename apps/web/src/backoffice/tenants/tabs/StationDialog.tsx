@@ -68,6 +68,8 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
   });
 
   const nameMissing = !nameLocked && name.trim().length < NAME_MIN;
+  // Nome curto fica em cinza enquanto se digita; âmbar só depois de sair do campo (A123).
+  const [leftName, setLeftName] = useState(false);
   const effect = nameLocked
     ? 'Muda só nesta prefeitura; o nome continua o do catálogo.'
     : 'O nome da central muda só nesta prefeitura.';
@@ -145,6 +147,7 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
               setNameError(null);
               setGeneralError(null);
             }}
+            onBlur={() => setLeftName(true)}
           />
           <p id={`${id}-name-help`} className={fields.help}>
             Só o nome, sem “Secretaria de”: o painel mostra “Secretaria: Atendimento”.
@@ -162,7 +165,7 @@ export function StationDialog({ tenantId, station, onClose }: StationDialogProps
                   ? 'Escreva o nome da secretaria.'
                   : `Escreva pelo menos ${NAME_MIN} letras.`
               }
-              quiet={name.trim() === ''}
+              quiet={name.trim() === '' || !leftName}
             />
           ) : null}
         </div>

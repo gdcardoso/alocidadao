@@ -1,4 +1,4 @@
-import { PLAN_LABELS, formatChange, type TenantSummary } from '@alocidadao/shared';
+import { PLAN_LABELS, type TenantSummary } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Info, Plus, TriangleAlert } from 'lucide-react';
 import { useNavigate } from 'react-router';
@@ -28,11 +28,13 @@ function subtitleOf(total: number, active: number, onboarding: number, suspended
   return parts.length > 0 ? `${head} · ${parts.join(', ')}` : head;
 }
 
-function monthChangeText(current: number, previous: number): string {
+/**
+ * O mês anterior inteiro, em número: o percentual comparava o mês em curso com um fechado e, no
+ * dia 25, dizia "-100% sobre novembro" para um mês que ainda não acabou.
+ */
+function previousMonthText(previous: number): string {
   const month = previousMonthName(new Date());
-  const change = formatChange(current, previous);
-  if (change === null) return `sem comparação com ${month}`;
-  return `${change > 0 ? '+' : ''}${change}% sobre ${month}`;
+  return previous === 0 ? `nenhuma em ${month}` : `${formatCount(previous)} em ${month} inteiro`;
 }
 
 /** Ordem da API: ativas, em implantação e suspensas, cada grupo por nome. */
@@ -201,7 +203,7 @@ export function TenantsPage() {
               <StatCard
                 label="Solicitações no mês"
                 value={formatCount(overview.requestsThisMonth)}
-                help={monthChangeText(overview.requestsThisMonth, overview.requestsLastMonth)}
+                help={previousMonthText(overview.requestsLastMonth)}
               />
               <StatCard
                 label="Tempo médio até a conclusão"

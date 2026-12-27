@@ -16,7 +16,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  background: #e9eef2;
+  background: var(--map-placeholder);
 }
 
 .map {
@@ -256,7 +256,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: 0 8px 24px #0f172a26;
+  box-shadow: var(--shadow-popover);
   list-style: none;
   overflow-y: auto;
 }
@@ -375,7 +375,7 @@
   height: 14px;
   margin-right: 6px;
   border-radius: 50%;
-  color: #ffffff;
+  color: var(--on-strong);
   font-size: 10px;
   font-weight: 700;
   line-height: 1;

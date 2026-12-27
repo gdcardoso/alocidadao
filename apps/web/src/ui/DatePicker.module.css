@@ -110,7 +110,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: 0 8px 24px #0f172a26;
+  box-shadow: var(--shadow-popover);
 }
 
 .header {

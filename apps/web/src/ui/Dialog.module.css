@@ -6,7 +6,7 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: 82px;
-  background: #0f172a80;
+  background: var(--scrim-dialog);
 }
 
 /*
@@ -23,7 +23,7 @@
   max-height: calc(100dvh - 120px);
   border-radius: 20px;
   background: var(--surface);
-  box-shadow: 0 12px 40px #0f172a40;
+  box-shadow: var(--shadow-dialog);
   overflow: hidden;
 }
 

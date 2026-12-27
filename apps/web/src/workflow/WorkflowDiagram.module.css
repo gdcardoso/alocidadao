@@ -219,6 +219,14 @@
   cursor: pointer;
 }
 
+/* O diagrama encolhe para caber (fitView) e o rótulo cai abaixo de 24 px na tela: a área de
+   toque cresce 2 px para cima e para baixo, dentro da folga de 4 px entre rótulos (A05). */
+.edgeLabel::before {
+  position: absolute;
+  inset: -2px 0;
+  content: '';
+}
+
 .edgeLabel:hover {
   border-color: var(--primary);
 }

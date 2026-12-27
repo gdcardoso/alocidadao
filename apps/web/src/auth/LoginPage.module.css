@@ -17,7 +17,7 @@
   background-size: cover;
   background-position: center bottom;
   background-repeat: no-repeat;
-  color: #ffffff;
+  color: var(--on-strong);
 }
 
 .brand {
@@ -33,14 +33,14 @@
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .brandName {
   font-family: var(--font-heading);
   font-size: 24px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--on-strong);
 }
 
 .message {
@@ -53,7 +53,7 @@
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 2px;
-  color: #dce7f3;
+  color: var(--on-primary-muted);
 }
 
 .headline {
@@ -63,7 +63,7 @@
   font-size: 44px;
   font-weight: 600;
   line-height: 1.15;
-  color: #ffffff;
+  color: var(--on-strong);
 }
 
 .headlineAccent {
@@ -73,12 +73,12 @@
 .lead {
   font-size: 18px;
   line-height: 1.5;
-  color: #dce7f3;
+  color: var(--on-primary-muted);
 }
 
 .restricted {
   font-size: 14px;
-  color: #dce7f3;
+  color: var(--on-primary-muted);
 }
 
 .footer {
@@ -94,17 +94,17 @@
   gap: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--on-strong);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .apkLink:hover {
-  color: #dce7f3;
+  color: var(--on-primary-muted);
 }
 
 .apkLink:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--on-strong);
   outline-offset: 2px;
   border-radius: 4px;
 }

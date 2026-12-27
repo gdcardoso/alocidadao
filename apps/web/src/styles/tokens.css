@@ -35,6 +35,26 @@
   --danger: #b91c1c;
   --danger-soft: #fee2e2;
 
+  /* Texto e ícone sobre preenchimento forte que não é o primary: perigo, aviso, menu escuro,
+     selo escuro, foto, painel azul do login (A04). */
+  --on-strong: #ffffff;
+  /* Texto de apoio no painel azul do login. */
+  --on-primary-muted: #dce7f3;
+  --brand-green-soft: #bbf7d0;
+  /* Fundo de foto enquanto carrega (ou se falhar) e do mapa antes dos ladrilhos. */
+  --photo-placeholder: #cbd5e1;
+  --map-placeholder: #e9eef2;
+
+  /* Sombras e véus: a mesma tinta (text-primary) em alfas fixos. */
+  --shadow-popover: 0 8px 24px #0f172a26;
+  --shadow-dialog: 0 12px 40px #0f172a40;
+  --shadow-drawer: -8px 0 24px #0f172a1a;
+  --shadow-bar: 0 -4px 16px #0f172a14;
+  --shadow-bar-dark: 0 -4px 16px #0f172a29;
+  --shadow-sheet: 0 8px 32px #0f172a2e;
+  --scrim: #0f172a66;
+  --scrim-dialog: #0f172a80;
+
   /* Tipografia */
   --font-heading: 'Lexend', system-ui, sans-serif;
   --font-body: 'Source Sans 3', system-ui, sans-serif;

@@ -1,38 +1,136 @@
+import { lazy, Suspense, type ComponentType } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
-import { RouteDetailPage } from './routes/RouteDetailPage';
-import { RoutesPage } from './routes/RoutesPage';
-import { BackofficeLayout } from './backoffice/BackofficeLayout';
-import { AuditPage } from './backoffice/audit/AuditPage';
-import { TenantDetailPage } from './backoffice/tenants/TenantDetailPage';
-import { CityInterestPage } from './backoffice/interest/CityInterestPage';
-import { SitePage } from './backoffice/site/SitePage';
-import { StaffPage } from './backoffice/staff/StaffPage';
-import { DepartmentCatalogPage } from './backoffice/department-catalog/DepartmentCatalogPage';
-import { WorkflowTemplateEditorPage } from './backoffice/templates/WorkflowTemplateEditorPage';
-import { WorkflowTemplatesPage } from './backoffice/templates/WorkflowTemplatesPage';
-import { NewTenantPage } from './backoffice/tenants/NewTenantPage';
-import { TenantsPage } from './backoffice/tenants/TenantsPage';
-import { WorkflowEditorPage } from './backoffice/workflows/WorkflowEditorPage';
 import { LoginPage } from './auth/LoginPage';
-import { CategoriesPage } from './categories/CategoriesPage';
-import { DepartmentsPage } from './categories/DepartmentsPage';
 import { PanelLayout } from './shell/PanelLayout';
 import { usePanel } from './shell/use-panel';
-import { MapPage } from './map/MapPage';
-import { ImpedimentsPage } from './impediments/ImpedimentsPage';
-import { InProgressPage } from './lists/InProgressPage';
-import { UtilityPendingPage } from './utility/UtilityPendingPage';
-import { ManagersPage } from './managers/ManagersPage';
-import { TenantProfilePage } from './profile/TenantProfilePage';
-import { RequestsPage } from './lists/RequestsPage';
-import { ReviewPage } from './review/ReviewPage';
-import { StationQueuePage } from './stations/StationQueuePage';
-import { TeamsPage } from './teams/TeamsPage';
-import { AccountPage } from './profile/AccountPage';
-import { HowItWorksPage } from './profile/HowItWorksPage';
-import { TriagePage } from './triage/TriagePage';
 import { TermsGate } from './legal/TermsGate';
 import { RequireSession } from './session/RequireSession';
+
+/**
+ * Cada tela desce só quando é aberta (A01): o login não baixa o mapa nem o backoffice, e o
+ * gestor não baixa o editor de workflow. As molduras (`PanelLayout`, `BackofficeLayout`) seguram
+ * a página com `Suspense` em volta do `Outlet`, então o menu fica no lugar durante a carga.
+ */
+function page<M>(load: () => Promise<M>, pick: (module: M) => ComponentType) {
+  return lazy(() => load().then((module) => ({ default: pick(module) })));
+}
+
+const RouteDetailPage = page(
+  () => import('./routes/RouteDetailPage'),
+  (m) => m.RouteDetailPage,
+);
+const RoutesPage = page(
+  () => import('./routes/RoutesPage'),
+  (m) => m.RoutesPage,
+);
+const BackofficeLayout = page(
+  () => import('./backoffice/BackofficeLayout'),
+  (m) => m.BackofficeLayout,
+);
+const AuditPage = page(
+  () => import('./backoffice/audit/AuditPage'),
+  (m) => m.AuditPage,
+);
+const TenantDetailPage = page(
+  () => import('./backoffice/tenants/TenantDetailPage'),
+  (m) => m.TenantDetailPage,
+);
+const CityInterestPage = page(
+  () => import('./backoffice/interest/CityInterestPage'),
+  (m) => m.CityInterestPage,
+);
+const SitePage = page(
+  () => import('./backoffice/site/SitePage'),
+  (m) => m.SitePage,
+);
+const StaffPage = page(
+  () => import('./backoffice/staff/StaffPage'),
+  (m) => m.StaffPage,
+);
+const DepartmentCatalogPage = page(
+  () => import('./backoffice/department-catalog/DepartmentCatalogPage'),
+  (m) => m.DepartmentCatalogPage,
+);
+const WorkflowTemplateEditorPage = page(
+  () => import('./backoffice/templates/WorkflowTemplateEditorPage'),
+  (m) => m.WorkflowTemplateEditorPage,
+);
+const WorkflowTemplatesPage = page(
+  () => import('./backoffice/templates/WorkflowTemplatesPage'),
+  (m) => m.WorkflowTemplatesPage,
+);
+const NewTenantPage = page(
+  () => import('./backoffice/tenants/NewTenantPage'),
+  (m) => m.NewTenantPage,
+);
+const TenantsPage = page(
+  () => import('./backoffice/tenants/TenantsPage'),
+  (m) => m.TenantsPage,
+);
+const WorkflowEditorPage = page(
+  () => import('./backoffice/workflows/WorkflowEditorPage'),
+  (m) => m.WorkflowEditorPage,
+);
+const CategoriesPage = page(
+  () => import('./categories/CategoriesPage'),
+  (m) => m.CategoriesPage,
+);
+const DepartmentsPage = page(
+  () => import('./categories/DepartmentsPage'),
+  (m) => m.DepartmentsPage,
+);
+const MapPage = page(
+  () => import('./map/MapPage'),
+  (m) => m.MapPage,
+);
+const ImpedimentsPage = page(
+  () => import('./impediments/ImpedimentsPage'),
+  (m) => m.ImpedimentsPage,
+);
+const InProgressPage = page(
+  () => import('./lists/InProgressPage'),
+  (m) => m.InProgressPage,
+);
+const UtilityPendingPage = page(
+  () => import('./utility/UtilityPendingPage'),
+  (m) => m.UtilityPendingPage,
+);
+const ManagersPage = page(
+  () => import('./managers/ManagersPage'),
+  (m) => m.ManagersPage,
+);
+const TenantProfilePage = page(
+  () => import('./profile/TenantProfilePage'),
+  (m) => m.TenantProfilePage,
+);
+const RequestsPage = page(
+  () => import('./lists/RequestsPage'),
+  (m) => m.RequestsPage,
+);
+const ReviewPage = page(
+  () => import('./review/ReviewPage'),
+  (m) => m.ReviewPage,
+);
+const StationQueuePage = page(
+  () => import('./stations/StationQueuePage'),
+  (m) => m.StationQueuePage,
+);
+const TeamsPage = page(
+  () => import('./teams/TeamsPage'),
+  (m) => m.TeamsPage,
+);
+const AccountPage = page(
+  () => import('./profile/AccountPage'),
+  (m) => m.AccountPage,
+);
+const HowItWorksPage = page(
+  () => import('./profile/HowItWorksPage'),
+  (m) => m.HowItWorksPage,
+);
+const TriagePage = page(
+  () => import('./triage/TriagePage'),
+  (m) => m.TriagePage,
+);
 
 /** Rotas só do admin: o gestor volta para o mapa (`/categorias`) ou para as equipes. */
 function AdminOnly({ fallback }: { fallback: string }) {
@@ -77,7 +175,14 @@ export default function App() {
       </Route>
       <Route element={<RequireSession />}>
         <Route element={<TermsGate />}>
-          <Route path="/backoffice" element={<BackofficeLayout />}>
+          <Route
+            path="/backoffice"
+            element={
+              <Suspense fallback={null}>
+                <BackofficeLayout />
+              </Suspense>
+            }
+          >
             <Route index element={<Navigate to="/backoffice/prefeituras" replace />} />
             <Route path="prefeituras" element={<TenantsPage />} />
             <Route path="prefeituras/nova" element={<NewTenantPage />} />

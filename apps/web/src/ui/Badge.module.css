@@ -64,5 +64,5 @@
 
 .dark {
   background: var(--text-primary);
-  color: #ffffff;
+  color: var(--on-strong);
 }

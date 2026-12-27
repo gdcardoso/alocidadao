@@ -156,6 +156,20 @@ export function Sidebar({ context, counts, onSignOut, support = false }: Sidebar
 
       <div className={styles.spacer} />
 
+      {/* As palavras do painel à vista no desktop (A323): antes só se chegava por Minha conta. No
+          celular fica no "Mais" (o `data-mobile` esconde o item da barra). */}
+      <div className={styles.helpLink}>
+        <NavLink
+          to="/como-funciona"
+          data-tip="Como funciona"
+          data-mobile="more"
+          className={({ isActive }) => `${styles.item} ${isActive ? styles.active : ''}`}
+        >
+          <CircleHelp size={20} className={styles.itemIcon} />
+          <span className={styles.itemLabel}>Como funciona</span>
+        </NavLink>
+      </div>
+
       <div className={styles.user}>
         {support ? (
           <span className={styles.userLink}>

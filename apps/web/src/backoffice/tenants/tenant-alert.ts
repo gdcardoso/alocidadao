@@ -1,4 +1,5 @@
 import type { TenantSummary } from '@alocidadao/shared';
+import { lateSummary } from '../../ui/late-band';
 
 export interface TenantAlert {
   tone: 'warning' | 'info';
@@ -7,26 +8,28 @@ export interface TenantAlert {
 
 type AlertInput = Pick<
   TenantSummary,
-  'lateReviewCount' | 'staleImpedimentCount' | 'activeCategoryCount'
+  'lateCount' | 'oldestDueAt' | 'staleImpedimentCount' | 'activeCategoryCount'
 >;
 
 /**
  * Todos os alertas, o mais grave primeiro (são no máximo três). A lista de prefeituras mostra
- * todos, um por linha: "· mais 1 alerta" não tinha como ser lido ali (A279).
+ * todos, um por linha: "· mais 1 alerta" não tinha como ser lido ali (A279). O atraso é o do
+ * prazo atual da etapa, com o mesmo texto das filas do painel ("15 atrasadas, a mais atrasada há
+ * 52 dias"): antes eram limites fixos que a prefeitura nunca via (A322).
  */
-export function tenantAlerts(summary: AlertInput): TenantAlert[] {
+export function tenantAlerts(summary: AlertInput, now: Date): TenantAlert[] {
   const alerts: TenantAlert[] = [];
-  if (summary.lateReviewCount > 0) {
+  if (summary.lateCount > 0) {
     alerts.push({
       tone: 'warning',
-      text: `${summary.lateReviewCount} aguardando revisão há mais de 1 dia`,
+      text: lateSummary(summary.lateCount, summary.oldestDueAt, now),
     });
   }
   if (summary.staleImpedimentCount > 0) {
     const n = summary.staleImpedimentCount;
     alerts.push({
       tone: 'warning',
-      text: `${n} ${n === 1 ? 'impedimento parado' : 'impedimentos parados'}`,
+      text: `${n} ${n === 1 ? 'impedida' : 'impedidas'} há mais de 1 dia`,
     });
   }
   if (summary.activeCategoryCount === 0) {

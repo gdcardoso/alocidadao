@@ -228,6 +228,13 @@
   outline-offset: 2px;
 }
 
+/* Fundo opaco também apagado: com opacidade, a linha atravessava o texto. Só o texto e a borda
+   recuam; no hover e no foco, volta ao normal. */
+.edgeLabelDim:not(:hover, :focus-visible) {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
 .edgeLabelSelected {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-soft);

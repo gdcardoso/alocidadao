@@ -8,8 +8,9 @@ export function normalizeSearch(text: string): string {
 }
 
 /**
- * Opções cujo nome tem o trecho buscado, ignorando acento e caixa. Quem tem o trecho no começo de
- * uma palavra vem antes ("planalto" acha "Setor Planalto" antes de "Altiplanalto").
+ * Opções cujo nome tem o trecho buscado, ignorando acento e caixa, em três grupos: o nome que
+ * começa pelo trecho ("seto" → "Setor Aeroporto"), depois quem tem uma palavra que começa por ele
+ * ("Bairro Goiá Setor Veloso"), depois o trecho no meio de uma palavra ("Altiplanalto"; A328).
  */
 export function filterOptions<T extends { label: string }>(
   options: readonly T[],
@@ -17,14 +18,16 @@ export function filterOptions<T extends { label: string }>(
 ): T[] {
   const needle = normalizeSearch(query);
   if (!needle) return [...options];
+  const nameStart: T[] = [];
   const wordStart: T[] = [];
   const inside: T[] = [];
   for (const option of options) {
     const label = normalizeSearch(option.label);
     const index = label.indexOf(needle);
     if (index < 0) continue;
-    if (index === 0 || label[index - 1] === ' ') wordStart.push(option);
+    if (index === 0) nameStart.push(option);
+    else if (label.includes(` ${needle}`)) wordStart.push(option);
     else inside.push(option);
   }
-  return [...wordStart, ...inside];
+  return [...nameStart, ...wordStart, ...inside];
 }

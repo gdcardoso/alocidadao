@@ -88,5 +88,24 @@ describe('auditoria do backoffice', () => {
       (await getAudit(adminId, `tenantId=${randomUUID()}`)).json(),
     );
     expect(none).toMatchObject({ items: [], total: 0, page: 1 });
+
+    // Item apagado depois (o rascunho único descartado leva o fluxo junto): o nome vem do
+    // retrato guardado no evento, em vez de "—" (A320).
+    const goneTenant = await fx.createTenant();
+    await owner.db.insert(staffAuditEvents).values({
+      tenantId: goneTenant,
+      staffUserId: adminId,
+      action: 'workflow.draft_discard',
+      targetType: 'workflow',
+      targetId: randomUUID(),
+      details: { targetName: 'Buraco na via' },
+    });
+    const gone = auditResponseSchema.parse(
+      (await getAudit(adminId, `tenantId=${goneTenant}`)).json(),
+    );
+    expect(gone.items[0]).toMatchObject({
+      action: 'workflow.draft_discard',
+      targetLabel: 'Buraco na via',
+    });
   });
 });

@@ -53,7 +53,8 @@ type Dialogs =
   | { kind: 'deactivate'; manager: ManagerRow };
 
 const TABS = [
-  { to: '/equipes', label: 'Equipes e agentes' },
+  // A primeira aba não repete o título da página ("Equipes e agentes › Equipes e agentes", A331).
+  { to: '/equipes', label: 'Equipes' },
   { to: '/equipes/gestores', label: 'Gestores' },
 ];
 

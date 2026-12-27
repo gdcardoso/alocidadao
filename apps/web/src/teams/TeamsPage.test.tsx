@@ -799,7 +799,7 @@ describe('TeamsPage', () => {
   it('gestores tab is hidden for the manager', async () => {
     renderPage('manager');
     await screen.findByText(metaText('Secretaria: Obras · base: Rua do Paço, 50'));
-    expect(screen.getByRole('link', { name: 'Equipes e agentes' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Equipes' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Gestores' })).not.toBeInTheDocument();
   });
 

@@ -394,7 +394,7 @@ describe('panel calls', () => {
     const api = createApiClient({ baseUrl: 'http://api', fetch: fakeFetch });
     const result = await api.panelNeighborhoods(TENANT_ID);
     expect(calls[0]?.url).toBe('http://api/panel/neighborhoods');
-    expect(result).toEqual({ items: ['Centro'], source: 'tenant' });
+    expect(result).toEqual({ items: ['Centro'], source: 'tenant', openCounts: {} });
   });
 
   it('panelTenantProfile gets the tenant profile', async () => {
@@ -574,6 +574,8 @@ describe('backoffice calls', () => {
         awaitingReviewCount: 0,
         lateReviewCount: 0,
         staleImpedimentCount: 0,
+        lateCount: 0,
+        oldestDueAt: null,
         avgResolutionDays: null,
         teamCount: 0,
         activeAgentCount: 0,

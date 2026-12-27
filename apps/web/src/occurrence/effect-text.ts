@@ -142,8 +142,11 @@ export interface TransitionEffectInput {
     departmentName?: string | null;
     publicStatus: RequestStatus | null;
   };
-  /** Equipe escolhida no diálogo (etapa de campo), se houver. */
-  newTeam?: { id: string; name: string } | null;
+  /**
+   * Equipe escolhida no diálogo (etapa de campo), se houver. `idle`: sem agente ativo, a atividade
+   * só chega quando um agente entrar no app (como no Atribuir, A316).
+   */
+  newTeam?: { id: string; name: string; idle?: boolean } | null;
   /** O que o cidadão vê hoje. */
   currentPublicStatus: RequestStatus | null;
   /** Relatos ativos: decide o singular ou o plural. */
@@ -192,9 +195,13 @@ export function transitionEffect(input: TransitionEffectInput): string {
   // (a anterior foi cancelada), que recebe uma nova.
   const receives =
     to.stepType === 'field' && newTeam && (newTeam.id !== wo?.teamId || cancelled)
-      ? `, e ${withTeam(newTeam.name)} recebe ${
-          newTeam.id === wo?.teamId ? 'uma nova atividade' : 'a atividade'
-        }`
+      ? newTeam.idle
+        ? `, e ${withTeam(newTeam.name)} fica com ${
+            newTeam.id === wo?.teamId ? 'uma nova atividade' : 'a atividade'
+          }, que só chega quando um agente entrar no app`
+        : `, e ${withTeam(newTeam.name)} recebe ${
+            newTeam.id === wo?.teamId ? 'uma nova atividade' : 'a atividade'
+          }`
       : '';
   const citizens = citizensClause(input.currentPublicStatus, to.publicStatus, count);
   const reads = input.citizensRead

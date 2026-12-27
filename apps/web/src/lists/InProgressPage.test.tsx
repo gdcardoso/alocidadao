@@ -95,6 +95,7 @@ beforeEach(() => {
   vi.mocked(api.panelNeighborhoods).mockResolvedValue({
     items: ['Centro', 'Vila Nova'],
     source: 'tenant',
+    openCounts: {},
   });
   vi.mocked(api.panelCategoryOptions).mockResolvedValue({
     items: [
@@ -221,7 +222,11 @@ describe('in progress page', () => {
   });
 
   it('hides the filter and ignores ?bairro when the tenant has no neighborhoods', async () => {
-    vi.mocked(api.panelNeighborhoods).mockResolvedValue({ items: [], source: null });
+    vi.mocked(api.panelNeighborhoods).mockResolvedValue({
+      items: [],
+      source: null,
+      openCounts: {},
+    });
     renderListPage(<InProgressPage />, '/em-atendimento?bairro=Centro');
     await waitFor(() => expect(panelInProgress).toHaveBeenCalled());
     expect(screen.queryByLabelText('Bairro')).not.toBeInTheDocument();

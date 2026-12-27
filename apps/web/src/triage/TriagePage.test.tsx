@@ -415,7 +415,7 @@ describe('triage page', () => {
     expect(screen.queryByText('Não foi possível concluir. Tente de novo.')).not.toBeInTheDocument();
   });
 
-  it('occurrence merged elsewhere closes the drawer with the changed notice', async () => {
+  it('link to an occurrence out of reach closes the drawer with the out-of-reach notice', async () => {
     panelOccurrence.mockRejectedValue(new ApiError(404, { code: 'occurrence_not_found' }));
     renderPage(`/triagem?ocorrencia=${holeId}`);
 
@@ -423,7 +423,11 @@ describe('triage page', () => {
     expect(
       screen.queryByRole('complementary', { name: 'Painel da ocorrência' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText('Esta ocorrência mudou. Atualizamos o painel.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Esta ocorrência não está no seu alcance: pode ter sido juntada a outra ou passado para outra secretaria.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('batch assign: same station only, then assigns each after the undo window', async () => {

@@ -30,6 +30,15 @@ const LABEL_HEIGHT = 28;
 const GAP = 4;
 /** Deslocamentos verticais tentados, do meio da curva para fora. */
 const OFFSETS = [0, ...Array.from({ length: 10 }, (_, i) => (i + 1) * 30).flatMap((d) => [d, -d])];
+/**
+ * Lugares tentados, do mais perto para o mais longe: primeiro só na vertical (o rótulo fica na
+ * curva), depois também para os lados. Só na vertical, num fluxo denso nenhum lugar ficava livre
+ * e o rótulo voltava ao meio, por cima de outro ("Pen|Retomar execução|ria", A325).
+ */
+const CANDIDATES: readonly { dx: number; dy: number }[] = [
+  ...OFFSETS.map((dy) => ({ dx: 0, dy })),
+  ...[60, -60, 120, -120, 180, -180].flatMap((dx) => OFFSETS.map((dy) => ({ dx, dy }))),
+];
 
 export function labelSize(text: string) {
   return { width: Math.ceil(text.length * CHAR_WIDTH) + LABEL_PADDING, height: LABEL_HEIGHT };
@@ -75,15 +84,29 @@ export function placeEdgeLabels(
   const result = new Map<string, LabelPlacement>();
   for (const { uid, text, anchor } of anchored) {
     const { width, height } = labelSize(text);
-    const boxAt = (dy: number): Box => ({
-      x: anchor.x - width / 2,
+    const boxAt = ({ dx, dy }: { dx: number; dy: number }): Box => ({
+      x: anchor.x + dx - width / 2,
       y: anchor.y + dy - height / 2,
       width,
       height,
     });
-    const dy = OFFSETS.find((offset) => !taken.some((box) => overlaps(boxAt(offset), box))) ?? 0;
-    taken.push(boxAt(dy));
-    result.set(uid, { x: anchor.x, y: anchor.y + dy, moved: dy !== 0 });
+    // Sem lugar livre, o que cobre menos caixas e rótulos.
+    const free = CANDIDATES.find((c) => !taken.some((box) => overlaps(boxAt(c), box)));
+    const spot =
+      free ??
+      CANDIDATES.reduce(
+        (best, c) => {
+          const hits = taken.filter((box) => overlaps(boxAt(c), box)).length;
+          return hits < best.hits ? { c, hits } : best;
+        },
+        { c: CANDIDATES[0]!, hits: Infinity },
+      ).c;
+    taken.push(boxAt(spot));
+    result.set(uid, {
+      x: anchor.x + spot.dx,
+      y: anchor.y + spot.dy,
+      moved: spot.dx !== 0 || spot.dy !== 0,
+    });
   }
   return result;
 }

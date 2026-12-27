@@ -384,12 +384,22 @@ describe('GET /panel/neighborhoods', () => {
         })),
       ),
     );
+    // Ocorrências abertas por bairro, para o filtro mostrar onde há (A329).
+    const first = await working(seed, { status: 'in_execution', since: daysAgo(1) });
+    const second = await working(seed, { status: 'in_execution', since: daysAgo(1) });
+    await setNeighborhood(tenantId, first.id, 'Centro');
+    await setNeighborhood(tenantId, second.id, 'Centro');
     const res = await get('/panel/neighborhoods', adminId, tenantId);
     expect(res.statusCode).toBe(200);
     expect(neighborhoodsResponseSchema.parse(res.json())).toEqual({
       items: ['Água Branca', 'Centro', 'Zumbi'],
       source: 'tenant',
+      openCounts: { Centro: 2 },
     });
+    // O gestor de outra secretaria não conta as ocorrências que não vê.
+    const lightsManager = await fx.newManager(tenantId, [seed.lightsId]);
+    const scoped = await get('/panel/neighborhoods', lightsManager, tenantId);
+    expect(neighborhoodsResponseSchema.parse(scoped.json()).openCounts).toEqual({});
   });
 
   it('GET /panel/neighborhoods returns distinct names when two IBGE neighborhoods share one', async () => {
@@ -424,13 +434,13 @@ describe('GET /panel/neighborhoods', () => {
     );
     const res = await get('/panel/neighborhoods', seed.adminId, seed.tenantId);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ items: ['Centro'], source: 'ibge' });
+    expect(res.json()).toEqual({ items: ['Centro'], source: 'ibge', openCounts: {} });
   });
 
   it('GET /panel/neighborhoods is empty for a tenant without neighborhoods', async () => {
     const seed = await seedBase();
     const res = await get('/panel/neighborhoods', seed.adminId, seed.tenantId);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ items: [], source: null });
+    expect(res.json()).toEqual({ items: [], source: null, openCounts: {} });
   });
 });

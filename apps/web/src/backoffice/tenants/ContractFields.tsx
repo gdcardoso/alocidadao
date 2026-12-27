@@ -68,7 +68,7 @@ export function ContractFields({
         <div className={`${fields.field} ${styles.grow}`}>
           <div className={fields.labelRow}>
             <label htmlFor={`${idPrefix}-included`} className={fields.label}>
-              Agentes e gestores incluídos
+              Gestores e agentes incluídos
             </label>
             <span className={fields.hint}>obrigatório</span>
           </div>

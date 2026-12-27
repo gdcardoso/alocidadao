@@ -42,7 +42,7 @@ export function Button({
     .filter(Boolean)
     .join(' ');
   return (
-    <button type={type} className={classes} {...rest}>
+    <button type={type} className={classes} data-variant={variant} {...rest}>
       {icon}
       {children}
     </button>

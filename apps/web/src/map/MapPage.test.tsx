@@ -91,7 +91,11 @@ function renderPage(path = '/mapa') {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  panelNeighborhoods.mockResolvedValue({ items: ['Centro', 'Vila Nova'], source: 'tenant' });
+  panelNeighborhoods.mockResolvedValue({
+    items: ['Centro', 'Vila Nova'],
+    source: 'tenant',
+    openCounts: {},
+  });
   panelOccurrenceSummary.mockResolvedValue({
     triage: 5,
     inProgress: 7,
@@ -201,7 +205,7 @@ describe('map page', () => {
   });
 
   it('hides the neighborhood filter when the tenant has none', async () => {
-    panelNeighborhoods.mockResolvedValue({ items: [], source: null });
+    panelNeighborhoods.mockResolvedValue({ items: [], source: null, openCounts: {} });
     renderPage();
     await screen.findByLabelText('Categoria');
     await waitFor(() => expect(panelOccurrences).toHaveBeenCalled());
@@ -209,7 +213,7 @@ describe('map page', () => {
   });
 
   it('ignores ?bairro when the tenant has no neighborhoods', async () => {
-    panelNeighborhoods.mockResolvedValue({ items: [], source: null });
+    panelNeighborhoods.mockResolvedValue({ items: [], source: null, openCounts: {} });
     renderPage('/mapa?bairro=Centro');
     await screen.findByText(
       metaText('2 ocorrências na triagem, em atendimento ou pendentes · todo o período'),

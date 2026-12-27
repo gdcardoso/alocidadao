@@ -53,6 +53,8 @@ function detail(over: Record<string, unknown> = {}, stats: Record<string, unknow
       staleTriageCount: 32,
       awaitingReviewCount: 5,
       lateReviewCount: 2,
+      lateCount: 15,
+      oldestDueAt: '2026-09-04T12:00:00-03:00',
       staleImpedimentCount: 0,
       avgResolutionDays: 3.9,
       teamCount: 5,
@@ -139,8 +141,9 @@ describe('TenantDetailPage', () => {
     expect(screen.getByText('8.912')).toBeInTheDocument();
     expect(screen.getByText('fizeram ao menos 1 relato')).toBeInTheDocument();
     expect(screen.getByText('148')).toBeInTheDocument();
-    expect(screen.getByText('32 na triagem há mais de 3 dias')).toBeInTheDocument();
-    expect(screen.getByText('2 há mais de 1 dia')).toBeInTheDocument();
+    // O atraso é o do prazo da etapa, no texto das filas do painel (A322).
+    expect(screen.getAllByText(/^15 atrasadas, a mais atrasada há\s/)[0]).toBeInTheDocument();
+    expect(screen.getByText('serviços para o gestor conferir')).toBeInTheDocument();
     expect(screen.getByText('3,9 dias')).toBeInTheDocument();
     expect(screen.getByText('últimos 30 dias')).toBeInTheDocument();
 
@@ -170,6 +173,8 @@ describe('TenantDetailPage', () => {
           staleTriageCount: 0,
           awaitingReviewCount: 0,
           lateReviewCount: 0,
+          lateCount: 0,
+          oldestDueAt: null,
           avgResolutionDays: null,
           activeAgentCount: 1,
           invitedAgentCount: 0,
@@ -180,8 +185,7 @@ describe('TenantDetailPage', () => {
     );
     renderPage();
     expect(await screen.findByText(metaText('SP · IBGE 3550308'))).toBeInTheDocument();
-    expect(screen.getByText('nenhuma na triagem há mais de 3 dias')).toBeInTheDocument();
-    expect(screen.getByText('nenhuma há mais de 1 dia')).toBeInTheDocument();
+    expect(screen.getByText('nenhuma atrasada')).toBeInTheDocument();
     expect(screen.getByText('1 ativo')).toBeInTheDocument();
     expect(screen.getByText('4 · 2 admins')).toBeInTheDocument();
     expect(screen.getByText('1 ativa')).toBeInTheDocument();
@@ -208,20 +212,21 @@ describe('TenantDetailPage', () => {
     expect(screen.getByText('Marina Dias · 12 out')).toBeInTheDocument();
   });
 
-  it('review card turns warning only with late reviews', async () => {
+  it('open card turns warning only with late occurrences (A322)', async () => {
     renderPage();
-    const card = (await screen.findByText('Aguardando revisão')).parentElement!;
+    const card = (await screen.findByText('Na triagem e em atendimento')).parentElement!;
     expect(card).toHaveAttribute('data-tone', 'warning');
-    expect(within(card).getByText('2 há mais de 1 dia')).toBeInTheDocument();
+    expect(within(card).getByText(/^15 atrasadas/)).toBeInTheDocument();
+    expect(screen.getByText('Aguardando revisão').parentElement).not.toHaveAttribute('data-tone');
     expect(screen.getByText('Cidadãos', { selector: 'span' }).parentElement).not.toHaveAttribute(
       'data-tone',
     );
   });
 
-  it('review card is plain without late reviews', async () => {
-    tenant.mockResolvedValue(detail({}, { lateReviewCount: 0 }));
+  it('open card is plain without late occurrences', async () => {
+    tenant.mockResolvedValue(detail({}, { lateCount: 0, oldestDueAt: null }));
     renderPage();
-    const card = (await screen.findByText('Aguardando revisão')).parentElement!;
+    const card = (await screen.findByText('Na triagem e em atendimento')).parentElement!;
     expect(card).not.toHaveAttribute('data-tone');
   });
 

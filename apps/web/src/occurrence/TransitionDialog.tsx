@@ -16,7 +16,8 @@ import { useNow } from '../format/use-now';
 import { DueDateField } from './DueDateField';
 import { photoMissing, photoState, type PhotoItem } from './photo-upload';
 import { PhotoPicker } from './PhotoPicker';
-import { defaultTeamId } from './team-meta';
+import { defaultTeamId, hasActiveAgent } from './team-meta';
+import { withTeam } from '../format/team';
 import { CopyInstructionsButton } from './CopyInstructionsButton';
 import { TeamOptions } from './TeamOptions';
 import { TextField, TransitionTextFields } from './TransitionTextFields';
@@ -154,11 +155,26 @@ export function TransitionDialog({
       departmentName: transition.toDepartmentName,
       publicStatus: transition.toPublicStatus,
     },
-    newTeam: needsTeam && chosenTeam ? { id: chosenTeam.id, name: chosenTeam.name } : null,
+    newTeam:
+      needsTeam && chosenTeam
+        ? { id: chosenTeam.id, name: chosenTeam.name, idle: !hasActiveAgent(chosenTeam) }
+        : null,
     currentPublicStatus: publicStatusOf(detail.status),
     count: detail.requestCount,
     citizensRead: transitionCitizensRead(transition, texts),
   });
+
+  // O botão diz a equipe escolhida ("Atribuir à Equipe Obras – Centro", A339) e, sem agente
+  // ativo, que é de propósito ("Atribuir mesmo assim", como nos Impedimentos; A316). Os dois
+  // juntos não cabiam no celular: o nome e o aviso já estão na opção marcada.
+  const idleTeam = needsTeam && chosenTeam ? !hasActiveAgent(chosenTeam) : false;
+  const assigning = /^Atribuir a uma equipe$/i.test(transition.label);
+  const confirmLabel =
+    needsTeam && chosenTeam && assigning
+      ? idleTeam
+        ? 'Atribuir mesmo assim'
+        : `Atribuir ${withTeam(chosenTeam.name, 'a')}`
+      : `${transition.label}${idleTeam ? ' mesmo assim' : ''}`;
 
   return (
     <Dialog
@@ -184,7 +200,7 @@ export function TransitionDialog({
             }
             onClick={submit}
           >
-            {transition.label}
+            {confirmLabel}
           </Button>
         </>
       }

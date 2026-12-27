@@ -39,6 +39,7 @@ import { TenantAlertLine } from './TenantAlertLine';
 import { TenantStatusActions } from './TenantStatusActions';
 import { TenantStatusBadge } from './TenantStatusBadge';
 import { textAsMeta } from '../../ui/text-as-meta';
+import { lateSummary } from '../../ui/late-band';
 import { useDocumentTitle } from '../../ui/use-document-title';
 
 const SUSPENDED_ENTER_MESSAGE = 'Reative a prefeitura para entrar no painel.';
@@ -209,8 +210,10 @@ export function TenantDetailPage() {
     },
   ];
 
-  const lateReviews = stats.lateReviewCount > 0;
-  const alerts = tenantAlerts(stats);
+  const late = stats.lateCount > 0;
+  // O atraso já está no cartão "Na triagem e em atendimento", logo acima: a linha de alertas fica
+  // com o resto (impedidas, categorias), sem repetir a frase.
+  const alerts = tenantAlerts({ ...stats, lateCount: 0 }, now);
 
   return (
     <div className={styles.page}>
@@ -298,21 +301,16 @@ export function TenantDetailPage() {
               <StatCard
                 label="Na triagem e em atendimento"
                 value={formatCount(stats.openCount)}
+                // O atraso pelo prazo da etapa, o mesmo número que a prefeitura vê (A322).
                 help={
-                  stats.staleTriageCount > 0
-                    ? `${stats.staleTriageCount} na triagem há mais de 3 dias`
-                    : 'nenhuma na triagem há mais de 3 dias'
+                  late ? lateSummary(stats.lateCount, stats.oldestDueAt, now) : 'nenhuma atrasada'
                 }
+                tone={late ? 'warning' : undefined}
               />
               <StatCard
                 label="Aguardando revisão"
                 value={formatCount(stats.awaitingReviewCount)}
-                help={
-                  lateReviews
-                    ? `${stats.lateReviewCount} há mais de 1 dia`
-                    : 'nenhuma há mais de 1 dia'
-                }
-                tone={lateReviews ? 'warning' : undefined}
+                help="serviços para o gestor conferir"
               />
               <StatCard
                 label="Tempo médio até a conclusão"

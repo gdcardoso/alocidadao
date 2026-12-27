@@ -42,8 +42,15 @@ const columns: DataTableColumn<TeamSummary>[] = [
     width: 140,
     cardHide: true,
     // Em texto, não só cor (#23). Desativada: fora da atribuição; muda no painel, pelo modo suporte.
+    // Ativa sem agente ativo leva o mesmo selo de aviso do painel: ninguém recebe a atividade (A333).
     render: (row) =>
-      row.active ? <Badge tone="success">Ativa</Badge> : <Badge tone="muted">Desativada</Badge>,
+      !row.active ? (
+        <Badge tone="muted">Desativada</Badge>
+      ) : row.activeAgentCount === 0 ? (
+        <Badge tone="warning">Sem agente ativo</Badge>
+      ) : (
+        <Badge tone="success">Ativa</Badge>
+      ),
   },
 ];
 
@@ -58,11 +65,15 @@ function teamCardMeta(row: TeamSummary) {
         row.departmentName,
         agentsText(row),
         `${row.openWorkOrderCount} ${row.openWorkOrderCount === 1 ? 'aberta' : 'abertas'}`,
-        row.active ? null : (
+        !row.active ? (
           <Badge key="off" tone="muted">
             Desativada
           </Badge>
-        ),
+        ) : row.activeAgentCount === 0 ? (
+          <Badge key="idle" tone="warning">
+            Sem agente ativo
+          </Badge>
+        ) : null,
       ]}
     />
   );

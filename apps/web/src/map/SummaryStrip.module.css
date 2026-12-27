@@ -53,9 +53,13 @@
 @media (max-width: 767px) {
   .strip {
     gap: 8px;
-    padding: 8px 16px;
+    /* Folga à direita maior que o degradê: rolada até o fim, o último cartão sai inteiro dele. */
+    padding: 8px 40px 8px 16px;
     overflow-x: auto;
     scrollbar-width: none;
+    /* O cartão cortado na borda some num degradê: sem ele, a faixa parecia ter três números e o
+       quarto ficava escondido sem pista (A343). */
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
   }
 
   .card {

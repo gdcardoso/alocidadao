@@ -53,6 +53,7 @@ import { REASON_ICONS } from '../ui/reason-icons';
 import { useToast } from '../ui/Toast';
 import { LoadError } from '../ui/LoadError';
 import styles from './PointPanel.module.css';
+import { shortTransitionLabel } from './transition-label';
 import { PublicationCard } from './PublicationCard';
 import { ReportThumb } from './ReportThumb';
 import { RowMenu } from '../ui/RowMenu';
@@ -71,6 +72,7 @@ import { isRefusal } from './transition-kind';
 import {
   errorCode,
   OCCURRENCE_CHANGED_MESSAGE,
+  OCCURRENCE_OUT_OF_REACH_MESSAGE,
   occurrenceKey,
   occurrenceWorkflowKey,
   useOccurrenceActions,
@@ -204,14 +206,16 @@ export function PointPanel({
   // A ocorrência sumiu do alcance (outro gestor juntou ou ela mudou de setor): fecha com o
   // aviso, mesmo com o detalhe antigo ainda no cache.
   const gone = errorCode(query.error) === 'occurrence_not_found';
+  // Já mostrada aqui, ela mudou; aberta por link sem nunca ter carregado, está fora do alcance.
+  const goneMessage = detail ? OCCURRENCE_CHANGED_MESSAGE : OCCURRENCE_OUT_OF_REACH_MESSAGE;
   const toast = useToast();
   const closedRef = useRef(false);
   useEffect(() => {
     if (!gone || closedRef.current) return;
     closedRef.current = true;
-    toast.show(OCCURRENCE_CHANGED_MESSAGE);
+    toast.show(goneMessage);
     onClose();
-  }, [gone, toast, onClose]);
+  }, [gone, goneMessage, toast, onClose]);
 
   async function run(action: OccurrenceAction) {
     const outcome = await actions.run(action);
@@ -263,7 +267,7 @@ export function PointPanel({
   if (!detail) {
     const message = query.error
       ? gone
-        ? OCCURRENCE_CHANGED_MESSAGE
+        ? goneMessage
         : query.error instanceof ApiError
           ? UNEXPECTED_ERROR_MESSAGE
           : NETWORK_ERROR_MESSAGE
@@ -610,7 +614,7 @@ export function PointPanel({
                     ? IMPEDIMENT_REASON_LABELS[impeded.impedimentReason]
                     : 'Motivo não informado'}
                   <span className={styles.impedimentWait}>
-                    {` · parada há ${formatElapsedShort(new Date(impeded.statusSince), now)}`}
+                    {` · impedida há ${formatElapsedShort(new Date(impeded.statusSince), now)}`}
                   </span>
                 </span>
               </p>
@@ -732,8 +736,14 @@ export function PointPanel({
                         icon={<TransitionIcon transition={otherTransitions[0]!} />}
                         disabled={busy || (inTriage && hasUnchecked)}
                         onClick={() => openTransition(otherTransitions[0]!)}
+                        aria-label={
+                          shortTransitionLabel(otherTransitions[0]!.label) !==
+                          otherTransitions[0]!.label
+                            ? otherTransitions[0]!.label
+                            : undefined
+                        }
                       >
-                        {otherTransitions[0]!.label}
+                        {shortTransitionLabel(otherTransitions[0]!.label)}
                       </Button>
                     ) : otherTransitions.length > 1 ? (
                       <RowMenu

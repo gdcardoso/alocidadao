@@ -1074,6 +1074,9 @@ export function registerBackofficeWorkflowRoutes(
               action: 'workflow.draft_discard',
               targetType: 'workflow',
               targetId: workflowId,
+              // Descartar o único rascunho apaga o workflow: o nome fica no evento, para a
+              // auditoria ainda dizer qual era (A320).
+              details: { targetName: wf.name },
             },
           );
         });

@@ -168,13 +168,17 @@ export function DatePicker({
       const frame = boxRef.current?.closest('[role="dialog"]')?.getBoundingClientRect();
       const floor = Math.min(window.innerHeight - 8, frame ? frame.bottom : Infinity);
       const fitsBelow = below + height <= floor;
-      // Embaixo; senão em cima; sem lugar nos dois (celular), preso ao pé da tela, por cima do
-      // que for preciso, para o "Hoje" não ficar de fora.
+      const fitsBelowInWindow = below + height <= window.innerHeight - 8;
+      // Embaixo dentro do diálogo; senão em cima; senão embaixo do campo passando da borda do
+      // diálogo (preso ao pé da tela, abria longe do campo; A318); sem lugar em nenhum (celular
+      // baixo), preso ao pé da tela, para o "Hoje" não ficar de fora.
       const top = fitsBelow
         ? below
         : above >= 8
           ? above
-          : Math.max(8, window.innerHeight - height - 8);
+          : fitsBelowInWindow
+            ? below
+            : Math.max(8, window.innerHeight - height - 8);
       const left = Math.max(8, Math.min(box.left, window.innerWidth - width - 8));
       setPosition({ top, left });
     }

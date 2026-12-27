@@ -6,7 +6,9 @@ import type { WorkflowStepType } from '@alocidadao/shared';
  * fila, o selo da gaveta e a lista de etapas dizem isto.
  */
 export const STEP_WHERE_LABELS: Record<WorkflowStepType, string> = {
-  review: 'Na prefeitura',
+  // "Na prefeitura" valia para tudo (a equipe em campo também é da prefeitura): o que a etapa de
+  // análise quer dizer é que a vez é de quem confere na secretaria (A337).
+  review: 'Com a secretaria',
   field: 'Em campo',
   citizen: 'Com o cidadão',
   final: 'Encerrada',

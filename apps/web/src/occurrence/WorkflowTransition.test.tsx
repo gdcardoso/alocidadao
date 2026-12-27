@@ -229,7 +229,7 @@ describe('PointPanel workflow integration', () => {
     expect(screen.getByText('Secretaria: Central 156')).toBeVisible();
     // Onde está, na língua do gestor: nada de "Análise/Campo" na gaveta.
     const card = screen.getByRole('region', { name: 'Andamento no fluxo' });
-    expect(within(card).getByText('Na prefeitura')).toBeVisible();
+    expect(within(card).getByText('Com a secretaria')).toBeVisible();
     expect(within(card).queryByText('Análise')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Encaminhar para Obras' }));
@@ -584,9 +584,16 @@ describe('PointPanel workflow integration', () => {
     expect(within(dialog).getByText('Escolha a equipe.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Enviar para campo' })).toBeDisabled();
     await user.click(only);
-    expect(within(dialog).getByRole('button', { name: 'Enviar para campo' })).toBeEnabled();
+    // Sem agente ativo: o botão e o efeito dizem que ninguém recebe agora (A316).
     expect(
-      within(dialog).getByText(metaText(/a equipe Obras · Norte recebe a atividade/)),
+      within(dialog).getByRole('button', { name: 'Enviar para campo mesmo assim' }),
+    ).toBeEnabled();
+    expect(
+      within(dialog).getByText(
+        metaText(
+          /a equipe Obras · Norte fica com a atividade, que só chega quando um agente entrar no app/,
+        ),
+      ),
     ).toBeInTheDocument();
   });
 

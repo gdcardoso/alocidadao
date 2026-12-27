@@ -77,7 +77,7 @@ afterEach(() => {
 });
 
 describe('CityInterestPage', () => {
-  it('shows ranking with +N last 30 days and Já é cliente badge', async () => {
+  it('shows ranking with +N last 30 days and Cliente once', async () => {
     renderPage();
     expect(
       await screen.findByRole('heading', { name: 'Interesse por cidade' }),
@@ -93,10 +93,10 @@ describe('CityInterestPage', () => {
     // Cliente não tem situação comercial a seguir (A312).
     expect(within(row).queryByText('Em negociação')).toBeNull();
     expect(within(row).getAllByText('Cliente')[0]).toBeInTheDocument();
-    expect(within(row).getAllByText('Já é cliente')[0]).toBeInTheDocument();
+    expect(within(row).getAllByText('Cliente')[0]).toBeInTheDocument();
     const other = screen.getByText('Bauru — SP').closest('tr')!;
     expect(within(other).getAllByText('Sem contato')[0]).toBeInTheDocument();
-    expect(within(other).queryByText('Já é cliente')).not.toBeInTheDocument();
+    expect(within(other).queryByText('Cliente')).not.toBeInTheDocument();
     expect(
       screen.getByText(
         'Cada pessoa conta uma vez por município. Não guardamos o local exato, só o município.',

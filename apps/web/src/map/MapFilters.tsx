@@ -15,6 +15,7 @@ import {
   STATUS_FILTER_LABELS,
   type MapQueryState,
 } from './map-query';
+import { useNeighborhoods } from './use-neighborhoods';
 import styles from './MapPage.module.css';
 
 export interface CategoryOption {
@@ -85,6 +86,26 @@ interface NeighborhoodFilterProps {
  * Quem usa só o mostra se houver bairros.
  */
 export function NeighborhoodFilter({ neighborhoods, value, onChange }: NeighborhoodFilterProps) {
+  // Os bairros com ocorrência aberta vêm primeiro, com o número ao lado: são onde há o que ver
+  // (A329). Os outros seguem em ordem alfabética, para quem procura um bairro pelo nome.
+  const { openCounts } = useNeighborhoods();
+  const withOpen = neighborhoods.filter((name) => (openCounts[name] ?? 0) > 0);
+  const without = neighborhoods.filter((name) => !((openCounts[name] ?? 0) > 0));
+  const option = (name: string) => {
+    const n = openCounts[name] ?? 0;
+    return {
+      value: name,
+      label: name,
+      ...(n > 0
+        ? {
+            hint: {
+              text: String(n),
+              label: n === 1 ? '1 ocorrência aberta' : `${n} ocorrências abertas`,
+            },
+          }
+        : {}),
+    };
+  };
   return (
     <SearchFilter
       pinnedLast={1}
@@ -93,7 +114,8 @@ export function NeighborhoodFilter({ neighborhoods, value, onChange }: Neighborh
       value={value ?? ALL_NEIGHBORHOODS}
       options={[
         { value: ALL_NEIGHBORHOODS, label: 'todos' },
-        ...neighborhoods.map((name) => ({ value: name, label: name })),
+        ...withOpen.map(option),
+        ...without.map(option),
         { value: NO_NEIGHBORHOOD, label: NO_NEIGHBORHOOD_LABEL },
       ]}
       onChange={(next) => onChange(next === ALL_NEIGHBORHOODS ? null : next)}
@@ -126,11 +148,11 @@ export function MapFilters({
     <>
       <FilterSelect
         name="Status"
-        // Fechada, a pílula diz o recorte em poucas palavras ("todas em aberto"); a lista traz o
-        // texto inteiro de cada opção.
+        // Fechada, a pílula diz o recorte em poucas palavras, com as palavras das opções ("em
+        // aberto" não é nenhuma situação do painel, A342); a lista traz o texto inteiro.
         valueLabel={
           state.status === 'open_and_in_progress'
-            ? 'todas em aberto'
+            ? 'triagem e atendimento'
             : STATUS_FILTER_LABELS[state.status]
         }
         value={state.status}

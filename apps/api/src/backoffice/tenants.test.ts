@@ -90,6 +90,12 @@ describe('prefeituras do backoffice', () => {
       name: 'E2',
     });
     await fx.seedImpediment(impededId, { teamId: team2, at: { lat: -25, lng: -49 }, hoursAgo: 30 });
+    // Prazo vencido nas atividades da atrasada: o atraso é o do prazo atual, como no painel (A322).
+    const oldestDue = new Date(Date.now() - 5 * 86_400_000);
+    await owner.db
+      .update(schema.workOrders)
+      .set({ dueAt: oldestDue })
+      .where(eq(schema.workOrders.tenantId, lateId.tenantId));
     await owner.db.insert(tenantContracts).values([
       {
         tenantId: lateId.tenantId,
@@ -123,10 +129,16 @@ describe('prefeituras do backoffice', () => {
       status: 'active',
       plan: 'complete',
       lateReviewCount: 1,
+      lateCount: 2,
       staleImpedimentCount: 1,
       activeCategoryCount: 2,
     });
-    expect(rows[1]).toMatchObject({ plan: null, lateReviewCount: 0, staleImpedimentCount: 1 });
+    expect(new Date(late.oldestDueAt!).getTime()).toBe(oldestDue.getTime());
+    expect(rows[1]).toMatchObject({
+      plan: null,
+      lateReviewCount: 0,
+      staleImpedimentCount: 1,
+    });
     expect(body.overview.activeTenants).toBeGreaterThanOrEqual(3);
   });
 

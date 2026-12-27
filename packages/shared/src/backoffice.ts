@@ -353,6 +353,10 @@ export const tenantSummarySchema = z.object({
   avgResolutionDays: avgDays,
   lateReviewCount: count,
   staleImpedimentCount: count,
+  /** Ocorrências com o prazo atual vencido, a régua do painel (A322). */
+  lateCount: count,
+  /** Prazo vencido mais antigo, para "a mais atrasada há N dias". */
+  oldestDueAt: z.iso.datetime().nullable(),
   activeCategoryCount: count,
 });
 export type TenantSummary = z.infer<typeof tenantSummarySchema>;
@@ -443,6 +447,9 @@ export const tenantDetailSchema = z.object({
     staleTriageCount: count,
     /** Impedimentos parados: a mesma conta do alerta da lista de prefeituras (A287). */
     staleImpedimentCount: count,
+    /** Ocorrências com o prazo atual vencido, a régua do painel (A322). */
+    lateCount: count,
+    oldestDueAt: z.iso.datetime().nullable(),
     awaitingReviewCount: count,
     lateReviewCount: count,
     avgResolutionDays: avgDays,

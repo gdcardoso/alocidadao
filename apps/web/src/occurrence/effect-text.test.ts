@@ -91,6 +91,20 @@ describe('transitionEffect', () => {
       'A ocorrência vai para Execução, e a Equipe Obras – Norte recebe a atividade; o cidadão passa a ver "Em atendimento".',
     );
   });
+
+  it('says nobody receives it yet when the team has no active agent (A316)', () => {
+    expect(
+      transitionEffect({
+        activeWorkOrder: null,
+        to: { stepType: 'field', stepName: 'Execução', publicStatus: 'in_progress' },
+        newTeam: { id: 't2', name: 'Equipe Obras – Norte', idle: true },
+        currentPublicStatus: 'open',
+        count: 1,
+      }),
+    ).toContain(
+      'e a Equipe Obras – Norte fica com a atividade, que só chega quando um agente entrar no app',
+    );
+  });
 });
 
 describe('activityContinues', () => {

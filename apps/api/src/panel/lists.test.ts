@@ -13,7 +13,6 @@ import {
   requestListResponseSchema,
   type GeoPoint,
 } from '@alocidadao/shared';
-import { randomInt } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
@@ -21,6 +20,7 @@ import { panelAuthHeader } from '../test/panel.js';
 import { daysAgo, panelFixtures } from '../test/panel-fixtures.js';
 import { testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { nextIbgeCode } from '../test/ibge.js';
 
 const owner = createDatabase(API_TEST_OWNER_URL);
 const appDb = createDatabase(API_TEST_APP_URL);
@@ -404,7 +404,7 @@ describe('GET /panel/neighborhoods', () => {
 
   it('GET /panel/neighborhoods returns distinct names when two IBGE neighborhoods share one', async () => {
     const seed = await seedBase();
-    const ibgeCode = String(randomInt(1_000_000, 9_999_999));
+    const ibgeCode = await nextIbgeCode(owner.db);
     await owner.db
       .update(schema.tenants)
       .set({ ibgeCode })

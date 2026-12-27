@@ -14,6 +14,7 @@ import type { EmailSender } from '../messaging/email.js';
 import type { PhoneCodeSender } from '../messaging/phone-code.js';
 import { panelFixtures } from '../test/panel-fixtures.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { nextIbgeCode } from '../test/ibge.js';
 
 const { users, memberships, tenants, devices } = schema;
 
@@ -51,7 +52,7 @@ async function createTenant(name: string, status: (typeof tenants.$inferInsert)[
       displayName: name,
       city: name,
       state: 'BA',
-      ibgeCode: String(randomInt(1_000_000, 9_999_999)),
+      ibgeCode: await nextIbgeCode(owner.db),
       status,
     })
     .returning();

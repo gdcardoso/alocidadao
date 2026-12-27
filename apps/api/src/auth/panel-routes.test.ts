@@ -15,6 +15,7 @@ import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 import { PANEL_REFRESH_COOKIE } from './panel-routes.js';
 import { startSession } from './session.js';
 import { verifyAccessToken } from './tokens.js';
+import { nextIbgeCode } from '../test/ibge.js';
 
 const { users, memberships, tenants, sessions, staffAuditEvents } = schema;
 
@@ -66,7 +67,7 @@ async function createTenant() {
       displayName: 'Prefeitura Painel',
       city: 'Painel',
       state: 'MG',
-      ibgeCode: String(randomInt(1_000_000, 9_999_999)),
+      ibgeCode: await nextIbgeCode(owner.db),
       status: 'active',
     })
     .returning();

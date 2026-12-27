@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import {
   createDatabase,
   parseIbgeNeighborhoods,
@@ -13,6 +12,7 @@ import { staffAuthHeader } from '../test/panel.js';
 import { panelFixtures } from '../test/panel-fixtures.js';
 import { testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { nextIbgeCode } from '../test/ibge.js';
 
 const { occurrences, staffAuditEvents, tenantNeighborhoods, tenants } = schema;
 
@@ -75,7 +75,7 @@ function call(
 /** Prefeitura com uma ocorrência em (lng 40.5, lat -39.5) e a malha do IBGE com o bairro "Centro". */
 async function seedTenant() {
   const seeded = await fx.seedPanelTenant();
-  const ibgeCode = String(randomInt(1_000_000, 9_999_999));
+  const ibgeCode = await nextIbgeCode(owner.db);
   await owner.db.update(tenants).set({ ibgeCode }).where(eq(tenants.id, seeded.tenantId));
   await upsertIbgeNeighborhoods(
     owner.db,

@@ -9,6 +9,7 @@ import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 import { appAuthHeader, TEST_AUTH_SECRET } from '../test/session.js';
 import { requireAuth, registerAuth } from './plugin.js';
 import { requireTenantMember } from './tenant-context.js';
+import { nextIbgeCode } from '../test/ibge.js';
 
 const { users, tenants, memberships } = schema;
 
@@ -35,7 +36,7 @@ async function createTenant(status: (typeof tenants.$inferInsert)['status'] = 'a
       displayName: 'Vínculo',
       city: 'Vínculo',
       state: 'MG',
-      ibgeCode: String(randomInt(1_000_000, 9_999_999)),
+      ibgeCode: await nextIbgeCode(owner.db),
       status,
     })
     .returning();

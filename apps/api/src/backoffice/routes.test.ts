@@ -16,6 +16,7 @@ import { panelFixtures } from '../test/panel-fixtures.js';
 import { testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 import { registerBackofficeRoutes } from './routes.js';
+import { nextIbgeCode } from '../test/ibge.js';
 
 const { users, staffAuditEvents, municipalities, cityInterest } = schema;
 
@@ -55,7 +56,7 @@ const newEmail = () => `auditoria.${randomUUID()}@teste.dev`;
 const newPhone = () => `+55519${String(randomInt(0, 100_000_000)).padStart(8, '0')}`;
 
 async function newMunicipality(name: string) {
-  const ibgeCode = String(randomInt(1_000_000, 9_999_999));
+  const ibgeCode = await nextIbgeCode(owner.db);
   await owner.db.insert(municipalities).values({
     ibgeCode,
     name,

@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import { createDatabase, schema } from '@alocidadao/db';
 import { cityInterestResponseSchema } from '@alocidadao/shared';
 import { eq, sql } from 'drizzle-orm';
@@ -8,6 +7,7 @@ import { staffAuthHeader } from '../test/panel.js';
 import { panelFixtures } from '../test/panel-fixtures.js';
 import { appAuthHeader, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { nextIbgeCode } from '../test/ibge.js';
 
 const { cityInterest, municipalities, municipalityLeads, staffAuditEvents } = schema;
 
@@ -38,7 +38,7 @@ async function backoffice(
 
 /** Município com um pedido de interesse; o código IBGE é aleatório para não colidir. */
 async function cityWithInterest(name: string) {
-  const ibgeCode = String(randomInt(1_000_000, 9_999_999));
+  const ibgeCode = await nextIbgeCode(owner.db);
   await owner.db.insert(municipalities).values({
     ibgeCode,
     name,

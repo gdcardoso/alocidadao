@@ -35,14 +35,21 @@ const STATUS_TONE: Record<CityInterestRow['commercialStatus'], BadgeTone> = {
 const cityLabel = (row: CityInterestRow) => `${row.name} — ${row.state}`;
 
 /** P5 · Interesse por cidade: ranking do comercial. Admin e Suporte. */
-/** Cartão do celular: "3 pedidos · +2 em 30 dias" e a situação comercial (não para cliente). */
+/**
+ * Cartão do celular: "3 pedidos · +2 em 30 dias" e a situação comercial, ou "Cliente" (a coluna
+ * Situação comercial não aparece no cartão).
+ */
 function interestCardMeta(row: CityInterestRow) {
   return (
     <CardMeta
       items={[
         `${row.requestCount} ${row.requestCount === 1 ? 'pedido' : 'pedidos'}`,
         row.last30Days > 0 ? `+${row.last30Days} em 30 dias` : 'nenhum em 30 dias',
-        row.isCustomer ? null : (
+        row.isCustomer ? (
+          <Badge key="status" tone="success">
+            Cliente
+          </Badge>
+        ) : (
           <Badge key="status" tone={STATUS_TONE[row.commercialStatus]}>
             {COMMERCIAL_STATUS_LABELS[row.commercialStatus]}
           </Badge>
@@ -106,9 +113,10 @@ export function CityInterestPage() {
       header: 'Município',
       width: 260,
       render: (row) => (
+        // "Cliente" fica só na coluna Situação comercial (no celular, no cartão): o selo ao lado do
+        // nome dizia o mesmo duas vezes na linha (A336).
         <span className={styles.cityCell}>
           <span className={styles.city}>{cityLabel(row)}</span>
-          {row.isCustomer ? <Badge tone="success">Já é cliente</Badge> : null}
         </span>
       ),
     },

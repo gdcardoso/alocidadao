@@ -63,7 +63,7 @@ describe('ContractTab', () => {
     const name = screen.getByLabelText('Nome de exibição');
     await user.clear(name);
     await user.type(name, 'Prefeitura Nova');
-    const included = screen.getByLabelText('Agentes e gestores incluídos');
+    const included = screen.getByLabelText('Gestores e agentes incluídos');
     await user.clear(included);
     await user.type(included, '80');
     await user.clear(screen.getByLabelText('Fim da vigência'));
@@ -94,7 +94,7 @@ describe('ContractTab', () => {
   it('validates the dates and included users like the signup form', async () => {
     renderTab();
     const user = userEvent.setup();
-    const included = screen.getByLabelText('Agentes e gestores incluídos');
+    const included = screen.getByLabelText('Gestores e agentes incluídos');
     await user.clear(included);
     await user.type(included, '0');
     fireEnds('01/10/2026');

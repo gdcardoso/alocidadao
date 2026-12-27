@@ -7,7 +7,12 @@ export function SupportLinks() {
   const contact = useSupportContact();
   return (
     <span className={styles.links}>
-      <a href={whatsappLink(contact.whatsapp)} target="_blank" rel="noreferrer">
+      <a
+        className={styles.phone}
+        href={whatsappLink(contact.whatsapp)}
+        target="_blank"
+        rel="noreferrer"
+      >
         WhatsApp {formatWhatsapp(contact.whatsapp)}
       </a>{' '}
       ou <a href={`mailto:${contact.email}`}>{contact.email}</a>

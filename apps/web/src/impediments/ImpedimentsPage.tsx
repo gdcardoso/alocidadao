@@ -68,7 +68,9 @@ export function ImpedimentsPage() {
           <OctagonAlert size={13} aria-hidden="true" />
           {reason ?? IMPEDIMENT_REASON_LABELS.other}
         </span>
-        <span className={styles.wait}>parada {formatElapsed(new Date(item.statusSince), now)}</span>
+        <span className={styles.wait}>
+          impedida {formatElapsed(new Date(item.statusSince), now)}
+        </span>
         {item.dueAt ? (
           <LateText band={bandOf(item)}>
             {/* O prazo é o da etapa atual: a decisão de quem está no painel, não da equipe. */}

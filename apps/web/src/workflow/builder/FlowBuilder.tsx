@@ -137,7 +137,7 @@ function useKeepOpened<S extends BuilderStep, T extends BuilderTransition>(
 export function FlowBuilder<S extends BuilderStep, T extends BuilderTransition>(
   props: FlowBuilderProps<S, T>,
 ) {
-  const { graph, editable, problems, openRef, diagramHeight = 420 } = props;
+  const { graph, editable, problems, openRef, diagramHeight = 560 } = props;
   const { rootRef, requestFocus } = useBuilderFocus();
   const [opened, setOpened] = useState<Opened | null>(null);
   const [confirming, setConfirming] = useState<BuilderTarget | null>(null);

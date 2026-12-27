@@ -83,7 +83,7 @@ describe('SitePage', () => {
     const note = screen.getByLabelText('Frase de prazo de resposta');
     await user.clear(note);
     await user.type(note, 'Resposta em 1 dia útil.');
-    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar contato' }));
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith({
         whatsapp: '+5511988771020',
@@ -91,7 +91,7 @@ describe('SitePage', () => {
         responseNote: 'Resposta em 1 dia útil.',
       }),
     );
-    expect(await screen.findByText('Contato salvo.')).toBeInTheDocument();
+    expect(await screen.findByText('Contato salvo no site e nos painéis.')).toBeInTheDocument();
   });
 
   it('shows validation errors under the fields and does not save', async () => {
@@ -102,7 +102,7 @@ describe('SitePage', () => {
     await user.clear(screen.getByLabelText('E-mail'));
     await user.type(screen.getByLabelText('E-mail'), 'sem-arroba');
     await user.clear(screen.getByLabelText('Frase de prazo de resposta'));
-    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar contato' }));
     expect(
       await screen.findByText('Informe um celular com DDD, como (62) 98208-9667.'),
     ).toBeInTheDocument();
@@ -114,9 +114,9 @@ describe('SitePage', () => {
   it('shows an alert when the API refuses the save', async () => {
     update.mockRejectedValue(new ApiError(400, { code: 'invalid_body' }));
     const user = renderPage();
-    await user.click(await screen.findByRole('button', { name: 'Salvar' }));
+    await user.click(await screen.findByRole('button', { name: 'Salvar contato' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.queryByText('Contato salvo.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Contato salvo no site e nos painéis.')).not.toBeInTheDocument();
   });
 
   it('support goes back to the tenants list', async () => {

@@ -24,6 +24,8 @@ import { TopBar } from '../ui/TopBar';
 import { LoadError } from '../ui/LoadError';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import own from './StationQueuePage.module.css';
+import { matchesQueueSearch } from '../lists/queue-search';
+import { QueueSearch } from '../lists/QueueSearch';
 import { STEP_WHERE_LABELS } from '../format/step-where';
 import { filterSummary } from '../ui/filter-summary';
 
@@ -102,6 +104,18 @@ export function StationQueuePage() {
   const categoryId = uuidOrNull(params.get('categoria'));
   const stepType = stepTypeOrNull(params.get('tipo'));
   const occurrenceId = uuidOrNull(params.get('ocorrencia'));
+  const term = params.get('q') ?? '';
+  function setTerm(value: string) {
+    setParams(
+      (previous) => {
+        const search = new URLSearchParams(previous);
+        if (value) search.set('q', value);
+        else search.delete('q');
+        return search;
+      },
+      { replace: true },
+    );
+  }
   const now = useNow();
 
   const stations = useMemo(
@@ -195,15 +209,18 @@ export function StationQueuePage() {
 
   const categoryName = categories.find((item) => item.id === categoryId)?.name;
   const data = queue.data;
-  const rows: QueueRow[] = data?.items ?? [];
+  const allRows: QueueRow[] = data?.items ?? [];
+  // A busca filtra a fila já carregada (vem inteira, até 200 por secretaria; A324).
+  const rows = term.trim() ? allRows.filter((row) => matchesQueueSearch(row, term)) : allRows;
   // A fila vem pelo prazo mais próximo: a primeira atrasada é a que está há mais tempo vencida.
+  // Marcas e resumo contam a fila inteira: a busca só esconde linhas, não muda o atraso.
   const bandOf = queueBands(
-    rows,
+    allRows,
     (row) => row.occurrenceId,
     (row) => row.stepDueAt,
     now,
   );
-  const lateRows = rows.filter((row) => bandOf(row) !== 'none');
+  const lateRows = allRows.filter((row) => bandOf(row) !== 'none');
   const late = lateSummary(lateRows.length, lateRows[0]?.stepDueAt ?? null, now);
   // Na versão curta, o tamanho da fila vem junto ("3 de 13 atrasadas"): só as atrasadas
   // escondiam que havia outras 10 esperando.
@@ -272,10 +289,13 @@ export function StationQueuePage() {
                 : 'Nenhuma secretaria vinculada à sua conta'
         }
         actions={
-          <Link to="/mapa" className={styles.mapLink}>
-            <MapIcon size={16} aria-hidden="true" />
-            Ver no mapa
-          </Link>
+          <>
+            <QueueSearch value={term} onChange={setTerm} />
+            <Link to="/mapa" className={styles.mapLink}>
+              <MapIcon size={16} aria-hidden="true" />
+              Ver no mapa
+            </Link>
+          </>
         }
         filters={
           stations.length > 0 ? (
@@ -345,7 +365,15 @@ export function StationQueuePage() {
             </p>
           ) : null}
           {error ? <LoadError message={error} onRetry={() => void queue.refetch()} /> : null}
-          {data && rows.length === 0 ? (
+          {data && allRows.length > 0 && rows.length === 0 ? (
+            <div className={styles.state}>
+              <p>Nenhuma ocorrência da fila com “{term.trim()}”.</p>
+              <p>
+                Busque pelo número do protocolo (7 ou 2026-000007) ou por um trecho do endereço.
+              </p>
+            </div>
+          ) : null}
+          {data && allRows.length === 0 ? (
             <EmptyQueue
               current="stationQueue"
               text={
@@ -506,7 +534,8 @@ export function StationQueuePage() {
           ) : null}
           {rows.length > 0 ? (
             <p className={styles.footer}>
-              Mostrando {rows.length} de {data?.total ?? rows.length}
+              Mostrando {rows.length} de{' '}
+              {term.trim() ? allRows.length : (data?.total ?? rows.length)}
               <span className={styles.shortcuts}>
                 <kbd>J</kbd> próxima · <kbd>K</kbd> anterior · <kbd>Esc</kbd> fecha o painel
               </span>

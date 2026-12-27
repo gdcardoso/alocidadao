@@ -55,6 +55,16 @@ type SummaryRow = {
   active_category_count: number;
 };
 
+/** Atraso pelo prazo atual da etapa, a mesma régua do painel (A322). */
+type DeadlineRow = {
+  tenant_id: string;
+  late_count: number;
+  oldest_due_at: string | Date | null;
+};
+
+const isoOrNull = (value: string | Date | null | undefined): string | null =>
+  value ? new Date(value).toISOString() : null;
+
 type OverviewRow = {
   active_tenants: number;
   onboarding_tenants: number;
@@ -92,6 +102,9 @@ async function loadTenantDetail(tx: Transaction, tenantId: string) {
   // Os alertas da Visão geral vêm da mesma conta da lista (A287): impedimento parado incluído.
   const summary = (
     await tx.execute<SummaryRow>(sql`select * from platform_tenant_summaries()`)
+  ).rows.find((row) => row.tenant_id === tenantId);
+  const deadline = (
+    await tx.execute<DeadlineRow>(sql`select * from platform_tenant_deadlines()`)
   ).rows.find((row) => row.tenant_id === tenantId);
   // Contrato vigente: o de `starts_on` mais recente.
   const [contract] = await tx
@@ -141,6 +154,8 @@ async function loadTenantDetail(tx: Transaction, tenantId: string) {
       openCount: detail.open_count,
       staleTriageCount: detail.stale_triage_count,
       staleImpedimentCount: summary?.stale_impediment_count ?? 0,
+      lateCount: deadline?.late_count ?? 0,
+      oldestDueAt: isoOrNull(deadline?.oldest_due_at),
       awaitingReviewCount: detail.awaiting_review_count,
       lateReviewCount: detail.late_review_count,
       avgResolutionDays: num(detail.avg_resolution_days),
@@ -185,13 +200,15 @@ export function registerTenantRoutes(
     async (request, reply) => {
       const staff = await requirePlatformStaff(db, request, reply);
       if (!staff) return reply;
-      const { overview, summaries, tenantRows, contracts } = await withContext(
+      const { overview, summaries, deadlines, tenantRows, contracts } = await withContext(
         db,
         staff,
         async (tx) => ({
           overview: (await tx.execute<OverviewRow>(sql`select * from platform_overview()`))
             .rows[0]!,
           summaries: (await tx.execute<SummaryRow>(sql`select * from platform_tenant_summaries()`))
+            .rows,
+          deadlines: (await tx.execute<DeadlineRow>(sql`select * from platform_tenant_deadlines()`))
             .rows,
           tenantRows: await tx
             .select({
@@ -218,6 +235,7 @@ export function registerTenantRoutes(
         if (!planOf.has(contract.tenantId)) planOf.set(contract.tenantId, contract.plan as Plan);
       }
       const summaryOf = new Map(summaries.map((s) => [s.tenant_id, s]));
+      const deadlineOf = new Map(deadlines.map((d) => [d.tenant_id, d]));
 
       const items = tenantRows
         .toSorted(
@@ -227,6 +245,7 @@ export function registerTenantRoutes(
         )
         .map((tenant) => {
           const s = summaryOf.get(tenant.id);
+          const d = deadlineOf.get(tenant.id);
           return {
             id: tenant.id,
             displayName: tenant.displayName,
@@ -238,6 +257,8 @@ export function registerTenantRoutes(
             avgResolutionDays: num(s?.avg_resolution_days ?? null),
             lateReviewCount: s?.late_review_count ?? 0,
             staleImpedimentCount: s?.stale_impediment_count ?? 0,
+            lateCount: d?.late_count ?? 0,
+            oldestDueAt: isoOrNull(d?.oldest_due_at),
             activeCategoryCount: s?.active_category_count ?? 0,
           };
         });

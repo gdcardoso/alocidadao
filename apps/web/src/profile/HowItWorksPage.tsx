@@ -37,6 +37,10 @@ const TERMS: Term[] = [
     text: 'O fluxo é o caminho que a ocorrência faz até terminar; cada passo é uma etapa (Triagem, Execução, Revisão…). "Ver etapas do fluxo", na ocorrência, mostra onde ela está e para onde pode ir.',
   },
   {
+    term: 'Onde está',
+    text: 'De quem é a vez na etapa: "Com a secretaria" (alguém da secretaria analisa ou confere), "Em campo" (a equipe faz o serviço), "Com o cidadão" (espera uma resposta dele) ou "Encerrada".',
+  },
+  {
     term: 'Atividade',
     text: 'O serviço que uma equipe faz em campo para a ocorrência. O agente recebe no app.',
   },

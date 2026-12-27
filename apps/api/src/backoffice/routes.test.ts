@@ -741,10 +741,11 @@ function minimalTemplateGraph() {
   };
 }
 
-// Só chaves sem dado pessoal: rota, código IBGE, motivo e ids (o workflow e a versão de origem
-// de um clone).
+// Só chaves sem dado pessoal: rota, código IBGE, motivo, ids (o workflow e a versão de origem
+// de um clone) e o nome do fluxo descartado (configuração, não pessoa; A320).
 const ALLOWED_DETAIL_KEYS = [
   'route',
+  'targetName',
   'ibgeCode',
   'reason',
   'sourceWorkflowId',

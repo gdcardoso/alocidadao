@@ -104,11 +104,15 @@ type AuditEvent = {
   action: StaffAuditAction;
   targetType: string | null;
   targetId: string | null;
-  /** Só ids e rotas: a gestão da prefeitura lê esta tabela. */
+  /**
+   * Só ids, rotas e o nome de um alvo da prefeitura que deixa de existir (`targetName`, como o
+   * workflow descartado; A320): a gestão da prefeitura lê esta tabela, nada de dado pessoal.
+   */
   details?:
     | { route: string }
     | { sourceWorkflowId: string; sourceVersionId: string }
     | { fromRadiusM: number; toRadiusM: number }
+    | { targetName: string }
     | null;
 };
 

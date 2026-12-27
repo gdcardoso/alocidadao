@@ -29,6 +29,8 @@ import { workOrderTone } from '../ui/status-tone';
 import { TopBar } from '../ui/TopBar';
 import { LoadError } from '../ui/LoadError';
 import styles from './Lists.module.css';
+import { matchesQueueSearch } from './queue-search';
+import { QueueSearch } from './QueueSearch';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import { ShortcutsHint } from '../ui/ShortcutsHint';
 import { filterSummary, neighborhoodLabel } from '../ui/filter-summary';
@@ -60,6 +62,19 @@ export function InProgressPage() {
     neighborhoods.items,
   );
   const now = useNow();
+  const term = params.get('q') ?? '';
+
+  function setTerm(value: string) {
+    setParams(
+      (previous) => {
+        const search = new URLSearchParams(previous);
+        if (value) search.set('q', value);
+        else search.delete('q');
+        return search;
+      },
+      { replace: true },
+    );
+  }
 
   function update(patch: {
     categoryId?: string | null;
@@ -114,7 +129,9 @@ export function InProgressPage() {
   const categoryName = categories.find((item) => item.id === categoryId)?.name;
 
   const data = list.data;
-  const rows = data?.items ?? [];
+  const allRows = data?.items ?? [];
+  // A busca filtra o que já veio (a fila vem inteira, até 200): sem ida ao servidor (A324).
+  const rows = term.trim() ? allRows.filter((row) => matchesQueueSearch(row, term)) : allRows;
   // J/K como na Triagem e na fila: abre a próxima e a anterior sem tirar a mão do teclado.
   useRowShortcuts(
     rows.map((row) => row.occurrenceId),
@@ -130,7 +147,7 @@ export function InProgressPage() {
       ),
   );
   const bandOf = queueBands(
-    rows,
+    allRows,
     (row) => row.occurrenceId,
     (row) => row.dueAt,
     now,
@@ -260,6 +277,7 @@ export function InProgressPage() {
       <TopBar
         title="Em atendimento"
         subtitle={data ? subtitle(data.total) : undefined}
+        actions={<QueueSearch value={term} onChange={setTerm} />}
         // No celular, os filtros recolhem num botão "Filtros (n)", como no Mapa.
         activeFilters={activeFilters}
         activeSummary={filterSummary([
@@ -318,8 +336,16 @@ export function InProgressPage() {
       <div className={styles.area}>
         <div className={styles.content}>
           {error ? <LoadError message={error} onRetry={() => void list.refetch()} /> : null}
-          {data && rows.length === 0 ? (
+          {data && allRows.length === 0 ? (
             <p className={styles.state}>Nenhuma ocorrência em atendimento.</p>
+          ) : null}
+          {data && allRows.length > 0 && rows.length === 0 ? (
+            <div className={styles.state}>
+              <p>Nenhuma ocorrência em atendimento com “{term.trim()}”.</p>
+              <p className={styles.stateHelp}>
+                Busque pelo número do protocolo (7 ou 2026-000007) ou por um trecho do endereço.
+              </p>
+            </div>
           ) : null}
           {rows.length > 0 ? (
             <>
@@ -344,7 +370,8 @@ export function InProgressPage() {
                 }
               />
               <p className={styles.footer}>
-                Mostrando {rows.length} de {data?.total ?? rows.length}
+                Mostrando {rows.length} de{' '}
+                {term.trim() ? allRows.length : (data?.total ?? rows.length)}
                 <ShortcutsHint />
               </p>
             </>

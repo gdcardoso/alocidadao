@@ -57,7 +57,7 @@ export function TenantsPage() {
    * não está ativa, e o alerta numa linha própria, em destaque.
    */
   const tenantCardMeta = (row: TenantSummary) => {
-    const alerts = tenantAlerts(row);
+    const alerts = tenantAlerts(row, now);
     return (
       <>
         <CardMeta
@@ -131,7 +131,7 @@ export function TenantsPage() {
       header: 'Alertas',
       width: 250,
       render: (row) => {
-        const alerts = tenantAlerts(row);
+        const alerts = tenantAlerts(row, now);
         if (alerts.length === 0) return <span className={styles.none}>—</span>;
         return (
           <span className={styles.alerts}>

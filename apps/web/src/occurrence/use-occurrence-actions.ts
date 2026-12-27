@@ -87,6 +87,12 @@ export type ActionOutcome =
 export const UNDO_WINDOW_MS = 8000;
 
 export const OCCURRENCE_CHANGED_MESSAGE = 'Esta ocorrência mudou. Atualizamos o painel.';
+/**
+ * Link para uma ocorrência que nunca abriu aqui (compartilhada, antiga, de outra secretaria):
+ * "mudou" era falso, nada tinha sido mostrado antes (A330).
+ */
+export const OCCURRENCE_OUT_OF_REACH_MESSAGE =
+  'Esta ocorrência não está no seu alcance: pode ter sido juntada a outra ou passado para outra secretaria.';
 export const BOTH_HAVE_WORK_ORDERS_MESSAGE =
   'As duas ocorrências têm atividade em andamento. Cancele uma antes de juntar.';
 

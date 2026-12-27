@@ -594,7 +594,7 @@ describe('point panel', () => {
       screen.queryByText('Equipe Tapa-buraco Centro registrou um impedimento'),
     ).not.toBeInTheDocument();
     // O motivo e a espera aparecem antes de abrir a decisão.
-    expect(screen.getByText(/· parada há 2 dias/)).toBeInTheDocument();
+    expect(screen.getByText(/· impedida há 2 dias/)).toBeInTheDocument();
     expect(screen.getByText(/Falta material/)).toBeInTheDocument();
     // Uma interface só para a decisão: a gaveta não repete os botões, leva à aba.
     expect(screen.getByRole('button', { name: 'Decidir o próximo passo' })).toBeInTheDocument();
@@ -837,11 +837,11 @@ describe('point panel', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('404 occurrence_not_found closes the panel with the changed notice', async () => {
+  it('404 occurrence_not_found on first load closes the panel with the out-of-reach notice (A330)', async () => {
     panelOccurrence.mockRejectedValue(new ApiError(404, { code: 'occurrence_not_found' }));
     const { onClose } = renderPanel();
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Esta ocorrência mudou. Atualizamos o painel.',
+      'Esta ocorrência não está no seu alcance: pode ter sido juntada a outra ou passado para outra secretaria.',
     );
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Não foi possível concluir. Tente de novo.')).not.toBeInTheDocument();

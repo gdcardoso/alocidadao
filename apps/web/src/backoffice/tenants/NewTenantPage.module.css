@@ -41,7 +41,8 @@
 
 .row {
   display: flex;
-  gap: 12px;
+  /* Colunas lado a lado: 24 px, para o rótulo da direita não encostar no campo da esquerda (A335). */
+  gap: 12px 24px;
 }
 
 .grow {

@@ -188,11 +188,14 @@ export function OccurrenceMap({ items, bounds, selectedId, focus, onSelect }: Oc
             [Math.max(...lngs), Math.max(...lats)],
           ],
           {
-            // No desktop a legenda ocupa o canto de baixo à esquerda: folga maior desse lado.
+            // A legenda ocupa o canto de baixo à esquerda (aberta na tela larga; fechada, o botão
+            // dela): folga maior desse lado, também no celular (A326).
             padding:
-              map.getContainer().clientWidth >= 768
+              map.getContainer().clientWidth >= 1280
                 ? { top: 90, right: 90, bottom: 90, left: 300 }
-                : 50,
+                : map.getContainer().clientWidth >= 768
+                  ? { top: 70, right: 70, bottom: 90, left: 70 }
+                  : { top: 50, right: 50, bottom: 80, left: 50 },
             maxZoom: FIRST_POINT_ZOOM + 1,
             duration: 0,
           },

@@ -8,11 +8,14 @@ const ITEMS = [
   { color: DEADLINE_PIN_COLORS.none, label: 'Sem prazo' },
 ] as const;
 
-/** Aberta na tela grande; no celular começa fechada para não cobrir o mapa. */
+/**
+ * Aberta só na tela larga; abaixo de 1280 (tablet, notebook pequeno, celular) começa fechada:
+ * aberta, cobria pinos do canto (A326).
+ */
 const openByDefault = () =>
   typeof window === 'undefined' || !window.matchMedia
     ? true
-    : window.matchMedia('(min-width: 768px)').matches;
+    : window.matchMedia('(min-width: 1280px)').matches;
 
 /** Legenda do mapa (canto inferior esquerdo): a cor do pino é a situação do prazo. */
 export function MapLegend() {

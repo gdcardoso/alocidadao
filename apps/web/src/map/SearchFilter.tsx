@@ -6,6 +6,8 @@ import styles from './SearchFilter.module.css';
 export interface SearchFilterOption {
   value: string;
   label: string;
+  /** Número à direita (ocorrências abertas no bairro) e o que ele quer dizer, para o leitor. */
+  hint?: { text: string; label: string };
 }
 
 export interface SearchFilterProps {
@@ -190,8 +192,14 @@ export function SearchFilter({
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setActive(index)}
                   onClick={() => choose(option)}
+                  aria-label={option.hint ? `${option.label}, ${option.hint.label}` : undefined}
                 >
-                  {option.label}
+                  <span className={styles.optionLabel}>{option.label}</span>
+                  {option.hint ? (
+                    <span className={styles.hint} aria-hidden="true">
+                      {option.hint.text}
+                    </span>
+                  ) : null}
                 </li>
               ))
             )}

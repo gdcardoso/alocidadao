@@ -116,6 +116,8 @@ export const neighborhoodFilterSchema = z.string().min(1).max(120).optional();
 export const neighborhoodsResponseSchema = z.object({
   items: z.array(z.string()),
   source: z.enum(['ibge', 'tenant']).nullable(),
+  /** Ocorrências na triagem, em atendimento ou pendentes por bairro, no alcance de quem pede. */
+  openCounts: z.record(z.string(), z.number().int().nonnegative()).default({}),
 });
 export type NeighborhoodsResponse = z.infer<typeof neighborhoodsResponseSchema>;
 

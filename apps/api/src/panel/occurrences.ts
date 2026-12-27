@@ -372,13 +372,32 @@ export async function loadNeighborhoods(
   db: Database,
   identity: PanelIdentity,
 ): Promise<NeighborhoodsResponse> {
-  const result = await withContext(db, panelDbContext(identity), (tx) =>
-    tx.execute<{ name: string; source: 'ibge' | 'tenant' }>(
+  const { result, open } = await withContext(db, panelDbContext(identity), async (tx) => ({
+    result: await tx.execute<{ name: string; source: 'ibge' | 'tenant' }>(
       sql`select distinct name, source from effective_neighborhoods(${identity.tenantId}::uuid)`,
     ),
-  );
+    // Ocorrências abertas por bairro, no alcance de quem pede: o filtro mostra onde há o que ver,
+    // em vez de 687 nomes iguais que levavam a "Nenhuma ocorrência" (A329).
+    open: await tx
+      .select({ name: occurrences.neighborhood, n: count() })
+      .from(occurrences)
+      .innerJoin(categories, eq(categories.id, occurrences.categoryId))
+      .where(
+        and(
+          eq(occurrences.tenantId, identity.tenantId),
+          inArray(occurrences.status, MAP_STATUSES.open_and_in_progress),
+          sql`${occurrences.neighborhood} is not null`,
+          occurrenceDepartmentScope(identity),
+        ),
+      )
+      .groupBy(occurrences.neighborhood),
+  }));
   const items = result.rows.map((row) => row.name).toSorted((a, b) => a.localeCompare(b, 'pt-BR'));
-  return { items, source: result.rows[0]?.source ?? null };
+  const known = new Set(items);
+  const openCounts = Object.fromEntries(
+    open.flatMap((row) => (row.name && known.has(row.name) ? [[row.name, row.n]] : [])),
+  );
+  return { items, source: result.rows[0]?.source ?? null, openCounts };
 }
 
 /** Escapa `%`, `_` e `\` para o texto valer literalmente no ILIKE. */

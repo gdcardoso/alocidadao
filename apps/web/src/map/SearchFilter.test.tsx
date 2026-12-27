@@ -43,6 +43,15 @@ describe('filterOptions', () => {
     expect(filterOptions(OPTIONS, 'PLANALTO').map((o) => o.value)).toEqual(['planalto', 'alti']);
     expect(filterOptions(OPTIONS, '  ')).toHaveLength(OPTIONS.length);
   });
+
+  it('orders name starts, then word starts, then the rest (A328)', () => {
+    const options = [
+      { value: 'goia', label: 'Bairro Goiá Setor Veloso' },
+      { value: 'alto', label: 'Altosetor' },
+      { value: 'aero', label: 'Setor Aeroporto' },
+    ];
+    expect(filterOptions(options, 'setor').map((o) => o.value)).toEqual(['aero', 'goia', 'alto']);
+  });
 });
 
 describe('SearchFilter (A291)', () => {

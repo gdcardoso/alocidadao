@@ -121,6 +121,10 @@
   flex: 1;
 }
 
+.helpLink {
+  padding: 0 12px 8px;
+}
+
 .user {
   display: flex;
   align-items: center;
@@ -383,6 +387,7 @@ a.userLink:focus-visible {
   }
 
   .item[data-mobile='more'],
+  .helpLink,
   .spacer,
   .user,
   .legal,

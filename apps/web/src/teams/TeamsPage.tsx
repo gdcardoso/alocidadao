@@ -223,7 +223,7 @@ export function TeamsPage() {
     else toggle.mutate({ agent, action: 'reactivate' });
   }
 
-  const tabs = [{ to: '/equipes', label: 'Equipes e agentes' }];
+  const tabs = [{ to: '/equipes', label: 'Equipes' }];
   if (context.role === 'tenant_admin') tabs.push({ to: '/equipes/gestores', label: 'Gestores' });
 
   const createButton = useRef<HTMLButtonElement>(null);

@@ -14,9 +14,18 @@ export function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+/** O botão principal do rodapé da gaveta aberta, se houver e estiver habilitado. */
+export function drawerPrimaryAction(): HTMLButtonElement | null {
+  return document.querySelector<HTMLButtonElement>(
+    'aside[aria-label="Painel da ocorrência"] footer button[data-variant="primary"]:not(:disabled)',
+  );
+}
+
 /**
  * `J` abre o próximo item da fila e `K` o anterior, sem tirar a mão do teclado. Sem item
- * aberto, `J` abre o primeiro. A linha aberta (`[data-selected="true"]`) rola até ficar à vista.
+ * aberto, `J` abre o primeiro. `A` aciona a ação principal da gaveta aberta (Atribuir, Revisar…),
+ * que abre o diálogo dela: nada é aplicado sem confirmar (A340). A linha aberta
+ * (`[data-selected="true"]`) rola até ficar à vista.
  */
 export function useRowShortcuts(
   ids: readonly string[],
@@ -31,9 +40,16 @@ export function useRowShortcuts(
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      if (event.key !== 'j' && event.key !== 'k') return;
+      if (event.key !== 'j' && event.key !== 'k' && event.key !== 'a') return;
       if (isTyping(event.target) || document.querySelector('[role="dialog"]')) return;
       const { ids: list, selectedId: current, select: open } = latest.current;
+      if (event.key === 'a') {
+        const action = current ? drawerPrimaryAction() : null;
+        if (!action) return;
+        event.preventDefault();
+        action.click();
+        return;
+      }
       if (list.length === 0) return;
       const index = current ? list.indexOf(current) : -1;
       const next =

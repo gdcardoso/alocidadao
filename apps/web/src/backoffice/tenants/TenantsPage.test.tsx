@@ -34,6 +34,8 @@ const item = (over: Record<string, unknown>) => ({
   openCount: 41,
   avgResolutionDays: 4.8,
   lateReviewCount: 0,
+  lateCount: 0,
+  oldestDueAt: null,
   staleImpedimentCount: 0,
   activeCategoryCount: 9,
   ...over,
@@ -155,7 +157,12 @@ describe('TenantsPage', () => {
     tenants.mockResolvedValue({
       overview,
       items: [
-        item({ id: 'a1', displayName: 'Prefeitura de Jundiaí', lateReviewCount: 5 }),
+        item({
+          id: 'a1',
+          displayName: 'Prefeitura de Jundiaí',
+          lateCount: 5,
+          oldestDueAt: '2026-10-20T12:00:00-03:00',
+        }),
         item({
           id: 'a2',
           displayName: 'Prefeitura de Santos',
@@ -183,9 +190,9 @@ describe('TenantsPage', () => {
     ]);
     expect(within(rows[0]!).getAllByText('Ativa')[0]).toBeInTheDocument();
     expect(
-      within(rows[0]!).getAllByText('5 aguardando revisão há mais de 1 dia')[0],
+      within(rows[0]!).getAllByText(/^5 atrasadas, a mais atrasada há\s/)[0],
     ).toBeInTheDocument();
-    expect(within(rows[1]!).getAllByText('1 impedimento parado')[0]).toBeInTheDocument();
+    expect(within(rows[1]!).getAllByText('1 impedida há mais de 1 dia')[0]).toBeInTheDocument();
     expect(within(rows[2]!).getAllByText('Em implantação')[0]).toBeInTheDocument();
     expect(within(rows[2]!).getAllByText('Completo')[0]).toBeInTheDocument();
     expect(within(rows[2]!).getAllByText('Sem categorias configuradas')[0]).toBeInTheDocument();

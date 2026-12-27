@@ -48,6 +48,8 @@ interface TransitionEdgeData extends Record<string, unknown> {
   placement?: LabelPlacement;
   isSelected: boolean;
   hasProblem: boolean;
+  /** Há uma etapa aberta e esta seta não sai dela nem chega nela: fica apagada (A325). */
+  dimmed?: boolean;
   onOpen?: (uid: string) => void;
 }
 
@@ -198,6 +200,7 @@ function WorkflowTransitionEdge({
     styles.edgeLabel,
     data.isSelected && styles.edgeLabelSelected,
     data.hasProblem && styles.edgeLabelProblem,
+    data.dimmed && styles.edgeLabelDim,
   ]
     .filter(Boolean)
     .join(' ');
@@ -363,11 +366,15 @@ function buildTransitionEdges(
         [...boxes.values()],
       )
     : null;
+  // Etapa aberta no painel: as setas dela ficam fortes e as outras apagam, para ler de onde ela
+  // vem e para onde vai sem seguir linha por linha no feixe (A325).
+  const focusUid = selected?.kind === 'step' ? selected.uid : null;
   return transitions.flatMap((t): Edge[] => {
     const from = byKey.get(t.fromStepKey);
     const to = byKey.get(t.toStepKey);
     if (!from || !to) return [];
     const isAuto = t.trigger !== 'manual';
+    const related = focusUid === null || from.uid === focusUid || to.uid === focusUid;
     const label = transitionLabel(t);
     const name = `Transição ${label}, de ${from.name} para ${to.name}`;
     const common = {
@@ -379,8 +386,9 @@ function buildTransitionEdges(
       markerEnd: { type: MarkerType.ArrowClosed, color: isAuto ? '#475569' : MANUAL_COLOR },
       style: {
         stroke: isAuto ? AUTO_COLOR : MANUAL_COLOR,
-        strokeWidth: 1.75,
+        strokeWidth: focusUid !== null && related ? 2.5 : 1.75,
         strokeDasharray: isAuto ? '5 4' : undefined,
+        opacity: related ? 1 : 0.18,
       },
     };
     if (editable && onOpenTransition) {
@@ -401,6 +409,7 @@ function buildTransitionEdges(
           placement: placements?.get(t.uid),
           isSelected: selected?.kind === 'transition' && selected.uid === t.uid,
           hasProblem,
+          dimmed: !related,
           onOpen: onOpenTransition,
         },
       };

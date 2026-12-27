@@ -97,7 +97,7 @@ function ContactForm({ contact }: ContactFormProps) {
       setWhatsapp(formatWhatsapp(saved.whatsapp));
       setEmail(saved.email);
       setResponseNote(saved.responseNote);
-      toast.show('Contato salvo.');
+      toast.show('Contato salvo no site e nos painéis.');
     },
     onError: (error) => setFormError(generalErrorMessage(error)),
   });
@@ -125,7 +125,13 @@ function ContactForm({ contact }: ContactFormProps) {
 
   return (
     <form className={styles.card} onSubmit={submit} noValidate>
-      <h2 className={styles.title}>Contato da página de apresentação</h2>
+      <h2 className={styles.title}>Contato do Alô Cidadão</h2>
+      {/* O mesmo contato é o canal de suporte em todos os painéis (Minha conta, Dados da
+          prefeitura, mensagens de erro): trocar aqui troca lá (A321). */}
+      <p className={styles.note}>
+        Aparece na página de apresentação e é o contato de suporte em todos os painéis das
+        prefeituras.
+      </p>
       <TextField
         label="WhatsApp"
         type="tel"
@@ -155,8 +161,9 @@ function ContactForm({ contact }: ContactFormProps) {
       ) : null}
       <div className={styles.actions}>
         <Button type="submit" size="md" disabled={save.isPending}>
-          Salvar
+          Salvar contato
         </Button>
+        <span className={styles.note}>Vale na hora, no site e nos painéis.</span>
       </div>
     </form>
   );
@@ -178,7 +185,10 @@ export function SitePage() {
 
   return (
     <>
-      <TopBar title="Site" subtitle="O que aparece na página de apresentação" />
+      <TopBar
+        title="Site"
+        subtitle="Contato da página de apresentação, que também é o suporte dos painéis"
+      />
       <main className={styles.content}>
         {query.isError ? (
           <div role="alert" className={styles.error}>

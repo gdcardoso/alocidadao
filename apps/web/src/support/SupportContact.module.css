@@ -5,3 +5,9 @@
   text-underline-offset: 3px;
   overflow-wrap: anywhere;
 }
+
+/* O número inteiro numa linha ("98208-" / "9667" parecia outro número, A327). O e-mail ainda
+   quebra onde precisar. */
+.links .phone {
+  white-space: nowrap;
+}

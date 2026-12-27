@@ -1,3 +1,4 @@
+import { NotificationPrompt } from '../../../ui/NotificationPrompt';
 import { ApiError } from '@alocidadao/api-client';
 import type { RequestCard as RequestCardData, RequestListFilter } from '@alocidadao/shared';
 import { router, useFocusEffect, type Href } from 'expo-router';
@@ -222,7 +223,14 @@ export default function MinhasSolicitacoes() {
       <FlatList
         data={rows}
         keyExtractor={(row) => row.model.key}
-        ListHeaderComponent={header}
+        ListHeaderComponent={
+          <>
+            {header}
+            <View style={styles.prompt}>
+              <NotificationPrompt mode="citizen" />
+            </View>
+          </>
+        }
         ListEmptyComponent={empty}
         ListFooterComponent={rows.length > 0 ? (listState ?? undefined) : undefined}
         contentContainerStyle={[styles.content, { paddingBottom: NEW_REQUEST_ACTION_SPACE }]}
@@ -284,6 +292,7 @@ function Separator() {
 const useStyles = makeStyles((colors) => ({
   content: { flexGrow: 1 },
   headerBlock: { gap: 8, paddingBottom: 16 },
+  prompt: { paddingHorizontal: space.gutter },
   header: { paddingTop: 4, paddingHorizontal: space.gutter, paddingBottom: 8, gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   titleTexts: { flex: 1, gap: 8 },

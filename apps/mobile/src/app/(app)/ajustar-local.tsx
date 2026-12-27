@@ -19,13 +19,14 @@ import { Footer } from '../../ui/Footer';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Screen } from '../../ui/Screen';
 import { fonts, makeStyles, useColors } from '../../ui/theme';
+import { useMapStyle } from '../../ui/map-style';
 
 /** Estilo do mapa: OpenFreeMap, sem custo e sem chave. */
-const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const PIN_SIZE = 44;
 
 /** Mapa do "Ajustar": o pino fica no centro e não passa de 200 m do GPS. */
 export default function AjustarLocal() {
+  const mapStyle = useMapStyle();
   const styles = useStyles();
   const colors = useColors();
   const params = useLocalSearchParams<{
@@ -82,7 +83,7 @@ export default function AjustarLocal() {
       <View style={styles.mapBox}>
         <MapView
           style={StyleSheet.absoluteFill}
-          mapStyle={MAP_STYLE}
+          mapStyle={mapStyle}
           onRegionDidChange={onRegionDidChange}
           compass={false}
           touchPitch={false}

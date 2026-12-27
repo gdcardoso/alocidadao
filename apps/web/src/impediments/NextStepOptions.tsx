@@ -224,7 +224,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         KNOWN[t.key] ? [KNOWN[t.key]!] : isSimple(t) ? [`t:${t.key}`] : [],
       )
     : FIXED;
-  // Vazamento de água ou esgoto: a ida para a pendência da concessionária vem primeiro (RF-10).
+  // Depende da concessionária: a ida para a pendência da concessionária vem primeiro (RF-10).
   const suggestedKey: Kind | null =
     impediment.reason === 'utility_leak'
       ? (flowKeys.find(

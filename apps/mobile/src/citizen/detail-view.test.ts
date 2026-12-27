@@ -152,8 +152,10 @@ describe('toDetailModel', () => {
       NOW,
     );
     expect(model.notice.title).toBe('Aberta há 1 dia');
-    expect(model.steps[0]).toEqual({
-      title: 'Aberta',
+    // A abertura original fica antes, com a data do cartão; a reabertura diz o motivo (M05).
+    expect(model.steps[0]).toEqual({ title: 'Aberta', detail: '20 out, 08:12', state: 'done' });
+    expect(model.steps[1]).toEqual({
+      title: 'Reaberta após contestação',
       detail: '22 out, 10:00 · há 1 dia',
       state: 'current',
     });
@@ -333,7 +335,7 @@ describe('toDetailModel', () => {
       expect(shape(back)).toEqual([
         'Aberta:done',
         'Pendente (concessionária):done',
-        'Devolvida para a triagem:current',
+        'De volta à análise da prefeitura:current',
         'Em atendimento:future',
         'Conclusão pela equipe:future',
         'Sua confirmação:future',
@@ -356,7 +358,7 @@ describe('toDetailModel', () => {
       expect(shape(rejected)).toEqual([
         'Aberta:done',
         'Pendente (concessionária):done',
-        'Devolvida para a triagem:done',
+        'De volta à análise da prefeitura:done',
         'Recusada:rejected',
       ]);
     });
@@ -378,7 +380,7 @@ describe('toDetailModel', () => {
       expect(shape(model)).toEqual([
         'Aberta:done',
         'Pendente (concessionária):done',
-        'Devolvida para a triagem:done',
+        'De volta à análise da prefeitura:done',
         'Em atendimento:current',
         'Conclusão pela equipe:future',
         'Sua confirmação:future',
@@ -402,7 +404,8 @@ describe('toDetailModel', () => {
         NOW,
       );
       expect(shape(model)).toEqual([
-        'Aberta:current',
+        'Aberta:done',
+        'Reaberta após contestação:current',
         'Em atendimento:future',
         'Conclusão pela equipe:future',
         'Sua confirmação:future',

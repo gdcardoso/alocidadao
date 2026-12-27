@@ -20,6 +20,7 @@ import { ScreenHeader } from '../../../../ui/ScreenHeader';
 import { PhotoStack } from '../../../../ui/PhotoStack';
 import { Screen } from '../../../../ui/Screen';
 import { LocationCard } from '../../../../ui/agent/LocationCard';
+import { ContestCard } from '../../../../ui/agent/ContestCard';
 import { ManagerCard } from '../../../../ui/agent/ManagerCard';
 import { QueueNotice } from '../../../../ui/agent/QueueNotice';
 import { ReportList } from '../../../../ui/agent/ReportList';
@@ -122,6 +123,7 @@ export default function DetalheAtividade() {
             <Text style={styles.noteText}>{view.readOnlyNote}</Text>
           </View>
         ) : null}
+        {view.contest ? <ContestCard view={view.contest} /> : null}
         <ManagerCard view={view.manager} />
         <LocationCard
           address={view.location.address}

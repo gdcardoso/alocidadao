@@ -128,7 +128,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAgentAccessEnded(start.agentAccessEnded);
     setMe(current);
     setStatus('signedIn');
-    void registerDevice({ askPermission: true });
+    // A permissão de notificação é pedida com contexto, no cartão das listas (M06).
+    void registerDevice();
   }, []);
 
   const signOut = useCallback(async (opts: SignOutOptions = {}) => {

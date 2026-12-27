@@ -3,14 +3,14 @@ import type { GeoPoint } from '@alocidadao/shared';
 import { WifiOff } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { mapBounds } from '../../agent/agent-screen';
+import { mapBounds, markerOffsets } from '../../agent/agent-screen';
 import type { AgentCardView } from '../../agent/agent-view';
 import { CategoryIcon } from '../CategoryIcon';
 import { fonts, space, makeStyles, useColors } from '../theme';
 import { WorkOrderCard } from './WorkOrderCard';
+import { useMapStyle } from '../map-style';
 
 /** Estilo do mapa: OpenFreeMap, como no "Ajustar local". */
-const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const EDGE = 48;
 /** Intervalo em que o toque no mapa ainda é o mesmo toque do pino. */
 const MARKER_PRESS_WINDOW_MS = 400;
@@ -30,6 +30,8 @@ export interface WorkOrderMapProps {
  * pino mostra o cartão da atividade; tocar no cartão abre o detalhe. Sem rede, só o aviso.
  */
 export function WorkOrderMap({ items, here, online, bottomInset, onOpen }: WorkOrderMapProps) {
+  const mapStyle = useMapStyle();
+  const offsets = useMemo(() => markerOffsets(items), [items]);
   const styles = useStyles();
   const colors = useColors();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -70,7 +72,7 @@ export function WorkOrderMap({ items, here, online, bottomInset, onOpen }: WorkO
     <View style={styles.box}>
       <MapView
         style={StyleSheet.absoluteFill}
-        mapStyle={MAP_STYLE}
+        mapStyle={mapStyle}
         compass={false}
         touchPitch={false}
         touchRotate={false}
@@ -87,11 +89,13 @@ export function WorkOrderMap({ items, here, online, bottomInset, onOpen }: WorkO
         />
         {items.map((item) => {
           const active = item.id === selectedId;
+          const offset = offsets.get(item.id) ?? [0, 0];
           return (
             <Marker
               key={item.id}
               id={`wo-${item.id}`}
               lngLat={[item.location.lng, item.location.lat]}
+              offset={offset}
               onPress={() => select(item.id)}
             >
               <View

@@ -39,6 +39,7 @@ export function workOrderCardLabel(view: AgentCardView): string {
   return [
     view.categoryName,
     view.isNew ? 'Nova' : null,
+    view.contested ? 'retorno de contestação' : null,
     view.address,
     view.teamName ? `equipe ${view.teamName}` : null,
     view.distance ? `a ${view.distance}` : null,
@@ -49,4 +50,38 @@ export function workOrderCardLabel(view: AgentCardView): string {
   ]
     .filter(Boolean)
     .join(', ');
+}
+
+/** Distância, em pixels, entre o ponto e cada pino espalhado. */
+const SPREAD_RADIUS_PX = 26;
+
+/**
+ * Deslocamento em pixels de cada pino do mapa (M14): atividades no mesmo ponto (a ~10 m, ex.:
+ * retorno e atividade nova da mesma ocorrência) ficavam uma sob a outra, e só a de cima era
+ * tocável. As do mesmo ponto se abrem num círculo em volta dele; as sozinhas ficam no lugar.
+ */
+export function markerOffsets(
+  items: readonly { id: string; location: GeoPoint }[],
+): Map<string, [number, number]> {
+  const groups = new Map<string, string[]>();
+  for (const item of items) {
+    // 4 casas decimais: ~11 m na latitude.
+    const key = `${item.location.lat.toFixed(4)},${item.location.lng.toFixed(4)}`;
+    groups.set(key, [...(groups.get(key) ?? []), item.id]);
+  }
+  const offsets = new Map<string, [number, number]>();
+  for (const ids of groups.values()) {
+    ids.forEach((id, index) => {
+      if (ids.length === 1) {
+        offsets.set(id, [0, 0]);
+        return;
+      }
+      const angle = (2 * Math.PI * index) / ids.length - Math.PI / 2;
+      offsets.set(id, [
+        Math.round(Math.cos(angle) * SPREAD_RADIUS_PX),
+        Math.round(Math.sin(angle) * SPREAD_RADIUS_PX),
+      ]);
+    });
+  }
+  return offsets;
 }

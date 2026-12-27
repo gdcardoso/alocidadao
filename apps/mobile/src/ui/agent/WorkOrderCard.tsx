@@ -43,6 +43,11 @@ export function WorkOrderCard({ view, onPress, labelPrefix }: WorkOrderCardProps
                 <Text style={styles.newText}>Nova</Text>
               </View>
             ) : null}
+            {view.contested ? (
+              <View style={styles.returnBadge}>
+                <Text style={styles.returnText}>Retorno</Text>
+              </View>
+            ) : null}
           </View>
           {view.address ? <Text style={styles.address}>{view.address}</Text> : null}
           {view.teamName ? <Text style={styles.team}>Equipe {view.teamName}</Text> : null}
@@ -89,6 +94,14 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.primaryFill,
   },
   newText: { fontFamily: fonts.bodySemibold, fontSize: 12, color: colors.onPrimary },
+  // Retorno de contestação (M03): o mesmo tom de aviso do cartão no detalhe.
+  returnBadge: {
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: colors.warningSoft,
+  },
+  returnText: { fontFamily: fonts.bodySemibold, fontSize: 12, color: colors.warningStrong },
   address: { fontFamily: fonts.body, fontSize: 15, color: colors.textSecondary },
   team: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary },
   distance: { alignItems: 'flex-end', gap: 2 },

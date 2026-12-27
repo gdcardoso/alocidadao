@@ -2,7 +2,7 @@ import type { ImpedimentReason } from '@alocidadao/shared';
 import {
   Ban,
   CircleEllipsis,
-  Droplets,
+  Building2,
   Landmark,
   PackageX,
   Users,
@@ -15,6 +15,6 @@ export const REASON_ICONS: Record<ImpedimentReason, LucideIcon> = {
   inaccessible: Ban,
   needs_other_team: Users,
   not_municipal: Landmark,
-  utility_leak: Droplets,
+  utility_leak: Building2,
   other: CircleEllipsis,
 };

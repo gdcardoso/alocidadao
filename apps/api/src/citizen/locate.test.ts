@@ -259,6 +259,44 @@ describe('GET /citizen/similar', () => {
     ]);
   });
 
+  it('similar leaves out the occurrence the citizen already asked for (M07)', async () => {
+    const [category] = await owner.db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação')));
+    const spot = { lat: DEMO_CENTER.lat + 0.022, lng: DEMO_CENTER.lng - 0.022 };
+    const own = await createCitizen({ name: 'Quem abriu' });
+    await withContext(owner.db, { tenantId: demoTenantId }, async (tx) => {
+      const location = geoPoint(spot);
+      const [occurrence] = await tx
+        .insert(occurrences)
+        .values({ tenantId: demoTenantId, categoryId: category!.id, location, status: 'triage' })
+        .returning({ id: occurrences.id });
+      await tx.insert(requests).values({
+        tenantId: demoTenantId,
+        citizenId: own,
+        categoryId: category!.id,
+        occurrenceId: occurrence!.id,
+        status: 'open',
+        description: 'Poste apagado na esquina',
+        location,
+        gpsLocation: location,
+      });
+    });
+    const url = `/citizen/similar?${query({ lat: spot.lat + 0.0001, lng: spot.lng }, { categoryId: category!.id })}`;
+
+    // Quem abriu não é convidado a entrar na própria; outra pessoa vê a sugestão.
+    const mine = await app.inject({
+      method: 'GET',
+      url,
+      headers: await appAuthHeader(appDb.db, own),
+    });
+    expect(mine.statusCode).toBe(200);
+    expect(mine.json<SimilarOccurrence[]>()).toEqual([]);
+    const other = await app.inject({ method: 'GET', url, headers });
+    expect(other.json<SimilarOccurrence[]>()).toHaveLength(1);
+  });
+
   it('similar outside served tenants is 422', async () => {
     const [category] = await owner.db
       .select({ id: categories.id })

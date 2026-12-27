@@ -111,7 +111,9 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
   }, []);
 
   const readHere = useCallback(async () => {
-    const current = await getCurrentPoint();
+    // Leitura de fundo (a distância): sem a tela do Google, que tirava o app da frente e
+    // disparava outra atualização (M01).
+    const current = await getCurrentPoint({ askSettings: false });
     if ('point' in current) setHere(current.point);
     // Sem permissão a distância some; GPS sem resposta mantém a última posição.
     else if (current.error === 'permission_denied') setHere(null);

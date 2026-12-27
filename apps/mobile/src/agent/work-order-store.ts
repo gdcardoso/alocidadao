@@ -117,6 +117,8 @@ export class AgentWorkOrderStore {
       statusChangedAt: detail.statusChangedAt,
       // Roteiro (#13): o bloco da lista sai do cache também sem conexão.
       ...(detail.route !== undefined ? { route: detail.route } : {}),
+      // Retorno de contestação (M03): o detalhe traz a contestação; sem ela, não é retorno.
+      ...(detail.contest !== undefined ? { contested: detail.contest !== null } : {}),
     };
     await this.db.runAsync(
       `INSERT INTO agent_work_orders (id, tenant_id, card_json, detail_json, updated_at)

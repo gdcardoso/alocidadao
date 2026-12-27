@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, Platform, Text, View } from 'react-native';
 import { apiErrorMessage, phoneFromInput } from '../../auth/login-flow';
 import { api } from '../../lib/api';
 import { isPhoneHintAvailable, pickPhoneHint } from '../../lib/phone-hint';
@@ -90,7 +90,10 @@ export default function Entrar() {
         onFocus={() => void offerPhoneHint()}
         placeholder="(11) 98765-4321"
         keyboardType="phone-pad"
-        autoComplete="tel-national"
+        // No Android, o autopreenchimento do Google abria a própria folha a cada foco, mesmo
+        // depois de "Cancelar" (M13); o Phone Number Hint acima já sugere o número uma vez.
+        autoComplete={Platform.OS === 'android' ? 'off' : 'tel-national'}
+        importantForAutofill={Platform.OS === 'android' ? 'no' : 'auto'}
         textContentType="telephoneNumber"
         maxLength={15}
         returnKeyType="done"

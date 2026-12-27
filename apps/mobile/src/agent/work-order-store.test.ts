@@ -55,6 +55,16 @@ describe('AgentWorkOrderStore', () => {
     expect((await store.list())[0]?.route).toEqual(route);
   });
 
+  it('saveDetail keeps the contest return flag (M03), so the list badge survives the cache', async () => {
+    const { store } = await newStore();
+    await store.replaceTenant(TENANT_A, [makeCard({ contested: true })]);
+    const contest = { at: '2026-10-22T13:00:00.000Z', comment: 'Voltou', previousNote: null };
+    await store.saveDetail(makeDetail({ contest }));
+    expect((await store.list())[0]?.contested).toBe(true);
+    await store.saveDetail(makeDetail({ contest: null }));
+    expect((await store.list())[0]?.contested).toBe(false);
+  });
+
   it('removes one work order and the tenants the agent left', async () => {
     const { store } = await newStore();
     await store.replaceTenant(TENANT_A, [makeCard({ id: wo(1) }), makeCard({ id: wo(2) })]);

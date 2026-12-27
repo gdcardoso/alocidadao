@@ -143,7 +143,8 @@ export function useAgentWorkOrder(id: string): AgentWorkOrderResult {
       // A última posição conhecida mostra a distância na hora; o GPS a refina depois.
       const last = await getLastKnownPoint();
       if (last) setHere((prev) => prev ?? last);
-      const current = await getCurrentPoint();
+      // Só a distância: sem a tela do Google (M01).
+      const current = await getCurrentPoint({ askSettings: false });
       if ('point' in current) setHere(current.point);
     })().catch(() => undefined);
   }, []);

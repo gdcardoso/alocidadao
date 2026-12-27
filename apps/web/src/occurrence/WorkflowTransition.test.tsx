@@ -144,6 +144,7 @@ const customWorkflow: OccurrenceWorkflow = {
       toDepartmentName: 'Central 156',
       transitionKey: null,
       transitionLabel: null,
+      trigger: null,
       actorName: null,
       comment: null,
       visibleToCitizen: false,
@@ -248,7 +249,11 @@ describe('PointPanel workflow integration', () => {
       transition: 'encaminhar_obras',
       comment: 'Encaminhado para vistoria',
     });
-    expect(await screen.findByText('Movida para Parecer de Obras.')).toBeVisible();
+    expect(
+      await screen.findByText(
+        'Encaminhar para Obras: feito. A ocorrência está na etapa “Parecer de Obras”.',
+      ),
+    ).toBeVisible();
   });
 
   describe('foto na transição (#11)', () => {

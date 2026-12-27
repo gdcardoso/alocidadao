@@ -84,7 +84,7 @@ export function notificationText(
     case 'request_reopened':
       return `Solicitação ${protocol}: voltou para análise`;
     case 'request_pending_utility':
-      return `Solicitação ${protocol}: aguardando a concessionária de água e esgoto`;
+      return `Solicitação ${protocol}: aguardando a concessionária responsável`;
     case 'request_resumed':
       return `Solicitação ${protocol}: atendimento retomado`;
     case 'work_order_assigned':

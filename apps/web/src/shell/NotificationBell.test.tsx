@@ -178,7 +178,7 @@ describe('NotificationBell', () => {
     const review = screen.getByRole('button', { name: /Aviso revisão/ });
     const utility = screen.getByRole('button', { name: /Aviso concessionária/ });
     expect(review.querySelector('svg')).toHaveClass('lucide-clipboard-check');
-    expect(utility.querySelector('svg')).toHaveClass('lucide-droplets');
+    expect(utility.querySelector('svg')).toHaveClass('lucide-building-2');
   });
 
   it('o Tab que sai da lista fecha o sino', async () => {

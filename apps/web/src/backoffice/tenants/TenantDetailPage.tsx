@@ -234,6 +234,7 @@ export function TenantDetailPage() {
               isAdmin={context.data.platformRole === 'admin'}
               entering={entering}
               onEnter={() => enterAt('/mapa')}
+              readiness={tenant.stats}
             />
           ) : null}
         </div>

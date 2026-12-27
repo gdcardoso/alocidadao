@@ -35,6 +35,7 @@ import {
   type UnavailableStop,
 } from '../routes/CreateRouteDialog';
 import { routeBlockReason } from '../routes/route-draft';
+import { ContestedBadge } from '../occurrence/ContestedBadge';
 import styles from './TriagePage.module.css';
 import { withTeam } from '../format/team';
 
@@ -496,6 +497,7 @@ export function TriagePage() {
                                 <span className={styles.titleLine}>
                                   <strong>{row.categoryName}</strong>
                                   {row.hasRisk ? <RiskBadge size="sm" /> : null}
+                                  {row.contestedAt ? <ContestedBadge size="sm" /> : null}
                                 </span>
                                 <span className={styles.protocol}>{row.protocol}</span>
                                 {/* Tablet (768–1279): Relatos e Secretaria saem das colunas e vêm aqui,

@@ -360,3 +360,21 @@
     overflow: visible;
   }
 }
+
+/* Ativar sem equipe, agente ou categoria: o aviso no diálogo (J04). */
+.readiness {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warning-soft);
+  color: var(--warning-strong);
+  font-size: 14px;
+}
+
+.readiness svg {
+  flex: none;
+  margin-top: 2px;
+}

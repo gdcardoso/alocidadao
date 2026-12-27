@@ -25,10 +25,7 @@ describe('notificationText', () => {
     ['occurrence_new', 'Ocorrência 2026-000123: chegou na triagem'],
     ['request_cancelled', 'Relato 2026-000123: cancelado pelo cidadão'],
     ['workflow_step_entered', 'Ocorrência 2026-000123: encaminhada para a sua secretaria'],
-    [
-      'request_pending_utility',
-      'Solicitação 2026-000123: aguardando a concessionária de água e esgoto',
-    ],
+    ['request_pending_utility', 'Solicitação 2026-000123: aguardando a concessionária responsável'],
     ['request_resumed', 'Solicitação 2026-000123: atendimento retomado'],
     ['utility_pending_reminder', 'Ocorrência 2026-000123: segue pendente da concessionária'],
     [

@@ -60,6 +60,8 @@ export function ReviewPage() {
           <span className={styles.category}>{item.categoryName}</span>
           {item.hasRisk ? <RiskBadge size="sm" /> : null}
         </span>
+        {/* O número que o cidadão fala ao telefone, como nas outras filas (J07). */}
+        {item.protocol ? <span className={styles.protocol}>{item.protocol}</span> : null}
         <span className={styles.meta} title={meta}>
           {meta}
         </span>

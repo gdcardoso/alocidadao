@@ -1,0 +1,49 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--warning);
+  border-radius: 12px;
+  background: var(--warning-soft);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--warning-strong);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.title svg {
+  flex: none;
+}
+
+.meta {
+  margin: 0;
+  color: var(--warning-strong);
+  font-size: 13px;
+}
+
+.note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+
+.previous {
+  margin: 0;
+  color: var(--warning-strong);
+  font-size: 13px;
+}
+
+.previousLabel {
+  font-weight: 600;
+}

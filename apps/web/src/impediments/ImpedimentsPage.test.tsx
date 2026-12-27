@@ -67,6 +67,7 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000 - 60
 const hole: WorkQueueItem = {
   workOrderId: holeId,
   occurrenceId: 'bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  protocol: '2026-000101',
   categoryName: 'Buraco na via',
   icon: 'construction',
   iconGroup: 'infrastructure',

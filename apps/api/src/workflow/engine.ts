@@ -754,6 +754,7 @@ export async function loadOccurrenceWorkflow(
       to_department_name: string | null;
       transition_key: string | null;
       transition_label: string | null;
+      trigger: OccurrenceStepEventRow['trigger'];
       actor_name: string | null;
       comment: string | null;
       visible_to_citizen: boolean;
@@ -773,6 +774,7 @@ export async function loadOccurrenceWorkflow(
         td.name AS to_department_name,
         e.transition_key,
         wt.label AS transition_label,
+        wt.trigger,
         u.name AS actor_name,
         e.comment,
         e.visible_to_citizen,
@@ -818,6 +820,7 @@ export async function loadOccurrenceWorkflow(
       toDepartmentName: r.to_department_name,
       transitionKey: r.transition_key,
       transitionLabel: r.transition_label,
+      trigger: r.trigger,
       actorName: r.actor_name,
       comment: r.comment,
       visibleToCitizen: r.visible_to_citizen,

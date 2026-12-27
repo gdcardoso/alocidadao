@@ -147,6 +147,8 @@ describe('GET /panel/triage', () => {
       statusSince: expect.any(String),
       // Sem instância de fluxo, sem prazo de etapa.
       dueAt: null,
+      // Nunca contestada (J01).
+      contestedAt: null,
     });
     // A do meio está a 60 m da em atendimento, fora do raio de 50 m.
     expect(body.items.map((row) => row.suggestionCount)).toEqual([2, 1, 0, 0]);

@@ -223,7 +223,7 @@ function ImpedimentForm({ impediment }: { impediment: ImpedimentDetail }) {
                 ...step.body,
               }),
             ),
-          `${step.label}: feito.`,
+          `Próximo passo confirmado: ${step.label}.`,
           `"${step.label}" não foi feito.`,
         );
         break;

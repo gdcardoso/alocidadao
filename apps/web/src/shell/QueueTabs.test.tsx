@@ -55,7 +55,7 @@ describe('queue tabs', () => {
       expect.stringContaining('lucide-inbox'),
       expect.stringContaining('lucide-clipboard-check'),
       expect.stringContaining('lucide-octagon-alert'),
-      expect.stringContaining('lucide-droplets'),
+      expect.stringContaining('lucide-building-2'),
     ]);
   });
 

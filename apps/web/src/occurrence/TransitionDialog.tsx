@@ -44,6 +44,8 @@ export interface TransitionDialogProps {
   pending: boolean;
   onCancel: () => void;
   onConfirm: (body: WorkflowTransitionBody) => void;
+  /** Instruções já escritas ao abrir (a reclamação da contestação, J01); editáveis. */
+  suggestedInstructions?: string;
 }
 
 function reportsLabel(count: number): string {
@@ -60,6 +62,7 @@ export function TransitionDialog({
   pending,
   onCancel,
   onConfirm,
+  suggestedInstructions = '',
 }: TransitionDialogProps) {
   const { tenantId } = usePanel();
   const { session } = useSession();
@@ -81,7 +84,7 @@ export function TransitionDialog({
     Math.max(1, transition.toStepSlaDays ?? detail.category.defaultDeadlineDays),
   );
   const [dueDate, setDueDate] = useState(suggestedDue);
-  const [instructions, setInstructions] = useState('');
+  const [instructions, setInstructions] = useState(suggestedInstructions);
   // Fotos da transição (#11): exigidas pela transição ou opcionais.
   const [photoItems, setPhotoItems] = useState<PhotoItem[]>([]);
   const photos = photoState(photoItems);
@@ -183,7 +186,8 @@ export function TransitionDialog({
       onClose={onCancel}
       dirty={
         photoItems.length > 0 ||
-        [...Object.values(texts), instructions].some((text) => text.trim() !== '')
+        Object.values(texts).some((text) => text.trim() !== '') ||
+        instructions.trim() !== suggestedInstructions.trim()
       }
       footer={
         <>
@@ -244,7 +248,11 @@ export function TransitionDialog({
           id={`${id}-instructions`}
           label="Instruções para o agente"
           hint="opcional"
-          help="Aparece no topo da atividade do agente. O cidadão não vê."
+          help={
+            suggestedInstructions
+              ? 'Já vem com a contestação do cidadão, para o agente saber o que não resolveu. Aparece no topo da atividade; o cidadão não vê.'
+              : 'Aparece no topo da atividade do agente. O cidadão não vê.'
+          }
           rows={2}
           max={TRANSITION_COMMENT_MAX}
           value={instructions}

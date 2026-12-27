@@ -411,6 +411,8 @@ export const triageRowSchema = z.object({
   statusSince: z.iso.datetime(),
   /** Prazo da etapa atual (o relógio único do painel); null quando a etapa não tem prazo. */
   dueAt: z.iso.datetime().nullable(),
+  /** Contestada pelo cidadão e ainda sem novo atendimento (J01): a hora da contestação. */
+  contestedAt: z.iso.datetime().nullable().default(null),
 });
 export type TriageRow = z.infer<typeof triageRowSchema>;
 

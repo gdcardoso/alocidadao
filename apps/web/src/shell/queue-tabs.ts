@@ -1,7 +1,7 @@
 import type { PanelCounts } from '@alocidadao/shared';
 import {
   ClipboardCheck,
-  Droplets,
+  Building2,
   Inbox,
   Layers,
   OctagonAlert,
@@ -69,7 +69,7 @@ export const QUEUE_TABS: QueueTab[] = [
     to: '/concessionaria',
     label: 'Concessionária',
     longLabel: 'Concessionária',
-    icon: Droplets,
+    icon: Building2,
     counter: 'utilityPending',
     unit: OCCURRENCES,
     waiting: true,

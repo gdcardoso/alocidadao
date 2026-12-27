@@ -84,6 +84,14 @@ export type ActionOutcome =
   { status: 'done'; result: OccurrenceActionResult } | { status: 'stale' } | { status: 'failed' };
 
 /** Tempo para desfazer uma ação adiada (juntar), antes de ela ir para a API. */
+/**
+ * Aviso de uma transição do fluxo: o que foi feito (o rótulo do botão) e onde a ocorrência está.
+ * "Movida para Recusada." soava como máquina; a etapa vai entre aspas, como nome (J08).
+ */
+export function transitionNotice(label: string, stepName: string): string {
+  return `${label}: feito. A ocorrência está na etapa “${stepName}”.`;
+}
+
 export const UNDO_WINDOW_MS = 8000;
 
 export const OCCURRENCE_CHANGED_MESSAGE = 'Esta ocorrência mudou. Atualizamos o painel.';
@@ -314,8 +322,8 @@ export function useOccurrenceActions(tenantId: string) {
         `Prazo mudado para ${formatDayMonth(new Date(`${action.dueDate}T12:00:00-03:00`))}.`,
       );
     }
-    if (result.kind === 'transition') {
-      toast.show(`Movida para ${result.currentStepName}.`);
+    if (result.kind === 'transition' && action.kind === 'transition') {
+      toast.show(transitionNotice(action.label, result.currentStepName));
     }
     if (result.kind === 'reclassify') {
       toast.show(

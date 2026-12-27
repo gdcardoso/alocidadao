@@ -216,7 +216,7 @@ describe('dispatchNotifications', () => {
   });
 
   it.each([
-    ['request_pending_utility', 'aguardando a concessionária de água e esgoto'],
+    ['request_pending_utility', 'aguardando a concessionária responsável'],
     ['request_resumed', 'atendimento retomado'],
   ] as const)('dispatches the %s push to the citizen (#14)', async (kind, text) => {
     const { seed, request } = await citizenRequest();

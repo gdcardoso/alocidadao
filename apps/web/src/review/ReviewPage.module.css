@@ -52,3 +52,9 @@
     white-space: nowrap;
   }
 }
+
+.protocol {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+}

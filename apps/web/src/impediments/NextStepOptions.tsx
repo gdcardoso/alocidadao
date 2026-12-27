@@ -9,7 +9,7 @@ import {
   type WorkflowTransitionBody,
 } from '@alocidadao/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRightLeft, CalendarClock, CircleX, Droplets, Users } from 'lucide-react';
+import { ArrowRightLeft, Building2, CalendarClock, CircleX, Users } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../api';
@@ -520,7 +520,7 @@ export function NextStepOptions({ impediment, onChange, missingId }: NextStepOpt
         // A pendência da concessionária tem o seu ícone; as demais idas, o de mudar de etapa.
         icon={
           t.toPublicStatus === 'pending_utility' ? (
-            <Droplets size={18} aria-hidden="true" />
+            <Building2 size={18} aria-hidden="true" />
           ) : (
             <ArrowRightLeft size={18} aria-hidden="true" />
           )

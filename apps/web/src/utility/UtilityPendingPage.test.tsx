@@ -77,7 +77,7 @@ describe('aba Concessionária (#14)', () => {
     expect(within(row).getByText('há 16 dias')).toBeInTheDocument();
     expect(within(row).getByText('2 relatos')).toBeInTheDocument();
     expect(
-      screen.getByText('1 ocorrência aguarda a concessionária de água e esgoto.'),
+      screen.getByText('1 ocorrência aguarda a concessionária responsável.'),
     ).toBeInTheDocument();
     for (const header of ['Ocorrência', 'Local', 'Secretaria', 'Pendente']) {
       expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument();
@@ -110,9 +110,7 @@ describe('aba Concessionária (#14)', () => {
     expect(await screen.findByRole('heading', { name: 'Tudo em dia' })).toBeInTheDocument();
     expect(screen.getByText('Nenhuma ocorrência aguarda a concessionária.')).toBeInTheDocument();
     // O subtítulo não diz "0 ocorrências aguardam".
-    expect(
-      screen.getByText('Nenhuma ocorrência aguarda a concessionária de água e esgoto.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Nenhuma ocorrência aguarda concessionária.')).toBeInTheDocument();
   });
 
   it('erro de rede mostra a mensagem com "Tentar de novo"', async () => {

@@ -9,7 +9,7 @@ import {
 import { and, asc, count, desc, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { Storage } from '../storage/s3.js';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
-import { currentDueAtSql, occurrenceHasRiskSql } from './occurrences.js';
+import { currentDueAtSql, firstProtocolSql, occurrenceHasRiskSql } from './occurrences.js';
 import { offlineOf, statusChangedSql, statusEventAtSql } from '../status-event-time.js';
 import { parseImpedimentReason, workOrderStatusSinceSql } from './work-order-sql.js';
 
@@ -122,6 +122,7 @@ export async function loadWorkQueue(
         categoryName: categories.name,
         icon: categories.icon,
         iconGroup: categories.iconGroup,
+        protocol: firstProtocolSql(),
         address: firstAddressSql(),
         departmentName: departments.name,
         teamName: teams.name,

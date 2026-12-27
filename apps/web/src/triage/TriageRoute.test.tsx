@@ -96,6 +96,7 @@ const row = (
   suggestionCount: 0,
   statusSince: new Date(Date.now() - 3_600_000).toISOString(),
   dueAt: null,
+  contestedAt: null,
   ...extra,
 });
 
@@ -254,10 +255,11 @@ describe('roteiro na Triagem', () => {
       .find((item) => item.textContent?.includes('2026-000124'))!;
     expect(within(drain).getByText('Risco')).toBeInTheDocument();
     expect(within(list).getAllByText('Risco')).toHaveLength(1);
-    // Sem equipe, o rodapé já diz o efeito (e que falta escolher a equipe).
+    // Como no Atribuir, a equipe sugerida já vem marcada e o rodapé diz o efeito com ela (J10).
+    expect(within(dialog).getByRole('radio', { name: /Equipe Centro/ })).toBeChecked();
     expect(
       within(dialog).getByText(
-        'A equipe que você escolher recebe as 2 paradas como um roteiro, com um aviso só.',
+        'Equipe Centro recebe as 2 paradas como um roteiro, com um aviso só.',
       ),
     ).toBeInTheDocument();
   });

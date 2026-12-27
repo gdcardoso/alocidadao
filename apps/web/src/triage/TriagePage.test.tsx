@@ -66,6 +66,7 @@ const rows: TriageRow[] = [
     statusSince: hoursAgo(80),
     // Prazo da etapa vencido há 10 dias: faixa vermelha.
     dueAt: hoursAgo(240),
+    contestedAt: null,
   },
   {
     occurrenceId: holeId,
@@ -83,6 +84,7 @@ const rows: TriageRow[] = [
     suggestionCount: 2,
     statusSince: hoursAgo(5),
     dueAt: new Date(Date.now() + 30 * 3_600_000).toISOString(),
+    contestedAt: null,
   },
   {
     occurrenceId: sidewalkId,
@@ -100,6 +102,7 @@ const rows: TriageRow[] = [
     suggestionCount: 0,
     statusSince: hoursAgo(2),
     dueAt: null,
+    contestedAt: null,
   },
 ];
 

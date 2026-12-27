@@ -1,6 +1,6 @@
 import { ApiError } from '@alocidadao/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -32,12 +32,15 @@ export function BackofficeLayout() {
     clearSupportTenant();
     session.withAuth(() => api.backofficeLeaveSupport(support.tenantId)).catch(() => undefined);
   }, [session]);
+  const flushToast = useRef<(() => void) | null>(null);
   const query = useQuery({
     queryKey: ['backoffice', 'context'],
     queryFn: () => session.withAuth(() => api.backofficeContext()),
   });
 
   async function signOut() {
+    // Ação ainda no Desfazer vai agora, com a sessão válida (J02).
+    flushToast.current?.();
     clearSupportTenant();
     await session.signOut();
     void navigate('/entrar', { replace: true });
@@ -60,7 +63,7 @@ export function BackofficeLayout() {
   if (!query.data) return null;
 
   return (
-    <ToastProvider>
+    <ToastProvider flushRef={flushToast}>
       <SkipLink />
       <div className={styles.shell}>
         <BackofficeSidebar context={query.data} onSignOut={() => void signOut()} />

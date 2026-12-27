@@ -88,7 +88,7 @@
   width: 64px;
   height: 48px;
   border-radius: 8px;
-  background: #bbf7d0;
+  background: var(--brand-green-soft);
 }
 
 .noticeTitle {

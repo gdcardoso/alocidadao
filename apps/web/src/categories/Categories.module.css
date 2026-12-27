@@ -117,7 +117,7 @@
     bottom: 0;
     z-index: 10;
     max-width: 100%;
-    box-shadow: -8px 0 24px #0f172a1a;
+    box-shadow: var(--shadow-drawer);
   }
 }
 

@@ -86,7 +86,7 @@
   width: 180px;
   height: 120px;
   border-radius: 10px;
-  background: #cbd5e1;
+  background: var(--photo-placeholder);
   object-fit: cover;
 }
 
@@ -119,7 +119,7 @@
     position: sticky;
     bottom: 0;
     z-index: 2;
-    box-shadow: 0 -4px 16px #0f172a14;
+    box-shadow: var(--shadow-bar);
   }
 }
 

@@ -100,7 +100,7 @@
 .counter {
   padding: 2px 8px;
   border-radius: 10px;
-  color: #ffffff;
+  color: var(--on-strong);
   font-size: 13px;
   font-weight: 700;
 }
@@ -367,7 +367,7 @@ a.userLink:focus-visible {
     padding: 0 4px;
     border-top: 1px solid var(--border);
     border-right: 0;
-    box-shadow: 0 -4px 16px #0f172a14;
+    box-shadow: var(--shadow-bar);
   }
 
   .nav {
@@ -460,7 +460,7 @@ a.userLink:focus-visible {
   .moreScrim {
     position: fixed;
     inset: 0 0 64px;
-    background: #0f172a66;
+    background: var(--scrim);
   }
 
   .moreSheet {
@@ -478,7 +478,7 @@ a.userLink:focus-visible {
     border: 1px solid var(--border);
     border-radius: 16px;
     background: var(--surface);
-    box-shadow: 0 8px 32px #0f172a2e;
+    box-shadow: var(--shadow-sheet);
   }
 
   .moreWho {

@@ -7,7 +7,7 @@
   /* Largura própria: abaixo de 1100 o painel de dentro vira absolute e não dá mais a largura. */
   width: 440px;
   max-width: 100%;
-  box-shadow: -8px 0 24px #0f172a1a;
+  box-shadow: var(--shadow-drawer);
 }
 
 /*

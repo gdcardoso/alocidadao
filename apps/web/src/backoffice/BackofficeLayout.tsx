@@ -1,6 +1,6 @@
 import { ApiError } from '@alocidadao/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -66,7 +66,9 @@ export function BackofficeLayout() {
         <BackofficeSidebar context={query.data} onSignOut={() => void signOut()} />
         {/* Cada página do backoffice já tem o seu <main>; aqui só o destino do link de pulo. */}
         <div id={CONTENT_ID} tabIndex={-1} className={`${styles.main} ${styles.bottomNav}`}>
-          <Outlet />
+          <Suspense fallback={null}>
+            <Outlet />
+          </Suspense>
         </div>
       </div>
     </ToastProvider>

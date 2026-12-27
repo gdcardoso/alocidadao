@@ -6,7 +6,9 @@
   overflow: hidden;
 }
 
-.canvas {
+/* `.frame .canvas`, não só `.canvas`: o CSS do maplibre desce depois (com o mapa, sob demanda) e
+   o `.maplibregl-map { position: relative }` dele venceria por ordem, zerando a altura do mapa. */
+.frame .canvas {
   position: absolute;
   inset: 0;
 }
@@ -74,7 +76,7 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 8px 24px #0f172a26;
+  box-shadow: var(--shadow-popover);
   color: var(--text-secondary);
   font-size: 13px;
   pointer-events: none;

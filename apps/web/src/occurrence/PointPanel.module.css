@@ -136,7 +136,7 @@
   position: absolute;
   top: 4px;
   left: 4px;
-  color: #ffffff;
+  color: var(--on-primary);
   pointer-events: none;
   visibility: hidden;
 }
@@ -151,7 +151,7 @@
   height: 52px;
   border-radius: 10px;
   /* Cor do marcador de foto enquanto a imagem carrega (ou se falhar). */
-  background: #cbd5e1;
+  background: var(--photo-placeholder);
   object-fit: cover;
 }
 
@@ -159,7 +159,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #cbd5e1;
+  background: var(--photo-placeholder);
   color: var(--surface);
 }
 
@@ -380,7 +380,7 @@
     right: 0;
     bottom: 0;
     z-index: 10;
-    box-shadow: -8px 0 24px #0f172a1a;
+    box-shadow: var(--shadow-drawer);
   }
 }
 

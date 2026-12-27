@@ -59,6 +59,14 @@ A paleta vem do guia de marca. Verde e amarelo **não passam no contraste para t
 | `danger-soft`      | `#FEE2E2` | Fundo de erro                                       | —                                              |
 | `warning-strong`   | `#78350F` | Texto âmbar sobre `warning-soft` (app do agente)    | 8,1:1 sobre `warning-soft`                     |
 
+**Tokens do painel web** (`apps/web/src/styles/tokens.css`, audit 1, A04): nenhuma cor literal nos módulos CSS.
+
+- `on-strong` `#FFFFFF`: texto e ícone sobre preenchimento forte que não é o `primary` (perigo, aviso, menu escuro, selo escuro, foto, painel azul do login). `on-primary` fica para o `primary`.
+- `on-primary-muted` `#DCE7F3`: texto de apoio no painel azul do login.
+- `brand-green-soft` `#BBF7D0`, `photo-placeholder` `#CBD5E1` (fundo da foto enquanto carrega ou se falhar), `map-placeholder` `#E9EEF2` (fundo do mapa antes dos ladrilhos).
+- Sombras na tinta `text-primary`: `shadow-popover` (menus, calendário, listas suspensas), `shadow-dialog`, `shadow-drawer` (gaveta e painel lateral), `shadow-bar` e `shadow-bar-dark` (barra inferior clara e escura), `shadow-sheet` (folha do "Mais"). Véus: `scrim` (folha) e `scrim-dialog` (diálogo).
+- **Interruptor desligado**: trilho `border-input` (3,6:1 no branco), não mais `#CBD5E1` (1,5:1), para o estado se ver (WCAG 1.4.11).
+
 Cor nunca é o único sinal: seleção leva ícone de check, status leva rótulo em texto.
 
 ### Cores dos status
@@ -284,6 +292,13 @@ Telas em `docs/superpowers/specs/2026-10-26-telas-painel-pencil.md`; no painel, 
 - **Números do resumo do mapa**: Lexend 28/600 com algarismos tabulares. Âmbar e vermelho só quando há o que vencer; zero fica em `text-secondary` (zero não é alarme). O mapa e "Todos os relatos" abrem em "todo o período", para os números baterem com as filas; o período continua como filtro. "Vencem em 2 dias" e "Atrasadas" contam triagem e atendimento, pelo prazo atual.
 - **Fila vazia** (`EmptyQueue`): círculo `brand-green` 56 com `circle-check` branco, "Tudo em dia" (Lexend 20) e a frase do que está vazio; embaixo, as outras filas que ainda têm trabalho, com o mesmo número do menu, como links de 48. O verde da marca aparece no painel só para dizer que o ciclo fechou.
 - **Foco visível**: contorno `primary` 2 em todo elemento focável; todo botão só com ícone tem `aria-label` e todo campo tem `label`.
+
+### Audit 1 (decisões)
+
+- **Cada tela desce só quando é aberta** (`App.tsx`, A01): todas as páginas são `lazy`; `PanelLayout` e `BackofficeLayout` seguram a página com `Suspense` em volta do `Outlet`, então o menu fica no lugar durante a carga. O login baixa 166 KB (gzip) em vez de 669 KB.
+- **Mapas sob demanda** (A02): `SelectionMap` e `BasePickerMap` são cascas que carregam o mapa de verdade (`SelectionMapView`, `BasePickerMapView`) com a moldura no lugar; o maplibre só desce com um mapa na tela. Regra de CSS que disputa com o maplibre precisa de especificidade maior que a dele (`.frame .canvas`): o CSS do maplibre chega depois, com o mapa.
+- **`me` com prazo de validade** (A03): na moldura do painel, 60 s; o `TermsGate` já buscou com a mesma chave, e a mudança de termos invalida a chave de propósito.
+- **Rótulo de seta do editor** (A05): o diagrama encolhe para caber e o rótulo cai abaixo de 24 px; a área de toque cresce 2 px em cima e embaixo (`::before`), dentro da folga entre rótulos.
 
 ### Crítica 72 (decisões)
 

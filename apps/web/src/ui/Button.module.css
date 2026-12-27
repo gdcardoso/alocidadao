@@ -68,7 +68,7 @@
 
 .danger {
   background: var(--danger);
-  color: #ffffff;
+  color: var(--on-strong);
 }
 
 .danger-outline {
@@ -94,7 +94,7 @@
 
 .warning {
   background: var(--warning);
-  color: #ffffff;
+  color: var(--on-strong);
 }
 
 .warning:not(:disabled):active {

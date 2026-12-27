@@ -239,7 +239,7 @@
     position: sticky;
     bottom: 0;
     z-index: 2;
-    box-shadow: 0 -4px 16px #0f172a14;
+    box-shadow: var(--shadow-bar);
   }
 
   .footer > :not(.footerHint) {

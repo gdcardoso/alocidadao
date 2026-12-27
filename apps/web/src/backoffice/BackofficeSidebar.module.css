@@ -24,7 +24,7 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .logo {
@@ -39,7 +39,7 @@
 }
 
 .brandName {
-  color: #ffffff;
+  color: var(--on-strong);
   font-family: var(--font-heading);
   font-size: 17px;
   font-weight: 600;
@@ -99,7 +99,7 @@
   height: 36px;
   border-radius: 50%;
   background: var(--sidebar-dark-active);
-  color: #ffffff;
+  color: var(--on-strong);
   font-size: 14px;
   font-weight: 700;
 }
@@ -112,7 +112,7 @@
 }
 
 .userName {
-  color: #ffffff;
+  color: var(--on-strong);
   font-size: 14px;
   font-weight: 600;
   overflow: hidden;
@@ -212,7 +212,7 @@
     width: auto;
     height: 64px;
     padding: 0 4px;
-    box-shadow: 0 -4px 16px #0f172a29;
+    box-shadow: var(--shadow-bar-dark);
   }
 
   .nav {
@@ -242,11 +242,11 @@
 
   .active {
     background: transparent;
-    color: #ffffff;
+    color: var(--on-strong);
   }
 
   .active .itemIcon {
-    color: #ffffff;
+    color: var(--on-strong);
   }
 
   .active .shortLabel {
@@ -277,7 +277,7 @@
   .moreScrim {
     position: fixed;
     inset: 0 0 64px;
-    background: #0f172a66;
+    background: var(--scrim);
   }
 
   .moreSheet {
@@ -295,7 +295,7 @@
     border: 1px solid var(--border);
     border-radius: 16px;
     background: var(--surface);
-    box-shadow: 0 8px 32px #0f172a2e;
+    box-shadow: var(--shadow-sheet);
   }
 
   .moreWho {

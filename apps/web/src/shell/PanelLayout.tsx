@@ -1,6 +1,6 @@
 import { ApiError } from '@alocidadao/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
@@ -89,6 +89,9 @@ export function PanelLayout() {
   const meQuery = useQuery({
     queryKey: ['me'],
     queryFn: () => session.withAuth(() => api.me()),
+    // O `TermsGate` acabou de buscar o `me` com a mesma chave: sem prazo de validade, montar a
+    // moldura buscava de novo a cada carga (A03). Mudança de termos invalida a chave de propósito.
+    staleTime: 60_000,
     enabled: !support,
   });
   // Equipe interna sem modo suporte (nova aba, favorito, `/`): o caminho dela é o backoffice,
@@ -181,7 +184,9 @@ export function PanelLayout() {
             support={support !== null}
           />
           <main id={CONTENT_ID} tabIndex={-1} className={`${styles.main} ${styles.bottomNav}`}>
-            <Outlet />
+            <Suspense fallback={null}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
       </ToastProvider>

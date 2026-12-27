@@ -87,6 +87,6 @@
   height: 72px;
   border-radius: 10px;
   /* Cor do marcador de foto enquanto a imagem carrega (ou se falhar). */
-  background: #cbd5e1;
+  background: var(--photo-placeholder);
   object-fit: cover;
 }

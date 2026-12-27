@@ -53,7 +53,7 @@
   height: 24px;
   border-radius: 50%;
   background: var(--danger);
-  color: #ffffff;
+  color: var(--on-strong);
 }
 
 .control {
@@ -89,7 +89,7 @@
   border: 2px solid var(--border-input);
   border-radius: 6px;
   background: var(--surface);
-  color: #ffffff;
+  color: var(--on-strong);
 }
 
 .photo[data-checked='true'] .boxFace {

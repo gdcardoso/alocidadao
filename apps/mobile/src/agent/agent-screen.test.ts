@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapBounds, workOrderCardLabel } from './agent-screen';
+import { mapBounds, markerOffsets, workOrderCardLabel } from './agent-screen';
 import type { AgentCardView } from './agent-view';
 
 const view = (over: Partial<AgentCardView> = {}): AgentCardView => ({
@@ -12,6 +12,7 @@ const view = (over: Partial<AgentCardView> = {}): AgentCardView => ({
   distance: '1,2 km',
   badge: { label: 'Atribuída', tone: { bg: 'border', fg: 'textSecondary' } },
   isNew: true,
+  contested: false,
   reportsLabel: '1 relato',
   timeLabel: 'Chegou há 10 min',
   location: { lat: -23.55, lng: -46.63 },
@@ -75,5 +76,24 @@ describe('workOrderCardLabel', () => {
     expect(workOrderCardLabel(view({ isNew: false, address: null, distance: null }))).toBe(
       'Iluminação, Atribuída, 1 relato, Chegou há 10 min',
     );
+  });
+});
+
+describe('markerOffsets', () => {
+  const at = (id: string, lat: number, lng: number) => ({ id, location: { lat, lng } });
+
+  it('keeps a lone pin on its point', () => {
+    expect(markerOffsets([at('a', -16.67, -49.27)]).get('a')).toEqual([0, 0]);
+  });
+
+  it('fans out pins on the same point so each one can be tapped', () => {
+    const offsets = markerOffsets([
+      at('a', -16.67311, -49.27121),
+      at('b', -16.67312, -49.27122),
+      at('c', -16.7, -49.3),
+    ]);
+    expect(offsets.get('a')).toEqual([0, -26]);
+    expect(offsets.get('b')).toEqual([0, 26]);
+    expect(offsets.get('c')).toEqual([0, 0]);
   });
 });

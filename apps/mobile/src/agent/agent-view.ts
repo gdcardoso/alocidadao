@@ -32,6 +32,8 @@ export interface AgentCardView {
   distance: string | null;
   badge: AgentBadge;
   isNew: boolean;
+  /** Retorno de contestação do cidadão (M03): selo "Retorno" ao lado do tipo. */
+  contested: boolean;
   /** `'1 relato'` ou `'6 relatos'`. */
   reportsLabel: string;
   /** `'Chegou há 10 min'`, `'Iniciada agora'`, `'Aguardando envio'`… */
@@ -367,6 +369,7 @@ export function toAgentList({ cards, queue, seen, here, now, ready }: AgentListI
           tone: BADGE_TONES[effective.status],
         },
         isNew,
+        contested: card.contested ?? false,
         reportsLabel: plural(card.reportCount, 'relato', 'relatos'),
         timeLabel: timeLabel(card, effective, isNew, now),
         location: card.location,

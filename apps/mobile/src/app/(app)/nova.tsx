@@ -501,7 +501,8 @@ export default function NovaSolicitacao() {
     locationPhase === 'locating'
       ? 'Buscando sua localização…'
       : locationPhase === 'unavailable' || !draft.location
-        ? 'Não foi possível obter a localização.'
+        ? // O local vem do GPS (o ponto fica a até 200 m dele): diz o que fazer, não só que falhou.
+          'Não encontramos sua localização. Ligue a localização do aparelho ou vá para céu aberto.'
         : draftPlaceText(draft.address, addressLookedUp === draft.location);
 
   const categoryList = categories.phase === 'ready' ? categories.list : [];
@@ -596,7 +597,10 @@ export default function NovaSolicitacao() {
 
             <View style={styles.locationPill}>
               <MapPin size={20} color={colors.primary} />
-              <Text style={styles.locationText} numberOfLines={2}>
+              <Text
+                style={styles.locationText}
+                numberOfLines={locationPhase === 'unavailable' ? 4 : 2}
+              >
                 {locationText}
               </Text>
               {locationPhase === 'locating' ? (
@@ -631,7 +635,10 @@ export default function NovaSolicitacao() {
               <ActivityIndicator color={colors.primary} accessibilityLabel="Carregando" />
             ) : categories.phase === 'missing' ? (
               <Text style={styles.notice}>
-                Conecte-se à internet para carregar os tipos de solicitação.
+                {/* Sem local, a prefeitura (e os tipos dela) não é conhecida: não é a internet (M02). */}
+                {locationPhase === 'unavailable'
+                  ? 'Os tipos de solicitação aparecem quando sua localização for encontrada.'
+                  : 'Conecte-se à internet para carregar os tipos de solicitação.'}
               </Text>
             ) : (
               <View style={styles.grid} accessibilityRole="radiogroup">

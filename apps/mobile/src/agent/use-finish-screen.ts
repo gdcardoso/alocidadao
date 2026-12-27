@@ -13,10 +13,16 @@ import { deleteFile } from '../lib/photo-native';
 import { secureStore } from '../lib/secure-store';
 import { availableDiskBytes } from '../offline/disk-space';
 import { submitWorkOrderAction } from '../offline/outbox-service';
-import { clearDraftPhotos, keepDraftPhoto } from '../offline/sqlite-outbox-store';
 import { lowStorageWarning } from '../offline/storage-health';
 import { useOutbox } from '../offline/use-outbox-sync';
 import { toAgentDetail, type AgentDetailView } from './detail-view';
+import type { FinishDraftKind } from './finish-draft';
+import {
+  clearFinishDraft,
+  keepFinishPhoto,
+  loadFinishDraft,
+  saveFinishDraft,
+} from './finish-draft-store';
 import { closeDecision, finishIsReadOnly, hasDraft, type LocationReading } from './finish-form';
 import { useAgentWorkOrder, type AgentWorkOrderState } from './use-agent-work-order';
 
@@ -27,6 +33,10 @@ const SEND_ERROR = 'Não foi possível enviar. Tente de novo.';
 const PHOTO_ERROR = 'Não foi possível guardar a foto. Tente de novo.';
 /** Ao enviar com a posição ainda sendo lida, espera no máximo isto e segue sem ela. */
 const SEND_LOCATION_WAIT_MS = 5_000;
+/** O relato é gravado no aparelho depois desta pausa na digitação. */
+const DRAFT_SAVE_DELAY_MS = 400;
+export const RESTORED_DRAFT_NOTE =
+  'Recuperamos o que você tinha preenchido aqui. Confira antes de enviar.';
 
 /** Lê a posição do aparelho (com a precisão); `null` sem permissão ou sem GPS. */
 async function readDeviceLocation(): Promise<DeviceLocation | null> {
@@ -61,6 +71,8 @@ export interface FinishScreen {
   sending: boolean;
   /** Foto sendo guardada: enviar e fechar esperam a cópia terminar. */
   addingPhoto: boolean;
+  /** O formulário veio do rascunho guardado no aparelho (M04): a tela avisa. */
+  restoredDraft: boolean;
   /** A atividade não aceita mais a ação: a tela mostra `view.readOnlyNote` no lugar do formulário. */
   readOnly: boolean;
   error: string | null;
@@ -107,6 +119,17 @@ export function useFinishScreen(id: string, { prefillNote }: { prefillNote: bool
   const [addingPhoto, setAddingPhoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Rascunho no aparelho (M04): a A3 e a A4 têm um cada, por atividade.
+  const kind: FinishDraftKind = prefillNote ? 'complete' : 'impediment';
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [restoredDraft, setRestoredDraft] = useState(false);
+  // Gravações em fila: uma não atropela a outra (nem a limpeza).
+  const draftWrites = useRef<Promise<void>>(Promise.resolve());
+  const queueDraftWrite = useCallback((write: () => Promise<void> | void) => {
+    draftWrites.current = draftWrites.current
+      .then(write)
+      .catch((cause) => console.warn('Falha ao guardar o rascunho', cause));
+  }, []);
   // Toque duplo em enviar não enfileira duas vezes.
   const [lock] = useState(createActionLock);
   // Saída já decidida: libera a navegação sem confirmação e navega no efeito.
@@ -130,12 +153,26 @@ export function useFinishScreen(id: string, { prefillNote }: { prefillNote: bool
   const initialNote = prefillNote && view?.footer === 'rework' ? (detail?.previousNote ?? '') : '';
   const note = editedNote ?? initialNote;
 
-  // Fotos de rascunho de outra tela não servem mais; ao sair, as desta também não (as
-  // enviadas já foram copiadas para a fila).
+  // O rascunho guardado volta ao abrir a tela. O que a pessoa já fez antes da leitura terminar
+  // fica: as fotos guardadas vêm antes, e o relato ou o motivo já tocados valem.
   useEffect(() => {
-    clearDraftPhotos();
-    return clearDraftPhotos;
-  }, []);
+    let active = true;
+    void loadFinishDraft(id, kind)
+      .catch(() => null)
+      .then((draft) => {
+        if (!active) return;
+        if (draft) {
+          setPhotos((list) => [...draft.photos, ...list]);
+          setEditedNote((current) => current ?? draft.note);
+          setReasonState((current) => current ?? draft.reason);
+          setRestoredDraft(draft.photos.length > 0 || draft.note !== null || draft.reason !== null);
+        }
+        setDraftLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, kind]);
 
   // A atividade já não aceita a ação: a tela troca o formulário pela nota. Durante o envio
   // desta tela, o status otimista da fila não conta (a tela já vai voltar à A1).
@@ -144,6 +181,32 @@ export function useFinishScreen(id: string, { prefillNote }: { prefillNote: bool
   const dirty = !readOnly && hasDraft({ photos, note, reason, initialNote });
   // Enviando ou guardando a foto: voltar e descartar esperam (o rascunho ainda está em uso).
   const busy = sending || addingPhoto;
+
+  // Grava o rascunho a cada mudança (com uma pausa na digitação); sem nada preenchido, ou com a
+  // atividade fechada para a ação, apaga. Enviando ou saindo, quem decide é o envio ou o descarte.
+  useEffect(() => {
+    if (!draftLoaded || sending || exit !== null) return;
+    if (readOnly || !dirty) {
+      queueDraftWrite(() => clearFinishDraft(id, kind));
+      return;
+    }
+    const timer = setTimeout(() => {
+      queueDraftWrite(() => saveFinishDraft(id, kind, { note: editedNote, reason, photos }));
+    }, DRAFT_SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [
+    draftLoaded,
+    sending,
+    exit,
+    readOnly,
+    dirty,
+    id,
+    kind,
+    editedNote,
+    reason,
+    photos,
+    queueDraftWrite,
+  ]);
 
   usePreventRemove((dirty || busy) && exit === null, ({ data }) => {
     if (closeDecision({ busy, dirty }) !== 'confirm') return;
@@ -163,7 +226,7 @@ export function useFinishScreen(id: string, { prefillNote }: { prefillNote: bool
     setAddingPhoto(true);
     try {
       // Fora do cache: com pouco espaço o Android apaga o cache a qualquer momento.
-      const kept = await keepDraftPhoto(photo.uri);
+      const kept = await keepFinishPhoto(id, kind, photo.uri);
       setPhotos((list) => [...list, kept]);
     } catch (cause) {
       console.warn('Falha ao guardar a foto', cause);
@@ -189,6 +252,7 @@ export function useFinishScreen(id: string, { prefillNote }: { prefillNote: bool
   const discard = () => {
     if (busy) return;
     setConfirmDiscard(false);
+    queueDraftWrite(() => clearFinishDraft(id, kind));
     const action = pendingRemoval.current;
     pendingRemoval.current = null;
     leave(() => (action ? navigation.dispatch(action) : router.back()));
@@ -237,6 +301,8 @@ export function useFinishScreen(id: string, { prefillNote }: { prefillNote: bool
           userId,
           display: { categoryName: detail.categoryName, address: detail.address },
         });
+        // A fila já copiou as fotos: o rascunho não serve mais.
+        queueDraftWrite(() => clearFinishDraft(id, kind));
         // A A1 mostra o status otimista que vem da fila.
         leave(() => router.dismissTo(HOME_ROUTE as Href));
       } catch (cause) {
@@ -272,6 +338,7 @@ export function useFinishScreen(id: string, { prefillNote }: { prefillNote: bool
     storageWarning,
     sending,
     addingPhoto,
+    restoredDraft,
     readOnly,
     error,
     close,

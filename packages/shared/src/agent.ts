@@ -27,7 +27,8 @@ export const IMPEDIMENT_REASON_LABELS: Record<ImpedimentReason, string> = {
   inaccessible: 'Local inacessível',
   needs_other_team: 'Precisa de outra equipe',
   not_municipal: 'Não é da prefeitura',
-  utility_leak: 'Vazamento de água ou esgoto',
+  // Concessionária de qualquer serviço (água, esgoto, energia): a iluminação também cai aqui (M08).
+  utility_leak: 'Depende da concessionária (água, esgoto, energia)',
   other: 'Outro motivo',
 };
 
@@ -74,6 +75,8 @@ export const agentWorkOrderCardSchema = z.object({
   statusChangedAt: z.iso.datetime(),
   /** Parada de roteiro (#13); ausente em servidor antigo e nula na atividade avulsa. */
   route: agentRouteRefSchema.nullable().optional(),
+  /** Retorno: a atividade nasceu de uma contestação do cidadão (M03); ausente em cache antigo. */
+  contested: z.boolean().optional(),
 });
 export type AgentWorkOrderCard = z.infer<typeof agentWorkOrderCardSchema>;
 
@@ -101,6 +104,18 @@ export const agentWorkOrderDetailSchema = agentWorkOrderCardSchema.extend({
     })
     .nullable(),
   previousNote: z.string().nullable(),
+  /**
+   * Retorno (M03): a contestação que deu origem a esta atividade. `comment` é o texto do cidadão
+   * (sem nada que o identifique); `previousNote`, o relato do agente no atendimento contestado.
+   */
+  contest: z
+    .object({
+      at: z.iso.datetime(),
+      comment: z.string().nullable(),
+      previousNote: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 export type AgentWorkOrderDetail = z.infer<typeof agentWorkOrderDetailSchema>;
 

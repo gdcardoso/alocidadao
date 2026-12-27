@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { OUTBOX_OWNER_KEY } from '../auth/login-flow';
+import { clearAllFinishDrafts } from '../agent/finish-draft-store';
 import { deleteAllAgentPhotos } from '../agent/native-photo-files';
 import { bumpPhotoGeneration } from '../agent/photo-cache';
 import { PlaceCache } from '../citizen/place-cache';
@@ -105,6 +106,7 @@ async function wipeOfflineData(): Promise<void> {
   const photos = outboxRoot();
   if (photos.exists) photos.delete();
   clearDraftPhotos();
+  clearAllFinishDrafts();
 }
 
 export async function openOutboxStore(): Promise<SqliteOutboxStore> {

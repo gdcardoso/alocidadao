@@ -7,7 +7,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Camera, Send } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { MAX_IMPEDIMENT_NOTE, canSendImpediment } from '../../../../../agent/finish-form';
-import { useFinishScreen } from '../../../../../agent/use-finish-screen';
+import { RESTORED_DRAFT_NOTE, useFinishScreen } from '../../../../../agent/use-finish-screen';
 import { PhotoCapture } from '../../../../../components/photo-capture';
 import { PrimaryButton } from '../../../../../ui/Button';
 import { ConfirmDialog } from '../../../../../ui/ConfirmDialog';
@@ -99,11 +99,12 @@ export default function NaoConsigoResolver() {
               value={form.note}
               onChangeText={form.setNote}
               maxLength={MAX_IMPEDIMENT_NOTE}
-              placeholder="Ex.: precisamos de rolo compactador, buraco maior que o previsto"
+              placeholder="Ex.: o que impediu o serviço e o que é preciso para resolver"
               accessibilityLabel="Detalhes"
               editable={!form.sending}
             />
           </View>
+          {form.restoredDraft ? <InfoNote text={RESTORED_DRAFT_NOTE} /> : null}
           {form.storageWarning ? <StorageNote text={form.storageWarning} /> : null}
           <View style={styles.section}>
             <SectionLabel label="Foto" requirement="optional" />

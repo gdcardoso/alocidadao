@@ -236,7 +236,7 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
         exceptions.push({
           at: event.at,
           step: {
-            title: 'Devolvida para a triagem',
+            title: 'De volta à análise da prefeitura',
             detail: formatDayTime(event.at),
             state: 'done',
           },
@@ -263,14 +263,21 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
       .map((event) => event.publicComment ?? null),
   );
 
-  const opened: TimelineStep =
+  // Reaberta pela contestação: a linha diz isso e a abertura original fica antes, com a mesma
+  // data do cartão "Aberta em" (antes só aparecia "Aberta" na hora da reabertura, M05).
+  const reopened = reopenedAt(detail) !== null;
+  const openedTitle = reopened ? 'Reaberta após contestação' : 'Aberta';
+  const openedStep: TimelineStep =
     status === 'open' && !lastException
       ? {
-          title: 'Aberta',
+          title: openedTitle,
           detail: `${formatDayTime(openedAt)} · ${formatAgo(openedAt, now)}`,
           state: 'current',
         }
-      : { title: 'Aberta', detail: formatDayTime(openedAt), state: 'done' };
+      : { title: openedTitle, detail: formatDayTime(openedAt), state: 'done' };
+  const opened: TimelineStep[] = reopened
+    ? [{ title: 'Aberta', detail: formatDayTime(detail.createdAt), state: 'done' }, openedStep]
+    : [openedStep];
 
   const stationSteps: TimelineStep[] = detail.timeline
     .filter((event) => Boolean(event.stationName))
@@ -290,7 +297,7 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
   // Recusada e cancelada terminam ali: as etapas seguintes não acontecem.
   if (status === 'rejected') {
     return [
-      opened,
+      ...opened,
       ...stationSteps,
       ...exceptionSteps,
       {
@@ -302,7 +309,7 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
   }
   if (status === 'cancelled') {
     return [
-      opened,
+      ...opened,
       ...stationSteps,
       ...exceptionSteps,
       { title: 'Cancelada', detail: formatDayTime(at('cancelled')), state: 'rejected' },
@@ -346,12 +353,12 @@ function steps(detail: RequestDetail, now: Date): TimelineStep[] {
         : { title: 'Sua confirmação', detail: 'Depois da conclusão', state: 'future' };
 
   if (!attendedHappened) {
-    return [opened, ...stationSteps, ...exceptionSteps, attended, execution, confirmation];
+    return [...opened, ...stationSteps, ...exceptionSteps, attended, execution, confirmation];
   }
   // Uma linha só de atendimento, na data do último: as exceções antes dela ficam antes.
   const before = exceptions.filter((entry) => entry.at < assignedAt).map((entry) => entry.step);
   const after = exceptions.filter((entry) => entry.at >= assignedAt).map((entry) => entry.step);
-  return [opened, ...stationSteps, ...before, attended, ...after, execution, confirmation];
+  return [...opened, ...stationSteps, ...before, attended, ...after, execution, confirmation];
 }
 
 export interface DetailOptions {

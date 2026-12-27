@@ -39,14 +39,14 @@ export default function Codigo() {
 
   const backToPhone = () => router.dismissTo('/(auth)/entrar');
 
-  const confirm = async () => {
-    if (code.length !== CODE_LENGTH) return;
+  const confirm = async (value: string = code) => {
+    if (value.length !== CODE_LENGTH || verifying) return;
     setVerifying(true);
     setError(null);
     try {
       const response = await api.phoneVerify({
         challengeId,
-        code,
+        code: value,
         device: { installationId: await getDeviceInstallationId(), ...deviceInfo() },
       });
       if (response.status === 'signed_in') {
@@ -118,8 +118,12 @@ export default function Codigo() {
         <CodeInput
           value={code}
           onChange={(value) => {
+            const completed = value.length === CODE_LENGTH && code.length < CODE_LENGTH;
             setCode(value);
             setError(null);
+            // O sexto dígito (ou o código colado do WhatsApp) já confirma: tocar em Confirmar
+            // era um passo a mais (M12). O botão fica para quem corrige um dígito.
+            if (completed) void confirm(value);
           }}
           autoFocus
           invalid={error?.code === 'code_invalid'}

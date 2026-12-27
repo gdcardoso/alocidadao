@@ -8,7 +8,7 @@ import {
   infoText,
   locationBand,
 } from '../../../../../agent/finish-form';
-import { useFinishScreen } from '../../../../../agent/use-finish-screen';
+import { RESTORED_DRAFT_NOTE, useFinishScreen } from '../../../../../agent/use-finish-screen';
 import { PhotoCapture } from '../../../../../components/photo-capture';
 import { PrimaryButton } from '../../../../../ui/Button';
 import { ConfirmDialog } from '../../../../../ui/ConfirmDialog';
@@ -70,6 +70,7 @@ export default function ConcluirAtendimento() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
+          {form.restoredDraft ? <InfoNote text={RESTORED_DRAFT_NOTE} /> : null}
           {form.storageWarning ? <StorageNote text={form.storageWarning} /> : null}
           <View style={styles.section}>
             <SectionLabelWithHint
@@ -91,7 +92,7 @@ export default function ConcluirAtendimento() {
               value={form.note}
               onChangeText={form.setNote}
               maxLength={MAX_COMPLETION_NOTE}
-              placeholder="Ex.: buraco tapado com asfalto a frio, área sinalizada"
+              placeholder="Ex.: o que foi feito, o material usado e como ficou o local"
               accessibilityLabel="O que foi feito?"
               editable={!form.sending}
             />

@@ -15,7 +15,7 @@ import {
   type CategoryOption,
   type LocateResponse,
 } from '@alocidadao/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -24,7 +24,7 @@ import { requireAuth } from '../auth/plugin.js';
 import { clientFeatures, occurrenceStatusForClient } from './client-features.js';
 import type { CitizenDeps } from './routes.js';
 
-const { tenants, categories, municipalities, cityInterest } = schema;
+const { tenants, categories, municipalities, cityInterest, requests } = schema;
 
 /** Ponto sem prefeitura ativa: 422 em /citizen/similar. */
 const NOT_SERVED = Symbol('not_served');
@@ -129,7 +129,30 @@ export function registerLocateRoutes(instance: FastifyInstance, { db }: CitizenD
           .from(categories)
           .where(and(eq(categories.tenantId, tenant.id), eq(categories.id, categoryId)));
         if (!category) return [];
-        const rows = await findSimilarOccurrences(tx, { categoryId, point });
+        const found = await findSimilarOccurrences(tx, { categoryId, point });
+        // A ocorrência em que o cidadão já tem solicitação não é sugerida: aparecia como
+        // "1 pessoa pediu", convidando a pessoa a entrar na própria (M07).
+        const own =
+          found.length === 0
+            ? new Set<string>()
+            : new Set(
+                (
+                  await tx
+                    .select({ occurrenceId: requests.occurrenceId })
+                    .from(requests)
+                    .where(
+                      and(
+                        eq(requests.citizenId, userId),
+                        inArray(
+                          requests.occurrenceId,
+                          found.map((row) => row.id),
+                        ),
+                        ne(requests.status, 'cancelled'),
+                      ),
+                    )
+                ).map((row) => row.occurrenceId),
+              );
+        const rows = found.filter((row) => !own.has(row.id));
         // Só o que o cidadão pode ver: nada de quem relatou, nomes ou fotos.
         return rows.map((row) => ({
           occurrenceId: row.id,

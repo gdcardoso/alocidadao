@@ -77,9 +77,18 @@ describe('requests view', () => {
     );
   });
 
-  it('meta is the short date only; the protocol stays on the detail', () => {
+  it('meta is the short date of the last change; the protocol stays on the detail', () => {
     expect(toCardModel(card(), NOW).meta).toBe('Hoje, 08:12');
-    expect(toCardModel(card({ createdAt: '2026-10-18T13:00:00.000Z' }), NOW).meta).toBe('18 out');
+    // A lista vem pela última mudança: a data mostrada é a dela, não a da abertura (M10).
+    expect(
+      toCardModel(
+        card({
+          createdAt: '2026-10-10T13:00:00.000Z',
+          statusChangedAt: '2026-10-18T13:00:00.000Z',
+        }),
+        NOW,
+      ).meta,
+    ).toBe('18 out');
   });
 
   it('empty list text depends on the filter', () => {

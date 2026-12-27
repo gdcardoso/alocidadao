@@ -45,6 +45,14 @@ export interface ManagerCardView {
   author: string | null;
 }
 
+/** Retorno de contestação (M03): o que o cidadão disse e o que a equipe tinha feito. */
+export interface ContestView {
+  /** `'27 dez, 10:31'`. */
+  date: string;
+  comment: string | null;
+  previousNote: string | null;
+}
+
 export interface ReportView {
   text: string;
   /** Relato sem texto: "Sem observação" em `text-secondary`. */
@@ -70,6 +78,7 @@ export interface AgentDetailView {
   /** Status mostrado (o da fila, quando há envio dela à frente do servidor). */
   status: WorkOrderStatus;
   manager: ManagerCardView;
+  contest: ContestView | null;
   location: { address: string; distance: string | null };
   photos: { cover: string | null; count: number; gallery: GalleryPhoto[] };
   reports: { shown: ReportView[]; all: ReportView[]; moreLabel: string | null };
@@ -181,6 +190,13 @@ export function toAgentDetail(
     subtitle: `Ocorrência ${detail.protocol} · ${plural(detail.reportCount, 'relato', 'relatos')}`,
     status,
     manager,
+    contest: detail.contest
+      ? {
+          date: formatDayTime(detail.contest.at),
+          comment: detail.contest.comment?.trim() || null,
+          previousNote: detail.contest.previousNote?.trim() || null,
+        }
+      : null,
     location: {
       address,
       distance: here ? `A ${formatDistance(distanceMeters(here, detail.location))} de você` : null,

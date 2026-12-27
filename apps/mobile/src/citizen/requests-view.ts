@@ -57,7 +57,9 @@ export const requestHref = (id: string) => `/(app)/solicitacao/${id}`;
 
 export function toCardModel(card: RequestCard, now: Date = new Date()): CardModel {
   const ended = serviceEndedFor(card.status, card.serviceEnded);
-  const date = formatShortDate(card.createdAt, now);
+  // Data da última mudança, ao lado do status: a lista vem nessa ordem, e a data da abertura
+  // fazia a ordem parecer aleatória (M10). A abertura fica no detalhe ("Aberta em").
+  const date = formatShortDate(card.statusChangedAt, now);
   return {
     key: card.id,
     title: card.categoryName,

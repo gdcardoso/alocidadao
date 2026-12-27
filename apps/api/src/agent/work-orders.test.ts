@@ -347,6 +347,7 @@ describe('GET /agent/work-orders', () => {
       assignedAt: laterAssign.toISOString(),
       statusChangedAt: started.toISOString(),
       route: null,
+      contested: false,
     });
   });
 
@@ -581,6 +582,50 @@ describe('GET /agent/work-orders/:id', () => {
     expect(parsed.managerInstructions).toBe('Levar massa asfáltica');
     expect(parsed.assignedBy).toEqual({ name: 'Carlos Demo', departmentName: 'Obras' });
     expect(parsed.statusChangedAt).toBe(lastAt.toISOString());
+  });
+
+  it('a return after a citizen contest is flagged, with what was said and done before (M03)', async () => {
+    const order = await newWorkOrder();
+    const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000);
+    const citizenId = citizenIds[0]!;
+    // A atividade anterior foi concluída, o cidadão contestou e a de agora nasceu depois.
+    await owner.db.insert(workOrders).values({
+      tenantId,
+      occurrenceId: order.occurrenceId,
+      teamId,
+      status: 'completed',
+      agentNote: 'Troquei o reator do poste.',
+      createdAt: at(200),
+      completedAt: at(150),
+    });
+    const contestAt = at(90);
+    await owner.db.insert(statusEvents).values({
+      tenantId,
+      occurrenceId: order.occurrenceId,
+      requestId: order.created[0]!.id,
+      fromStatus: 'awaiting_confirmation',
+      toStatus: 'open',
+      actorUserId: citizenId,
+      comment: 'Continua apagado à noite.',
+      createdAt: contestAt,
+    });
+
+    const card = (await list()).find((row) => row.id === order.id);
+    expect(card?.contested).toBe(true);
+    const { parsed, raw } = await detail(order.id);
+    expect(parsed.contest).toEqual({
+      at: contestAt.toISOString(),
+      comment: 'Continua apagado à noite.',
+      previousNote: 'Troquei o reator do poste.',
+    });
+    // O agente não fica sabendo quem contestou.
+    expect(allKeys(raw)).not.toContain('actorUserId');
+    expect(JSON.stringify(raw)).not.toContain('Joana');
+
+    // Uma atividade comum da mesma lista não é retorno.
+    const plain = await newWorkOrder();
+    expect((await list()).find((row) => row.id === plain.id)?.contested).toBe(false);
+    expect((await detail(plain.id)).parsed.contest).toBeNull();
   });
 
   it('detail has no rework outside rework_requested', async () => {

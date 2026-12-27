@@ -76,6 +76,8 @@ describe('devManagerActionBodySchema', () => {
 describe('impediment reasons', () => {
   it('accepts the water or sewage leak reason (#14)', () => {
     expect(impedimentReasonSchema.parse('utility_leak')).toBe('utility_leak');
-    expect(IMPEDIMENT_REASON_LABELS.utility_leak).toBe('Vazamento de água ou esgoto');
+    expect(IMPEDIMENT_REASON_LABELS.utility_leak).toBe(
+      'Depende da concessionária (água, esgoto, energia)',
+    );
   });
 });

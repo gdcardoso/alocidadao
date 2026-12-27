@@ -63,6 +63,29 @@ async function lastEventTo(tx: Transaction, workOrderId: string, status: string)
 }
 
 /**
+ * Contestação que deu origem à atividade (M03): a mais recente antes de ela ser criada, sem outra
+ * atividade da ocorrência criada no meio (essa teria sido o retorno; a cancelada não conta). Ids e datas vêm das colunas.
+ */
+function contestEventSql(
+  woId: SQL | typeof workOrders.id,
+  occurrenceId: SQL | typeof workOrders.occurrenceId,
+  createdAt: SQL | typeof workOrders.createdAt,
+) {
+  return sql`
+    from status_events ce
+    join requests cr on cr.id = ce.request_id
+    where cr.occurrence_id = ${occurrenceId}
+      and ce.from_status = 'awaiting_confirmation' and ce.to_status = 'open'
+      and ce.actor_user_id = cr.citizen_id
+      and ce.created_at < ${createdAt}
+      and not exists (
+        select 1 from work_orders cw
+        where cw.occurrence_id = ${occurrenceId} and cw.id <> ${woId} and cw.status <> 'cancelled'
+          and cw.created_at > ce.created_at and cw.created_at < ${createdAt}
+      )`;
+}
+
+/**
  * Atividades visíveis ao agente: das equipes de que ele é membro, nos status ativos. `extra`
  * restringe mais (por exemplo, uma atividade só). Roda na prefeitura do contexto.
  */
@@ -94,6 +117,8 @@ function selectCards(tx: Transaction, userId: string, extra?: SQL) {
       dueAt: workOrders.dueAt,
       managerInstructions: workOrders.managerInstructions,
       agentNote: workOrders.agentNote,
+      createdAt: workOrders.createdAt,
+      contested: sql<boolean>`exists (select 1 ${contestEventSql(workOrders.id, workOrders.occurrenceId, workOrders.createdAt)})`,
       // Roteiro (#13): só da parada que não foi tirada. Posição e total contam as paradas do
       // roteiro ainda nele (sem as tiradas nem as que saíram por cancelamento).
       routeId: routes.id,
@@ -174,6 +199,7 @@ function toCard(row: CardRow): AgentWorkOrderCard {
             total: row.routeTotal ?? 1,
           }
         : null,
+    contested: row.contested,
   };
 }
 
@@ -241,6 +267,29 @@ async function loadDetail(
     }
   }
 
+  let contest: AgentWorkOrderDetail['contest'] = null;
+  if (row.contested) {
+    const found = await tx.execute<{ at: Date | string; comment: string | null }>(
+      sql`select ce.created_at as at, ce.comment ${contestEventSql(sql`${row.id}::uuid`, sql`${row.occurrenceId}::uuid`, sql`${row.createdAt.toISOString()}::timestamptz`)} order by ce.created_at desc limit 1`,
+    );
+    const event = found.rows[0];
+    if (event) {
+      const at = new Date(event.at);
+      // O que a equipe registrou no atendimento contestado (o último concluído antes dela).
+      const previous = await tx.execute<{ agent_note: string | null }>(
+        sql`select agent_note from work_orders
+            where occurrence_id = ${row.occurrenceId} and id <> ${row.id}
+              and completed_at is not null and completed_at < ${at.toISOString()}::timestamptz
+            order by completed_at desc limit 1`,
+      );
+      contest = {
+        at: at.toISOString(),
+        comment: event.comment,
+        previousNote: previous.rows[0]?.agent_note ?? null,
+      };
+    }
+  }
+
   return {
     ...toCard(row),
     managerInstructions: row.managerInstructions,
@@ -266,6 +315,7 @@ async function loadDetail(
       .length,
     rework,
     previousNote: row.agentNote,
+    contest,
   };
 }
 

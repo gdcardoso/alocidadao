@@ -1,3 +1,4 @@
+import { NotificationPrompt } from '../../../../ui/NotificationPrompt';
 import { router, type Href } from 'expo-router';
 import { Clock, List, Map as MapIcon } from 'lucide-react-native';
 import { useState } from 'react';
@@ -101,6 +102,7 @@ export default function MinhasAtividades() {
           ListHeaderComponent={
             <View style={styles.listHeader}>
               {notices}
+              <NotificationPrompt mode="agent" />
               {phase === 'ready' && list.items.length > 0 ? (
                 <Text style={styles.summary}>{list.summary}</Text>
               ) : null}

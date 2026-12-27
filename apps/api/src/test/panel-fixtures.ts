@@ -8,6 +8,7 @@ import type {
   TenantStatus,
 } from '@alocidadao/shared';
 import { and, eq, sql } from 'drizzle-orm';
+import { nextIbgeCode } from './ibge.js';
 
 const {
   users,
@@ -73,7 +74,7 @@ export function panelFixtures(owner: Database) {
         displayName: 'Prefeitura do Painel',
         city: 'Painel',
         state: 'PR',
-        ibgeCode: String(randomInt(1_000_000, 9_999_999)),
+        ibgeCode: await nextIbgeCode(owner),
         status,
       })
       .returning();

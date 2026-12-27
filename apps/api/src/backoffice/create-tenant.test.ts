@@ -8,6 +8,7 @@ import { staffAuthHeader } from '../test/panel.js';
 import { panelFixtures } from '../test/panel-fixtures.js';
 import { testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { nextIbgeCode } from '../test/ibge.js';
 
 const { tenants, tenantContracts, categories, departments, memberships, users, staffAuditEvents } =
   schema;
@@ -28,9 +29,8 @@ afterAll(async () => {
   await appDb.pool.end();
 });
 
-const newCode = () => String(randomInt(8_000_000, 8_999_999));
-
-async function addMunicipality(name: string, code = newCode(), state = 'PR') {
+async function addMunicipality(name: string, givenCode?: string, state = 'PR') {
+  const code = givenCode ?? (await nextIbgeCode(owner.db));
   await owner.db.execute(sql`
     insert into municipalities (ibge_code, name, state, boundary)
     values (${code}, ${name}, ${state},
@@ -112,8 +112,8 @@ describe('municipality search', () => {
 
   it('municipality search by code prefix', async () => {
     const staffId = await fx.newStaff('admin');
-    const code = await addMunicipality('Prefixo Unico', '7654321');
-    const response = await call('GET', '/backoffice/municipalities?q=76543', staffId);
+    const code = await addMunicipality('Prefixo Unico', '6654321');
+    const response = await call('GET', '/backoffice/municipalities?q=66543', staffId);
     expect(response.json().items).toContainEqual({
       ibgeCode: code,
       name: 'Prefixo Unico',

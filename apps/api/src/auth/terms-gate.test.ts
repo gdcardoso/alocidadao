@@ -7,6 +7,7 @@ import { buildApp } from '../app.js';
 import { panelAuthHeader } from '../test/panel.js';
 import { appAuthHeader, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { nextIbgeCode } from '../test/ibge.js';
 
 const { users, tenants, memberships } = schema;
 
@@ -27,7 +28,7 @@ async function newManager(termsVersion: string | null = null) {
       displayName: 'Prefeitura dos Termos',
       city: 'Termos',
       state: 'PR',
-      ibgeCode: String(randomInt(1_000_000, 9_999_999)),
+      ibgeCode: await nextIbgeCode(owner.db),
       status: 'active',
     })
     .returning();

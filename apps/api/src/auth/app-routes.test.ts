@@ -16,6 +16,7 @@ import type { EmailSender } from '../messaging/email.js';
 import type { PhoneCodeSender } from '../messaging/phone-code.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 import { verifyAccessToken } from './tokens.js';
+import { nextIbgeCode } from '../test/ibge.js';
 
 const { users, devices, memberships, tenants, sessions, verificationCodes } = schema;
 
@@ -584,7 +585,7 @@ describe('app auth routes', () => {
         displayName: 'Prefeitura Convite',
         city: 'Convite',
         state: 'SP',
-        ibgeCode: String(randomInt(1_000_000, 9_999_999)),
+        ibgeCode: await nextIbgeCode(owner.db),
         status: 'active',
       })
       .returning();

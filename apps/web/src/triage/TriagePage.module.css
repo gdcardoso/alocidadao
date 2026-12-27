@@ -213,10 +213,13 @@
  * Categoria e, quando há, o selo "Risco" (#11) na mesma linha, sempre: o nome corta com
  * reticências antes de o selo descer (a linha com risco tinha outra altura).
  */
+/* Selos (risco, contestada) descem para a linha de baixo quando não cabem: cortar o nome da
+   categoria em "Ilumin…" escondia o que a ocorrência é (J01). */
 .titleLine {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
   min-width: 0;
 }
 

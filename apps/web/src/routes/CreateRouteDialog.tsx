@@ -8,6 +8,7 @@ import { useNow } from '../format/use-now';
 import { SelectionMap } from '../map/SelectionMap';
 import { DueDateField } from '../occurrence/DueDateField';
 import { MISSING_DUE, MISSING_TEAM, teamsUnavailable } from '../occurrence/effect-text';
+import { defaultTeamId } from '../occurrence/team-meta';
 import styles from '../occurrence/AssignDialog.module.css';
 import { hasActiveAgent } from '../occurrence/team-meta';
 import { TeamOptions } from '../occurrence/TeamOptions';
@@ -77,7 +78,7 @@ export function CreateRouteDialog({
   const orderId = useId();
   const conflictId = useId();
   const [name, setName] = useState(() => initial?.name ?? suggestRouteName(rows, now));
-  const [teamId, setTeamId] = useState<string | null>(initial?.teamId ?? null);
+  const [teamChoice, setTeamId] = useState<string | null>(initial?.teamId ?? null);
   const [dueChoice, setDueChoice] = useState<string | null>(initial?.dueDate ?? null);
   const [instructions, setInstructions] = useState(initial?.instructions ?? '');
   const [start, setStart] = useState<string | null>(null);
@@ -115,6 +116,9 @@ export function CreateRouteDialog({
     gcTime: 0,
   });
   const data = teams.data;
+  // Como no Atribuir (J10): vem marcada a equipe sugerida para a 1ª parada (a mais próxima, com
+  // agente ativo); a sem agente nunca vem marcada.
+  const teamId = teamChoice ?? (data ? defaultTeamId(data.items, data.suggestedTeamId) : null);
   const dueDate = dueChoice ?? data?.defaultDueDate ?? '';
   const selectedTeam = data?.items.find((team) => team.id === teamId);
   const trimmedName = name.trim();

@@ -210,7 +210,7 @@ describe('toDetailModel', () => {
       tone: 'open',
       icon: 'CirclePause',
       title: 'Pendente (concessionária) há 2 dias',
-      text: 'O reparo depende da concessionária de água e esgoto. Quando ela terminar o conserto da rede, a prefeitura retoma o serviço. Você recebe um aviso quando isso acontecer.',
+      text: 'O reparo depende da concessionária responsável (a empresa de água, esgoto ou energia). Quando ela terminar a parte dela, a prefeitura retoma o serviço. Você recebe um aviso quando isso acontecer.',
     });
   });
 

@@ -34,6 +34,8 @@ function isNotAMember(error: unknown): boolean {
 export function PanelLayout() {
   const { session } = useSession();
   const navigate = useNavigate();
+  // O provedor dos avisos fica abaixo deste layout: o `flush` chega por ref.
+  const flushToast = useRef<(() => void) | null>(null);
   const queryClient = useQueryClient();
   // Lê o contato do suporte cedo: as mensagens de erro que o citam já saem com o canal.
   useSupportContact();
@@ -123,11 +125,14 @@ export function PanelLayout() {
   );
 
   async function signOut() {
+    // Roteiro ou lote ainda no Desfazer: vai agora, com a sessão ainda válida (J02).
+    flushToast.current?.();
     await session.signOut();
     void navigate('/entrar', { replace: true });
   }
 
   async function leaveSupport() {
+    flushToast.current?.();
     if (!support) return;
     setLeaving(true);
     try {
@@ -167,7 +172,7 @@ export function PanelLayout() {
 
   return (
     <PanelValueContext.Provider value={value}>
-      <ToastProvider>
+      <ToastProvider flushRef={flushToast}>
         <SkipLink />
         {support ? (
           <SupportBanner

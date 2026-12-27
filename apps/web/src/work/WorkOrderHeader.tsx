@@ -13,12 +13,13 @@ export interface WorkOrderHeaderProps {
   lastItem: ReactNode;
 }
 
-function Distance({ meters }: { meters: number | null }) {
+function Distance({ meters, impediment }: { meters: number | null; impediment: boolean }) {
   if (meters === null) {
     return (
       <span className={`${styles.item} ${styles.muted}`}>
         <MapPin size={16} aria-hidden="true" />
-        Sem localização na conclusão
+        {/* No impedimento (W4) não houve conclusão: o evento é o registro do agente (J06). */}
+        {impediment ? 'Sem localização no registro' : 'Sem localização na conclusão'}
       </span>
     );
   }
@@ -53,7 +54,7 @@ export function WorkOrderHeader({ header, dateLabel, lastItem }: WorkOrderHeader
           {dateLabel} {formatDateTime(new Date(header.eventAt))}
         </span>
         {header.offline ? <OfflineSeal offline={header.offline} /> : null}
-        <Distance meters={header.distanceM} />
+        <Distance meters={header.distanceM} impediment={dateLabel === 'Registrado em'} />
         <span className={`${styles.item} ${styles.muted}`}>{lastItem}</span>
       </div>
     </header>

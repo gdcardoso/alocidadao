@@ -82,15 +82,19 @@ function subtitle(
   total: number,
   allTotal: number | null,
   late: string,
+  fieldCount = 0,
 ): string {
+  // "Em campo" entra na conta: por isso "Todas" passa da soma das abas Triagem, Revisão,
+  // Impedimentos e Concessionária, e a frase diz quantas estão com as equipes (J05).
+  const inField = fieldCount > 0 ? `, ${fieldCount} em campo` : '';
   const countText =
     total > 0 && allTotal !== null && allTotal !== total
-      ? `${total} de ${allTotal} ${allTotal === 1 ? 'ocorrência' : 'ocorrências'} das suas secretarias`
+      ? `${total} de ${allTotal} ${allTotal === 1 ? 'ocorrência' : 'ocorrências'} das suas secretarias${inField}`
       : total === 0
-        ? 'nenhuma ocorrência aguardando ação'
+        ? 'nenhuma ocorrência com as secretarias'
         : total === 1
-          ? '1 ocorrência aguardando ação'
-          : `${total} ocorrências aguardando ação`;
+          ? `1 ocorrência com as secretarias${inField}`
+          : `${total} ocorrências com as secretarias${inField}`;
   return `${stationName} · ${countText} · ${late || 'prazo mais próximo primeiro'}`;
 }
 
@@ -281,6 +285,7 @@ export function StationQueuePage() {
                 data.total,
                 stations.length > 1 && !showAll ? allTotal : null,
                 late,
+                data.items.filter((item) => item.stepType === 'field').length,
               )
             : showAll
               ? 'Todas as secretarias'

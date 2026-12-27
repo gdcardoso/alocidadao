@@ -14,6 +14,7 @@ const event = (extra: Partial<OccurrenceStepEventRow>): OccurrenceStepEventRow =
   toDepartmentName: 'Prefeitura',
   transitionKey: null,
   transitionLabel: null,
+  trigger: null,
   actorName: 'Maria Souza',
   comment: null,
   visibleToCitizen: true,

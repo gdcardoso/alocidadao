@@ -194,6 +194,8 @@ describe('menu by role', () => {
     await waitFor(() =>
       expect(screen.getByRole('link', { name: /Mapa/ })).toHaveAttribute('aria-current', 'page'),
     );
+    // Diz por que voltou ao mapa (J11).
+    expect(screen.getByText('Esta página é só para o admin da prefeitura.')).toBeInTheDocument();
   });
 
   it('manager is sent from the managers tab back to the teams', async () => {

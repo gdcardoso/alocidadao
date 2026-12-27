@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import styles from './Toast.module.css';
 
 export const TOAST_DURATION_MS = 4000;
@@ -26,6 +26,8 @@ export interface ToastOptions {
 
 interface ToastContextValue {
   show: (text: string, options?: ToastOptions) => void;
+  /** Roda já a ação adiada do aviso atual, se houver (antes de sair do sistema, J02). */
+  flush: () => void;
 }
 
 interface Message extends ToastOptions {
@@ -38,10 +40,21 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 /**
  * Aviso embaixo, no centro, por 4 s. Um aviso novo troca o anterior. Com `action`, o aviso
- * mostra o botão e uma barra do tempo que resta; o tempo para enquanto o mouse ou o foco
- * estão nele.
+ * mostra o botão e uma barra do tempo que resta; o tempo para enquanto o mouse se move sobre ele
+ * ou o foco está nele. Mouse parado não conta: o aviso nasce embaixo do botão que confirmou o
+ * diálogo, e parar ali segurava a ação adiada até a pessoa mexer o mouse (J02).
  */
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({
+  children,
+  flushRef,
+}: {
+  children: ReactNode;
+  /**
+   * Para quem fica acima do provedor (o layout que sai da conta): recebe o `flush`, para mandar a
+   * ação do Desfazer antes de a sessão acabar (J02).
+   */
+  flushRef?: RefObject<(() => void) | null>;
+}) {
   const [message, setMessage] = useState<Message | null>(null);
   const [paused, setPaused] = useState(false);
   const counter = useRef(0);
@@ -91,7 +104,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // Ao sair do app, a ação adiada não roda: o aviso some junto com a página.
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const value = useMemo(() => ({ show }), [show]);
+  const flush = useCallback(() => {
+    if (!current.current?.onExpire) return;
+    settle(true);
+    setMessage(null);
+  }, [settle]);
+
+  // Fechar ou recarregar a aba com uma ação adiada perderia a ação em silêncio (J02): o navegador
+  // pergunta antes, enquanto o aviso com Desfazer estiver na tela.
+  const pendingAction = Boolean(message?.onExpire);
+  useEffect(() => {
+    if (!pendingAction) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [pendingAction]);
+
+  const value = useMemo(() => ({ show, flush }), [show, flush]);
+  useEffect(() => {
+    if (!flushRef) return;
+    flushRef.current = flush;
+    return () => {
+      flushRef.current = null;
+    };
+  }, [flushRef, flush]);
 
   function pause() {
     if (!current.current?.action || paused) return;
@@ -129,7 +165,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             data-action={message.action ? 'true' : undefined}
             data-paused={paused ? 'true' : undefined}
             style={{ '--toast-duration': `${message.durationMs}ms` } as CSSProperties}
-            onMouseEnter={pause}
+            onPointerMove={pause}
             onMouseLeave={resume}
             onFocus={pause}
             onBlur={resume}

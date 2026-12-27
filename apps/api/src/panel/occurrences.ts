@@ -128,6 +128,31 @@ export function statusSinceSql(): SQL<Date> {
 }
 
 /**
+ * Contestação ainda sem novo atendimento (`occurrences`, sem apelido; J01): a hora da última
+ * transição `citizen_contest` da ocorrência, se nenhuma conclusão em campo (`field_complete`)
+ * veio depois dela; senão null. É o que marca "Contestada" na Triagem.
+ */
+export function pendingContestAtSql(): SQL<Date | null> {
+  return sql<Date | null>`(
+    select c.created_at
+    from occurrence_step_events c
+    join workflow_transitions ct on ct.id = c.transition_id and ct.trigger = 'citizen_contest'
+    where c.tenant_id = occurrences.tenant_id
+      and c.occurrence_id = occurrences.id
+      and not exists (
+        select 1
+        from occurrence_step_events f
+        join workflow_transitions ft on ft.id = f.transition_id and ft.trigger = 'field_complete'
+        where f.tenant_id = c.tenant_id
+          and f.occurrence_id = c.occurrence_id
+          and f.created_at > c.created_at
+      )
+    order by c.created_at desc
+    limit 1
+  )`;
+}
+
+/**
  * Prazo atual da ocorrência (`occurrences`, sem apelido): o relógio único do painel.
  *
  * - Com instância de workflow aberta: o prazo da etapa atual (`step_due_at`, do prazo
@@ -227,6 +252,19 @@ export function firstAddressSql(): SQL<string | null> {
       and ra.occurrence_id = occurrences.id
       and ra.status <> 'cancelled'
     order by ra.created_at, ra.id
+    limit 1
+  )`;
+}
+
+/** Protocolo da solicitação não cancelada mais antiga: o número que as filas mostram (J07). */
+export function firstProtocolSql(): SQL<string | null> {
+  return sql<string | null>`(
+    select rp.protocol
+    from requests rp
+    where rp.tenant_id = occurrences.tenant_id
+      and rp.occurrence_id = occurrences.id
+      and rp.status <> 'cancelled'
+    order by rp.created_at, rp.id
     limit 1
   )`;
 }

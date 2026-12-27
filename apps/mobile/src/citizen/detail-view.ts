@@ -157,7 +157,7 @@ function notice(detail: RequestDetail, now: Date, justCreated: boolean): DetailN
         tone: 'open',
         icon: CirclePause,
         title: formatElapsed('pending_utility', detail.statusChangedAt, now),
-        text: 'O reparo depende da concessionária de água e esgoto. Quando ela terminar o conserto da rede, a prefeitura retoma o serviço. Você recebe um aviso quando isso acontecer.',
+        text: 'O reparo depende da concessionária responsável (a empresa de água, esgoto ou energia). Quando ela terminar a parte dela, a prefeitura retoma o serviço. Você recebe um aviso quando isso acontecer.',
       };
     case 'awaiting_confirmation':
       return {

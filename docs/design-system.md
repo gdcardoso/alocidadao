@@ -300,6 +300,22 @@ Telas em `docs/superpowers/specs/2026-10-26-telas-painel-pencil.md`; no painel, 
 - **`me` com prazo de validade** (A03): na moldura do painel, 60 s; o `TermsGate` já buscou com a mesma chave, e a mudança de termos invalida a chave de propósito.
 - **Rótulo de seta do editor** (A05): o diagrama encolhe para caber e o rótulo cai abaixo de 24 px; a área de toque cresce 2 px em cima e embaixo (`::before`), dentro da folga entre rótulos.
 
+### Jornadas 1 (decisões)
+
+Navegação de ponta a ponta pelos fluxos reais (cidadão, triagem, campo, revisão, impedimento, concessionária, implantação).
+
+- **Contestação visível** (J01): a ocorrência contestada volta à triagem com o selo "Contestada" (`ContestedBadge`, na lista e no cabeçalho da gaveta) e o cartão "Contestada pelo cidadão" (`ContestCard`) com o comentário e o que o cidadão tinha recebido. A instrução ao agente já vem escrita com o retorno ("Retorno: o cidadão contestou…"), editável. A contestação vale até a próxima conclusão em campo (`occurrence/contest.ts`; na API, `pendingContestAtSql`). O histórico do fluxo traz o `trigger` de cada transição.
+- **Desfazer não prende a ação** (`ui/Toast.tsx`, J02): o tempo só para quando o mouse _se move_ sobre o aviso ou o foco entra nele, porque o aviso nasce sob o botão que confirmou o diálogo. Sair da conta manda a ação adiada na hora (`flushRef`), e fechar a aba com ela pendente pede confirmação ao navegador.
+- **Concessionária sem serviço fixo** (J03): os textos dizem "a concessionária responsável"; iluminação vai para a de energia. O ícone da fila e do aviso é `Building2`, não a gota.
+- **Ativar com aviso** (backoffice, J04): sem categoria ativa, equipe ou agente ativo, o diálogo de ativação lista o que falta e o botão vira "Ativar mesmo assim". Avisa, não impede.
+- **Contagem honesta da fila** (J05): o subtítulo diz "N ocorrências com as secretarias, X em campo"; "Todas" inclui o que está com as equipes, por isso passa da soma das abas.
+- **Impedimento sem "conclusão"** (`WorkOrderHeader`, J06): sem localização, o impedimento diz "Sem localização no registro".
+- **Protocolo nas filas de Revisão e Impedimentos** (J07): o número que o cidadão fala ao telefone, abaixo da categoria.
+- **Avisos de transição em linguagem de ação** (J08): "Encaminhar para Obras: feito. A ocorrência está na etapa “Parecer de Obras”." em vez de "Movida para …"; no impedimento, "Próximo passo confirmado: …".
+- **Um aviso por evento** (migração 0071, J09): o "encaminhada para" não sai quando a transição vem de contestação, confirmação, conclusão ou impedimento, que já têm aviso próprio.
+- **Equipe sugerida no roteiro** (J10): como no Atribuir, o Criar roteiro já vem com a equipe sugerida para a 1ª parada (a mais próxima com agente ativo).
+- **Página só do admin** (J11): o gestor que abre `/categorias` (ou outra página do admin) volta ao destino de sempre com o aviso "Esta página é só para o admin da prefeitura."
+
 ### Crítica 72 (decisões)
 
 - **Atribuir a equipe sem agente ativo** (`TransitionDialog`, A316/A339): o botão diz a equipe ("Atribuir à Equipe Obras – Centro"); escolhida uma equipe sem agente ativo, vira "… mesmo assim" e o efeito diz que a atividade "só chega quando um agente entrar no app". Vale também para os caminhos do fluxo ("Enviar para campo mesmo assim").

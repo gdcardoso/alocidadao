@@ -878,7 +878,7 @@ export const DEFAULT_WORKFLOW_DEFINITION: WorkflowDefinitionInput = {
       sortOrder: 7,
     },
     {
-      // #14: espera a concessionária de água e esgoto; sem prazo (o lembrete é de 15 em 15 dias).
+      // #14: espera a concessionária (água, esgoto, energia); sem prazo (o lembrete é de 15 em 15 dias).
       key: PENDING_UTILITY_STEP_KEY,
       name: 'Pendente (concessionária)',
       stepType: 'review',
@@ -1509,6 +1509,11 @@ export const occurrenceStepEventRowSchema = z.object({
   toDepartmentName: z.string().nullable(),
   transitionKey: z.string().nullable(),
   transitionLabel: z.string().nullable(),
+  /**
+   * Gatilho da transição (`citizen_contest`, `field_complete`...); null fora de `transition` ou
+   * em transição apagada. O painel o usa para mostrar a contestação pendente (J01).
+   */
+  trigger: workflowTransitionTriggerSchema.nullable().default(null),
   actorName: z.string().nullable(),
   comment: z.string().nullable(),
   visibleToCitizen: z.boolean(),

@@ -1,9 +1,10 @@
 import type { TenantStatus } from '@alocidadao/shared';
-import { CircleCheck, LogIn, Play } from 'lucide-react';
+import { CircleCheck, LogIn, Play, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import styles from './TenantDetailPage.module.css';
+import { joinPt, missingForActivation, type ActivationReadiness } from './activation-readiness';
 import { useTenantStatusChange } from './use-tenant-status';
 
 export interface TenantStatusActionsProps {
@@ -14,6 +15,8 @@ export interface TenantStatusActionsProps {
   isAdmin: boolean;
   entering: boolean;
   onEnter: () => void;
+  /** O que a prefeitura já tem para atender: ativar sem isso deixa relatos sem ninguém (J04). */
+  readiness?: ActivationReadiness;
 }
 
 /**
@@ -27,7 +30,9 @@ export function TenantStatusActions({
   isAdmin,
   entering,
   onEnter,
+  readiness,
 }: TenantStatusActionsProps) {
+  const missing = missingForActivation(readiness);
   const [confirming, setConfirming] = useState(false);
   const change = useTenantStatusChange(tenantId, () => setConfirming(false));
 
@@ -74,12 +79,23 @@ export function TenantStatusActions({
         <ConfirmDialog
           title={`Ativar ${displayName}?`}
           text="Ela passa a aparecer para os cidadãos do município, que poderão registrar relatos."
-          confirmLabel="Ativar"
+          confirmLabel={missing.length > 0 ? 'Ativar mesmo assim' : 'Ativar'}
           tone="primary"
           pending={change.isPending}
           onConfirm={() => change.mutate('activate')}
           onClose={() => setConfirming(false)}
-        />
+        >
+          {/* Avisa, não impede: a implantação pode ter motivo para abrir antes (J04). */}
+          {missing.length > 0 ? (
+            <p className={styles.readiness} role="note">
+              <TriangleAlert size={16} aria-hidden="true" />
+              <span>
+                Ainda não há {joinPt(missing, 'nem')}. Os relatos vão chegar sem ninguém para
+                atender.
+              </span>
+            </p>
+          ) : null}
+        </ConfirmDialog>
       ) : null}
     </div>
   );

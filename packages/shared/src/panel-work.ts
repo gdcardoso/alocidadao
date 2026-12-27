@@ -33,6 +33,8 @@ const iconGroupSchema = z.enum(ICON_GROUPS);
 export const workQueueItemSchema = z.object({
   workOrderId: z.uuid(),
   occurrenceId: z.uuid(),
+  /** Protocolo do relato mais antigo, como nas outras filas (J07); null se todos cancelados. */
+  protocol: z.string().nullable().default(null),
   categoryName: z.string(),
   icon: z.string().nullable(),
   iconGroup: iconGroupSchema,

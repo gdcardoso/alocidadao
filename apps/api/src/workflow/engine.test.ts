@@ -35,6 +35,7 @@ const {
   categories,
   departments,
   occurrenceWorkflows,
+  panelNotifications,
   photos,
   workOrders,
   workflowSteps,
@@ -719,6 +720,51 @@ describe('motor de workflow de postos', () => {
     expect(stationEntries.map((item) => item.stationName)).toEqual(['Obras']);
     expect(JSON.stringify(detail)).not.toContain('Comentário interno sigiloso');
     expect(JSON.stringify(detail)).not.toContain('Vistoria Técnica');
+
+    // 7b. Cidadão contesta -> volta à Vistoria. O histórico marca a contestação (o painel monta o
+    // aviso com ela) e o "encaminhada para" não duplica o aviso próprio da contestação (J09).
+    const stepNotices = async () =>
+      (
+        await owner.db
+          .select({ id: panelNotifications.id })
+          .from(panelNotifications)
+          .where(
+            and(
+              eq(panelNotifications.tenantId, s.tenantId),
+              eq(panelNotifications.userId, s.inspectionManagerId),
+              eq(panelNotifications.kind, 'workflow_step_entered'),
+            ),
+          )
+      ).length;
+    const noticesBefore = await stepNotices();
+    const contestRes = await app.inject({
+      method: 'POST',
+      url: `/citizen/requests/${reqId}/contest`,
+      headers: citizenHeaders,
+      payload: { clientActionId: randomUUID(), comment: 'Continua afundando.', photoKeys: [] },
+    });
+    expect(contestRes.statusCode).toBe(200);
+    const contestedWf = occurrenceWorkflowSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/panel/occurrences/${occId}/workflow`,
+          headers: inspHeaders,
+        })
+      ).json(),
+    );
+    expect(contestedWf.currentStep.key).toBe('vistoria');
+    expect(contestedWf.history.at(-1)).toMatchObject({ trigger: 'citizen_contest' });
+    expect(contestedWf.history.find((e) => e.trigger === 'manual')).toBeDefined();
+    expect(await stepNotices()).toBe(noticesBefore);
+
+    const reapprove = await app.inject({
+      method: 'POST',
+      url: `/panel/occurrences/${occId}/workflow/transitions`,
+      headers: inspHeaders,
+      payload: { transition: 'aprovar_vistoria' },
+    });
+    expect(reapprove.statusCode).toBe(200);
 
     // 8. Cidadão confirma -> workflow encerra na etapa final concluida
     const confirmRes = await app.inject({

@@ -161,7 +161,7 @@ describe('StationQueuePage', () => {
     const user = renderQueue();
     // O menu soma os postos; a fila abre em todos e a lista bate com a soma.
     expect(
-      await screen.findByText(metaText(/^Todas as secretarias · 2 ocorrências aguardando ação/)),
+      await screen.findByText(metaText(/^Todas as secretarias · 2 ocorrências com as secretarias/)),
     ).toBeVisible();
     const select = screen.getByLabelText('Secretaria');
     // O resumo do filtro concorda com "secretaria".

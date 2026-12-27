@@ -19,7 +19,7 @@ import {
   Check,
   CircleX,
   ListOrdered,
-  Droplets,
+  Building2,
   HardHat,
   Hourglass,
   ArrowRight,
@@ -52,6 +52,9 @@ import { lateBand } from '../ui/late-band';
 import { REASON_ICONS } from '../ui/reason-icons';
 import { useToast } from '../ui/Toast';
 import { LoadError } from '../ui/LoadError';
+import { ContestCard } from './ContestCard';
+import { ContestedBadge } from './ContestedBadge';
+import { contestInstructions, pendingContest } from './contest';
 import styles from './PointPanel.module.css';
 import { shortTransitionLabel } from './transition-label';
 import { PublicationCard } from './PublicationCard';
@@ -203,6 +206,7 @@ export function PointPanel({
     detail ? [detail.category.name, detail.address].filter(Boolean).join(', ') : null,
   );
   const workflow = workflowQuery.data;
+  const contest = workflow ? pendingContest(workflow.history) : null;
   // A ocorrência sumiu do alcance (outro gestor juntou ou ela mudou de setor): fecha com o
   // aviso, mesmo com o detalhe antigo ainda no cache.
   const gone = errorCode(query.error) === 'occurrence_not_found';
@@ -338,6 +342,7 @@ export function PointPanel({
             {statusLabel}
           </Badge>
           {hasRisk ? <RiskBadge /> : null}
+          {contest ? <ContestedBadge /> : null}
           {currentDueAt ? (
             <Badge
               tone={dueBand === 'late' ? 'warning' : 'subtle'}
@@ -349,7 +354,7 @@ export function PointPanel({
           ) : null}
           {/* Sem prazo na pendência: o painel mostra há quanto tempo ela espera a concessionária. */}
           {detail.status === 'pending_utility' ? (
-            <Badge tone="subtle" icon={<Droplets />}>
+            <Badge tone="subtle" icon={<Building2 />}>
               {/* A entrada na etapa; sem fluxo carregado, a entrada no status (a regra da lista). */}
               Pendente {formatElapsed(new Date(workflow?.enteredAt ?? detail.statusSince), now)}
             </Badge>
@@ -364,6 +369,8 @@ export function PointPanel({
         {/* A atividade da equipe vem primeiro: é o que está acontecendo (equipe, prazo combinado,
             roteiro) e o que Reatribuir e Mudar prazo, no rodapé, alteram. Embaixo dos relatos, o
             rodapé a cortava a 1440×900. */}
+        {/* Contestada: a reclamação vem antes de tudo, é o motivo de a ocorrência ter voltado (J01). */}
+        {contest ? <ContestCard contest={contest} /> : null}
         {detail.activeWorkOrder ? (
           <ActivityCard workOrder={detail.activeWorkOrder} now={now} />
         ) : null}
@@ -964,6 +971,7 @@ export function PointPanel({
           transition={dialog.transition}
           pending={busy}
           onCancel={() => setDialog(null)}
+          suggestedInstructions={contest ? contestInstructions(contest) : undefined}
           onConfirm={(body) =>
             void run({
               kind: 'transition',

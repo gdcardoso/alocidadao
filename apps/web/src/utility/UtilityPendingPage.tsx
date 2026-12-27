@@ -20,16 +20,19 @@ import { LoadError } from '../ui/LoadError';
 import { TopBar } from '../ui/TopBar';
 
 function subtitle(total: number): string {
-  if (total === 0) return 'Nenhuma ocorrência aguarda a concessionária de água e esgoto.';
+  if (total === 0) return 'Nenhuma ocorrência aguarda concessionária.';
   return total === 1
-    ? '1 ocorrência aguarda a concessionária de água e esgoto.'
-    : `${total} ocorrências aguardam a concessionária de água e esgoto.`;
+    ? '1 ocorrência aguarda a concessionária responsável.'
+    : `${total} ocorrências aguardam a concessionária responsável.`;
 }
 
-/** Linha curta do celular baixo: a frase inteira cortava em "…de água e e…". */
+/**
+ * Linha curta do celular baixo. A concessionária não é sempre a de água e esgoto (iluminação vai
+ * para a de energia), então nenhum texto nomeia o serviço (J03).
+ */
 function subtitleShort(total: number): string {
   // Vazia, a área já diz que nada aguarda: a linha curta só nomeia a fila.
-  if (total === 0) return 'Fila da concessionária de água e esgoto.';
+  if (total === 0) return 'Fila das concessionárias.';
   return total === 1 ? '1 aguarda a concessionária.' : `${total} aguardam a concessionária.`;
 }
 

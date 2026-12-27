@@ -1,8 +1,9 @@
-import { lazy, Suspense, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { LoginPage } from './auth/LoginPage';
 import { PanelLayout } from './shell/PanelLayout';
 import { usePanel } from './shell/use-panel';
+import { useToast } from './ui/Toast';
 import { TermsGate } from './legal/TermsGate';
 import { RequireSession } from './session/RequireSession';
 
@@ -132,10 +133,18 @@ const TriagePage = page(
   (m) => m.TriagePage,
 );
 
-/** Rotas só do admin: o gestor volta para o mapa (`/categorias`) ou para as equipes. */
+/**
+ * Rotas só do admin: o gestor volta para o mapa (`/categorias`) ou para as equipes, com um aviso
+ * do porquê. Sem ele, o link de um colega admin caía no mapa sem explicação (J11).
+ */
 function AdminOnly({ fallback }: { fallback: string }) {
   const { context } = usePanel();
-  return context.role === 'tenant_admin' ? <Outlet /> : <Navigate to={fallback} replace />;
+  const toast = useToast();
+  const allowed = context.role === 'tenant_admin';
+  useEffect(() => {
+    if (!allowed) toast.show('Esta página é só para o admin da prefeitura.');
+  }, [allowed, toast]);
+  return allowed ? <Outlet /> : <Navigate to={fallback} replace />;
 }
 
 /** Rotas do painel. */

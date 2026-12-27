@@ -18,6 +18,7 @@ import {
   currentDueAtSql,
   findScopedOccurrence,
   occurrenceHasRiskSql,
+  pendingContestAtSql,
   sqlList,
   statusSinceSql,
 } from './occurrences.js';
@@ -109,6 +110,7 @@ async function triageRows(
     suggestion_count: number;
     status_since_ms: number;
     due_at_ms: number | null;
+    contested_at_ms: number | null;
     distance_m: number | null;
     total: string;
   }>(sql`
@@ -130,6 +132,7 @@ async function triageRows(
           nearby.n AS suggestion_count,
           (extract(epoch FROM ${statusSinceSql()}) * 1000)::float8 AS status_since_ms,
           (extract(epoch FROM ${currentDueAtSql()}) * 1000)::float8 AS due_at_ms,
+          (extract(epoch FROM ${pendingContestAtSql()}) * 1000)::float8 AS contested_at_ms,
           ${nearPoint ? sql`ST_Distance(occurrences.location::geography, ${nearPoint})::float8` : sql`NULL::float8`} AS distance_m
         FROM occurrences
         JOIN categories
@@ -208,6 +211,8 @@ async function triageRows(
       suggestionCount: row.suggestion_count,
       statusSince: new Date(row.status_since_ms).toISOString(),
       dueAt: row.due_at_ms === null ? null : new Date(row.due_at_ms).toISOString(),
+      contestedAt:
+        row.contested_at_ms === null ? null : new Date(row.contested_at_ms).toISOString(),
       distanceM: row.distance_m === null ? null : Number(row.distance_m),
     })),
   };

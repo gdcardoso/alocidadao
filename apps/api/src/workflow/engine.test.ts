@@ -1001,23 +1001,24 @@ describe('selo de risco (#11)', () => {
     // Detalhe: as respostas de cada relato (o cancelado fica de fora dos relatos).
     const detail = await get(`/panel/occurrences/${quiet.occurrenceId}`);
     expect(detail.statusCode, detail.body).toBe(200);
-    // A categoria ainda não pergunta: o painel não mostra "Sem respostas".
-    expect((detail.json() as { category: { hasQuestions: boolean } }).category.hasQuestions).toBe(
-      false,
-    );
+    // Cada relato diz se indicou risco (o "Sim" numa pergunta de risco, aqui só no "mixed").
+    const mixedDetail = await get(`/panel/occurrences/${mixed.occurrenceId}`);
+    expect(
+      (mixedDetail.json() as { requests: { hasRisk: boolean }[] }).requests.map((r) => r.hasRisk),
+    ).toEqual([false, true]);
+    // As respostas antigas (#11) aparecem no formato novo: pergunta de sim/não.
     expect(
       (detail.json() as { requests: { answers: unknown }[] }).requests.map((r) => r.answers),
-    ).toEqual([calm, null, null]);
-
-    // Com perguntas na categoria, o detalhe diz que ela pergunta.
-    await owner.db
-      .update(categories)
-      .set({ extraFields: [{ id: randomUUID(), text: 'No meio da pista?', risk: true }] })
-      .where(eq(categories.id, s.potholeId));
-    const asked = await get(`/panel/occurrences/${quiet.occurrenceId}`);
-    expect((asked.json() as { category: { hasQuestions: boolean } }).category.hasQuestions).toBe(
-      true,
-    );
+    ).toEqual([
+      calm.map((item) => ({
+        label: item.text,
+        type: 'yes_no',
+        display: item.answer ? 'Sim' : 'Não',
+        risk: item.risk && item.answer,
+      })),
+      [],
+      [],
+    ]);
   });
 });
 

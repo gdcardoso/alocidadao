@@ -3,16 +3,9 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { listOwnRequests, ownRequestTenant } from './citizen.js';
 import { createDatabase, geoPoint, withContext } from './client.js';
-import {
-  categories,
-  departments,
-  municipalities,
-  occurrences,
-  requests,
-  tenants,
-  users,
-} from './schema.js';
+import { departments, municipalities, occurrences, requests, tenants, users } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // O dono prepara os dados; as leituras rodam como app_user, a mesma conexão da API.
 
@@ -51,16 +44,13 @@ async function seedTenant(label: string, ibgeCode: string): Promise<TenantSeed> 
       .insert(departments)
       .values({ tenantId, name: 'Obras' })
       .returning();
-    const [category] = await tx
-      .insert(categories)
-      .values({
-        tenantId,
-        departmentId: department!.id,
-        name: `Iluminação ${label}`,
-        icon: 'lightbulb',
-        iconGroup: 'infrastructure',
-      })
-      .returning();
+    const category = await insertTestCategory(tx, {
+      tenantId,
+      departmentId: department!.id,
+      name: `Iluminação ${label}`,
+      icon: 'lightbulb',
+      iconGroup: 'infrastructure',
+    });
     return { tenantId, categoryId: category!.id };
   });
 }

@@ -51,8 +51,6 @@ export const PANEL_AUDIT_ACTIONS: Record<string, StaffAuditAction> = {
   'POST /panel/managers': 'manager.create',
   'POST /panel/managers/:userId/invite': 'invite.resend',
   'PATCH /panel/managers/:userId': 'manager.update',
-  'POST /panel/categories': 'category.create',
-  'PATCH /panel/categories/:id': 'category.update',
   'POST /panel/routes': 'route.create',
   'PUT /panel/routes/:id/order': 'route.reorder',
   'POST /panel/routes/:id/stops/:workOrderId/remove': 'route.remove_stop',

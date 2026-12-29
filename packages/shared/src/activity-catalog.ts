@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { MAX_PHOTOS_PER_REQUEST } from './schemas.js';
 import { departmentNameKey } from './workflow.js';
 
 /**
@@ -30,6 +29,8 @@ export const FORM_FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
   link: 'Link',
 };
 
+/** Fotos da abertura: até 3 (o mesmo `MAX_PHOTOS_PER_REQUEST` de `schemas.ts`). */
+export const FORM_PHOTOS_MAX = 3;
 export const CATALOG_NAME_MAX = 80;
 export const PROBLEM_NAME_MAX = 120;
 export const FIELD_LABEL_MAX = 200;
@@ -190,8 +191,8 @@ export type FormField = z.infer<typeof formFieldSchema>;
 
 const photosRuleSchema = z.object({
   mode: z.enum(FIELD_MODES),
-  min: z.number().int().min(0).max(MAX_PHOTOS_PER_REQUEST),
-  max: z.number().int().min(0).max(MAX_PHOTOS_PER_REQUEST),
+  min: z.number().int().min(0).max(FORM_PHOTOS_MAX),
+  max: z.number().int().min(0).max(FORM_PHOTOS_MAX),
 });
 
 export const formDefinitionSchema = z
@@ -335,6 +336,17 @@ export function toCitizenForm(
   return { ...form, fields };
 }
 
+/**
+ * A atividade aparece no app: "só link" sem nenhum link com URL não aparece (RF-24). Recebe o
+ * formulário já resolvido por `toCitizenForm`, que tira os links sem URL.
+ */
+export function citizenActivityVisible(activity: {
+  mode: ActivityMode;
+  form: { fields: readonly { type: FormFieldType }[] };
+}): boolean {
+  return activity.mode !== 'link_only' || activity.form.fields.some((f) => f.type === 'link');
+}
+
 /** Ids dos campos de link do formulário (as chaves aceitas em `link_urls`). */
 export function linkFieldIds(form: FormDefinition): string[] {
   return form.fields.filter((field) => field.type === 'link').map((field) => field.id);
@@ -363,11 +375,28 @@ export type OpeningErrorCode =
   | 'too_long'
   | 'unknown';
 
+export const OPENING_ERROR_CODES = [
+  'required',
+  'invalid',
+  'not_allowed',
+  'too_few',
+  'too_many',
+  'out_of_range',
+  'too_long',
+  'unknown',
+] as const satisfies readonly OpeningErrorCode[];
+
 export interface OpeningError {
   /** `problem`, `description`, `photos`, `anonymous` ou o id do campo extra. */
   field: string;
   code: OpeningErrorCode;
 }
+
+/** Campo recusado na abertura (422 `form_invalid`). */
+export const openingErrorSchema = z.object({
+  field: z.string(),
+  code: z.enum(OPENING_ERROR_CODES),
+});
 
 /** Campo extra no formato mínimo que a validação precisa (o do backoffice ou o do cidadão). */
 type ValidatedField =
@@ -630,6 +659,75 @@ export function displayAnswers(form: RequestFormSnapshot | null | undefined): Di
   }
   return result;
 }
+
+// ── Respostas antigas (perguntas de sim/não da categoria, #11) ──
+
+/**
+ * Pergunta e resposta como eram na abertura, gravadas em `requests.extra.answers` antes do catálogo
+ * de atividades. Só se lê: a abertura nova grava `extra.problem` e `extra.form`.
+ */
+export const answerSnapshotSchema = z.object({
+  questionId: z.uuid(),
+  text: z.string(),
+  risk: z.boolean(),
+  answer: z.boolean(),
+});
+export type AnswerSnapshot = z.infer<typeof answerSnapshotSchema>;
+
+// ── Problema e respostas para exibir (painel, agente e histórico do cidadão) ──
+
+export const ANSWER_VIEW_TYPES = ['yes_no', 'text', 'number', 'select', 'checkbox'] as const;
+
+/** Resposta pronta para mostrar, com a marca de risco (painel e agente). */
+export const requestAnswerViewSchema = z.object({
+  label: z.string(),
+  type: z.enum(ANSWER_VIEW_TYPES),
+  display: z.string(),
+  risk: z.boolean(),
+});
+export type RequestAnswerView = z.infer<typeof requestAnswerViewSchema>;
+
+/** A mesma resposta para o cidadão: sem a marca de risco. */
+export const citizenAnswerViewSchema = requestAnswerViewSchema.omit({ risk: true });
+export type CitizenAnswerView = z.infer<typeof citizenAnswerViewSchema>;
+
+/** Problema escolhido na abertura; `other` quando foi "Outro". */
+export const requestProblemViewSchema = z.object({ name: z.string(), other: z.boolean() });
+export type RequestProblemView = z.infer<typeof requestProblemViewSchema>;
+
+/** O que `requests.extra` guarda (cópia da abertura); campos ausentes nas solicitações antigas. */
+export interface RequestExtra {
+  answers?: readonly AnswerSnapshot[] | null;
+  problem?: RequestProblemSnapshot | null;
+  form?: RequestFormSnapshot | null;
+}
+
+/**
+ * Problema e respostas da solicitação como eram na abertura. As perguntas de sim/não antigas
+ * (#11) entram como respostas de sim/não, antes das do formulário.
+ */
+export function requestOpeningView(extra: RequestExtra | null | undefined): {
+  problem: RequestProblemView | null;
+  answers: RequestAnswerView[];
+} {
+  const legacy: RequestAnswerView[] = (extra?.answers ?? []).map((item) => ({
+    label: item.text,
+    type: 'yes_no',
+    display: item.answer ? 'Sim' : 'Não',
+    risk: item.risk && item.answer,
+  }));
+  const current: RequestAnswerView[] = displayAnswers(extra?.form).map((answer) => ({
+    label: answer.label,
+    type: answer.type,
+    display: answer.display,
+    risk: answer.risk,
+  }));
+  const problem = extra?.problem ? { name: extra.problem.name, other: extra.problem.other } : null;
+  return { problem, answers: [...legacy, ...current] };
+}
+
+/** Rótulo do cidadão que pediu anonimato, no lugar do nome (RF-32). */
+export const ANONYMOUS_CITIZEN_LABEL = 'Cidadão anônimo';
 
 // ── Nomes ──
 

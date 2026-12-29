@@ -16,7 +16,25 @@ describe('locateResponseSchema', () => {
     const served = locateResponseSchema.safeParse({
       status: 'served',
       tenant: { id: uuid, displayName: 'Prefeitura', city: 'X', state: 'SP', centralPhone: null },
-      categories: [{ id: uuid, name: 'Buraco', icon: null, iconGroup: 'infrastructure' }],
+      categories: [
+        {
+          id: uuid,
+          name: 'Pavimentação e Vias',
+          icon: 'construction',
+          iconGroup: 'infrastructure',
+          zones: ['urban'],
+          mode: 'request',
+          problems: [{ id: uuid, name: 'Buraco' }],
+          allowOther: true,
+          form: {
+            photos: { mode: 'optional', min: 0, max: 3 },
+            description: { mode: 'optional' },
+            location: { mode: 'required' },
+            allowAnonymous: false,
+            fields: [],
+          },
+        },
+      ],
     });
     const notServed = locateResponseSchema.safeParse({ status: 'not_served', municipality: null });
     const invalid = locateResponseSchema.safeParse({ status: 'not_served', tenant: {} });

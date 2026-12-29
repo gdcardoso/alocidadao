@@ -22,7 +22,9 @@ const context = (over: Partial<AgentDetailContext> = {}): AgentDetailContext => 
 const report = (description: string, createdAt: string) => ({
   description,
   createdAt,
-  answers: null,
+  problem: null,
+  answers: [],
+  anonymous: false,
 });
 
 describe('agent detail', () => {
@@ -236,32 +238,19 @@ describe('agent detail', () => {
     ).toBeNull();
   });
 
-  it('o relato mostra as respostas da abertura e marca a de risco (#11)', () => {
+  it('o relato mostra o problema e as respostas da abertura e marca a de risco', () => {
     const view = toAgentDetail(
       makeDetail({
         reports: [
           {
             description: 'Buraco grande',
             createdAt: '2026-10-20T11:12:00.000Z',
+            problem: { name: 'Tapa-buraco', other: false },
+            anonymous: false,
             answers: [
-              {
-                questionId: '88888888-8888-4888-8888-888888888888',
-                text: 'No meio da pista?',
-                risk: true,
-                answer: true,
-              },
-              {
-                questionId: '99999999-9999-4999-8999-999999999999',
-                text: 'Já causou acidente?',
-                risk: true,
-                answer: false,
-              },
-              {
-                questionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-                text: 'Tem sinalização?',
-                risk: false,
-                answer: true,
-              },
+              { label: 'No meio da pista?', type: 'yes_no', display: 'Sim', risk: true },
+              { label: 'Já causou acidente?', type: 'yes_no', display: 'Não', risk: false },
+              { label: 'Quantidade estimada', type: 'number', display: '2', risk: false },
             ],
           },
         ],
@@ -269,24 +258,15 @@ describe('agent detail', () => {
       context(),
     );
     expect(view.reports.shown[0]!.answers).toEqual([
+      { key: 'problem', question: 'Problema', answer: 'Tapa-buraco', risky: false },
+      { key: '0:No meio da pista?', question: 'No meio da pista?', answer: 'Sim', risky: true },
       {
-        questionId: '88888888-8888-4888-8888-888888888888',
-        question: 'No meio da pista?',
-        answer: 'Sim',
-        risky: true,
-      },
-      {
-        questionId: '99999999-9999-4999-8999-999999999999',
+        key: '1:Já causou acidente?',
         question: 'Já causou acidente?',
         answer: 'Não',
         risky: false,
       },
-      {
-        questionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-        question: 'Tem sinalização?',
-        answer: 'Sim',
-        risky: false,
-      },
+      { key: '2:Quantidade estimada', question: 'Quantidade estimada', answer: '2', risky: false },
     ]);
   });
 

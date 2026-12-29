@@ -53,7 +53,8 @@ const detail = (over: Partial<RequestDetail> = {}): RequestDetail => ({
   team: null,
   completion: null,
   rejection: null,
-  answers: null,
+  problem: null,
+  answers: [],
   timeline: [{ status: 'open', at: OPENED }],
   ...over,
 });
@@ -110,20 +111,13 @@ describe('toDetailModel', () => {
     ]);
   });
 
-  it('as respostas da abertura entram em "Sua solicitação", depois da observação', () => {
+  it('o problema e as respostas da abertura entram em "Sua solicitação", depois da observação', () => {
     const model = toDetailModel(
       detail({
+        problem: { name: 'Tapa-buraco', other: false },
         answers: [
-          {
-            questionId: '88888888-8888-4888-8888-888888888888',
-            text: 'No meio da pista?',
-            answer: true,
-          },
-          {
-            questionId: '99999999-9999-4999-8999-999999999999',
-            text: 'Já causou acidente?',
-            answer: false,
-          },
+          { label: 'No meio da pista?', type: 'yes_no', display: 'Sim' },
+          { label: 'Já causou acidente?', type: 'yes_no', display: 'Não' },
         ],
       }),
       NOW,
@@ -131,6 +125,7 @@ describe('toDetailModel', () => {
     expect(model.facts.map(({ label, value }) => [label, value])).toEqual([
       ['Local', 'Rua das Flores, 120 — Centro'],
       ['Sua observação', 'Buraco grande perto da faixa de pedestres'],
+      ['Problema', 'Tapa-buraco'],
       ['No meio da pista?', 'Sim'],
       ['Já causou acidente?', 'Não'],
       ['Aberta em', '20 out 2026, 08:12'],

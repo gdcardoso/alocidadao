@@ -11,6 +11,7 @@ import { and, asc, count, desc, eq, inArray, notInArray, sql } from 'drizzle-orm
 import { geoPoint, type Database, type Transaction } from './client.js';
 import { releaseCatalog } from './release-catalog.js';
 import {
+  activities,
   categories,
   cityInterest,
   departmentManagers,
@@ -1474,9 +1475,20 @@ async function seedTenantData(tx: Transaction): Promise<SeedBase> {
     .values({ tenantId, departmentId: department!.id, name: TEAM_NAME })
     .returning({ id: teams.id });
   await tx.insert(teamMembers).values({ tenantId, teamId: team!.id, userId: agent!.id });
+  // A liberação aponta para a atividade do catálogo; o nome vem dela (gatilho, 0074).
+  const [activity] = await tx
+    .select({ id: activities.id })
+    .from(activities)
+    .where(eq(activities.name, CATEGORY_NAME));
+  if (!activity) throw new Error(`A atividade ${CATEGORY_NAME} não está no catálogo`);
   const [category] = await tx
     .insert(categories)
-    .values({ tenantId, departmentId: department!.id, name: CATEGORY_NAME })
+    .values({
+      tenantId,
+      departmentId: department!.id,
+      activityId: activity.id,
+      name: CATEGORY_NAME,
+    })
     .returning({ id: categories.id });
 
   return {

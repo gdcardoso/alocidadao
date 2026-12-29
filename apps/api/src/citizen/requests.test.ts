@@ -11,13 +11,14 @@ import {
   type RequestCard,
   type RequestStatus,
 } from '@alocidadao/shared';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { createStorage, newRequestPhotoKey } from '../storage/s3.js';
 import { testStorageConfig } from '../storage/test-fixtures.js';
 import { appAuthHeader, TEST_AUTH_SECRET, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { insertTestCategory } from '@alocidadao/db/testing';
 
 const {
   users,
@@ -52,6 +53,7 @@ const connection: ConnectionContext = {
 let app: Awaited<ReturnType<typeof buildApp>>;
 let demoTenantId: string;
 let categoryId: string;
+let pavingProblemId: string;
 let departmentId: string;
 
 const newPhone = () => `+55319${String(randomInt(0, 100_000_000)).padStart(8, '0')}`;
@@ -222,6 +224,10 @@ beforeAll(async () => {
     .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Pavimentação e Vias')));
   categoryId = category!.id;
   departmentId = category!.departmentId;
+  const { rows } = await owner.db.execute<{ id: string }>(
+    sql`SELECT id FROM problems WHERE name = 'Tapa-buraco'`,
+  );
+  pavingProblemId = rows[0]!.id;
   app = await buildApp({ storage, database: appDb.db, auth: testAuthOptions });
 });
 
@@ -249,10 +255,11 @@ describe('GET /citizen/requests', () => {
       .insert(departments)
       .values({ tenantId: tenant!.id, name: 'Obras' })
       .returning({ id: departments.id });
-    const [foreignCategory] = await owner.db
-      .insert(categories)
-      .values({ tenantId: tenant!.id, departmentId: department!.id, name: 'Iluminação' })
-      .returning({ id: categories.id });
+    const foreignCategory = await insertTestCategory(owner.db, {
+      tenantId: tenant!.id,
+      departmentId: department!.id,
+      name: 'Iluminação',
+    });
 
     const active = await seedOccurrence('triage', [{ citizenId: citizen.id, status: 'open' }]);
     const done = await seedOccurrence(
@@ -312,9 +319,10 @@ describe('GET /citizen/requests/:id', () => {
         address: 'Rua das Flores, 120',
         photoKeys: [photoKey],
         connection,
+        problemId: pavingProblemId,
       },
     });
-    expect(created.statusCode).toBe(201);
+    expect(created.statusCode, created.body).toBe(201);
     const { requestId, protocol } = created.json<CreateRequestResponse>();
 
     const res = await getDetail(requestId, citizen);
@@ -796,10 +804,11 @@ describe('prefeitura suspensa', () => {
       .insert(departments)
       .values({ tenantId: tenant!.id, name: 'Obras' })
       .returning({ id: departments.id });
-    const [category] = await owner.db
-      .insert(categories)
-      .values({ tenantId: tenant!.id, departmentId: department!.id, name: 'Buraco na via' })
-      .returning({ id: categories.id });
+    const category = await insertTestCategory(owner.db, {
+      tenantId: tenant!.id,
+      departmentId: department!.id,
+      name: 'Buraco na via',
+    });
     return { tenantId: tenant!.id, categoryId: category!.id };
   }
 

@@ -46,8 +46,10 @@ export function CitizenReports({ reports, hint }: CitizenReportsProps) {
               <span className={styles.meta}>
                 {report.protocol} · {formatDayMonth(new Date(report.createdAt))}
               </span>
-              {/* Respostas da abertura (#11): quem reagenda ou publica vê o "no meio da pista: Sim". */}
-              {report.answers?.length ? <CitizenAnswers answers={report.answers} /> : null}
+              {/* O que o cidadão informou na abertura: quem reagenda ou publica vê o problema e o risco. */}
+              {report.problem || report.answers.length > 0 ? (
+                <CitizenAnswers answers={report.answers} problem={report.problem} />
+              ) : null}
             </span>
           </li>
         ))}

@@ -1,11 +1,12 @@
 import { randomInt } from 'node:crypto';
 import { createDatabase, geoPoint, schema, withContext } from '@alocidadao/db';
 import { DEMO_UNSERVED_CENTER, seedDev } from '@alocidadao/db/seed';
-import type {
-  GeoPoint,
-  LocateResponse,
-  SimilarOccurrence,
-  UploadResponse,
+import {
+  SEED_ACTIVITIES,
+  type GeoPoint,
+  type LocateResponse,
+  type SimilarOccurrence,
+  type UploadResponse,
 } from '@alocidadao/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -15,8 +16,21 @@ import { createStorage, isOwnRequestPhotoKey } from '../storage/s3.js';
 import { testStorageConfig } from '../storage/test-fixtures.js';
 import { appAuthHeader, TEST_AUTH_SECRET, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { insertTestCategory } from '@alocidadao/db/testing';
 
-const { users, tenants, categories, departments, occurrences, requests, cityInterest } = schema;
+const {
+  users,
+  tenants,
+  categories,
+  departments,
+  occurrences,
+  requests,
+  cityInterest,
+  activities,
+  activityProblems,
+  forms,
+  problems,
+} = schema;
 
 const owner = createDatabase(API_TEST_OWNER_URL);
 const appDb = createDatabase(API_TEST_APP_URL);
@@ -66,22 +80,7 @@ afterAll(async () => {
 });
 
 describe('GET /citizen/locate', () => {
-  it('locate inside the demo tenant returns served with active categories', async () => {
-    const [department] = await owner.db
-      .select({ id: departments.id })
-      .from(departments)
-      .where(eq(departments.tenantId, demoTenantId))
-      .limit(1);
-    await owner.db
-      .insert(categories)
-      .values({
-        tenantId: demoTenantId,
-        departmentId: department!.id,
-        name: 'Categoria desativada',
-        active: false,
-      })
-      .onConflictDoNothing();
-
+  it('locate inside the demo tenant returns served with the released activities', async () => {
     const res = await app.inject({
       method: 'GET',
       url: `/citizen/locate?${query(DEMO_CENTER)}`,
@@ -98,16 +97,110 @@ describe('GET /citizen/locate', () => {
       centralPhone: null,
     });
     const names = body.categories.map((c) => c.name);
-    expect(names).not.toContain('Categoria desativada');
     expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b, 'pt-BR')));
-    expect(body.categories).toContainEqual(
-      expect.objectContaining({
-        name: 'Pavimentação e Vias',
-        icon: 'construction',
-        iconGroup: 'infrastructure',
-      }),
+    // Todas as atividades do catálogo liberadas no seed; outros testes liberam mais na demo.
+    expect(names).toEqual(expect.arrayContaining(SEED_ACTIVITIES.map((a) => a.name)));
+
+    const paving = body.categories.find((c) => c.name === 'Pavimentação e Vias')!;
+    expect(paving).toMatchObject({
+      icon: 'construction',
+      iconGroup: 'infrastructure',
+      zones: ['urban'],
+      mode: 'request',
+    });
+    // Problemas na ordem do select, sem a marca de risco.
+    expect(paving.problems.length).toBeGreaterThan(0);
+    expect(Object.keys(paving.problems[0]!).toSorted()).toEqual(['id', 'name']);
+    expect(paving.form.fields.map((field) => field.type)).toEqual(['yes_no', 'yes_no']);
+    // O risco das perguntas e das opções fica no servidor.
+    expect(JSON.stringify(body.categories)).not.toMatch(/risk/i);
+    // Tributos: o link sem URL da prefeitura não vai para o app.
+    const taxes = body.categories.find((c) => c.name === 'Tributos')!;
+    expect(taxes.form.fields.some((field) => field.type === 'link')).toBe(false);
+  });
+
+  it('fica de fora a liberação inativa, o problema inativo e o "só link" sem URL', async () => {
+    const [department] = await owner.db
+      .select({ id: departments.id })
+      .from(departments)
+      .where(eq(departments.tenantId, demoTenantId))
+      .limit(1);
+    const [taxesForm] = await owner.db
+      .select({ id: forms.id, definition: forms.definition })
+      .from(forms)
+      .where(eq(forms.name, 'Tributos'));
+    const linkField = taxesForm!.definition.fields.find((field) => field.type === 'link')!;
+    const unique = () => randomInt(0, 1_000_000_000).toString(36);
+
+    async function release(values: {
+      name: string;
+      mode?: 'request' | 'link_only';
+      active?: boolean;
+      linkUrls?: Record<string, string>;
+      problems: { name: string; active: boolean }[];
+    }) {
+      const [activity] = await owner.db
+        .insert(activities)
+        .values({ name: values.name, mode: values.mode, formId: taxesForm!.id })
+        .returning();
+      for (const [position, problem] of values.problems.entries()) {
+        const [row] = await owner.db
+          .insert(problems)
+          .values({ name: problem.name, active: problem.active })
+          .returning();
+        await owner.db
+          .insert(activityProblems)
+          .values({ activityId: activity!.id, problemId: row!.id, position });
+      }
+      await insertTestCategory(owner.db, {
+        tenantId: demoTenantId,
+        departmentId: department!.id,
+        activityId: activity!.id,
+        name: values.name,
+        active: values.active,
+        linkUrls: values.linkUrls,
+      });
+      return activity!;
+    }
+
+    const off = await release({
+      name: `Desligada ${unique()}`,
+      active: false,
+      problems: [{ name: `P ${unique()}`, active: true }],
+    });
+    const noUrl = await release({
+      name: `Só link sem URL ${unique()}`,
+      mode: 'link_only',
+      problems: [{ name: `P ${unique()}`, active: true }],
+    });
+    const withUrl = await release({
+      name: `Só link com URL ${unique()}`,
+      mode: 'link_only',
+      linkUrls: { [linkField.id]: 'https://goiania.go.gov.br/iptu' },
+      problems: [
+        { name: `Desativado ${unique()}`, active: false },
+        { name: `Ativo ${unique()}`, active: true },
+      ],
+    });
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/citizen/locate?${query(DEMO_CENTER)}`,
+      headers,
+    });
+    const body = res.json<LocateResponse>();
+    if (body.status !== 'served') throw new Error(`status ${body.status}`);
+    const names = body.categories.map((c) => c.name);
+    expect(names).not.toContain(off.name);
+    expect(names).not.toContain(noUrl.name);
+    const shown = body.categories.find((c) => c.name === withUrl.name)!;
+    expect(shown.mode).toBe('link_only');
+    expect(shown.problems.map((problem) => problem.name)).toEqual([
+      expect.stringMatching(/^Ativo /),
+    ]);
+    expect(shown.form.fields).toContainEqual(
+      expect.objectContaining({ type: 'link', url: 'https://goiania.go.gov.br/iptu' }),
     );
-    expect(names).toHaveLength(39);
   });
 
   it('locate in a municipality without tenant returns not_served with its name', async () => {

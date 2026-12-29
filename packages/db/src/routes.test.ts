@@ -3,7 +3,6 @@ import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, geoPoint, withContext, type Transaction } from './client.js';
 import {
-  categories,
   departments,
   memberships,
   notificationOutbox,
@@ -18,6 +17,7 @@ import {
   workOrders,
 } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // Roteiros (#13, migração 0066): RLS e GRANT de routes, CHECK e posição deferível das paradas,
 // aviso por parada suprimido e a push única de notify_route_assigned.
@@ -85,10 +85,11 @@ async function seedTown(label: string): Promise<Town> {
     .insert(departments)
     .values({ tenantId, name: 'Obras' })
     .returning();
-  const [category] = await owner.db
-    .insert(categories)
-    .values({ tenantId, departmentId: department!.id, name: 'Buraco na via' })
-    .returning();
+  const category = await insertTestCategory(owner.db, {
+    tenantId,
+    departmentId: department!.id,
+    name: 'Buraco na via',
+  });
   const [team] = await owner.db
     .insert(teams)
     .values({ tenantId, departmentId: department!.id, name: 'Tapa-buraco' })

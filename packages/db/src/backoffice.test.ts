@@ -2,7 +2,6 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, geoPoint, withContext, type DbContext } from './client.js';
 import {
-  categories,
   departments,
   memberships,
   occurrences,
@@ -14,6 +13,7 @@ import {
   workOrders,
 } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // Agregados do backoffice (P1 e P3) e a conta do admin da prefeitura nova (P2): funções
 // SECURITY DEFINER, as únicas leituras entre prefeituras. O dono prepara os dados; as funções
@@ -69,10 +69,11 @@ async function createTenant(
     .insert(departments)
     .values({ tenantId, name: 'Obras' })
     .returning();
-  const [category] = await owner.db
-    .insert(categories)
-    .values({ tenantId, departmentId: department!.id, name: 'Buraco na via' })
-    .returning();
+  const category = await insertTestCategory(owner.db, {
+    tenantId,
+    departmentId: department!.id,
+    name: 'Buraco na via',
+  });
   const [team] = await owner.db
     .insert(teams)
     .values({ tenantId, departmentId: department!.id, name: 'Equipe Centro' })
@@ -290,9 +291,12 @@ beforeAll(async () => {
   await link(a.tenantId, managerId, 'manager');
 
   // Uma categoria ativa e uma desativada.
-  await owner.db
-    .insert(categories)
-    .values({ tenantId: a.tenantId, departmentId: a.departmentId, name: 'Antiga', active: false });
+  await insertTestCategory(owner.db, {
+    tenantId: a.tenantId,
+    departmentId: a.departmentId,
+    name: 'Antiga',
+    active: false,
+  });
 
   // Dois cidadãos distintos (um com duas solicitações) e as publicações: 4 e 2 dias até a
   // publicação nos últimos 30 dias (média 3,0); a de 40 dias atrás fica de fora.

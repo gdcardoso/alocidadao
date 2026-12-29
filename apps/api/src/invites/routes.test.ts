@@ -9,16 +9,9 @@ import { panelAuthHeader, staffAuthHeader } from '../test/panel.js';
 import { panelFixtures } from '../test/panel-fixtures.js';
 import { testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { insertTestCategory } from '@alocidadao/db/testing';
 
-const {
-  categories,
-  departments,
-  inviteDeliveries,
-  memberships,
-  staffAuditEvents,
-  teamMembers,
-  users,
-} = schema;
+const { departments, inviteDeliveries, memberships, staffAuditEvents, teamMembers, users } = schema;
 
 const owner = createDatabase(API_TEST_OWNER_URL);
 const appDb = createDatabase(API_TEST_APP_URL);
@@ -95,7 +88,7 @@ async function seedTenant(status: 'active' | 'onboarding' | 'suspended' = 'activ
   const tenantId = await fx.createTenant(status);
   const worksId = await withContext(owner.db, { tenantId }, async (tx) => {
     const [dept] = await tx.insert(departments).values({ tenantId, name: 'Obras' }).returning();
-    await tx.insert(categories).values({
+    await insertTestCategory(tx, {
       tenantId,
       departmentId: dept!.id,
       name: 'Buraco',

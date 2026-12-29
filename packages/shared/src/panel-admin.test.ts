@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   agentCreateBodySchema,
   agentUpdateBodySchema,
-  categoryCreateBodySchema,
-  categoryUpdateBodySchema,
   managerCreateBodySchema,
   managerUpdateBodySchema,
   TEAM_ACTIVE_WORK_LIST_MAX,
@@ -212,36 +210,5 @@ describe('manager bodies', () => {
       }).success,
     ).toBe(true);
     expect(managerUpdateBodySchema.safeParse({ action: 'deactivate' }).success).toBe(true);
-  });
-});
-
-describe('category bodies', () => {
-  const base = {
-    name: 'Buraco',
-    icon: 'construction',
-    iconGroup: 'infrastructure',
-    departmentId: ID,
-    defaultDeadlineDays: 7,
-    active: true,
-  };
-
-  it('category body rejects an icon outside the options and has no radius (backoffice only)', () => {
-    expect(categoryCreateBodySchema.safeParse(base).success).toBe(true);
-    expect(categoryCreateBodySchema.safeParse({ ...base, icon: 'rocket' }).success).toBe(false);
-    expect(categoryCreateBodySchema.parse({ ...base, clusterRadiusM: 40 })).not.toHaveProperty(
-      'clusterRadiusM',
-    );
-    expect(categoryUpdateBodySchema.safeParse({ clusterRadiusM: 40 }).success).toBe(false);
-    expect(categoryCreateBodySchema.safeParse({ ...base, defaultDeadlineDays: 7.5 }).success).toBe(
-      false,
-    );
-    expect(categoryCreateBodySchema.safeParse({ ...base, defaultDeadlineDays: 366 }).success).toBe(
-      false,
-    );
-  });
-
-  it('category update needs at least one field', () => {
-    expect(categoryUpdateBodySchema.safeParse({}).success).toBe(false);
-    expect(categoryUpdateBodySchema.safeParse({ active: false }).success).toBe(true);
   });
 });

@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { answerSnapshotSchema, citizenCategoryQuestionSchema } from './category-questions.js';
+import {
+  ACTIVITY_MODES,
+  ZONES,
+  citizenAnswerViewSchema,
+  citizenFormSchema,
+  requestProblemViewSchema,
+} from './activity-catalog.js';
 import { ICON_GROUPS } from './enums.js';
 import { geoPointSchema } from './geo.js';
 import { REQUEST_STATUSES, requestStatusSchema, type RequestStatus } from './request-status.js';
@@ -37,19 +43,28 @@ export function downgradeRequestStatus(
   return status === 'pending_utility' && !features.has('pending-utility') ? 'in_progress' : status;
 }
 
-/** Categoria disponível para o cidadão escolher. */
-export const categoryOptionSchema = z.object({
+/**
+ * Atividade liberada que o cidadão pode escolher (`id` é o da liberação, em `categories`): os
+ * problemas na ordem do select, sem a marca de risco, e o formulário com os links da prefeitura.
+ */
+export const citizenActivityOptionSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   icon: z.string().nullable(),
   iconGroup: iconGroupSchema,
-  /**
-   * Perguntas de sim/não da abertura (#11), sem a marca de risco. Falta no cache de app antigo:
-   * o padrão é lista vazia.
-   */
-  questions: z.array(citizenCategoryQuestionSchema).default([]),
+  zones: z.array(z.enum(ZONES)).min(1),
+  /** `link_only`: a tela mostra só os links do formulário e não envia nada. */
+  mode: z.enum(ACTIVITY_MODES),
+  problems: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  /** O select termina com "Outro" (`problemId: 'other'`). */
+  allowOther: z.boolean(),
+  form: citizenFormSchema,
 });
-export type CategoryOption = z.infer<typeof categoryOptionSchema>;
+export type CitizenActivityOption = z.infer<typeof citizenActivityOptionSchema>;
+
+/** Nome antigo da atividade do cidadão (o app ainda chama de tipo ou categoria). */
+export const categoryOptionSchema = citizenActivityOptionSchema;
+export type CategoryOption = CitizenActivityOption;
 
 export const locateQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -159,14 +174,13 @@ export const requestDetailSchema = z.object({
   iconGroup: iconGroupSchema,
   address: z.string().nullable(),
   description: z.string(),
+  /** Problema escolhido na abertura; nulo nas solicitações de antes do catálogo de atividades. */
+  problem: requestProblemViewSchema.nullable().default(null),
   /**
-   * As respostas que o cidadão deu na abertura (#11), com o texto da pergunta da época; sem a
-   * marca de risco. Nulo sem respostas; falta no cache antigo do app.
+   * As respostas da abertura como eram na época (perguntas antigas e formulário), sem a marca de
+   * risco. Falta no cache antigo do app.
    */
-  answers: z
-    .array(answerSnapshotSchema.omit({ risk: true }))
-    .nullable()
-    .default(null),
+  answers: z.array(citizenAnswerViewSchema).default([]),
   location: geoPointSchema,
   photos: z.array(photoViewSchema),
   team: z.object({ name: z.string() }).nullable(),

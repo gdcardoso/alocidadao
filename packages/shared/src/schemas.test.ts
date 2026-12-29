@@ -71,6 +71,48 @@ describe('createRequestInputSchema', () => {
   });
 });
 
+describe('createRequestInputSchema: catálogo de atividades', () => {
+  const field = '11111111-1111-4111-8111-111111111111';
+
+  it('aceita o problema do select, "Outro" e nenhum (o app antigo recebe problem_required)', () => {
+    const parse = (problemId?: string) =>
+      createRequestInputSchema.safeParse({ ...base, location: gps, problemId });
+    expect(parse('22222222-2222-4222-8222-222222222222').success).toBe(true);
+    expect(parse('other').success).toBe(true);
+    expect(parse(undefined).success).toBe(true);
+    expect(parse('buraco').success).toBe(false);
+  });
+
+  it('aceita de 0 a 3 fotos (o formulário diz o mínimo e o máximo)', () => {
+    const parse = (photoKeys: string[]) =>
+      createRequestInputSchema.safeParse({ ...base, location: gps, photoKeys });
+    expect(parse([]).success).toBe(true);
+    expect(parse(['a', 'b', 'c']).success).toBe(true);
+    expect(parse(['a', 'b', 'c', 'd']).success).toBe(false);
+  });
+
+  it('respostas pelo id do campo; a lista do app antigo é ignorada', () => {
+    const current = createRequestInputSchema.parse({
+      ...base,
+      location: gps,
+      answers: { [field]: true },
+      anonymous: true,
+    });
+    expect(current.answers).toEqual({ [field]: true });
+    expect(current.anonymous).toBe(true);
+    const old = createRequestInputSchema.parse({
+      ...base,
+      location: gps,
+      answers: [{ questionId: field, answer: true }],
+    });
+    expect(old.answers).toBeUndefined();
+    expect(
+      createRequestInputSchema.safeParse({ ...base, location: gps, answers: { campo: true } })
+        .success,
+    ).toBe(false);
+  });
+});
+
 describe('workOrderActionInputSchema', () => {
   const action = {
     clientActionId: base.clientActionId,

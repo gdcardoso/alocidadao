@@ -13,6 +13,7 @@ import {
   MAX_SUGGESTIONS,
   NO_NEIGHBORHOOD,
   PANEL_SEARCH_LIMIT,
+  requestOpeningView,
   reworkReasonSchema,
   type DeadlineStatus,
   type MapStatusFilter,
@@ -604,13 +605,6 @@ export async function loadOccurrenceDetail(
     const occurrence = await findScopedOccurrence(tx, identity, occurrenceId);
     if (!occurrence) return undefined;
 
-    const [questions] = await tx
-      .select({ extraFields: categories.extraFields })
-      .from(categories)
-      .where(
-        and(eq(categories.tenantId, identity.tenantId), eq(categories.id, occurrence.categoryId)),
-      );
-
     const reports = await tx
       .select({
         id: requests.id,
@@ -619,6 +613,8 @@ export async function loadOccurrenceDetail(
         address: requests.address,
         createdAt: requests.createdAt,
         extra: requests.extra,
+        anonymous: requests.anonymous,
+        hasRisk: requests.hasRisk,
         distanceM: sql<number>`round(ST_Distance(
           ${requests.location}::geography,
           ${occurrences.location}::geography
@@ -780,7 +776,6 @@ export async function loadOccurrenceDetail(
     return {
       publication,
       occurrence,
-      hasQuestions: (questions?.extraFields.length ?? 0) > 0,
       reports,
       cancelled,
       suggestions,
@@ -794,7 +789,6 @@ export async function loadOccurrenceDetail(
   const {
     publication,
     occurrence,
-    hasQuestions,
     reports,
     cancelled,
     suggestions,
@@ -820,7 +814,7 @@ export async function loadOccurrenceDetail(
     id: occurrence.id,
     status: occurrence.status,
     statusSince: occurrence.statusSince.toISOString(),
-    category: { ...occurrence.category, hasQuestions },
+    category: occurrence.category,
     address: reports[0]?.address ?? cancelled[0]?.address ?? null,
     location: occurrence.location,
     requestCount: reports.length,
@@ -838,7 +832,10 @@ export async function loadOccurrenceDetail(
         description: report.description.trim() === '' ? null : report.description,
         createdAt: report.createdAt.toISOString(),
         distanceM: report.distanceM,
-        answers: report.extra.answers ?? null,
+        // Problema e respostas como eram na abertura; o anonimato a tela mostra como tal.
+        ...requestOpeningView(report.extra),
+        anonymous: report.anonymous,
+        hasRisk: report.hasRisk,
         photoUrl:
           storage && report.photoKey
             ? await storage.presignGet(report.photoKey, PHOTO_URL_SECONDS)

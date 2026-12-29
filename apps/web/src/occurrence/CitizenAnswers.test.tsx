@@ -2,31 +2,28 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CitizenAnswers } from './CitizenAnswers';
 
-const pista = { questionId: 'b1111111-1111-4111-8111-111111111111', text: 'No meio da pista?' };
-
-describe('CitizenAnswers (#11)', () => {
-  it('lista pergunta e resposta, com rótulo, e só o Sim de risco diz "indica risco"', () => {
+describe('CitizenAnswers', () => {
+  it('mostra o problema e as respostas; só a de risco diz "indica risco"', () => {
     render(
       <CitizenAnswers
+        problem={{ name: 'Tapa-buraco', other: false }}
         answers={[
-          { ...pista, risk: true, answer: true },
-          {
-            questionId: 'b2222222-2222-4222-8222-222222222222',
-            text: 'Já causou acidente?',
-            risk: true,
-            answer: false,
-          },
+          { label: 'No meio da pista?', type: 'yes_no', display: 'Sim', risk: true },
+          { label: 'Já causou acidente?', type: 'yes_no', display: 'Não', risk: false },
+          { label: 'Quantidade estimada', type: 'number', display: '2', risk: false },
         ]}
       />,
     );
     expect(screen.getByLabelText('Respostas do cidadão')).toBeInTheDocument();
+    expect(screen.getByText('Tapa-buraco')).toBeInTheDocument();
     expect(screen.getAllByText(/indica risco/)).toHaveLength(1);
     expect(screen.getByText('Já causou acidente?')).toBeInTheDocument();
     expect(screen.getByText('Não')).toBeInTheDocument();
+    expect(screen.getByText('2')).toBeInTheDocument();
   });
 
-  it('sem respostas diz "Sem respostas"', () => {
-    render(<CitizenAnswers answers={null} />);
+  it('sem problema nem respostas diz "Sem respostas"', () => {
+    render(<CitizenAnswers answers={[]} />);
     expect(screen.getByText('Sem respostas')).toBeInTheDocument();
   });
 });

@@ -161,7 +161,7 @@ describe('requests view', () => {
   });
 
   it('recusa por perguntas que mudaram pede para registrar de novo', () => {
-    expect(rejectionReason({ code: 'invalid_answers' })).toBe(
+    expect(rejectionReason({ code: 'form_changed' })).toBe(
       'As perguntas deste tipo mudaram. Registre a solicitação de novo.',
     );
   });

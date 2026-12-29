@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { impedimentReasonSchema, reworkReasonSchema, type ReworkReason } from './agent.js';
-import { answerSnapshotSchema } from './category-questions.js';
+import { requestAnswerViewSchema, requestProblemViewSchema } from './activity-catalog.js';
 import { ICON_GROUPS } from './enums.js';
 import { requestStatusSchema } from './request-status.js';
 import {
@@ -86,8 +86,12 @@ export const citizenReportSchema = z.object({
   description: z.string(),
   createdAt: z.iso.datetime(),
   photoUrl: z.string().nullable(),
-  /** Respostas da abertura (#11) como eram quando o cidadão respondeu; null sem respostas. */
-  answers: z.array(answerSnapshotSchema).nullable().default(null),
+  /** Problema escolhido na abertura; nulo nas solicitações de antes do catálogo de atividades. */
+  problem: requestProblemViewSchema.nullable().default(null),
+  /** Respostas da abertura (perguntas antigas e formulário) como eram na época. */
+  answers: z.array(requestAnswerViewSchema).default([]),
+  /** O cidadão pediu anonimato: a tela mostra "Cidadão anônimo" (RF-32). */
+  anonymous: z.boolean().default(false),
 });
 export type CitizenReport = z.infer<typeof citizenReportSchema>;
 

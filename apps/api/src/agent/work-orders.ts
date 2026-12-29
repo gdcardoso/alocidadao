@@ -5,6 +5,7 @@ import {
   agentWorkOrderCardSchema,
   agentWorkOrderDetailSchema,
   apiErrorSchema,
+  requestOpeningView,
   reworkDetailsSchema,
   type AgentWorkOrderCard,
   type AgentWorkOrderDetail,
@@ -223,6 +224,7 @@ async function loadDetail(
       description: requests.description,
       createdAt: requests.createdAt,
       extra: requests.extra,
+      anonymous: requests.anonymous,
     })
     .from(requests)
     .where(and(eq(requests.occurrenceId, row.occurrenceId), ne(requests.status, 'cancelled')))
@@ -299,8 +301,9 @@ async function loadDetail(
     reports: reports.map((report) => ({
       description: report.description,
       createdAt: report.createdAt.toISOString(),
-      // Respostas da abertura (#11): pergunta, resposta e risco, sem nada do cidadão.
-      answers: report.extra.answers ?? null,
+      // Problema e respostas da abertura, com o risco; nada que identifique o cidadão.
+      ...requestOpeningView(report.extra),
+      anonymous: report.anonymous,
     })),
     photos: await Promise.all(
       photoRows.map(async (photo) => ({

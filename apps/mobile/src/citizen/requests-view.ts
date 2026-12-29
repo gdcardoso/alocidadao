@@ -82,7 +82,7 @@ export type QueuedRejection =
     }
   | { code: 'category_unavailable' }
   /** As perguntas do tipo mudaram depois do relato (#11). */
-  | { code: 'invalid_answers' }
+  | { code: 'form_changed' }
   /** Outra recusa da API (foto sumida, envio inválido): também só sai com "Remover". */
   | { code: 'send_failed' }
   /** Falha que pode passar (servidor fora, erro inesperado): tem "Tentar de novo". */
@@ -139,7 +139,7 @@ export function rejectionReason(rejection: QueuedRejection): string {
   if (rejection.code === 'category_unavailable') {
     return 'Este tipo de solicitação não está disponível nesta cidade.';
   }
-  if (rejection.code === 'invalid_answers') {
+  if (rejection.code === 'form_changed') {
     return 'As perguntas deste tipo mudaram. Registre a solicitação de novo.';
   }
   if (rejection.code === 'send_failed') return 'Não foi possível enviar esta solicitação.';
@@ -188,7 +188,7 @@ function queuedRejection(item: OutboxItem): QueuedRejection | null {
     };
   }
   if (item.rejection?.code === 'category_unavailable') return { code: 'category_unavailable' };
-  if (item.rejection?.code === 'invalid_answers') return { code: 'invalid_answers' };
+  if (item.rejection?.code === 'form_changed') return { code: 'form_changed' };
   return { code: 'send_failed' };
 }
 

@@ -93,6 +93,8 @@ export async function findSimilarOccurrences(
       and(
         eq(occurrences.categoryId, input.categoryId),
         inArray(occurrences.status, [...CLUSTERABLE_OCCURRENCE_STATUSES]),
+        // Raio 0 desliga a duplicidade da atividade (Ouvidoria, Tributos…).
+        sql`${categories.clusterRadiusM} > 0`,
         sql`ST_DWithin(${location}, ${origin}, ${categories.clusterRadiusM})`,
       ),
     )
@@ -177,6 +179,8 @@ export async function findMergeSuggestions(
       AND o.category_id = origin.category_id
       AND o.id <> origin.id
       AND o.status IN (${statuses})
+      -- Raio 0 desliga a duplicidade da atividade.
+      AND c.cluster_radius_m > 0
       AND ST_DWithin(o.location::geography, origin.location::geography, c.cluster_radius_m)
     -- Solicitação cancelada pelo cidadão não conta como relato.
     CROSS JOIN LATERAL (

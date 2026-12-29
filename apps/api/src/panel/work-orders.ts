@@ -1,6 +1,7 @@
 import { schema, withContext, type Database, type Transaction } from '@alocidadao/db';
 import {
   QUEUE_LIMIT,
+  requestOpeningView,
   type ImpedimentDetail,
   type ReviewDetail,
   type WorkOrderHeader,
@@ -266,6 +267,7 @@ async function loadCitizenReports(tx: Transaction, occurrenceId: string) {
       description: requests.description,
       createdAt: requests.createdAt,
       extra: requests.extra,
+      anonymous: requests.anonymous,
       storageKey: sql<string | null>`(
         select p.storage_key
         from photos p
@@ -291,7 +293,8 @@ function signCitizenReports(
       protocol: row.protocol,
       description: row.description,
       createdAt: row.createdAt.toISOString(),
-      answers: row.extra.answers ?? null,
+      ...requestOpeningView(row.extra),
+      anonymous: row.anonymous,
       photoUrl:
         storage && row.storageKey
           ? await storage.presignGet(row.storageKey, PHOTO_URL_SECONDS)

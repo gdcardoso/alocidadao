@@ -10,6 +10,7 @@ import { createStorage, newPhotoKey } from '../storage/s3.js';
 import { testStorageConfig } from '../storage/test-fixtures.js';
 import { appAuthHeader, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { insertTestCategory } from '@alocidadao/db/testing';
 
 const {
   tenants,
@@ -18,7 +19,6 @@ const {
   departments,
   teams,
   teamMembers,
-  categories,
   occurrences,
   requests,
   photos,
@@ -97,10 +97,11 @@ async function seedTenant(label: string, ibgeCode: string) {
   await owner.db
     .insert(teamMembers)
     .values({ tenantId: tenant!.id, teamId: team!.id, userId: agent!.id });
-  const [category] = await owner.db
-    .insert(categories)
-    .values({ tenantId: tenant!.id, departmentId: dept!.id, name: 'Buraco' })
-    .returning();
+  const category = await insertTestCategory(owner.db, {
+    tenantId: tenant!.id,
+    departmentId: dept!.id,
+    name: 'Buraco',
+  });
   const workOrderId = await newWorkOrder(tenant!.id, team!.id, citizen!.id, category!.id);
   return { tenantId: tenant!.id, agentId: agent!.id, workOrderId };
 }

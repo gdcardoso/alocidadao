@@ -127,7 +127,6 @@ function detail(): OccurrenceDetail {
       defaultDeadlineDays: 5,
       departmentId: obrasId,
       departmentName: 'Obras',
-      hasQuestions: false,
     },
     address: 'Rua 2026-000123',
     location: rows[0]!.location,

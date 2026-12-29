@@ -29,6 +29,7 @@ import {
   workOrders,
 } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // O dono prepara os dados; as consultas e o RLS rodam como app_user, a mesma conexão da API.
 
@@ -74,10 +75,12 @@ async function seedTenant(label: string, ibgeCode: string): Promise<Seed> {
       .insert(departments)
       .values({ tenantId, name: 'Obras' })
       .returning();
-    const [category] = await tx
-      .insert(categories)
-      .values({ tenantId, departmentId: department!.id, name: 'Buraco', clusterRadiusM: 20 })
-      .returning();
+    const category = await insertTestCategory(tx, {
+      tenantId,
+      departmentId: department!.id,
+      name: 'Buraco',
+      clusterRadiusM: 20,
+    });
     return {
       tenantId,
       departmentId: department!.id,
@@ -122,15 +125,12 @@ async function newOccurrence(
 /** Categoria nova de 20 m, para cada teste ter o seu conjunto de ocorrências. */
 async function newCategory(seed: Seed): Promise<string> {
   return withContext(owner.db, { tenantId: seed.tenantId }, async (tx) => {
-    const [row] = await tx
-      .insert(categories)
-      .values({
-        tenantId: seed.tenantId,
-        departmentId: seed.departmentId,
-        name: `Buraco ${Math.random().toString(36).slice(2)}`,
-        clusterRadiusM: 20,
-      })
-      .returning();
+    const row = await insertTestCategory(tx, {
+      tenantId: seed.tenantId,
+      departmentId: seed.departmentId,
+      name: `Buraco ${Math.random().toString(36).slice(2)}`,
+      clusterRadiusM: 20,
+    });
     return row!.id;
   });
 }

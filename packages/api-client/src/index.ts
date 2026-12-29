@@ -82,7 +82,6 @@ import {
   inviteResendResponseSchema,
   type InviteResendResponse,
   categoriesResponseSchema,
-  categoryRowSchema,
   departmentsResponseSchema,
   impedimentDetailSchema,
   inProgressResponseSchema,
@@ -159,9 +158,6 @@ import {
   type GeocodeResponse,
   type ApplyTemplateBody,
   type CategoriesResponse,
-  type CategoryCreateBody,
-  type CategoryRow,
-  type CategoryUpdateBody,
   type DepartmentsResponse,
   type ImpedimentDetail,
   type InProgressQuery,
@@ -1939,28 +1935,6 @@ export function createApiClient({
     ): Promise<CategoriesResponse> =>
       categoriesResponseSchema.parse(
         await send('GET', '/panel/categories', undefined, { ...options, tenantId }),
-      ),
-
-    panelCreateCategory: async (
-      tenantId: string,
-      body: CategoryCreateBody,
-      options?: RequestOptions,
-    ): Promise<CategoryRow> =>
-      categoryRowSchema.parse(
-        await send('POST', '/panel/categories', body, { ...options, tenantId }),
-      ),
-
-    panelUpdateCategory: async (
-      tenantId: string,
-      id: string,
-      body: CategoryUpdateBody,
-      options?: RequestOptions,
-    ): Promise<CategoryRow> =>
-      categoryRowSchema.parse(
-        await send('PATCH', `/panel/categories/${encodeURIComponent(id)}`, body, {
-          ...options,
-          tenantId,
-        }),
       ),
 
     // Perfil

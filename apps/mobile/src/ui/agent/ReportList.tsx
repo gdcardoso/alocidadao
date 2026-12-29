@@ -49,9 +49,9 @@ export function ReportRow({
       accessible
     >
       <Text style={[styles.text, report.empty && styles.empty]}>{report.text}</Text>
-      {/* Respostas da abertura (#11): a de risco em `danger`, com "indica risco" escrito. */}
+      {/* Problema e respostas da abertura: a de risco em `danger`, com "indica risco" escrito. */}
       {report.answers.map((item) => (
-        <Text key={item.questionId} style={[styles.answer, item.risky && styles.risky]}>
+        <Text key={item.key} style={[styles.answer, item.risky && styles.risky]}>
           {item.question} <Text style={styles.answerValue}>{item.answer}</Text>
           {item.risky ? ' · indica risco' : ''}
         </Text>

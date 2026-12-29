@@ -56,7 +56,7 @@ const pothole = {
   defaultDeadlineDays: 5,
   clusterRadiusM: 50,
   active: true,
-  questions: [],
+  effectiveWorkflowName: 'Fluxo padrão',
 };
 
 describe('CategoriesTab', () => {

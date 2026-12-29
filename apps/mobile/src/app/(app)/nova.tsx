@@ -370,7 +370,7 @@ export default function NovaSolicitacao() {
       goNotServed(outcome.rejection.municipality ?? null);
       return;
     }
-    if (outcome.kind === 'rejected' && outcome.rejection.code === 'invalid_answers') {
+    if (outcome.kind === 'rejected' && outcome.rejection.code === 'form_changed') {
       // As perguntas mudaram desde que a tela abriu: recarrega e o cidadão confere.
       const refreshed = await refreshQuestions(current);
       setError(

@@ -17,6 +17,7 @@ import {
   tenants,
   users,
 } from './schema.js';
+import { insertTestCategory } from './testing.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
 import { resetTestDatabase } from './testing.js';
 
@@ -375,11 +376,8 @@ describe('catálogo de secretarias: gatilhos', () => {
     const userId = await phoneUser('Gestor Desligada');
     const inTenant = <T>(block: (tx: Transaction) => Promise<T>) =>
       withContext(owner.db, { tenantId: tenantB }, block);
-    const [category] = await inTenant((tx) =>
-      tx
-        .insert(categories)
-        .values({ tenantId: tenantB, departmentId: row.id, name: uniqueName('Poda') })
-        .returning(),
+    const category = await inTenant((tx) =>
+      insertTestCategory(tx, { tenantId: tenantB, departmentId: row.id, name: uniqueName('Poda') }),
     );
     await inTenant((tx) =>
       tx.update(departments).set({ active: false }).where(eq(departments.id, row.id)),
@@ -388,9 +386,11 @@ describe('catálogo de secretarias: gatilhos', () => {
     const refusals = await Promise.all([
       dbError(
         inTenant((tx) =>
-          tx
-            .insert(categories)
-            .values({ tenantId: tenantB, departmentId: row.id, name: uniqueName('Entulho') }),
+          insertTestCategory(tx, {
+            tenantId: tenantB,
+            departmentId: row.id,
+            name: uniqueName('Entulho'),
+          }),
         ),
       ),
       dbError(

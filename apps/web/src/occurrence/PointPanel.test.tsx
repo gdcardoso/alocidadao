@@ -82,7 +82,6 @@ function detail(overrides: Partial<OccurrenceDetail> = {}): OccurrenceDetail {
       defaultDeadlineDays: 5,
       departmentId: '44444444-4444-4444-8444-444444444444',
       departmentName: 'Obras',
-      hasQuestions: false,
     },
     address: 'Rua das Flores, 120 — Centro',
     location: { lat: -23.55, lng: -46.63 },
@@ -101,7 +100,10 @@ function detail(overrides: Partial<OccurrenceDetail> = {}): OccurrenceDetail {
       createdAt: '2026-10-20T15:00:00.000Z',
       distanceM: index === 0 ? 0.4 : index * 6,
       photoUrl: null,
-      answers: null,
+      problem: null,
+      answers: [],
+      anonymous: false,
+      hasRisk: false,
     })),
     cancelledRequests: [],
     fieldReports: [],
@@ -200,69 +202,68 @@ describe('point panel', () => {
   });
 
   describe('respostas da abertura (#11)', () => {
-    const pista = {
-      questionId: 'b1111111-1111-4111-8111-111111111111',
-      text: 'O buraco está no meio da pista?',
-      risk: true,
-    };
-    const sinal = {
-      questionId: 'b2222222-2222-4222-8222-222222222222',
-      text: 'Tem sinalização?',
-      risk: false,
-    };
+    const pista = { label: 'O buraco está no meio da pista?', type: 'yes_no' as const };
+    const sinal = { label: 'Tem sinalização?', type: 'yes_no' as const };
 
     it('mostra as respostas de cada relato, destaca a de risco e põe o selo "Risco"', async () => {
       const base = detail();
       panelOccurrence.mockResolvedValue({
         ...base,
-        category: { ...base.category, hasQuestions: true },
         requests: [
           {
             ...base.requests[0]!,
+            hasRisk: true,
+            problem: { name: 'Tapa-buraco', other: false },
             answers: [
-              { ...pista, answer: true },
-              { ...sinal, answer: false },
+              { ...pista, display: 'Sim', risk: true },
+              { ...sinal, display: 'Não', risk: false },
             ],
           },
-          { ...base.requests[1]!, answers: null },
+          { ...base.requests[1]!, answers: [] },
         ],
       });
       renderPanel();
       expect(await screen.findByText('Risco')).toBeInTheDocument();
-      const risky = screen.getByText(pista.text).closest('div') as HTMLElement;
+      expect(screen.getByText('Tapa-buraco')).toBeInTheDocument();
+      const risky = screen.getByText(pista.label).closest('div') as HTMLElement;
       expect(within(risky).getByText(/Sim/)).toBeInTheDocument();
       expect(within(risky).getByText('· indica risco')).toBeInTheDocument();
-      const calm = screen.getByText(sinal.text).closest('div') as HTMLElement;
+      const calm = screen.getByText(sinal.label).closest('div') as HTMLElement;
       expect(within(calm).getByText('Não')).toBeInTheDocument();
       expect(within(calm).queryByText(/indica risco/)).toBeNull();
-      // O segundo relato veio de um app antigo.
-      expect(screen.getByText('Sem respostas')).toBeInTheDocument();
+      // O segundo relato veio de antes do catálogo, sem problema nem respostas.
+      expect(screen.queryByText('Sem respostas')).toBeNull();
     });
 
     it('"Não" na pergunta de risco não põe o selo', async () => {
       const base = detail();
       panelOccurrence.mockResolvedValue({
         ...base,
-        category: { ...base.category, hasQuestions: true },
-        requests: [{ ...base.requests[0]!, answers: [{ ...pista, answer: false }] }],
+        requests: [{ ...base.requests[0]!, answers: [{ ...pista, display: 'Não', risk: false }] }],
       });
       renderPanel();
-      expect(await screen.findByText(pista.text)).toBeInTheDocument();
+      expect(await screen.findByText(pista.label)).toBeInTheDocument();
       expect(screen.queryByText('Risco')).toBeNull();
     });
 
-    it('categoria que deixou de perguntar ainda mostra as respostas que vieram', async () => {
+    it('o risco só do problema também põe o selo', async () => {
       const base = detail();
       panelOccurrence.mockResolvedValue({
         ...base,
-        requests: [{ ...base.requests[0]!, answers: [{ ...pista, answer: true }] }],
+        requests: [
+          {
+            ...base.requests[0]!,
+            hasRisk: true,
+            problem: { name: 'Árvore caída', other: false },
+          },
+        ],
       });
       renderPanel();
-      expect(await screen.findByText(pista.text)).toBeInTheDocument();
-      expect(screen.queryByText('Sem respostas')).toBeNull();
+      expect(await screen.findByText('Árvore caída')).toBeInTheDocument();
+      expect(screen.getByText('Risco')).toBeInTheDocument();
     });
 
-    it('categoria sem perguntas não mostra "Sem respostas"', async () => {
+    it('relato sem problema nem respostas não mostra "Sem respostas"', async () => {
       renderPanel();
       expect(await screen.findByRole('heading', { name: 'Buraco na via' })).toBeInTheDocument();
       expect(screen.queryByText('Sem respostas')).toBeNull();

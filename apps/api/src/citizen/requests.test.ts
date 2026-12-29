@@ -219,7 +219,7 @@ beforeAll(async () => {
   const [category] = await owner.db
     .select({ id: categories.id, departmentId: categories.departmentId })
     .from(categories)
-    .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Buraco na via')));
+    .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Pavimentação e Vias')));
   categoryId = category!.id;
   departmentId = category!.departmentId;
   app = await buildApp({ storage, database: appDb.db, auth: testAuthOptions });
@@ -324,7 +324,7 @@ describe('GET /citizen/requests/:id', () => {
       id: requestId,
       protocol,
       status: 'open',
-      categoryName: 'Buraco na via',
+      categoryName: 'Pavimentação e Vias',
       description: 'Poste apagado',
       address: 'Rua das Flores, 120',
       createdAt: '2026-10-20T13:45:00.000Z',

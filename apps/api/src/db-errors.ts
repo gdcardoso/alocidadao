@@ -47,3 +47,15 @@ export const TENANT_IBGE_CONSTRAINT = 'tenants_ibge_code_unique';
 /** Nomes únicos de workflows (por prefeitura) e templates (globais). */
 export const WORKFLOW_NAME_CONSTRAINT = 'workflows_tenant_id_name_unique';
 export const WORKFLOW_TEMPLATE_NAME_CONSTRAINT = 'workflow_templates_name_unique';
+
+/**
+ * Catálogo de atividades (migração 0072): nomes únicos no catálogo inteiro, sem diferenciar
+ * maiúsculas, acentos e espaços; e uma liberação por atividade em cada prefeitura.
+ */
+export const ACTIVITY_GROUP_NAME_CONSTRAINT = 'activity_groups_name_key_key';
+export const PROBLEM_NAME_CONSTRAINT = 'problems_name_key_key';
+export const FORM_NAME_CONSTRAINT = 'forms_name_key_key';
+export const ACTIVITY_NAME_CONSTRAINT = 'activities_name_key_key';
+export const CATEGORY_ACTIVITY_CONSTRAINT = 'categories_tenant_activity_key';
+/** Gatilho `categories_activity_sync`: liberação ligada com a atividade desativada. */
+export const ACTIVITY_INACTIVE_MESSAGE = 'activity_inactive';

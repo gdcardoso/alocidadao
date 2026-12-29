@@ -102,12 +102,12 @@ describe('GET /citizen/locate', () => {
     expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b, 'pt-BR')));
     expect(body.categories).toContainEqual(
       expect.objectContaining({
-        name: 'Buraco na via',
+        name: 'Pavimentação e Vias',
         icon: 'construction',
         iconGroup: 'infrastructure',
       }),
     );
-    expect(names).toHaveLength(9);
+    expect(names).toHaveLength(39);
   });
 
   it('locate in a municipality without tenant returns not_served with its name', async () => {
@@ -168,7 +168,7 @@ describe('GET /citizen/similar', () => {
     const [category] = await owner.db
       .select({ id: categories.id })
       .from(categories)
-      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação')));
+      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação Pública')));
     // Longe das ocorrências do seed, para não depender delas.
     const spot = { lat: DEMO_CENTER.lat + 0.02, lng: DEMO_CENTER.lng + 0.02 };
     const occurrenceId = await withContext(owner.db, { tenantId: demoTenantId }, async (tx) => {
@@ -201,7 +201,7 @@ describe('GET /citizen/similar', () => {
     expect(body).toHaveLength(1);
     expect(body[0]).toEqual({
       occurrenceId,
-      categoryName: 'Iluminação',
+      categoryName: 'Iluminação Pública',
       icon: 'lightbulb',
       iconGroup: 'infrastructure',
       distanceM: expect.any(Number),
@@ -221,7 +221,7 @@ describe('GET /citizen/similar', () => {
     const [category] = await owner.db
       .select({ id: categories.id })
       .from(categories)
-      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação')));
+      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação Pública')));
     const spot = { lat: DEMO_CENTER.lat - 0.021, lng: DEMO_CENTER.lng + 0.021 };
     await withContext(owner.db, { tenantId: demoTenantId }, async (tx) => {
       const location = geoPoint(spot);
@@ -263,7 +263,7 @@ describe('GET /citizen/similar', () => {
     const [category] = await owner.db
       .select({ id: categories.id })
       .from(categories)
-      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação')));
+      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação Pública')));
     const spot = { lat: DEMO_CENTER.lat + 0.022, lng: DEMO_CENTER.lng - 0.022 };
     const own = await createCitizen({ name: 'Quem abriu' });
     await withContext(owner.db, { tenantId: demoTenantId }, async (tx) => {

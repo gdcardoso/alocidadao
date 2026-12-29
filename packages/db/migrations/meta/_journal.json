@@ -505,6 +505,20 @@
       "when": 1796150000050,
       "tag": "0071_step_notice_skips_own_events",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796150000060,
+      "tag": "0072_activity_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796150000070,
+      "tag": "0073_activity_catalog_data",
+      "breakpoints": true
     }
   ]
 }

@@ -551,7 +551,13 @@ describe('migração 0058: secretarias que já existiam', () => {
       await client.end();
     }
 
-    await runMigrations(url);
+    // Só até a 0058: a 0073 apaga as categorias antigas sem ocorrências.
+    const upToCatalog = await migrationsUpTo('0058_department_catalog');
+    try {
+      await runMigrations(url, upToCatalog);
+    } finally {
+      await rm(upToCatalog, { recursive: true, force: true });
+    }
 
     const after = new pg.Client({ connectionString: url });
     await after.connect();

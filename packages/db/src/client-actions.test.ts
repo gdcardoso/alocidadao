@@ -179,7 +179,7 @@ describe('dados de demonstração', () => {
     }
   });
 
-  it('cria os 9 tipos da demo com ícone e raio, e os dois municípios', async () => {
+  it('libera as 39 atividades do catálogo para a demo, e cria os dois municípios', async () => {
     const { tenantId } = await seedDev(owner.db);
     await seedDev(owner.db);
     const rows = await owner.db
@@ -191,22 +191,27 @@ describe('dados de demonstração', () => {
       })
       .from(categories)
       .where(eq(categories.tenantId, tenantId));
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(39);
     expect(rows).toEqual(
       expect.arrayContaining([
         {
-          name: 'Buraco na via',
+          name: 'Pavimentação e Vias',
           icon: 'construction',
           iconGroup: 'infrastructure',
           clusterRadiusM: 30,
         },
         { name: 'Sinalização', icon: 'signpost', iconGroup: 'infrastructure', clusterRadiusM: 50 },
-        { name: 'Animal', icon: 'paw-print', iconGroup: 'public_services', clusterRadiusM: 50 },
         {
-          name: 'Outro',
-          icon: 'circle-ellipsis',
+          name: 'Sanidade Animal',
+          icon: 'paw-print',
+          iconGroup: 'environment',
+          clusterRadiusM: 300,
+        },
+        {
+          name: 'Elogios e Sugestões',
+          icon: 'message-square-heart',
           iconGroup: 'public_services',
-          clusterRadiusM: 20,
+          clusterRadiusM: 0,
         },
       ]),
     );

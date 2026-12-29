@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createDatabase, schema, withContext } from '@alocidadao/db';
-import { BURACO_SUGGESTED_QUESTIONS, DEFAULT_CATALOG } from '@alocidadao/shared';
+import { BURACO_SUGGESTED_QUESTIONS } from '@alocidadao/shared';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
@@ -10,8 +10,16 @@ import { testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 import { nextIbgeCode } from '../test/ibge.js';
 
-const { tenants, tenantContracts, categories, departments, memberships, users, staffAuditEvents } =
-  schema;
+const {
+  activities,
+  tenants,
+  tenantContracts,
+  categories,
+  departments,
+  memberships,
+  users,
+  staffAuditEvents,
+} = schema;
 
 const owner = createDatabase(API_TEST_OWNER_URL);
 const appDb = createDatabase(API_TEST_APP_URL);
@@ -186,11 +194,16 @@ describe('nova prefeitura', () => {
     expect(rows.depts.find((d) => d.name === 'Prefeitura')?.kind).toBe('central');
     expect(rows.cats).toHaveLength(9);
     const hole = rows.cats.find((c) => c.name === 'Buraco na via')!;
-    const spec = DEFAULT_CATALOG.find((c) => c.name === 'Buraco na via')!;
+    // Ícone, cor e raio são cópia da atividade do catálogo de mesmo nome (migração 0072), que
+    // outro teste pode ter criado antes: a prefeitura não define mais esses campos.
+    const [activity] = await owner.db
+      .select()
+      .from(activities)
+      .where(eq(activities.id, hole.activityId));
     expect(hole).toMatchObject({
-      icon: spec.icon,
-      iconGroup: spec.iconGroup,
-      clusterRadiusM: spec.clusterRadiusM,
+      icon: activity!.icon,
+      iconGroup: activity!.iconGroup,
+      clusterRadiusM: activity!.clusterRadiusM,
       defaultDeadlineDays: 7,
     });
     expect(rows.depts.find((d) => d.id === hole.departmentId)!.name).toBe('Obras');

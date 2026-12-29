@@ -400,13 +400,16 @@ describe('dados de demonstração do painel', () => {
       .innerJoin(departments, eq(departments.id, categories.departmentId))
       .where(eq(categories.tenantId, tenantId));
     const department = Object.fromEntries(catalog.map((row) => [row.name, row.department]));
-    expect(department['Lixo e entulho']).toBe('Limpeza Urbana');
-    expect(department['Poda de árvore']).toBe('Limpeza Urbana');
-    expect(department['Buraco na via']).toBe('Obras');
+    expect(department['Limpeza Urbana']).toBe('Limpeza Urbana');
+    expect(department['Arborização']).toBe('Limpeza Urbana');
+    expect(department['Pavimentação e Vias']).toBe('Obras');
 
     // Triagem de exemplo: cada fila com a idade e a quantidade de relatos do desenho.
     const triage = await triageRows(tenantId);
-    const pothole = triage.filter((row) => row.category === 'Buraco na via');
+    // Buraco e calçada são da mesma atividade (Pavimentação e Vias); a calçada chegou há 5 h.
+    const paving = triage.filter((row) => row.category === 'Pavimentação e Vias');
+    const sidewalk = paving.find((row) => row.statusSinceH < 5.5)!;
+    const pothole = paving.filter((row) => row !== sidewalk);
     const big = pothole.find((row) => row.requests === 3)!;
     const small = pothole.find((row) => row.requests === 1)!;
     expect(big.citizens).toBe(3);
@@ -414,14 +417,13 @@ describe('dados de demonstração do painel', () => {
     expect(big.statusSinceH).toBeLessThan(49);
     expect(big.ageH).toBeCloseTo(big.statusSinceH, 1);
 
-    const lighting = triage.find((row) => row.category === 'Iluminação')!;
+    const lighting = triage.find((row) => row.category === 'Iluminação Pública')!;
     expect(lighting).toMatchObject({ requests: 1 });
     expect(lighting.statusSinceH).toBeGreaterThan(95);
     expect(lighting.statusSinceH).toBeLessThan(97);
-    const sidewalk = triage.find((row) => row.category === 'Calçada')!;
     expect(sidewalk.statusSinceH).toBeGreaterThan(4.9);
     expect(sidewalk.statusSinceH).toBeLessThan(5.1);
-    const litter = triage.find((row) => row.category === 'Lixo e entulho')!;
+    const litter = triage.find((row) => row.category === 'Limpeza Urbana')!;
     expect(litter).toMatchObject({ requests: 2, department: 'Limpeza Urbana' });
 
     // A segunda ocorrência de buraco, a 10 m da primeira, vira sugestão de junção.
@@ -431,7 +433,7 @@ describe('dados de demonstração do painel', () => {
     expect(suggestions).toHaveLength(1);
     expect(suggestions[0]).toMatchObject({
       occurrenceId: small.id,
-      categoryName: 'Buraco na via',
+      categoryName: 'Pavimentação e Vias',
       requestCount: 1,
     });
     expect(suggestions[0]!.distanceM).toBeGreaterThanOrEqual(9);
@@ -492,7 +494,7 @@ describe('dados de demonstração do painel', () => {
   it('com reset, recria a triagem de exemplo que foi tratada', async () => {
     const { tenantId } = await seedDev(owner.db);
     const before = await triageRows(tenantId);
-    const big = before.find((row) => row.category === 'Buraco na via' && row.requests === 3)!;
+    const big = before.find((row) => row.category === 'Pavimentação e Vias' && row.requests === 3)!;
     await owner.db
       .update(occurrences)
       .set({ status: 'rejected', rejectionReason: 'Teste' })
@@ -501,7 +503,9 @@ describe('dados de demonstração do painel', () => {
     await seedDev(owner.db, { reset: true });
 
     const after = await triageRows(tenantId);
-    const recreated = after.filter((row) => row.category === 'Buraco na via' && row.requests === 3);
+    const recreated = after.filter(
+      (row) => row.category === 'Pavimentação e Vias' && row.requests === 3,
+    );
     expect(recreated).toHaveLength(1);
     expect(recreated[0]!.id).not.toBe(big.id);
     expect(after).toHaveLength(before.length);
@@ -511,8 +515,8 @@ describe('dados de demonstração do painel', () => {
     const seeded = await seedDev(owner.db);
     const { tenantId } = seeded;
     const before = await triageRows(tenantId);
-    const big = before.find((row) => row.category === 'Buraco na via' && row.requests === 3)!;
-    const lighting = before.find((row) => row.category === 'Iluminação')!;
+    const big = before.find((row) => row.category === 'Pavimentação e Vias' && row.requests === 3)!;
+    const lighting = before.find((row) => row.category === 'Iluminação Pública')!;
 
     // Sobra de uma separação: um relato da ocorrência grande levado a uma ocorrência nova.
     const [moved] = await owner.db
@@ -525,7 +529,7 @@ describe('dados de demonstração do painel', () => {
       .insert(occurrences)
       .values({
         tenantId,
-        categoryId: (await categoryIdOf(tenantId, 'Buraco na via'))!,
+        categoryId: (await categoryIdOf(tenantId, 'Pavimentação e Vias'))!,
         location: moved!.location,
         status: 'triage',
       })

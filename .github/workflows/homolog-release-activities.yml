@@ -1,0 +1,59 @@
+name: Liberar atividades em homologação
+
+# Libera todas as atividades do catálogo base para as prefeituras de teste (Buriti Alegre e
+# Goiânia), na secretaria sugerida e com prazo de 7 dias, com o script release-test-tenants da
+# imagem da API no ar. Pode rodar de novo sem duplicar nada. Disparo manual; só homologação: em
+# produção a liberação é sempre pelo backoffice.
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: Digite LIBERAR para confirmar
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Uma operação no servidor por vez: não roda junto de uma publicação ou de um rollback.
+    concurrency:
+      group: homolog-deploy
+      cancel-in-progress: false
+    environment: homolog
+    steps:
+      - name: Conferir a confirmação
+        env:
+          CONFIRMAR: ${{ inputs.confirmar }}
+        run: |
+          if [[ "$CONFIRMAR" != LIBERAR ]]; then
+            echo "::error::Digite LIBERAR no campo de confirmação."
+            exit 1
+          fi
+
+      - name: Configurar SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" >~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" >~/.ssh/known_hosts
+          {
+            echo "Host homolog"
+            echo "  User deploy"
+            echo "  IdentityFile ~/.ssh/id_deploy"
+            echo "  IdentitiesOnly yes"
+            echo "  StrictHostKeyChecking yes"
+          } >~/.ssh/config
+
+      - name: Liberar as atividades
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          ssh -o HostName="$DEPLOY_HOST" homolog \
+            'cd /srv/alocidadao && docker compose -p alocidadao-homolog --env-file .env --env-file state/current.env run --rm dbtools node dist/release-test-tenants.js'

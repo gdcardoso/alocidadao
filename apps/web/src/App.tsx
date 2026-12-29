@@ -52,6 +52,18 @@ const DepartmentCatalogPage = page(
   () => import('./backoffice/department-catalog/DepartmentCatalogPage'),
   (m) => m.DepartmentCatalogPage,
 );
+const ActivitiesPage = page(
+  () => import('./backoffice/activities/ActivitiesPage'),
+  (m) => m.ActivitiesPage,
+);
+const ActivityEditorPage = page(
+  () => import('./backoffice/activities/ActivityEditorPage'),
+  (m) => m.ActivityEditorPage,
+);
+const FormEditorPage = page(
+  () => import('./backoffice/activities/FormEditorPage'),
+  (m) => m.FormEditorPage,
+);
 const WorkflowTemplateEditorPage = page(
   () => import('./backoffice/templates/WorkflowTemplateEditorPage'),
   (m) => m.WorkflowTemplateEditorPage,
@@ -198,6 +210,9 @@ export default function App() {
             <Route path="prefeituras/:id" element={<TenantDetailPage />} />
             <Route path="prefeituras/:id/workflows/:workflowId" element={<WorkflowEditorPage />} />
             <Route path="secretarias" element={<DepartmentCatalogPage />} />
+            <Route path="atividades" element={<ActivitiesPage />} />
+            <Route path="atividades/:id" element={<ActivityEditorPage />} />
+            <Route path="formularios/:id" element={<FormEditorPage />} />
             <Route path="templates" element={<WorkflowTemplatesPage />} />
             <Route path="templates/:templateId" element={<WorkflowTemplateEditorPage />} />
             <Route path="interesse" element={<CityInterestPage />} />

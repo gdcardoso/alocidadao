@@ -1,0 +1,115 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.current {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.current strong {
+  color: var(--text-primary);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 220px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border-input);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.search:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.searchIcon {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 8px;
+  max-height: 232px;
+  padding: 4px;
+  overflow: auto;
+}
+
+/* O quadrado da cor da categoria fica só no escolhido; os outros, em tom neutro. */
+.option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.option:hover:not(:disabled) {
+  border-color: var(--border-input);
+  color: var(--text-primary);
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.option:disabled {
+  cursor: default;
+}
+
+.checked.infrastructure {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.checked.environment {
+  border-color: var(--brand-green);
+  background: var(--brand-green);
+  color: var(--on-brand-green);
+}
+
+.checked.public_services {
+  border-color: var(--text-primary);
+  background: var(--brand-yellow);
+  color: var(--on-brand-yellow);
+}
+
+.empty,
+.help {
+  font-size: 13px;
+  color: var(--text-secondary);
+}

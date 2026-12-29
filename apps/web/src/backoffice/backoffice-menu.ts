@@ -1,6 +1,7 @@
 import {
   Building2,
   Globe,
+  Shapes,
   Landmark,
   LayoutTemplate,
   MapPinned,
@@ -33,6 +34,8 @@ export const BACKOFFICE_MENU: BackofficeMenuItem[] = [
     icon: Landmark,
     shortLabel: 'Secretarias',
   },
+  // Sem `shortLabel`: no celular o catálogo de atividades fica em "Mais" (edição longa, de mesa).
+  { to: '/backoffice/atividades', label: 'Atividades', icon: Shapes },
   {
     to: '/backoffice/templates',
     label: 'Templates',

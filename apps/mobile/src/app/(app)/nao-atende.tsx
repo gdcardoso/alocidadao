@@ -10,6 +10,7 @@ import { Footer } from '../../ui/Footer';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Screen } from '../../ui/Screen';
 import { fonts, radius, makeStyles, useColors } from '../../ui/theme';
+import { LiveText } from '../../ui/LiveText';
 
 // Fluxo do cidadão: volta sempre à lista do cidadão.
 const HOME_ROUTE = homeFor('citizen');
@@ -87,9 +88,7 @@ export default function NaoAtende() {
               onPress={() => void askForCity()}
             />
             {error ? (
-              <Text style={styles.error} accessibilityLiveRegion="polite">
-                {error}
-              </Text>
+              <LiveText style={styles.error}>{error}</LiveText>
             ) : (
               <Text style={styles.hint}>Avisamos a prefeitura que moradores querem o serviço.</Text>
             )}

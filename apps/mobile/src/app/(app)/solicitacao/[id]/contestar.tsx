@@ -122,6 +122,7 @@ export default function Contestar() {
                     onPress={() => setPhotos((list) => list.filter((p) => p !== uri))}
                     accessibilityRole="button"
                     accessibilityLabel={`Remover foto ${i + 1}`}
+                    hitSlop={2}
                     style={styles.remove}
                   >
                     <X size={18} color={colors.onPrimary} />

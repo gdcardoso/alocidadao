@@ -47,6 +47,43 @@ export interface AgentRefreshDeps {
   onListsSaved?(): Promise<void>;
   /** Guarda as fotos do cidadão do detalhe, para abrir sem internet (#22). */
   syncPhotos?(detail: AgentWorkOrderDetail): Promise<unknown>;
+  /**
+   * Quando cada detalhe foi baixado nesta sessão (P2). Com ele, só sai de novo o detalhe que
+   * falta, cujo cartão mudou ou que passou de `DETAIL_MAX_AGE_MS`. Sem ele, baixa todos.
+   */
+  detailFetchedAt?: Map<string, number>;
+  /** "Puxar para atualizar": baixa todos os detalhes. */
+  force?: boolean;
+  now?: () => number;
+}
+
+/** Idade máxima do detalhe guardado: o que o cartão não mostra (instrução do gestor) muda. */
+export const DETAIL_MAX_AGE_MS = 30 * 60_000;
+
+/**
+ * O cartão da lista não bate mais com o detalhe guardado: status, atribuição, prazo, relatos,
+ * roteiro ou contestação mudaram no servidor.
+ */
+export function cardChanged(card: AgentWorkOrderCard, detail: AgentWorkOrderDetail): boolean {
+  return (
+    card.status !== detail.status ||
+    card.statusChangedAt !== detail.statusChangedAt ||
+    card.assignedAt !== detail.assignedAt ||
+    card.dueAt !== detail.dueAt ||
+    card.reportCount !== detail.reportCount ||
+    JSON.stringify(card.route ?? null) !== JSON.stringify(detail.route ?? null) ||
+    (card.contested !== undefined && card.contested !== (detail.contest != null))
+  );
+}
+
+/** Se o detalhe desta atividade precisa sair de novo nesta atualização. */
+async function needsDetail(deps: AgentRefreshDeps, card: AgentWorkOrderCard): Promise<boolean> {
+  const fetchedAt = deps.detailFetchedAt;
+  if (deps.force || !fetchedAt) return true;
+  const at = fetchedAt.get(card.id);
+  if (at === undefined || (deps.now ?? Date.now)() - at > DETAIL_MAX_AGE_MS) return true;
+  const cached = await deps.store.detail(card.id);
+  return cached === null || cardChanged(card, cached);
 }
 
 /** Ações do agente enviadas (`done`) nesta prefeitura. */
@@ -78,7 +115,7 @@ export async function refreshAgentWorkOrders(deps: AgentRefreshDeps): Promise<{ 
       // Antes do pedido: uma ação enviada depois dele ainda pode faltar na resposta.
       const sent = await sentActionIds(deps, tenantId);
       const list = await deps.fetchList(tenantId);
-      await store.replaceTenant(tenantId, list);
+      await store.replaceTenant(tenantId, list, { prune: false });
       if (sent.length > 0) await deps.removeSent(sent);
       fetched.push(...list);
     } catch (cause) {
@@ -87,18 +124,24 @@ export async function refreshAgentWorkOrders(deps: AgentRefreshDeps): Promise<{ 
       console.warn('Falha ao atualizar as atividades', tenantId, cause);
     }
   }
-  await store.keepTenants(deps.tenants);
+  await store.keepTenants(deps.tenants, { prune: false });
   await deps.onListsSaved?.();
 
-  await eachLimited(fetched, DETAIL_CONCURRENCY, async (card) => {
+  const pending: AgentWorkOrderCard[] = [];
+  for (const card of fetched) if (await needsDetail(deps, card)) pending.push(card);
+
+  await eachLimited(pending, DETAIL_CONCURRENCY, async (card) => {
     let detail: AgentWorkOrderDetail;
     try {
       detail = await deps.fetchDetail(card.tenantId, card.id);
       await store.saveDetail(detail);
+      deps.detailFetchedAt?.set(card.id, (deps.now ?? Date.now)());
     } catch (cause) {
       // Concluída ou cancelada no meio do caminho: sai do cache (não é erro).
-      if (isGone(cause)) await store.remove(card.id);
-      else if (needsMe(cause)) meStale = true;
+      if (isGone(cause)) {
+        await store.remove(card.id, { prune: false });
+        deps.detailFetchedAt?.delete(card.id);
+      } else if (needsMe(cause)) meStale = true;
       return;
     }
     // As fotos vêm logo depois, na mesma vez do detalhe. Falha aqui não derruba a atualização:
@@ -110,6 +153,8 @@ export async function refreshAgentWorkOrders(deps: AgentRefreshDeps): Promise<{ 
     }
   });
 
+  // As fotos das atividades que saíram: uma limpeza só, no fim (P8).
+  await store.prunePhotos();
   if (meStale) await deps.refreshMe().catch(() => undefined);
   return { failed };
 }

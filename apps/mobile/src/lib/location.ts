@@ -73,6 +73,47 @@ export async function getCurrentPoint({
   }
 }
 
+/** Posição boa o bastante para a distância na lista: até 5 min e 200 m. */
+const ROUGH_MAX_AGE_MS = 5 * 60_000;
+const ROUGH_MAX_ACCURACY_M = 200;
+
+/**
+ * Posição para mostrar distâncias (lista do agente): a última do aparelho, se recente, ou uma
+ * leitura em precisão equilibrada. A lista atualiza a cada volta ao app, e ligar o GPS em alta
+ * precisão a cada vez gastava bateria no campo (P7). Nunca abre a tela do Google.
+ */
+export async function getRoughPoint(): Promise<CurrentPoint> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const permission = await Location.requestForegroundPermissionsAsync();
+    if (!permission.granted) return { error: 'permission_denied' };
+    const recent = await Location.getLastKnownPositionAsync({
+      maxAge: ROUGH_MAX_AGE_MS,
+      requiredAccuracy: ROUGH_MAX_ACCURACY_M,
+    });
+    const position =
+      recent ??
+      (await Promise.race([
+        Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+          mayShowUserSettingsDialog: false,
+        }),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), LOCATION_TIMEOUT_MS);
+        }),
+      ]));
+    if (position === null) return { error: 'unavailable' };
+    return {
+      point: { lat: position.coords.latitude, lng: position.coords.longitude },
+      accuracyM: toAccuracyM(position.coords.accuracy),
+    };
+  } catch {
+    return { error: 'unavailable' };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 /** Última posição conhecida do aparelho, sem pedir permissão nem esperar o GPS; `null` sem ela. */
 export async function getLastKnownPoint(): Promise<GeoPoint | null> {
   try {

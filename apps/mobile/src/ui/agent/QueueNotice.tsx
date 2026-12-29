@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import type { AgentNoticeAction, AgentQueueNotice } from '../../agent/agent-view';
 import { TextButton } from '../Button';
 import { fonts, radius, makeStyles, useColors } from '../theme';
+import { useAnnounce } from '../use-announce';
 
 export interface QueueNoticeProps {
   notice: AgentQueueNotice;
@@ -20,6 +21,8 @@ export function QueueNotice({ notice, variant, onAction }: QueueNoticeProps) {
   const colors = useColors();
   const delivered = notice.tone === 'delivered';
   const Icon = delivered ? Inbox : CircleAlert;
+  const text = variant === 'list' ? notice.text : notice.shortText;
+  useAnnounce(text);
   return (
     <View style={[styles.notice, delivered ? styles.delivered : styles.problem]}>
       <View
@@ -29,7 +32,7 @@ export function QueueNotice({ notice, variant, onAction }: QueueNoticeProps) {
         accessibilityLiveRegion="polite"
       >
         <Icon size={20} color={delivered ? colors.primary : colors.danger} />
-        <Text style={styles.text}>{variant === 'list' ? notice.text : notice.shortText}</Text>
+        <Text style={styles.text}>{text}</Text>
       </View>
       <View style={styles.actions}>
         {notice.actions.map((action) => (

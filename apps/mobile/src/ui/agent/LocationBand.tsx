@@ -2,6 +2,7 @@ import { MapPinCheck, MapPinOff, MapPinX } from 'lucide-react-native';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { LocationBandView } from '../../agent/finish-form';
 import { fonts, useColors, type ColorToken } from '../theme';
+import { useAnnounce } from '../use-announce';
 
 const TONES = {
   success: { bg: 'successSoft', icon: 'success', text: 'success' },
@@ -20,6 +21,7 @@ export function LocationBand({ view }: { view: LocationBandView }) {
   const t = TONES[view.tone];
   const tone = { bg: colors[t.bg], icon: colors[t.icon], text: colors[t.text] };
   const Icon = view.icon === 'loading' ? null : ICONS[view.icon];
+  useAnnounce(view.text);
   return (
     <View
       style={[styles.band, { backgroundColor: tone.bg }]}

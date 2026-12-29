@@ -4,6 +4,7 @@ import { Footer } from './Footer';
 import { Screen } from './Screen';
 import { fonts, space, makeStyles } from './theme';
 import { useKeyboardHeight } from './use-keyboard-height';
+import { LiveText } from './LiveText';
 
 export interface FormLayoutProps {
   /** Topo fixo (ex.: Voltar). */
@@ -61,9 +62,9 @@ export function FormError({ message }: { message: string | null }) {
   const styles = useStyles();
   if (!message) return null;
   return (
-    <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
+    <LiveText style={styles.error} alert>
       {message}
-    </Text>
+    </LiveText>
   );
 }
 
@@ -75,6 +76,8 @@ export function FormLink({ label, onPress }: { label: string; onPress: () => voi
       onPress={onPress}
       accessibilityRole="link"
       accessibilityLabel={label}
+      // 44 de altura: a área de toque chega a 48.
+      hitSlop={2}
       style={({ pressed }) => [styles.link, pressed && styles.linkPressed]}
     >
       <Text style={styles.linkText}>{label}</Text>

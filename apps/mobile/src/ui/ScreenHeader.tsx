@@ -97,7 +97,8 @@ function TitleWithSubtitle({ title, subtitle }: { title: string; subtitle: strin
       <Text style={ios ? styles.titleIos : styles.title} numberOfLines={1}>
         {title}
       </Text>
-      <Text style={styles.subtitle} numberOfLines={1}>
+      {/* Duas linhas: no Concluir e no Impedimento o endereço só aparece aqui (A8). */}
+      <Text style={styles.subtitle} numberOfLines={2}>
         {subtitle}
       </Text>
     </View>

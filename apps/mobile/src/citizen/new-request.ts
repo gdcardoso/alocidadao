@@ -40,6 +40,24 @@ export function canSubmit(draft: NewRequestDraft): boolean {
   );
 }
 
+/**
+ * O que falta para o "Enviar solicitação" ficar ativo, para o leitor de tela dizer por que o
+ * botão está desativado (audit A3). `null` quando já dá para enviar.
+ */
+export function missingForSubmit(draft: NewRequestDraft): string | null {
+  const missing: string[] = [];
+  if (draft.photos.length === 0) missing.push('uma foto');
+  if (draft.location === null) missing.push('a localização');
+  if (draft.category === null) missing.push('o tipo de solicitação');
+  else if (unansweredQuestions(draft.category, draft.answers).length > 0) {
+    missing.push('as respostas sobre o problema');
+  }
+  if (missing.length === 0) return null;
+  const list =
+    missing.length === 1 ? missing[0]! : `${missing.slice(0, -1).join(', ')} e ${missing.at(-1)!}`;
+  return `Para enviar: ${list}.`;
+}
+
 /** Algo que se perderia ao fechar a tela. */
 export function hasDraftData(draft: NewRequestDraft): boolean {
   return draft.photos.length > 0 || draft.category !== null || draft.description.trim() !== '';

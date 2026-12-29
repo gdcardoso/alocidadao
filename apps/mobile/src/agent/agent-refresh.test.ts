@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { nodeDb } from '../offline/node-db';
 import { migrateOutbox } from '../offline/outbox-schema';
 import { MemoryOutboxStore, makeItem } from '../offline/test-helpers';
-import { refreshAgentWorkOrders, type AgentRefreshDeps } from './agent-refresh';
+import {
+  DETAIL_MAX_AGE_MS,
+  cardChanged,
+  refreshAgentWorkOrders,
+  type AgentRefreshDeps,
+} from './agent-refresh';
 import { toAgentList } from './agent-view';
 import { TENANT_A, TENANT_B, makeCard, makeDetail, wo } from './test-helpers';
 import { AgentWorkOrderStore } from './work-order-store';
@@ -124,5 +129,53 @@ describe('agent refresh', () => {
 
     expect(refreshMe).toHaveBeenCalledTimes(1);
     expect((await store.list()).map((c) => c.id)).toEqual([wo(2)]);
+  });
+});
+
+describe('detalhes só do que mudou (P2)', () => {
+  it('a segunda atualização não baixa de novo o detalhe que não mudou', async () => {
+    const lists = { [TENANT_A]: [makeCard({ id: wo(1) }), makeCard({ id: wo(2) })] };
+    const { deps } = await setup(lists);
+    const fetchDetail = vi.fn(deps.fetchDetail);
+    let now = 1_000;
+    const run = (extra: Partial<AgentRefreshDeps> = {}) =>
+      refreshAgentWorkOrders({
+        ...deps,
+        fetchDetail,
+        detailFetchedAt: fetchedAt,
+        now: () => now,
+        ...extra,
+      });
+    const fetchedAt = new Map<string, number>();
+
+    await run();
+    expect(fetchDetail).toHaveBeenCalledTimes(2);
+
+    await run();
+    expect(fetchDetail).toHaveBeenCalledTimes(2);
+
+    // O cartão mudou no servidor (iniciada por um colega): só ele sai de novo.
+    lists[TENANT_A] = [makeCard({ id: wo(1) }), makeCard({ id: wo(2), status: 'in_execution' })];
+    await run();
+    expect(fetchDetail).toHaveBeenCalledTimes(3);
+    expect(fetchDetail).toHaveBeenLastCalledWith(TENANT_A, wo(2));
+
+    // Puxar para atualizar baixa todos.
+    await run({ force: true });
+    expect(fetchDetail).toHaveBeenCalledTimes(5);
+
+    // Depois de 30 min, todos de novo.
+    now += DETAIL_MAX_AGE_MS + 1;
+    await run();
+    expect(fetchDetail).toHaveBeenCalledTimes(7);
+  });
+
+  it('cardChanged compara o que o cartão mostra', () => {
+    const card = makeCard({ id: wo(1) });
+    const detail = makeDetail(card);
+    expect(cardChanged(card, detail)).toBe(false);
+    expect(cardChanged({ ...card, reportCount: card.reportCount + 1 }, detail)).toBe(true);
+    expect(cardChanged({ ...card, dueAt: '2026-12-31T12:00:00.000Z' }, detail)).toBe(true);
+    expect(cardChanged({ ...card, contested: true }, detail)).toBe(true);
   });
 });

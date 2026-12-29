@@ -8,24 +8,55 @@ export function ReportList({ reports }: { reports: readonly ReportView[] }) {
   return (
     <View style={styles.card}>
       {reports.map((report, index) => (
-        <View
+        <ReportRow
           // A lista não muda de ordem; o índice basta.
           // oxlint-disable-next-line react/no-array-index-key
           key={index}
-          style={[styles.row, index < reports.length - 1 && styles.divider]}
-          accessible
-        >
-          <Text style={[styles.text, report.empty && styles.empty]}>{report.text}</Text>
-          {/* Respostas da abertura (#11): a de risco em `danger`, com "indica risco" escrito. */}
-          {report.answers.map((item) => (
-            <Text key={item.questionId} style={[styles.answer, item.risky && styles.risky]}>
-              {item.question} <Text style={styles.answerValue}>{item.answer}</Text>
-              {item.risky ? ' · indica risco' : ''}
-            </Text>
-          ))}
-          <Text style={styles.date}>{report.date}</Text>
-        </View>
+          report={report}
+          last={index === reports.length - 1}
+        />
       ))}
+    </View>
+  );
+}
+
+/**
+ * Um relato. Fora do `ReportList`, numa lista virtualizada (todos os relatos, P9): `first` e
+ * `last` desenham as bordas do cartão em volta das linhas.
+ */
+export function ReportRow({
+  report,
+  first = false,
+  last = false,
+  framed = false,
+}: {
+  report: ReportView;
+  first?: boolean;
+  last?: boolean;
+  /** Linha solta: ela mesma desenha a parte dela do cartão. */
+  framed?: boolean;
+}) {
+  const styles = useStyles();
+  return (
+    <View
+      style={[
+        styles.row,
+        !last && styles.divider,
+        framed && styles.framed,
+        framed && first && styles.framedFirst,
+        framed && last && styles.framedLast,
+      ]}
+      accessible
+    >
+      <Text style={[styles.text, report.empty && styles.empty]}>{report.text}</Text>
+      {/* Respostas da abertura (#11): a de risco em `danger`, com "indica risco" escrito. */}
+      {report.answers.map((item) => (
+        <Text key={item.questionId} style={[styles.answer, item.risky && styles.risky]}>
+          {item.question} <Text style={styles.answerValue}>{item.answer}</Text>
+          {item.risky ? ' · indica risco' : ''}
+        </Text>
+      ))}
+      <Text style={styles.date}>{report.date}</Text>
     </View>
   );
 }
@@ -40,6 +71,22 @@ const useStyles = makeStyles((colors) => ({
   },
   row: { padding: 16, gap: 4 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  framed: {
+    backgroundColor: colors.surface,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: colors.border,
+  },
+  framedFirst: {
+    borderTopWidth: 1,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+  },
+  framedLast: {
+    borderBottomWidth: 1,
+    borderBottomLeftRadius: radius.card,
+    borderBottomRightRadius: radius.card,
+  },
   text: { fontFamily: fonts.body, fontSize: 16, color: colors.textPrimary },
   empty: { color: colors.textSecondary },
   date: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },

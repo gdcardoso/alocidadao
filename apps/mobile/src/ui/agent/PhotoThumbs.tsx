@@ -44,6 +44,8 @@ export function PhotoThumbs({ photos, max, onRemove, onAdd, disabled = false }: 
             disabled={disabled}
             accessibilityRole="button"
             accessibilityLabel={`Remover foto ${i + 1}`}
+            // 44 no canto: a área de toque chega a 48.
+            hitSlop={2}
             style={styles.remove}
           >
             {({ pressed }) => (

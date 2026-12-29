@@ -144,6 +144,7 @@ export default function Codigo() {
           accessibilityRole="button"
           accessibilityLabel="Reenviar código"
           accessibilityState={{ disabled: resending, busy: resending }}
+          hitSlop={2}
           style={({ pressed }) => [styles.resend, (pressed || resending) && styles.pressed]}
         >
           <Timer size={18} color={colors.primary} />

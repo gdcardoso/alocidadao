@@ -50,7 +50,7 @@ export function PhotoStack({ uri, count, onPress, accessibilityLabel }: PhotoSta
         {many ? (
           <View style={styles.count}>
             <Images size={16} color={colors.onPrimary} />
-            <Text style={styles.countText} allowFontScaling={false}>
+            <Text style={styles.countText} maxFontSizeMultiplier={1.5}>
               {count}
             </Text>
           </View>

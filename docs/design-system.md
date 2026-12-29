@@ -250,6 +250,19 @@ Navegação de ponta a ponta no emulador Android (cidadão e agente), com GPS si
 - **Foto no tamanho certo** (`pickPictureSize`, P3): no Android a câmera captura no menor tamanho com o lado maior de pelo menos 1600 px, na proporção do sensor, e com qualidade 0,85. No iOS fica o padrão.
 - **Atividade reatribuída** (F4, sem mudança): a reatribuição cancela a atividade antiga e cria outra para a nova equipe, então o envio do agente cai na antiga, ainda da equipe dele, e vira registro de campo (`panel/field-reports.test.ts`). Agente desligado da prefeitura continua tendo as ações recusadas por `not_a_member` tiradas da fila (`endedAgentItemIds`): sem modo agente não há onde mostrá-las.
 
+### Audit do app 2: acessibilidade e desempenho (decisões)
+
+- **Mudança que a tela anuncia** (`ui/LiveText.tsx`, `ui/use-announce.ts`, A1): erro de formulário, erro de envio, aviso da fila, faixa offline, local encontrado ou não e "O ponto voltou para o limite" são lidos pelo leitor de tela quando aparecem. No Android, com `accessibilityLiveRegion`; no iOS, com `announceForAccessibility` (o iOS não tem região viva). Erro usa `alert`.
+- **Carrossel de fotos ajustável** (Nova e galeria, A2/A6): o leitor de tela vê um item só, "Foto 2 de 3", que passa de foto deslizando para cima ou para baixo. Remover diz qual: "Remover foto 2 de 3".
+- **Botão desativado explica o que falta** (A3): "Enviar solicitação", "Concluir" e "Registrar impedimento" desativados têm dica com o que falta ("Para enviar: uma foto, a localização e o tipo de solicitação.").
+- **Campo obrigatório** (A13): o rótulo lido termina em ", obrigatório", além do "obrigatório" escrito.
+- **Fonte grande** (A7/A8/A12): com a fonte do aparelho em 125% ou mais, a pílula do local sai de cima da foto e mostra o endereço inteiro, com o botão na linha de baixo. O subtítulo do cabeçalho vai até 2 linhas. A pilha de fotos do cartão limita a fonte a 150%, porque o selo "+2" fica sobre a foto.
+- **Alvo de toque** (A10): ícone pequeno (remover foto, fechar galeria, links de texto) ganha `hitSlop` até 44 pt.
+- **Mapa do agente** (A9): tocar num pino anuncia "Cartão aberto: {categoria}", porque o cartão abre no rodapé, longe do pino.
+- **Detalhe baixado só quando muda** (`agent-refresh.ts`, P2): a atualização automática (abrir, voltar ao app, sinal de volta) baixa de novo só o detalhe que falta, cujo cartão mudou (status, atribuição, prazo, relatos, roteiro, contestação) ou que tem mais de 30 min nesta sessão do app. Puxar a lista para atualizar baixa todos.
+- **Lista do agente leve** (P4 a P8): a volta para a lista lê no SQLite só os ids das fotos de cada detalhe, não o detalhe inteiro. Cartões e pinos do mapa são memorizados. A distância usa a última posição do aparelho (até 5 min e 200 m) ou uma leitura em precisão equilibrada, e só refaz a lista quando o agente anda 50 m ou mais. As fotos das atividades que saíram são apagadas uma vez, no fim da atualização.
+- **Todos os relatos** (P9): a tela usa lista virtualizada, com o mesmo cartão de linhas divididas.
+
 ## Painel WEB
 
 Telas em `docs/superpowers/specs/2026-10-26-telas-painel-pencil.md`; no painel, em `apps/web/src/`. Os tokens moram em `apps/web/src/styles/tokens.css` como variáveis CSS com os mesmos nomes (`--primary`, `--text-secondary`…), inclusive `--warning-strong` (`#78350F`, texto âmbar sobre `warning-soft`). Desenho para 1440x900. Listas, tabelas e painéis rolam por dentro; a página nunca rola de lado. Três faixas:

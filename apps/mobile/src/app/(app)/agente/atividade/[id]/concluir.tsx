@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   MAX_COMPLETION_NOTE,
   canSendCompletion,
+  completionMissing,
   infoText,
   locationBand,
 } from '../../../../../agent/finish-form';
@@ -89,6 +90,7 @@ export default function ConcluirAtendimento() {
           <View style={styles.section}>
             <SectionLabel label="O que foi feito?" requirement="required" />
             <NoteField
+              required
               value={form.note}
               onChangeText={form.setNote}
               maxLength={MAX_COMPLETION_NOTE}
@@ -106,6 +108,9 @@ export default function ConcluirAtendimento() {
             icon={CircleCheck}
             onPress={() => void form.send('complete', { note: form.note })}
             disabled={!canSend || form.addingPhoto}
+            accessibilityHint={
+              completionMissing({ photos: form.photos, note: form.note }) ?? undefined
+            }
             loading={form.sending}
           />
           <OfflineHint />

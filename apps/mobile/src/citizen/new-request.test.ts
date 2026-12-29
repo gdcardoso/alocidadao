@@ -16,6 +16,7 @@ import {
   formatAddress,
   formatCoordinates,
   limitAdjust,
+  missingForSubmit,
   notServedTexts,
   reportCountLabel,
   draftPlaceText,
@@ -119,6 +120,26 @@ describe('canSubmit', () => {
     expect(canSubmit(draft({ photos: [] }))).toBe(false);
     expect(canSubmit(draft({ category: null }))).toBe(false);
     expect(canSubmit(draft({ gps: null, location: null }))).toBe(false);
+  });
+});
+
+describe('missingForSubmit (audit A3)', () => {
+  it('diz o que falta para o envio ficar ativo', () => {
+    expect(missingForSubmit(draft())).toBeNull();
+    expect(missingForSubmit(draft({ photos: [] }))).toBe('Para enviar: uma foto.');
+    expect(missingForSubmit(draft({ photos: [], category: null }))).toBe(
+      'Para enviar: uma foto e o tipo de solicitação.',
+    );
+    expect(missingForSubmit(draft({ photos: [], category: null, gps: null, location: null }))).toBe(
+      'Para enviar: uma foto, a localização e o tipo de solicitação.',
+    );
+    const withQuestion: CategoryOption = {
+      ...category,
+      questions: [{ id: '88888888-8888-4888-8888-888888888888', text: 'No meio da pista?' }],
+    };
+    expect(missingForSubmit(draft({ category: withQuestion }))).toBe(
+      'Para enviar: as respostas sobre o problema.',
+    );
   });
 });
 

@@ -27,6 +27,7 @@ import { StatusNotice } from '../../../ui/StatusNotice';
 import { TeamReport } from '../../../ui/TeamReport';
 import { Timeline } from '../../../ui/Timeline';
 import { fonts, radius, space, makeStyles, useColors } from '../../../ui/theme';
+import { LiveText } from '../../../ui/LiveText';
 
 // Fluxo do cidadão: volta sempre à lista do cidadão.
 const HOME_ROUTE = homeFor('citizen');
@@ -241,9 +242,9 @@ export default function DetalheSolicitacao() {
       {model.footer || actionError ? (
         <Footer>
           {actionError ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
+            <LiveText style={styles.error} alert>
               {actionError}
-            </Text>
+            </LiveText>
           ) : null}
           {model.footer === 'created' ? (
             <PrimaryButton

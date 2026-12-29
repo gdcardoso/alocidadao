@@ -33,7 +33,7 @@ export function tenantAlerts(summary: AlertInput, now: Date): TenantAlert[] {
     });
   }
   if (summary.activeCategoryCount === 0) {
-    alerts.push({ tone: 'info', text: 'Sem categorias configuradas' });
+    alerts.push({ tone: 'info', text: 'Sem atividades liberadas' });
   }
   return alerts;
 }

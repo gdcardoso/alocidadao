@@ -121,7 +121,7 @@ export function StepFields({
             >
               <option value="">Selecione uma secretaria...</option>
               {isDefault ? (
-                <option value={CATEGORY_STATION}>Secretaria da categoria (dinâmica)</option>
+                <option value={CATEGORY_STATION}>Secretaria da atividade (dinâmica)</option>
               ) : null}
               {stations.map((s) => (
                 <option key={s.id} value={s.id}>

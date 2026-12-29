@@ -101,14 +101,14 @@ function publishConfirmText(
   published: { versionNumber: number; activeInstanceCount: number } | null,
 ): string {
   if (!published) {
-    return 'As novas ocorrências das categorias ligadas a este workflow passam a seguir esta versão.';
+    return 'As novas ocorrências das atividades ligadas a este workflow passam a seguir esta versão.';
   }
   const active = published.activeInstanceCount;
   const ongoing =
     active === 0
       ? `Nenhuma ocorrência está em andamento na v${published.versionNumber}.`
       : `${active === 1 ? 'A ocorrência em andamento' : `As ${active} ocorrências em andamento`} na v${published.versionNumber} ${active === 1 ? 'continua' : 'continuam'} nela até serem migradas.`;
-  return `As novas ocorrências das categorias ligadas a este workflow passam a seguir a v${draftNumber}. ${ongoing}`;
+  return `As novas ocorrências das atividades ligadas a este workflow passam a seguir a v${draftNumber}. ${ongoing}`;
 }
 
 /** Editor do workflow de uma prefeitura: dados, versões e o montador do fluxo (diagrama, painel e índice). */
@@ -342,7 +342,7 @@ export function WorkflowEditorPage() {
       name: step.name,
       stepType: step.stepType,
       stationLabel: step.useCategoryDepartment
-        ? 'Secretaria da categoria'
+        ? 'Secretaria da atividade'
         : step.departmentId
           ? (stationNameById.get(step.departmentId) ?? 'Secretaria')
           : null,

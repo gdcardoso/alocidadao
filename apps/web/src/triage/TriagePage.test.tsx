@@ -217,7 +217,7 @@ describe('triage page', () => {
     expect(
       screen.getByText(
         metaText(
-          '12 ocorrências novas nas categorias das suas secretarias · 1 atrasada, a mais atrasada há 10 dias',
+          '12 ocorrências novas das suas secretarias · 1 atrasada, a mais atrasada há 10 dias',
         ),
       ),
     ).toBeInTheDocument();
@@ -249,7 +249,7 @@ describe('triage page', () => {
 
   it('category filter comes from the unfiltered queue and goes through the api', async () => {
     const user = renderPage();
-    const select = await screen.findByLabelText('Categoria');
+    const select = await screen.findByLabelText('Atividade');
     await screen.findByRole('option', { name: 'Iluminação' });
     expect([...(select as HTMLSelectElement).options].map((o) => o.text)).toEqual([
       'todas',
@@ -263,7 +263,7 @@ describe('triage page', () => {
       onlySuggestions: false,
     });
     expect(screen.getByTestId('location')).toHaveTextContent(`?categoria=${holesCategory}`);
-    expect(await screen.findByText('Categoria: Buraco na via')).toBeInTheDocument();
+    expect(await screen.findByText('Atividade: Buraco na via')).toBeInTheDocument();
     // A lista não encolhe com a categoria escolhida.
     expect((select as HTMLSelectElement).options).toHaveLength(4);
   });

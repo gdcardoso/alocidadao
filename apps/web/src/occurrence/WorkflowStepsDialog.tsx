@@ -56,7 +56,7 @@ function stepMeta(step: Step, categoryStation: string | null, since: string | nu
       : step.useCategoryDepartment
         ? categoryStation
           ? `Secretaria: ${categoryStation}`
-          : 'Secretaria da categoria'
+          : 'Secretaria da atividade'
         : step.departmentName
           ? `Secretaria: ${step.departmentName}`
           : null;

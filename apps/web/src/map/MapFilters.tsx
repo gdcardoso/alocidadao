@@ -178,7 +178,7 @@ export function MapFilters({
         }
       />
       <FilterSelect
-        name="Categoria"
+        name="Atividade"
         valueLabel={state.categoryId ? (categoryName ?? '…') : ALL}
         value={state.categoryId ?? ALL}
         options={[

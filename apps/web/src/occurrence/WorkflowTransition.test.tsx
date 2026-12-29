@@ -620,7 +620,7 @@ describe('PointPanel workflow integration', () => {
     // Inativa não aparece; sem categoria escolhida, sem aviso.
     expect(within(dialog).queryByRole('option', { name: 'Categoria desativada' })).toBeNull();
     expect(within(dialog).queryByRole('status')).toBeNull();
-    await user.selectOptions(within(dialog).getByLabelText('Nova categoria'), catLight);
+    await user.selectOptions(within(dialog).getByLabelText('Nova atividade'), catLight);
     // O aviso diz o efeito da categoria escolhida, em "fluxo", sem "se houver".
     expect(within(dialog).getByRole('status')).toHaveTextContent(
       'Poste apagado segue outro fluxo (Fluxo padrão): a ocorrência sai de Triagem na Central e recomeça na primeira etapa dele.',
@@ -633,7 +633,7 @@ describe('PointPanel workflow integration', () => {
       reason: 'É problema elétrico',
     });
     expect(
-      await screen.findByText('Categoria alterada. Novo fluxo iniciado em Triagem.'),
+      await screen.findByText('Atividade alterada. Novo fluxo iniciado em Triagem.'),
     ).toBeVisible();
   });
 });

@@ -203,7 +203,7 @@ describe('ImpedimentsPage', () => {
     expect(screen.getByText('Outro motivo')).toBeInTheDocument();
     expect(
       screen.getByText(
-        '2 atividades nas categorias das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.',
+        '2 atividades das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Registrado em 22 out, 09:10')).toBeInTheDocument();
@@ -216,7 +216,7 @@ describe('ImpedimentsPage', () => {
     renderPage();
     expect(
       await screen.findByText(
-        '1 atividade nas categorias das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.',
+        '1 atividade das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.',
       ),
     ).toBeInTheDocument();
     expect(await screen.findByText('O agente não escreveu detalhes.')).toBeInTheDocument();

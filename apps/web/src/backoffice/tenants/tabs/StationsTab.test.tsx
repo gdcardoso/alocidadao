@@ -101,7 +101,7 @@ describe('StationsTab', () => {
       .getAllByRole('listitem')
       .map((item) => item.textContent);
     expect(items).toEqual([
-      '3 categorias ativas: o admin da prefeitura muda a secretaria delas ou as desativa no painel, em Categorias.',
+      '3 atividades liberadas: a equipe Alô Cidadão muda a secretaria delas ou as retira, na aba Atividades.',
       '2 equipes ativas: mova as equipes para outra secretaria ou desative-as no painel da prefeitura, em Equipes e agentes (pelo modo suporte).',
       '1 gestor: o admin da prefeitura tira esta secretaria dele no painel, em Equipes e agentes › Gestores.',
       '1 workflow publicado: publique uma versão sem esta secretaria nas etapas, na aba Workflows.',

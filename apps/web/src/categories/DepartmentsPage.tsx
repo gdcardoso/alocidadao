@@ -61,7 +61,7 @@ export function DepartmentsPage() {
         </div>
       ),
     },
-    { key: 'categories', header: 'Categorias', width: 120, render: (r) => r.categoryCount },
+    { key: 'categories', header: 'Atividades', width: 120, render: (r) => r.categoryCount },
     { key: 'teams', header: 'Equipes ativas', width: 120, render: (r) => r.teamCount },
     { key: 'managers', header: 'Gestores', width: 120, render: (r) => r.managerCount },
   ];
@@ -69,8 +69,8 @@ export function DepartmentsPage() {
   return (
     <div className={styles.page}>
       <TopBar
-        title="Categorias"
-        subtitle="As secretarias da prefeitura, com as categorias, equipes e gestores de cada uma"
+        title="Atividades"
+        subtitle="As secretarias da prefeitura, com as atividades, equipes e gestores de cada uma"
         subtitleShort="As secretarias da prefeitura."
       />
       <Tabs items={CATEGORY_TABS} />

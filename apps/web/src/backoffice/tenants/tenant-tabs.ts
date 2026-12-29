@@ -28,7 +28,7 @@ export const TENANT_TABS: readonly TenantTabDef[] = [
   { key: 'managers', param: 'gestores', label: 'Gestores', adminOnly: false },
   { key: 'stations', param: 'postos', label: 'Secretarias', adminOnly: false },
   { key: 'workflows', param: 'workflows', label: 'Workflows', adminOnly: false },
-  { key: 'categories', param: 'categorias', label: 'Categorias', adminOnly: false },
+  { key: 'categories', param: 'atividades', label: 'Atividades', adminOnly: false },
   { key: 'parameters', param: 'parametros', label: 'Parâmetros', adminOnly: false },
   { key: 'citizens', param: 'cidadaos', label: 'Cidadãos', adminOnly: false },
   { key: 'audit', param: 'auditoria', label: 'Auditoria', adminOnly: true },
@@ -58,7 +58,9 @@ export const TENANT_TAB_GROUPS: readonly TenantTabGroup[] = [
 
 /** Aba escolhida por `?aba=`; sem parâmetro (ou com valor desconhecido) é a Visão geral. */
 export function tabFromSearch(params: URLSearchParams): TenantTab {
-  const param = params.get('aba');
+  // `?aba=categorias` é o endereço antigo da aba Atividades: links salvos continuam valendo.
+  const raw = params.get('aba');
+  const param = raw === 'categorias' ? 'atividades' : raw;
   return TENANT_TABS.find((tab) => tab.param !== null && tab.param === param)?.key ?? 'overview';
 }
 

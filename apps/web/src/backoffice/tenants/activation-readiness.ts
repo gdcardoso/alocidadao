@@ -9,7 +9,7 @@ export interface ActivationReadiness {
 export function missingForActivation(readiness: ActivationReadiness | undefined): string[] {
   if (!readiness) return [];
   return [
-    readiness.activeCategoryCount === 0 ? 'categoria ativa' : null,
+    readiness.activeCategoryCount === 0 ? 'atividade liberada' : null,
     readiness.teamCount === 0 ? 'equipe' : null,
     readiness.activeAgentCount === 0 ? 'agente ativo' : null,
   ].filter((item): item is string => item !== null);

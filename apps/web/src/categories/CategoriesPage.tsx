@@ -29,7 +29,7 @@ export function CategoriesPage() {
   const columns: DataTableColumn<CategoryRow>[] = [
     {
       key: 'name',
-      header: 'Categoria',
+      header: 'Atividade',
       width: 210,
       render: (row) => (
         <span className={styles.cell}>
@@ -43,6 +43,13 @@ export function CategoriesPage() {
       header: 'Secretaria responsável',
       width: 160,
       render: (row) => row.departmentName,
+    },
+    {
+      key: 'deadline',
+      header: 'Prazo',
+      width: 90,
+      render: (row) =>
+        row.defaultDeadlineDays === 1 ? '1 dia' : `${row.defaultDeadlineDays} dias`,
     },
     {
       key: 'workflow',
@@ -67,7 +74,7 @@ export function CategoriesPage() {
   return (
     <div className={styles.page}>
       <TopBar
-        title="Categorias"
+        title="Atividades"
         subtitle="O que o cidadão pode escolher ao fazer um relato. Quem libera e configura é a equipe Alô Cidadão."
         subtitleShort="O que o cidadão pode escolher."
       />

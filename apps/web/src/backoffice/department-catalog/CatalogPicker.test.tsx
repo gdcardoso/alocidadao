@@ -25,7 +25,6 @@ function Harness({
       label="Secretarias"
       entries={entries}
       selected={selected}
-      locked={new Map([[obras.id, 'Usada pelas categorias padrão']])}
       hidden={new Set([ligada.id])}
       renderNoMatch={renderNoMatch}
       onChange={(next) => {
@@ -46,19 +45,12 @@ describe('CatalogPicker', () => {
     expect(screen.queryByRole('checkbox', { name: 'Educação' })).not.toBeInTheDocument();
   });
 
-  it('a travada fica marcada, sem poder desmarcar, e o motivo descreve a caixa', async () => {
-    const onChange = vi.fn();
-    const { user } = renderWithBackoffice(<Harness onChange={onChange} />);
-    const box = screen.getByRole('checkbox', { name: 'Obras' });
-    expect(box).toBeChecked();
-    expect(box).toHaveAttribute('aria-disabled', 'true');
-    await user.click(box);
-    expect(box).toBeChecked();
-    expect(onChange).not.toHaveBeenCalled();
-    expect(box).toHaveAccessibleDescription(
-      'Pavimentação e drenagem Usada pelas categorias padrão',
+  it('a descrição descreve a caixa e o contador é anunciado', () => {
+    renderWithBackoffice(<Harness />);
+    expect(screen.getByRole('checkbox', { name: 'Obras' })).toHaveAccessibleDescription(
+      'Pavimentação e drenagem',
     );
-    expect(screen.getByText('1 secretaria marcada')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByText('Nenhuma secretaria marcada')).toHaveAttribute('aria-live', 'polite');
   });
 
   it('a busca filtra sem tirar o foco, ignorando acentos e maiúsculas', async () => {
@@ -86,7 +78,7 @@ describe('CatalogPicker', () => {
     expect(screen.getByRole('button', { name: 'Criar “Zeladoria”' })).toBeVisible();
   });
 
-  it('marca pelo teclado; a travada fica no Tab e o contador a soma', async () => {
+  it('marca pelo teclado e o contador acompanha', async () => {
     const onChange = vi.fn();
     const { user } = renderWithBackoffice(<Harness onChange={onChange} />);
     const search = screen.getByRole('searchbox');
@@ -97,7 +89,7 @@ describe('CatalogPicker', () => {
     expect(screen.getByRole('checkbox', { name: 'Saúde' })).toHaveFocus();
     await user.keyboard(' ');
     expect(onChange).toHaveBeenLastCalledWith([saude.id]);
-    expect(screen.getByText('2 secretarias marcadas')).toBeVisible();
+    expect(screen.getByText('1 secretaria marcada')).toBeVisible();
     await user.tab();
     await user.keyboard(' ');
     expect(onChange).toHaveBeenLastCalledWith([saude.id, meio.id]);

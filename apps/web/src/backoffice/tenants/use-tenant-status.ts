@@ -7,7 +7,7 @@ import { useToast } from '../../ui/Toast';
 
 export type TenantStatusAction = 'activate' | 'suspend' | 'reactivate';
 
-const NOT_READY_MESSAGE = 'Antes de ativar, cadastre ao menos uma categoria ativa e uma equipe.';
+const NOT_READY_MESSAGE = 'Antes de ativar, libere ao menos uma atividade e cadastre uma equipe.';
 const CONFLICT_MESSAGE = 'A situação da prefeitura mudou. Atualizamos a tela.';
 const SUCCESS: Record<TenantStatusAction, string> = {
   activate: 'Prefeitura ativada.',

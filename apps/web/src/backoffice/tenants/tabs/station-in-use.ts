@@ -20,11 +20,11 @@ export function inUseLines(inUse: StationInUse): InUseLine[] {
   if (inUse.categories > 0) {
     lines.push({
       key: 'categories',
-      count: plural(inUse.categories, 'categoria ativa', 'categorias ativas'),
+      count: plural(inUse.categories, 'atividade liberada', 'atividades liberadas'),
       fix:
         inUse.categories === 1
-          ? 'o admin da prefeitura muda a secretaria dela ou a desativa no painel, em Categorias'
-          : 'o admin da prefeitura muda a secretaria delas ou as desativa no painel, em Categorias',
+          ? 'a equipe Alô Cidadão muda a secretaria dela ou a retira, na aba Atividades'
+          : 'a equipe Alô Cidadão muda a secretaria delas ou as retira, na aba Atividades',
     });
   }
   if (inUse.teams > 0) {

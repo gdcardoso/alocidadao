@@ -315,7 +315,7 @@ describe('ReviewPage', () => {
     expect(screen.getByText(metaText('Rua das Flores, 120 · Obras · Centro'))).toBeInTheDocument();
     expect(
       screen.getByText(
-        '2 atendimentos concluídos nas categorias das suas secretarias. O cidadão só recebe depois que você publicar.',
+        '2 atendimentos concluídos das suas secretarias. O cidadão só recebe depois que você publicar.',
       ),
     ).toBeInTheDocument();
   });
@@ -350,7 +350,7 @@ describe('ReviewPage', () => {
     renderPage();
     expect(
       await screen.findByText(
-        '1 atendimento concluído nas categorias das suas secretarias. O cidadão só recebe depois que você publicar.',
+        '1 atendimento concluído das suas secretarias. O cidadão só recebe depois que você publicar.',
       ),
     ).toBeInTheDocument();
   });

@@ -47,7 +47,7 @@ export function NearbySelect({
             : `${added} entraram na seleção.`;
       setStatus(
         others <= 0
-          ? `Nenhuma outra ocorrência da mesma categoria em ${RADIUS_LABELS[radius]}. ${entered}`
+          ? `Nenhuma outra ocorrência da mesma atividade em ${RADIUS_LABELS[radius]}. ${entered}`
           : `${others === 1 ? '1 ocorrência próxima encontrada' : `${others} ocorrências próximas encontradas`}. ${entered}`,
       );
     },
@@ -62,7 +62,7 @@ export function NearbySelect({
   return (
     <div className={styles.nearby} role="group" aria-label="Selecionar próximos">
       <label className={styles.field} htmlFor={radiusId}>
-        Ocorrências da mesma categoria a até
+        Ocorrências da mesma atividade a até
         <select
           id={radiusId}
           className={fields.select}

@@ -235,10 +235,10 @@ export function WorkflowsTab({ tenant, isAdmin }: TenantTabProps) {
                   </div>
 
                   <div>
-                    <div className={styles.sectionLabel}>Categorias vinculadas</div>
+                    <div className={styles.sectionLabel}>Atividades vinculadas</div>
                     {wf.categories.length === 0 ? (
                       <p className={sharedStyles.muted} style={{ fontSize: 13, marginTop: 4 }}>
-                        Nenhuma categoria vinculada.
+                        Nenhuma atividade vinculada.
                       </p>
                     ) : (
                       <div className={styles.chips}>
@@ -320,9 +320,9 @@ export function WorkflowsTab({ tenant, isAdmin }: TenantTabProps) {
           tenantId={tenant.id}
           title="Clonar workflow"
           subtitle={[
-            `${cloneSourceText(cloning)} A cópia de "${cloning.name}" nasce em rascunho (v1), sem categoria, e o original não muda.`,
+            `${cloneSourceText(cloning)} A cópia de "${cloning.name}" nasce em rascunho (v1), sem atividade, e o original não muda.`,
             cloning.isDefault
-              ? 'As etapas que usam a secretaria da categoria ficam sem secretaria na cópia: escolha uma para cada antes de publicar.'
+              ? 'As etapas que usam a secretaria da atividade ficam sem secretaria na cópia: escolha uma para cada antes de publicar.'
               : null,
           ]
             .filter(Boolean)

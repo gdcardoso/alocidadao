@@ -66,7 +66,7 @@ describe('AddStationsDialog', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'Cultura' }));
     expect(
       within(dialog).getByText(
-        'As 2 secretarias marcadas ficam disponíveis para a prefeitura nas categorias, equipes, gestores e workflows.',
+        'As 2 secretarias marcadas ficam disponíveis para a prefeitura nas atividades, equipes, gestores e workflows.',
       ),
     ).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar 2' }));

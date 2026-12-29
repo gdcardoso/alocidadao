@@ -7,8 +7,23 @@ import * as schema from './schema.js';
 export type Database = NodePgDatabase<typeof schema>;
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-export function createDatabase(connectionString: string) {
+export interface CreateDatabaseOptions {
+  /**
+   * Erro de uma conexão parada no pool (o Postgres reiniciou, caiu ou fechou a conexão). Sem
+   * tratador, o `pg` emite `error` sem ouvinte e o Node derruba o processo. O pool descarta a
+   * conexão sozinho e abre outra no próximo pedido: basta registrar.
+   */
+  onIdleError?: (error: Error) => void;
+}
+
+export function createDatabase(
+  connectionString: string,
+  {
+    onIdleError = (error) => console.error('Conexão do banco perdida', error),
+  }: CreateDatabaseOptions = {},
+) {
   const pool = new pg.Pool({ connectionString });
+  pool.on('error', onIdleError);
   const db: Database = drizzle({ client: pool, schema });
   return { db, pool };
 }

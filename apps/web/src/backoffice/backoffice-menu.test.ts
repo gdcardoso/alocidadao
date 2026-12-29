@@ -8,4 +8,12 @@ describe('BACKOFFICE_MENU', () => {
     expect(BACKOFFICE_MENU[index]).toMatchObject({ label: 'Secretarias' });
     expect(BACKOFFICE_MENU[index]!.adminOnly).toBeUndefined();
   });
+
+  it('Atividades fica entre Secretarias e Templates, também para o suporte', () => {
+    const paths = BACKOFFICE_MENU.map((item) => item.to);
+    const index = paths.indexOf('/backoffice/atividades');
+    expect(paths[index - 1]).toBe('/backoffice/secretarias');
+    expect(paths[index + 1]).toBe('/backoffice/templates');
+    expect(BACKOFFICE_MENU[index]!.adminOnly).toBeUndefined();
+  });
 });

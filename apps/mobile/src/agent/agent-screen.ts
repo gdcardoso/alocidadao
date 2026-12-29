@@ -38,6 +38,7 @@ export function mapBounds(points: readonly GeoPoint[], minSpan = MIN_SPAN_DEG): 
 export function workOrderCardLabel(view: AgentCardView): string {
   return [
     view.categoryName,
+    view.problemName,
     view.isNew ? 'Nova' : null,
     view.contested ? 'retorno de contestação' : null,
     view.address,

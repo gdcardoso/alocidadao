@@ -64,6 +64,8 @@ export interface ReportView {
    * indica risco (a tela destaca com texto, não só cor). Vazio sem nada.
    */
   answers: { key: string; question: string; answer: string; risky: boolean }[];
+  /** O cidadão pediu anonimato: a linha da data diz "Cidadão anônimo" (RF-32). */
+  anonymous: boolean;
 }
 
 /**
@@ -188,6 +190,8 @@ export function toAgentDetail(
         risky: item.risk,
       })),
     ],
+    // Cache de antes do catálogo não tem o campo: sem ele, não é anônimo.
+    anonymous: report.anonymous ?? false,
   }));
 
   return {

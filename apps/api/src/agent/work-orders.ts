@@ -94,7 +94,11 @@ function selectCards(tx: Transaction, userId: string, extra?: SQL) {
   // Protocolo e endereço vêm da solicitação mais antiga da ocorrência (LATERAL: uma busca
   // por atividade, pelo índice da ocorrência, em vez de varrer as solicitações da prefeitura).
   const firstRequest = tx
-    .select({ protocol: requests.protocol, address: requests.address })
+    .select({
+      protocol: requests.protocol,
+      address: requests.address,
+      problemName: sql<string | null>`${requests.extra} -> 'problem' ->> 'name'`.as('problem_name'),
+    })
     .from(requests)
     .where(eq(requests.occurrenceId, workOrders.occurrenceId))
     .orderBy(asc(requests.createdAt), asc(requests.id))
@@ -112,6 +116,7 @@ function selectCards(tx: Transaction, userId: string, extra?: SQL) {
       categoryIcon: categories.icon,
       categoryGroup: categories.iconGroup,
       address: firstRequest.address,
+      problemName: firstRequest.problemName,
       location: occurrences.location,
       teamName: teams.name,
       departmentName: departments.name,
@@ -183,6 +188,7 @@ function toCard(row: CardRow): AgentWorkOrderCard {
     categoryName: row.categoryName,
     categoryIcon: row.categoryIcon,
     categoryGroup: row.categoryGroup,
+    problemName: row.problemName ?? null,
     address: row.address,
     // geometry em modo xy: x = longitude, y = latitude.
     location: { lat: row.location.y, lng: row.location.x },

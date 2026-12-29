@@ -1,3 +1,4 @@
+import { ANONYMOUS_CITIZEN_LABEL } from '@alocidadao/shared';
 import { Text, View } from 'react-native';
 import type { ReportView } from '../../agent/detail-view';
 import { fonts, radius, makeStyles } from '../theme';
@@ -56,7 +57,9 @@ export function ReportRow({
           {item.risky ? ' · indica risco' : ''}
         </Text>
       ))}
-      <Text style={styles.date}>{report.date}</Text>
+      <Text style={styles.date}>
+        {report.anonymous ? `${report.date} · ${ANONYMOUS_CITIZEN_LABEL}` : report.date}
+      </Text>
     </View>
   );
 }

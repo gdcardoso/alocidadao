@@ -66,6 +66,11 @@ export const agentWorkOrderCardSchema = z.object({
   categoryName: z.string(),
   categoryIcon: z.string().nullable(),
   categoryGroup: z.enum(ICON_GROUPS),
+  /**
+   * Problema escolhido no relato mais antigo (catálogo de atividades, RF-38); nulo sem problema
+   * ou em solicitação antiga, e ausente em servidor e cache antigos.
+   */
+  problemName: z.string().nullable().optional(),
   address: z.string().nullable(),
   location: geoPointSchema,
   teamName: z.string(),

@@ -26,7 +26,7 @@ export interface WorkOrderMapProps {
 }
 
 /**
- * Modo Mapa da A1: um pino por atividade, na cor do grupo da categoria, e o agente. Tocar no
+ * Modo Mapa da A1: um pino por atividade, na cor do grupo da atividade, e o agente. Tocar no
  * pino mostra o cartão da atividade; tocar no cartão abre o detalhe. Sem rede, só o aviso.
  */
 export function WorkOrderMap({ items, here, online, bottomInset, onOpen }: WorkOrderMapProps) {
@@ -107,7 +107,9 @@ export function WorkOrderMap({ items, here, online, bottomInset, onOpen }: WorkO
               dy={dy}
               icon={item.categoryIcon}
               group={item.categoryGroup}
-              label={[item.categoryName, item.address, item.badge.label].filter(Boolean).join(', ')}
+              label={[item.categoryName, item.problemName, item.address, item.badge.label]
+                .filter(Boolean)
+                .join(', ')}
               active={item.id === selectedId}
               onSelect={select}
             />

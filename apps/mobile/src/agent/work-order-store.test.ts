@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { nodeDb } from '../offline/node-db';
 import { migrateOutbox } from '../offline/outbox-schema';
 import { TENANT_A, TENANT_B, makeCard, makeDetail, wo } from './test-helpers';
-import { AgentWorkOrderStore } from './work-order-store';
+import { AgentWorkOrderStore, withOpeningDefaults } from './work-order-store';
 
 async function newStore(now = () => 1000) {
   const db = nodeDb();
@@ -63,6 +63,39 @@ describe('AgentWorkOrderStore', () => {
     expect((await store.list())[0]?.contested).toBe(true);
     await store.saveDetail(makeDetail({ contest: null }));
     expect((await store.list())[0]?.contested).toBe(false);
+  });
+
+  it('saveDetail guarda o problema no cartão, para a lista mostrar sem rede', async () => {
+    const { store } = await newStore();
+    await store.replaceTenant(TENANT_A, [makeCard()]);
+    await store.saveDetail(makeDetail({ problemName: 'Patrolamento' }));
+    expect((await store.list())[0]?.problemName).toBe('Patrolamento');
+  });
+
+  it('detalhe de antes do catálogo abre com problema, respostas e anonimato vazios', async () => {
+    const { db, store } = await newStore();
+    await store.replaceTenant(TENANT_A, [makeCard()]);
+    const detail = makeDetail();
+    // Como o app gravava antes do catálogo de atividades: relato só com texto e data.
+    const old = {
+      ...detail,
+      reports: [{ description: 'Buraco grande', createdAt: '2026-10-23T10:00:00.000Z' }],
+    };
+    await db.runAsync('UPDATE agent_work_orders SET detail_json = ? WHERE id = ?', [
+      JSON.stringify(old),
+      wo(1),
+    ]);
+    expect((await store.detail(wo(1)))?.reports).toEqual([
+      {
+        description: 'Buraco grande',
+        createdAt: '2026-10-23T10:00:00.000Z',
+        problem: null,
+        answers: [],
+        anonymous: false,
+      },
+    ]);
+    // O detalhe novo passa igual.
+    expect(withOpeningDefaults(detail)).toEqual(detail);
   });
 
   it('removes one work order and the tenants the agent left', async () => {

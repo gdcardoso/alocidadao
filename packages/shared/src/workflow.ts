@@ -1472,11 +1472,6 @@ export const workflowDraftSaveBodySchema = z.object({
 });
 export type WorkflowDraftSaveBody = z.input<typeof workflowDraftSaveBodySchema>;
 
-export const categoryWorkflowUpdateBodySchema = z.object({
-  workflowId: z.uuid().nullable(),
-});
-export type CategoryWorkflowUpdateBody = z.infer<typeof categoryWorkflowUpdateBodySchema>;
-
 // ── Schemas de API: Motor de Workflow no Painel ───────────────────────────
 
 export const availableWorkflowTransitionSchema = z.object({

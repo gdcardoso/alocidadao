@@ -2,7 +2,7 @@ import { createDatabase, schema, withContext } from '@alocidadao/db';
 import {
   BURACO_TEMPLATE_DEFINITION,
   BURACO_TEMPLATE_NAME,
-  categoryRowSchema,
+  tenantActivitySchema,
   EMPTY_TRANSITION_REQUIREMENTS,
   migrateInstancesResponseSchema,
   teamOptionsResponseSchema,
@@ -358,15 +358,15 @@ describe('modelo "Buraco na via" (#11)', () => {
       .where(eq(categories.id, seed.potholeId));
     expect(untouched).toEqual(before);
 
-    // Ligação à categoria pela rota que já existe (RF-15).
+    // Ligação pela liberação da atividade na prefeitura (catálogo de atividades, tarefa 2.0).
     const linked = await app.inject({
       method: 'PATCH',
-      url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/workflow`,
+      url: `/backoffice/tenants/${seed.tenantId}/activities/${seed.potholeId}`,
       headers,
       payload: { workflowId: workflow.id },
     });
     expect(linked.statusCode, linked.body).toBe(200);
-    expect(categoryRowSchema.parse(linked.json())).toMatchObject({
+    expect(tenantActivitySchema.parse(linked.json())).toMatchObject({
       workflowId: workflow.id,
       workflowName: 'Buraco na via',
     });

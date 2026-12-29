@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   agentCreateBodySchema,
   agentUpdateBodySchema,
-  categoryClusterRadiusUpdateBodySchema,
   categoryCreateBodySchema,
   categoryUpdateBodySchema,
   managerCreateBodySchema,
@@ -213,19 +212,6 @@ describe('manager bodies', () => {
       }).success,
     ).toBe(true);
     expect(managerUpdateBodySchema.safeParse({ action: 'deactivate' }).success).toBe(true);
-  });
-});
-
-describe('category cluster radius body (backoffice)', () => {
-  it('accepts whole meters from 1 to 500', () => {
-    const parse = (clusterRadiusM: unknown) =>
-      categoryClusterRadiusUpdateBodySchema.safeParse({ clusterRadiusM }).success;
-    expect(parse(1)).toBe(true);
-    expect(parse(500)).toBe(true);
-    expect(parse(0)).toBe(false);
-    expect(parse(501)).toBe(false);
-    expect(parse(20.5)).toBe(false);
-    expect(parse('30')).toBe(false);
   });
 });
 

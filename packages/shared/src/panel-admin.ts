@@ -305,15 +305,6 @@ export const categoryUpdateBodySchema = categoryCreateBodySchema
   .refine((body) => Object.keys(body).length > 0, { message: 'Informe ao menos um campo' });
 export type CategoryUpdateBody = z.infer<typeof categoryUpdateBodySchema>;
 
-/**
- * Raio de duplicidade da categoria (#12): parâmetro da prefeitura que só o Admin da plataforma
- * altera, no backoffice. O painel da prefeitura mostra o valor e não o edita.
- */
-export const categoryClusterRadiusUpdateBodySchema = z.object({
-  clusterRadiusM: z.number().int().min(1).max(CLUSTER_RADIUS_MAX_M),
-});
-export type CategoryClusterRadiusUpdateBody = z.infer<typeof categoryClusterRadiusUpdateBodySchema>;
-
 // Setores
 
 export const departmentRowSchema = z.object({

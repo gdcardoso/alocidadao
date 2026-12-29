@@ -45,10 +45,6 @@ export const categoryQuestionsSchema = z
     });
   });
 
-/** Corpo da rota do backoffice que substitui as perguntas da categoria. */
-export const categoryQuestionsBodySchema = z.object({ questions: categoryQuestionsSchema });
-export type CategoryQuestionsBody = z.infer<typeof categoryQuestionsBodySchema>;
-
 /** A pergunta como o app do cidadão a recebe: sem a marca de risco. */
 export const citizenCategoryQuestionSchema = categoryQuestionSchema.pick({ id: true, text: true });
 export type CitizenCategoryQuestion = z.infer<typeof citizenCategoryQuestionSchema>;

@@ -1,7 +1,7 @@
 import { createDatabase, schema } from '@alocidadao/db';
 import {
   EMPTY_TRANSITION_REQUIREMENTS,
-  categoryRowSchema,
+  tenantActivitySchema,
   workflowDetailSchema,
   workflowValidationResultSchema,
   workflowsResponseSchema,
@@ -141,10 +141,10 @@ describe('workflows no backoffice', () => {
     expect(created.versions).toHaveLength(1);
     expect(created.versions[0]!.status).toBe('draft');
 
-    // Não permite vincular categoria a workflow ainda sem versão publicada
+    // Não permite vincular a liberação a workflow ainda sem versão publicada
     const assignUnpublished = await app.inject({
       method: 'PATCH',
-      url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/workflow`,
+      url: `/backoffice/tenants/${seed.tenantId}/activities/${seed.potholeId}`,
       headers,
       payload: { workflowId: created.id },
     });
@@ -294,15 +294,15 @@ describe('workflows no backoffice', () => {
     expect(v1Detail.versions[0]!.status).toBe('published');
     expect(v1Detail.versions[0]!.versionNumber).toBe(1);
 
-    // 4. Vincula categoria ao workflow publicado
+    // 4. Vincula a liberação ao workflow publicado
     const assigned = await app.inject({
       method: 'PATCH',
-      url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/workflow`,
+      url: `/backoffice/tenants/${seed.tenantId}/activities/${seed.potholeId}`,
       headers,
       payload: { workflowId: created.id },
     });
     expect(assigned.statusCode).toBe(200);
-    expect(categoryRowSchema.parse(assigned.json()).workflowId).toBe(created.id);
+    expect(tenantActivitySchema.parse(assigned.json()).workflowId).toBe(created.id);
 
     // 5. Abre rascunho v2 a partir da v1 publicada, publica v2 -> v1 vira archived
     const draftV2 = await app.inject({

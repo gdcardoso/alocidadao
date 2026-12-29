@@ -1,11 +1,9 @@
 import { z } from 'zod';
-import { BURACO_SUGGESTED_QUESTIONS, type CategoryQuestion } from './category-questions.js';
 import { cpfSchema } from './cpf.js';
 import {
   COMMERCIAL_STATUSES,
   TENANT_STATUSES,
   type CommercialStatus,
-  type IconGroup,
   type TenantStatus,
 } from './enums.js';
 import { PLATFORM_ROLES, type PlatformRole } from './roles.js';
@@ -117,6 +115,26 @@ export const STAFF_AUDIT_ACTIONS = [
   'route.create',
   'route.reorder',
   'route.remove_stop',
+  // Catálogo de atividades e liberação por prefeitura (RF-43).
+  'activity.create',
+  'activity.update',
+  'activity.deactivate',
+  'activity.reactivate',
+  'problem.create',
+  'problem.update',
+  'problem.deactivate',
+  'problem.reactivate',
+  'form.create',
+  'form.update',
+  'form.deactivate',
+  'form.reactivate',
+  'activity_group.create',
+  'activity_group.update',
+  'activity_group.deactivate',
+  'activity_group.reactivate',
+  'tenant_activity.release',
+  'tenant_activity.update',
+  'tenant_activity.withdraw',
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
@@ -204,111 +222,25 @@ export const STAFF_AUDIT_ACTION_LABELS: Record<StaffAuditAction, string> = {
   'route.create': 'Criou um roteiro',
   'route.reorder': 'Reordenou um roteiro',
   'route.remove_stop': 'Tirou uma parada do roteiro',
-};
-
-/** Catálogo copiado para a prefeitura nova (os raios são os do seed de desenvolvimento). */
-export const DEFAULT_CATALOG: readonly {
-  name: string;
-  icon: string;
-  iconGroup: IconGroup;
-  clusterRadiusM: number;
-  defaultDeadlineDays: number;
-  department: 'Obras' | 'Meio Ambiente' | 'Serviços Públicos';
-  /** Perguntas da abertura sugeridas (#11); os ids são gerados ao criar a prefeitura. */
-  questions?: readonly Omit<CategoryQuestion, 'id'>[];
-}[] = [
-  {
-    name: 'Buraco na via',
-    icon: 'construction',
-    iconGroup: 'infrastructure',
-    clusterRadiusM: 30,
-    defaultDeadlineDays: 7,
-    department: 'Obras',
-    questions: BURACO_SUGGESTED_QUESTIONS,
-  },
-  {
-    name: 'Iluminação',
-    icon: 'lightbulb',
-    iconGroup: 'infrastructure',
-    clusterRadiusM: 25,
-    defaultDeadlineDays: 7,
-    department: 'Obras',
-  },
-  {
-    name: 'Calçada',
-    icon: 'footprints',
-    iconGroup: 'infrastructure',
-    clusterRadiusM: 20,
-    defaultDeadlineDays: 7,
-    department: 'Obras',
-  },
-  {
-    name: 'Sinalização',
-    icon: 'signpost',
-    iconGroup: 'infrastructure',
-    clusterRadiusM: 50,
-    defaultDeadlineDays: 7,
-    department: 'Obras',
-  },
-  {
-    name: 'Lixo e entulho',
-    icon: 'trash-2',
-    iconGroup: 'environment',
-    clusterRadiusM: 30,
-    defaultDeadlineDays: 7,
-    department: 'Meio Ambiente',
-  },
-  {
-    name: 'Poda de árvore',
-    icon: 'trees',
-    iconGroup: 'environment',
-    clusterRadiusM: 20,
-    defaultDeadlineDays: 7,
-    department: 'Meio Ambiente',
-  },
-  {
-    name: 'Esgoto',
-    icon: 'droplets',
-    iconGroup: 'environment',
-    clusterRadiusM: 20,
-    defaultDeadlineDays: 7,
-    department: 'Meio Ambiente',
-  },
-  {
-    name: 'Animal',
-    icon: 'paw-print',
-    iconGroup: 'public_services',
-    clusterRadiusM: 50,
-    defaultDeadlineDays: 7,
-    department: 'Serviços Públicos',
-  },
-  {
-    name: 'Outro',
-    icon: 'circle-ellipsis',
-    iconGroup: 'public_services',
-    clusterRadiusM: 20,
-    defaultDeadlineDays: 7,
-    department: 'Serviços Públicos',
-  },
-];
-
-/**
- * Secretarias do catálogo que as categorias padrão usam: ligadas sempre que a prefeitura nova
- * copia o catálogo de categorias.
- */
-export const DEFAULT_CATALOG_DEPARTMENTS: readonly (typeof DEFAULT_CATALOG)[number]['department'][] =
-  [...new Set(DEFAULT_CATALOG.map((category) => category.department))];
-
-/**
- * Referência fixa (`department_catalog.system_key`) de cada secretaria das categorias padrão: a
- * entrada pode ser renomeada no catálogo e continua sendo achada.
- */
-export const DEFAULT_DEPARTMENT_SYSTEM_KEYS: Readonly<
-  Record<(typeof DEFAULT_CATALOG_DEPARTMENTS)[number], string>
-> = {
-  Obras: 'obras',
-  'Meio Ambiente': 'meio_ambiente',
-  'Serviços Públicos': 'servicos_publicos',
+  'activity.create': 'Criou uma atividade no catálogo',
+  'activity.update': 'Alterou uma atividade do catálogo',
+  'activity.deactivate': 'Excluiu uma atividade do catálogo',
+  'activity.reactivate': 'Restaurou uma atividade do catálogo',
+  'problem.create': 'Criou um problema específico',
+  'problem.update': 'Alterou um problema específico',
+  'problem.deactivate': 'Excluiu um problema específico',
+  'problem.reactivate': 'Restaurou um problema específico',
+  'form.create': 'Criou um formulário',
+  'form.update': 'Alterou um formulário',
+  'form.deactivate': 'Excluiu um formulário',
+  'form.reactivate': 'Restaurou um formulário',
+  'activity_group.create': 'Criou uma categoria interna',
+  'activity_group.update': 'Alterou uma categoria interna',
+  'activity_group.deactivate': 'Excluiu uma categoria interna',
+  'activity_group.reactivate': 'Restaurou uma categoria interna',
+  'tenant_activity.release': 'Liberou uma atividade para a prefeitura',
+  'tenant_activity.update': 'Alterou uma atividade liberada',
+  'tenant_activity.withdraw': 'Retirou uma atividade da prefeitura',
 };
 
 /** Variação percentual arredondada; `null` sem base de comparação. */
@@ -410,11 +342,7 @@ export const tenantCreateBodySchema = z.object({
     email: z.email().transform((value) => value.toLowerCase()),
   }),
   contract: contractTermsSchema,
-  copyDefaultCatalog: z.boolean(),
-  /**
-   * Secretarias do catálogo ligadas na prefeitura nova. Com `copyDefaultCatalog`, a API soma as de
-   * `DEFAULT_CATALOG_DEPARTMENTS`.
-   */
+  /** Secretarias do catálogo ligadas na prefeitura nova (ela nasce sem atividade liberada, RF-26). */
   departmentCatalogIds: z.array(z.uuid()).max(100).default([]),
 });
 export type TenantCreateBody = z.infer<typeof tenantCreateBodySchema>;

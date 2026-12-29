@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_CATALOG,
-  DEFAULT_CATALOG_DEPARTMENTS,
-  STAFF_AUDIT_ACTION_LABELS,
-  tenantCreateBodySchema,
-} from './backoffice.js';
+import { STAFF_AUDIT_ACTION_LABELS, tenantCreateBodySchema } from './backoffice.js';
 import {
   STATION_LINK_MAX,
   departmentNameKey,
@@ -17,13 +12,6 @@ import {
 const ID = '7f0b1c2e-3d4a-4b5c-8d6e-0f1a2b3c4d5e';
 
 describe('catálogo de secretarias: contratos', () => {
-  it('as secretarias das categorias padrão são as três do catálogo, sem repetição', () => {
-    expect(DEFAULT_CATALOG_DEPARTMENTS).toEqual(['Obras', 'Meio Ambiente', 'Serviços Públicos']);
-    for (const category of DEFAULT_CATALOG) {
-      expect(DEFAULT_CATALOG_DEPARTMENTS).toContain(category.department);
-    }
-  });
-
   it('ligar aceita de 1 a 100 secretarias do catálogo, ou uma nova pelo nome', () => {
     expect(stationCreateBodySchema.parse({ catalogIds: [ID] })).toEqual({ catalogIds: [ID] });
     expect(stationCreateBodySchema.safeParse({ catalogIds: [] }).success).toBe(false);
@@ -69,7 +57,6 @@ describe('catálogo de secretarias: contratos', () => {
       centralPhone: null,
       admin: { name: 'Maria Silva', cpf: '529.982.247-25', email: 'maria@cidade.gov.br' },
       contract: { plan: 'essential', includedPanelUsers: 50, startsOn: '2026-11-01', endsOn: null },
-      copyDefaultCatalog: false,
     };
     expect(tenantCreateBodySchema.parse(body).departmentCatalogIds).toEqual([]);
     expect(tenantCreateBodySchema.safeParse({ ...body, departmentCatalogIds: ['x'] }).success).toBe(

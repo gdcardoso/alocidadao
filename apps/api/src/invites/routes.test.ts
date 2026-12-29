@@ -152,7 +152,6 @@ describe('invites on creation', () => {
       centralPhone: '156',
       admin: { name: 'Maria Admin', cpf: newCpf(), email },
       contract: { plan: 'essential', includedPanelUsers: 5, startsOn: '2026-11-01', endsOn: null },
-      copyDefaultCatalog: false,
     });
     expect(response.statusCode).toBe(201);
 

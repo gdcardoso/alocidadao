@@ -58,7 +58,13 @@ Scripts do banco (rodam com o dono do banco, na imagem da API no ar):
 dc run --rm dbtools node dist/create-admin.js --cpf <11 dígitos> --email <e-mail> --name "<nome>"
 dc run --rm dbtools node dist/seed-dev.js
 dc run --rm dbtools node dist/import-municipalities.js
+dc run --rm dbtools node dist/release-test-tenants.js
 ```
+
+`release-test-tenants` libera todas as atividades do catálogo base para as prefeituras de teste
+(Buriti Alegre e Goiânia, ou as cidades passadas como argumento), cada uma na secretaria sugerida e
+com prazo de 7 dias. Pode rodar de novo sem duplicar nada. É só para homologação: em produção a
+liberação é sempre manual, pelo backoffice.
 
 ## Publicar
 

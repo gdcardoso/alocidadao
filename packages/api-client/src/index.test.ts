@@ -521,7 +521,6 @@ describe('backoffice calls', () => {
       startsOn: '2026-11-01',
       endsOn: null,
     },
-    copyDefaultCatalog: true,
   };
 
   const recorder = (response: () => Response) => {
@@ -677,32 +676,49 @@ describe('backoffice calls', () => {
     expect(search.calls[0]?.url).toBe('http://api/backoffice/municipalities?q=S%C3%A3o+Paulo');
   });
 
-  it('backofficeUpdateCategoryClusterRadius patches the category radius route', async () => {
+  it('backofficeUpdateTenantActivity patches the release and the catalog lists ask for the deleted', async () => {
     const categoryId = '7b1f0d3e-2c4a-4f5b-9a6d-8e7c6b5a4f3e';
+    const fieldId = '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d';
     const row = {
-      id: categoryId,
-      name: 'Buraco na via',
-      icon: 'construction',
-      iconGroup: 'infrastructure',
+      categoryId,
+      activityId: '3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d6e',
+      name: 'Tributos',
+      icon: 'receipt',
+      iconGroup: 'public_services',
+      zones: ['urban'],
+      groupName: 'Serviços Administrativos',
+      mode: 'link_only',
       departmentId: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
-      departmentName: 'Obras',
+      departmentName: 'Finanças',
+      deadlineDays: 7,
       workflowId: null,
       workflowName: null,
-      defaultDeadlineDays: 7,
-      clusterRadiusM: 40,
+      links: [{ fieldId, label: 'Emitir segunda via', url: 'https://iptu.cidade.gov.br' }],
+      missingLinks: [],
       active: true,
-      questions: [],
+      activityActive: true,
+      openRequestCount: 0,
     };
     const { calls, fakeFetch } = recorder(() => Response.json(row));
     const api = createApiClient({ baseUrl: 'http://api', fetch: fakeFetch });
+    const patch = { linkUrls: { [fieldId]: 'https://iptu.cidade.gov.br' } };
     await expect(
-      api.backofficeUpdateCategoryClusterRadius(NEW_TENANT_ID, categoryId, { clusterRadiusM: 40 }),
+      api.backofficeUpdateTenantActivity(NEW_TENANT_ID, categoryId, patch),
     ).resolves.toEqual(row);
     expect(calls[0]?.url).toBe(
-      `http://api/backoffice/tenants/${NEW_TENANT_ID}/categories/${categoryId}/cluster-radius`,
+      `http://api/backoffice/tenants/${NEW_TENANT_ID}/activities/${categoryId}`,
     );
     expect(calls[0]?.init?.method).toBe('PATCH');
-    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ clusterRadiusM: 40 });
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual(patch);
+
+    const list = recorder(() => Response.json({ items: [] }));
+    const listApi = createApiClient({ baseUrl: 'http://api', fetch: list.fakeFetch });
+    await listApi.backofficeProblems({ includeInactive: 'true' });
+    await listApi.backofficeProblems();
+    expect(list.calls.map((call) => call.url)).toEqual([
+      'http://api/backoffice/catalog/problems?includeInactive=true',
+      'http://api/backoffice/catalog/problems',
+    ]);
   });
 
   it('publicSiteContact reads the public route without a token', async () => {

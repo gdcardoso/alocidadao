@@ -82,6 +82,18 @@ describe('agent list', () => {
     ]);
   });
 
+  it('o cartão mostra o problema do relato; sem ele (ou em cache antigo), nada', () => {
+    const cards = [
+      makeCard({ id: wo(1), problemName: 'Tapa-buraco' }),
+      makeCard({ id: wo(2), problemName: null }),
+      makeCard({ id: wo(3) }),
+    ];
+    const byId = new Map(list({ cards }).items.map((item) => [item.id, item.problemName]));
+    expect(byId.get(wo(1))).toBe('Tapa-buraco');
+    expect(byId.get(wo(2))).toBeNull();
+    expect(byId.get(wo(3))).toBeNull();
+  });
+
   it('shows the card texts of each status', () => {
     const cards = [
       makeCard({ id: wo(1), status: 'in_execution', statusChangedAt: ago(20 * MIN) }),

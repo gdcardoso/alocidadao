@@ -27,6 +27,8 @@ export interface AgentCardView {
   categoryName: string;
   categoryIcon: string | null;
   categoryGroup: IconGroup;
+  /** Problema do relato mais antigo, embaixo da atividade; `null` sem ele (ou em cache antigo). */
+  problemName: string | null;
   address: string | null;
   /** `'350 m'` ou `'1,2 km'`; `null` sem a posição do aparelho. */
   distance: string | null;
@@ -362,6 +364,7 @@ export function toAgentList({ cards, queue, seen, here, now, ready }: AgentListI
         categoryName: card.categoryName,
         categoryIcon: card.categoryIcon,
         categoryGroup: card.categoryGroup,
+        problemName: card.problemName ?? null,
         address: card.address,
         distance: meters === null ? null : formatDistance(meters),
         badge: {

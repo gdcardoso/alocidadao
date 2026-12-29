@@ -64,6 +64,10 @@ interface ReportInput {
   minutesAfter?: number;
   /** Respostas da abertura (#11). */
   answers?: AnswerSnapshot[] | null;
+  /** Problema escolhido na abertura (catálogo de atividades). */
+  problem?: string;
+  /** O cidadão pediu anonimato (RF-32). */
+  anonymous?: boolean;
 }
 
 interface WorkOrderInput {
@@ -113,6 +117,14 @@ async function newWorkOrder({
           gpsLocation: location,
           createdAt: new Date(base + (report.minutesAfter ?? index) * 60_000),
           ...(report.answers !== undefined ? { extra: { answers: report.answers } } : {}),
+          ...(report.problem !== undefined
+            ? {
+                extra: {
+                  problem: { id: randomUUID(), name: report.problem, risk: false, other: false },
+                },
+              }
+            : {}),
+          ...(report.anonymous !== undefined ? { anonymous: report.anonymous } : {}),
         })
         .returning({ id: requests.id, protocol: requests.protocol });
       created.push(row!);
@@ -348,6 +360,7 @@ describe('GET /agent/work-orders', () => {
       categoryName: 'Pavimentação e Vias',
       categoryIcon: 'construction',
       categoryGroup: 'infrastructure',
+      problemName: null,
       address: 'Rua do Primeiro Relato, 1',
       location: { lat: -23.551, lng: -46.634 },
       teamName: 'Equipe Obras – Centro',
@@ -385,6 +398,21 @@ describe('GET /agent/work-orders', () => {
       address: 'Outro endereço 1',
       reportCount: 2,
     });
+  });
+
+  it('o cartão traz o problema do relato mais antigo, e nulo sem ele', async () => {
+    const withProblem = await newWorkOrder({
+      reports: [
+        { description: 'Posterior', minutesAfter: 30, problem: 'Outro problema' },
+        { description: 'Mais antigo', minutesAfter: 0, problem: 'Tapa-buraco' },
+      ],
+    });
+    const without = await newWorkOrder();
+    const items = await list();
+    expect(items.find((item) => item.id === withProblem.id)?.problemName).toBe('Tapa-buraco');
+    expect(items.find((item) => item.id === without.id)?.problemName).toBeNull();
+    const { parsed } = await detail(withProblem.id);
+    expect(parsed.problemName).toBe('Tapa-buraco');
   });
 
   it('lists nothing for an agent without teams', async () => {
@@ -472,6 +500,21 @@ describe('GET /agent/work-orders/:id', () => {
     });
     const { parsed } = await detail(order.id);
     expect(parsed.reports.map((report) => report.answers)).toEqual([legacyView(answers), [], []]);
+  });
+
+  it('o relato anônimo vem marcado, sem nada de quem relatou (RF-32)', async () => {
+    const order = await newWorkOrder({
+      reports: [
+        { description: 'Denúncia', anonymous: true },
+        { description: 'Comum', anonymous: false },
+      ],
+    });
+    const { parsed, raw } = await detail(order.id);
+    expect(parsed.reports.map((report) => report.anonymous)).toEqual([true, false]);
+    const keys = allKeys(raw);
+    for (const key of ['citizen', 'citizenId', 'cpf', 'phone', 'email']) {
+      expect(keys).not.toContain(key);
+    }
   });
 
   it('detail exposes reports and photos without citizen identity', async () => {

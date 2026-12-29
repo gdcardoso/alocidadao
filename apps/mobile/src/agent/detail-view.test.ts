@@ -221,14 +221,22 @@ describe('agent detail', () => {
         empty: false,
         date: '20 out, 08:12',
         answers: [],
+        anonymous: false,
       },
       {
         text: 'Já tem carro batendo a roda aqui',
         empty: false,
         date: '20 out, 17:40',
         answers: [],
+        anonymous: false,
       },
-      { text: 'Sem observação', empty: true, date: '21 out, 07:05', answers: [] },
+      {
+        text: 'Sem observação',
+        empty: true,
+        date: '21 out, 07:05',
+        answers: [],
+        anonymous: false,
+      },
     ]);
     expect(view.reports.all).toHaveLength(4);
     expect(view.reports.moreLabel).toBe('Ver os 4 relatos');
@@ -268,6 +276,16 @@ describe('agent detail', () => {
       },
       { key: '2:Quantidade estimada', question: 'Quantidade estimada', answer: '2', risky: false },
     ]);
+  });
+
+  it('relato anônimo vem marcado; o de cache antigo, sem o campo, não', () => {
+    const anonymous = { ...report('Denúncia', '2026-10-20T11:12:00.000Z'), anonymous: true };
+    const { anonymous: _drop, ...old } = report('Antigo', '2026-10-20T12:00:00.000Z');
+    const view = toAgentDetail(
+      makeDetail({ reports: [anonymous, old as typeof anonymous] }),
+      context(),
+    );
+    expect(view.reports.shown.map((item) => item.anonymous)).toEqual([true, false]);
   });
 
   it('queued start makes the footer complete', () => {

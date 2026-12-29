@@ -26,6 +26,22 @@ function parse<T>(json: string | null): T | null {
   }
 }
 
+/**
+ * Detalhe guardado antes do catálogo de atividades: os relatos não têm problema, respostas nem
+ * anonimato. Completa com os padrões do schema, para a tela abrir igual sem rede (RF-38).
+ */
+export function withOpeningDefaults(detail: AgentWorkOrderDetail): AgentWorkOrderDetail {
+  return {
+    ...detail,
+    reports: (detail.reports ?? []).map((report) => ({
+      ...report,
+      problem: report.problem ?? null,
+      answers: report.answers ?? [],
+      anonymous: report.anonymous ?? false,
+    })),
+  };
+}
+
 /** `prune: false`: quem chama apaga as fotos que sobraram depois (`prunePhotos`). */
 interface PruneOption {
   prune?: boolean;
@@ -132,6 +148,8 @@ export class AgentWorkOrderStore {
       categoryName: detail.categoryName,
       categoryIcon: detail.categoryIcon,
       categoryGroup: detail.categoryGroup,
+      // Catálogo de atividades: o problema do cartão também sai do cache sem conexão.
+      ...(detail.problemName !== undefined ? { problemName: detail.problemName } : {}),
       address: detail.address,
       location: detail.location,
       teamName: detail.teamName,
@@ -161,7 +179,8 @@ export class AgentWorkOrderStore {
       'SELECT detail_json FROM agent_work_orders WHERE id = ?',
       [id],
     );
-    return row ? parse<AgentWorkOrderDetail>(row.detail_json) : null;
+    const detail = row ? parse<AgentWorkOrderDetail>(row.detail_json) : null;
+    return detail ? withOpeningDefaults(detail) : null;
   }
 
   /** Tira a atividade do cache (ex.: o detalhe deu 404: concluída, cancelada ou de outra equipe). */

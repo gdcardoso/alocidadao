@@ -8,6 +8,7 @@ const view = (over: Partial<AgentCardView> = {}): AgentCardView => ({
   categoryName: 'Iluminação',
   categoryIcon: 'lightbulb',
   categoryGroup: 'infrastructure',
+  problemName: null,
   address: 'Av. Brasil, 1450',
   distance: '1,2 km',
   badge: { label: 'Atribuída', tone: { bg: 'border', fg: 'textSecondary' } },
@@ -69,6 +70,12 @@ describe('workOrderCardLabel', () => {
   it('reads the team when the agent has more than one', () => {
     expect(workOrderCardLabel(view({ isNew: false, teamName: 'Poda' }))).toBe(
       'Iluminação, Av. Brasil, 1450, equipe Poda, a 1,2 km, Atribuída, 1 relato, Chegou há 10 min',
+    );
+  });
+
+  it('lê o problema logo depois da atividade', () => {
+    expect(workOrderCardLabel(view({ isNew: false, problemName: 'Lâmpada queimada' }))).toBe(
+      'Iluminação, Lâmpada queimada, Av. Brasil, 1450, a 1,2 km, Atribuída, 1 relato, Chegou há 10 min',
     );
   });
 

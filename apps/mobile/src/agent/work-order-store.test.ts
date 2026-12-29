@@ -109,4 +109,14 @@ describe('AgentWorkOrderStore', () => {
     expect(await store.list()).toEqual([]);
     expect((await store.seenKeys()).size).toBe(0);
   });
+
+  it('diz quando o cache recebeu dados do servidor pela última vez (audit F9)', async () => {
+    let at = 1000;
+    const { store } = await newStore(() => at);
+    expect(await store.lastUpdatedAt()).toBeNull();
+    await store.replaceTenant(TENANT_A, [makeCard({ id: wo(1) })]);
+    at = 5000;
+    await store.replaceTenant(TENANT_B, [makeCard({ id: wo(2), tenantId: TENANT_B })]);
+    expect(await store.lastUpdatedAt()).toBe(5000);
+  });
 });

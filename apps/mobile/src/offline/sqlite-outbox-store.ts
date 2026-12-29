@@ -8,8 +8,11 @@ import { bumpPhotoGeneration } from '../agent/photo-cache';
 import { PlaceCache } from '../citizen/place-cache';
 import { secureStore } from '../lib/secure-store';
 import {
+  OUTBOX_PHOTOS_DIR,
   enqueueCreateRequest,
   enqueueWorkOrderAction,
+  outboxPhotoPath,
+  outboxPhotoSegments,
   type EnqueueDeps,
   type OutboxStore,
 } from './outbox';
@@ -38,23 +41,32 @@ export const openAppDatabase: () => Promise<SQLiteDatabase> = createDatabaseOpen
   }
 });
 
-const outboxRoot = () => new Directory(Paths.document, 'outbox');
-const outboxDir = (id: string) => new Directory(Paths.document, 'outbox', id);
+const outboxRoot = () => new Directory(Paths.document, OUTBOX_PHOTOS_DIR);
+const outboxDir = (id: string) => new Directory(Paths.document, OUTBOX_PHOTOS_DIR, id);
+
+/** Arquivo da foto da fila, montado na hora a partir da pasta de documentos de agora. */
+export function outboxPhotoFile(path: string): File {
+  const segments = outboxPhotoSegments(path);
+  return segments ? new File(Paths.document, ...segments) : new File(path);
+}
 
 function deletePhotos(id: string): void {
   const dir = outboxDir(id);
   if (dir.exists) dir.delete();
 }
 
-/** Copia a foto para `Paths.document/outbox/<id>/` e devolve o novo caminho. */
+/**
+ * Copia a foto para `Paths.document/outbox/<id>/` e devolve o caminho relativo a ser gravado
+ * no item: no iOS a pasta de documentos muda nas atualizações do app.
+ */
 export async function stashPhoto(id: string, uri: string, index: number): Promise<string> {
   const dir = outboxDir(id);
   dir.create({ intermediates: true, idempotent: true });
   const source = new File(uri);
   // Nome por índice: fotos de origem com o mesmo nome não se sobrescrevem.
-  const target = new File(dir, `${index}.jpg`);
-  await source.copy(target);
-  return target.uri;
+  const path = outboxPhotoPath(id, index);
+  await source.copy(outboxPhotoFile(path));
+  return path;
 }
 
 const draftsDir = () => new Directory(Paths.document, 'drafts');

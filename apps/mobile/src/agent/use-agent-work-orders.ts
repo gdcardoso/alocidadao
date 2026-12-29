@@ -13,6 +13,7 @@ import { stalledSendsWarning } from '../offline/storage-health';
 import { useOutbox } from '../offline/use-outbox-sync';
 import {
   offlineBanner,
+  staleBanner,
   pendingSendCount,
   teamHeader,
   toAgentList,
@@ -87,6 +88,7 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
   const [error, setError] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [synced, setSynced] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   // Referência dos tempos relativos ("há 10 min"), renovada a cada leitura do cache.
   const [now, setNow] = useState(() => new Date());
 
@@ -99,12 +101,14 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
 
   const reloadCache = useCallback(async () => {
     const store = await openAgentStore();
-    const [list, keys, offlineReady] = await Promise.all([
+    const [list, keys, offlineReady, lastUpdated] = await Promise.all([
       store.list(),
       store.seenKeys(),
       store.offlineReadyIds(),
+      store.lastUpdatedAt(),
     ]);
     setCards(list);
+    setUpdatedAt(lastUpdated);
     setSeen(keys);
     setReady(offlineReady);
     setNow(new Date());
@@ -263,7 +267,9 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
     refresh,
     online,
     here,
-    banner: offlineBanner(online, pendingSendCount(queue)),
+    banner:
+      offlineBanner(online, pendingSendCount(queue)) ??
+      (cards && cards.length > 0 ? staleBanner(error, online, updatedAt, now) : null),
     team: teamHeader(cards ?? []),
     stalled: stalledSendsWarning(queue, now.getTime()),
   };

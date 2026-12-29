@@ -78,3 +78,31 @@ export async function compressToTarget<T extends { bytes: number }>(
   }
   return smallest;
 }
+
+/**
+ * Tamanho de captura no Android (`pictureSize` do `CameraView`): o menor que ainda tem o lado
+ * maior de pelo menos `minSide`, na proporção do sensor (a do maior tamanho, sem cortar a
+ * cena). Sem ele a câmera grava o sensor inteiro (12 a 50 MP), e decodificar isso para reduzir a
+ * 1600 px trava o botão por segundos num aparelho de entrada (P3). `null`: fica o padrão.
+ */
+export function pickPictureSize(
+  sizes: readonly string[],
+  minSide: number = PHOTO_MAX_SIDE_PX,
+): string | null {
+  const parsed = sizes
+    .map((label) => {
+      const match = /^(\d+)x(\d+)$/.exec(label);
+      return match ? { label, w: Number(match[1]), h: Number(match[2]) } : null;
+    })
+    .filter((size): size is { label: string; w: number; h: number } => size !== null);
+  if (parsed.length === 0) return null;
+  const largest = parsed.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
+  const ratio = Math.max(largest.w, largest.h) / Math.min(largest.w, largest.h);
+  const candidates = parsed.filter(
+    (size) =>
+      Math.max(size.w, size.h) >= minSide &&
+      Math.abs(Math.max(size.w, size.h) / Math.min(size.w, size.h) - ratio) < 0.02,
+  );
+  if (candidates.length === 0) return null;
+  return candidates.reduce((a, b) => (b.w * b.h < a.w * a.h ? b : a)).label;
+}

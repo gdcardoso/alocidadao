@@ -152,6 +152,7 @@ export function makeItem(overrides: WorkOrderOverrides = {}): OutboxItem {
     createdAt: 1,
     fieldReportId: null,
     retryable: false,
+    serverAttempts: 0,
     ...rest,
   };
 }

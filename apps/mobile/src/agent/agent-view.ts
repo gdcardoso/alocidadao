@@ -468,6 +468,23 @@ export function offlineBanner(online: boolean, pendingCount: number): string | n
   return `Sem conexão · ${plural(pendingCount, 'envio', 'envios')} aguardando sinal`;
 }
 
+/**
+ * Faixa da A1 com rede, quando a atualização falhou (API fora, tempo esgotado) e a lista é a
+ * guardada: o agente sabe que ela pode estar velha (audit F9). `updatedAt`: última vez que o
+ * cache recebeu dados do servidor.
+ */
+export function staleBanner(
+  failed: boolean,
+  online: boolean,
+  updatedAt: number | null,
+  now: Date,
+): string | null {
+  if (!failed || !online) return null;
+  if (updatedAt === null) return 'Não foi possível atualizar as atividades';
+  const ago = formatAgoPrecise(new Date(updatedAt).toISOString(), now);
+  return `Não foi possível atualizar · última atualização ${ago}`;
+}
+
 /** Cabeçalho da A1: o nome da equipe quando é uma só; com várias, `{n} equipes`. */
 export function teamHeader(cards: readonly AgentWorkOrderCard[]): string | null {
   const teams = new Map<string, string>();

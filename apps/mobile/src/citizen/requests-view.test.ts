@@ -238,4 +238,19 @@ describe('requests view', () => {
     ]);
     expect(settledSentRequests(sent, [])).toEqual([]);
   });
+
+  it('falha que pode passar tem "Tentar de novo" e "Remover" (audit F8)', () => {
+    const [queued] = toQueuedRequests([
+      makeRequestItem({ id: 'r', status: 'failed', retryable: true, lastError: 'http_500' }),
+    ]);
+    expect(queued?.rejection).toEqual({ code: 'send_retryable' });
+    const model = toQueuedCardModel(queued!, NOW);
+    expect(model).toMatchObject({ canRetry: true, canRemove: true });
+    expect(model.rejectionReason).toBe(
+      'Não foi possível enviar agora. Tente de novo em alguns minutos.',
+    );
+
+    const [final] = toQueuedRequests([makeRequestItem({ id: 'f', status: 'failed' })]);
+    expect(toQueuedCardModel(final!, NOW)).toMatchObject({ canRetry: false, canRemove: true });
+  });
 });

@@ -4,15 +4,27 @@ import type { OutboxStatus } from '../offline/outbox';
 
 // Regras do Perfil e do chip de cidade, sem nada nativo (testável em Node).
 
-/** Aviso do "Sair da conta" quando há envios na fila (decisões do plano). */
+/** Aviso do "Sair da conta" quando há envios que não chegaram ao servidor. */
 export function signOutWarning(count: number): string {
-  if (count === 1) return 'Você tem 1 envio aguardando internet. Se sair agora, ele será apagado.';
-  return `Você tem ${count} envios aguardando internet. Se sair agora, eles serão apagados.`;
+  if (count === 1) {
+    return 'Você tem 1 envio que ainda não chegou à prefeitura. Se sair agora, ele será apagado.';
+  }
+  return `Você tem ${count} envios que ainda não chegaram à prefeitura. Se sair agora, eles serão apagados.`;
 }
 
-/** Itens da fila que ainda vão ser enviados (de qualquer tipo). */
-export function pendingCount(items: readonly { status: OutboxStatus }[]): number {
-  return items.filter((item) => item.status === 'pending' || item.status === 'sending').length;
+/**
+ * Itens da fila que a saída apagaria sem que tenham chegado ao servidor: os que ainda vão sair,
+ * os que falharam ou foram recusados (o relato e as fotos só estão no aparelho) e os conflitos
+ * sem registro de campo guardado. Enviados e conflitos com registro já estão no servidor.
+ */
+export function pendingCount(
+  items: readonly { status: OutboxStatus; fieldReportId?: string | null }[],
+): number {
+  return items.filter((item) => {
+    if (item.status === 'done') return false;
+    if (item.status === 'conflict') return !item.fieldReportId;
+    return true;
+  }).length;
 }
 
 /** Erro da troca de número; o número de outra conta não pede para "entrar de novo". */

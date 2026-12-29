@@ -4,8 +4,15 @@ import {
   PhotoMissingError,
   UploadRejectedError,
   backoffMs,
+  MAX_SERVER_ATTEMPTS,
   MAX_UNEXPECTED_ATTEMPTS,
+  clearBackoff,
   enqueueCreateRequest,
+  isServerFailure,
+  nextSendAt,
+  outboxPhotoPath,
+  outboxPhotoSegments,
+  uploadTimeoutMs,
   enqueueWorkOrderAction,
   processOutbox,
   processOutboxItem,
@@ -233,7 +240,15 @@ describe('processOutbox', () => {
 
   it('marks rejected items as failed with the code and keeps going', async () => {
     await store.add(makeItem({ id: 'a', createdAt: 1, photoPaths: [], photoKeys: [] }));
-    await store.add(makeItem({ id: 'b', createdAt: 2, photoPaths: [], photoKeys: [] }));
+    await store.add(
+      makeItem({
+        id: 'b',
+        workOrderId: '77777777-7777-4777-8777-777777777777',
+        createdAt: 2,
+        photoPaths: [],
+        photoKeys: [],
+      }),
+    );
     transport.resultNext({ kind: 'rejected', code: 'not_allowed' });
     const result = await processOutbox(deps());
     expect(result).toMatchObject({ failed: 1, sent: 1 });
@@ -301,7 +316,12 @@ describe('processOutbox', () => {
 
   it('fails an item whose upload was rejected and still sends the next', async () => {
     const first = makeItem({ id: 'a', photoPaths: ['/a.jpg'], photoKeys: [null] });
-    const second = makeItem({ id: 'b', photoPaths: [], photoKeys: [] });
+    const second = makeItem({
+      id: 'b',
+      workOrderId: '77777777-7777-4777-8777-777777777777',
+      photoPaths: [],
+      photoKeys: [],
+    });
     await store.add(first);
     await store.add(second);
     transport.failUploadWith('/a.jpg', new UploadRejectedError('uploads_400'));
@@ -535,7 +555,15 @@ describe('strict FIFO and unexpected errors', () => {
 
   it('retries unexpected errors with backoff and then fails the item', async () => {
     await store.add(makeItem({ id: 'a', createdAt: 1, photoPaths: [], photoKeys: [] }));
-    await store.add(makeItem({ id: 'b', createdAt: 2, photoPaths: [], photoKeys: [] }));
+    await store.add(
+      makeItem({
+        id: 'b',
+        workOrderId: '77777777-7777-4777-8777-777777777777',
+        createdAt: 2,
+        photoPaths: [],
+        photoKeys: [],
+      }),
+    );
     for (let i = 1; i < MAX_UNEXPECTED_ATTEMPTS; i++) {
       transport.failNextSendWith(new SyntaxError('html'));
       await processOutbox(deps());
@@ -782,5 +810,173 @@ describe('pass results and owner', () => {
     );
     await processOutbox({ ...deps(), ownerId: null });
     expect(transport.sent.map((s) => s.input.clientActionId)).toEqual(['a', 'b']);
+  });
+});
+
+const OTHER_WO = '77777777-7777-4777-8777-777777777777';
+
+describe('erro do servidor (audit F2)', () => {
+  it('separa erro do servidor de falta de sinal', () => {
+    expect(isServerFailure('http_500')).toBe(true);
+    expect(isServerFailure('uploads_503')).toBe(true);
+    expect(isServerFailure('put_403')).toBe(true);
+    expect(isServerFailure('put_500')).toBe(true);
+    expect(isServerFailure('http_429')).toBe(false);
+    expect(isServerFailure('http_408')).toBe(false);
+    expect(isServerFailure('http_302')).toBe(false);
+    expect(isServerFailure('uploads_400')).toBe(false);
+    expect(isServerFailure('Aborted')).toBe(false);
+    expect(isServerFailure('unauthorized')).toBe(false);
+    expect(isServerFailure('invalid_action_response')).toBe(false);
+  });
+
+  it('depois do limite, o item vira falha recuperável e a fila segue', async () => {
+    await store.add(makeItem({ id: 'a', createdAt: 1, photoPaths: [], photoKeys: [] }));
+    await store.add(
+      makeItem({ id: 'b', createdAt: 2, workOrderId: OTHER_WO, photoPaths: [], photoKeys: [] }),
+    );
+    for (let i = 1; i < MAX_SERVER_ATTEMPTS; i++) {
+      transport.failNextSendWith(new NetworkError('http_500'));
+      await processOutbox(deps());
+      expect(await store.get('a')).toMatchObject({ status: 'pending', serverAttempts: i });
+      expect(transport.sent).toEqual([]);
+      clock.advance(backoffMs(i));
+    }
+    transport.failNextSendWith(new NetworkError('http_500'));
+    const result = await processOutbox(deps());
+
+    expect(await store.get('a')).toMatchObject({
+      status: 'failed',
+      retryable: true,
+      lastError: 'http_500',
+      serverAttempts: MAX_SERVER_ATTEMPTS,
+    });
+    expect(result).toMatchObject({ failed: 1, sent: 1 });
+    expect((await store.get('b')).status).toBe('done');
+  });
+
+  it('falta de sinal não conta para o limite', async () => {
+    await store.add(
+      makeItem({ id: 'a', photoPaths: [], photoKeys: [], serverAttempts: MAX_SERVER_ATTEMPTS - 1 }),
+    );
+    transport.failNextSendWith(new NetworkError('Network request failed'));
+    await processOutbox(deps());
+    expect(await store.get('a')).toMatchObject({
+      status: 'pending',
+      serverAttempts: MAX_SERVER_ATTEMPTS - 1,
+      attempts: 1,
+    });
+  });
+
+  it('"Tentar de novo" zera as tentativas com erro do servidor', async () => {
+    await store.add(
+      makeItem({ id: 'a', status: 'failed', retryable: true, serverAttempts: MAX_SERVER_ATTEMPTS }),
+    );
+    expect(await retryItem(store, 'a', () => clock.now)).toBe(true);
+    expect(await store.get('a')).toMatchObject({ status: 'pending', serverAttempts: 0 });
+  });
+});
+
+describe('ação que depende de outra da mesma atividade (audit F7)', () => {
+  it('o Concluir espera enquanto o Iniciar da mesma atividade está com falha', async () => {
+    await store.add(
+      makeItem({ id: 'start', action: 'start', createdAt: 1, status: 'failed', retryable: true }),
+    );
+    await store.add(makeItem({ id: 'done', createdAt: 2, photoPaths: [], photoKeys: [] }));
+    await store.add(
+      makeItem({ id: 'other', createdAt: 3, workOrderId: OTHER_WO, photoPaths: [], photoKeys: [] }),
+    );
+
+    const result = await processOutbox(deps());
+
+    expect(result).toMatchObject({ sent: 1 });
+    expect(transport.sent.map((s) => s.workOrderId)).toEqual([OTHER_WO]);
+    expect((await store.get('done')).status).toBe('pending');
+  });
+
+  it('quando o Iniciar falha na própria passada, o Concluir não sai atrás dele', async () => {
+    await store.add(
+      makeItem({ id: 'start', action: 'start', createdAt: 1, photoPaths: [], photoKeys: [] }),
+    );
+    await store.add(makeItem({ id: 'done', createdAt: 2, photoPaths: [], photoKeys: [] }));
+    transport.resultNext({ kind: 'rejected', code: 'not_allowed' });
+
+    await processOutbox(deps());
+
+    // Só o Iniciar foi enviado (e recusado).
+    expect(transport.sent.map((sent) => sent.input.action)).toEqual(['start']);
+    expect((await store.get('done')).status).toBe('pending');
+  });
+
+  it('removido o Iniciar com falha, o Concluir sai', async () => {
+    await store.add(makeItem({ id: 'start', action: 'start', createdAt: 1, status: 'failed' }));
+    await store.add(makeItem({ id: 'done', createdAt: 2, photoPaths: [], photoKeys: [] }));
+    await store.remove('start');
+
+    await processOutbox(deps());
+
+    expect((await store.get('done')).status).toBe('done');
+  });
+});
+
+describe('quando a fila tem o que enviar (audit F3 e F11)', () => {
+  it('vale a espera do primeiro item que pode sair, não a menor de todas', async () => {
+    const items = [
+      makeItem({ id: 'a', createdAt: 1, nextAttemptAt: 5_000 }),
+      makeItem({ id: 'b', createdAt: 2, workOrderId: OTHER_WO, nextAttemptAt: 0 }),
+    ];
+    expect(nextSendAt(items, 'user-1')).toBe(5_000);
+  });
+
+  it('ignora itens de outro dono e os que esperam uma ação com falha', async () => {
+    const items = [
+      makeItem({ id: 'x', createdAt: 1, userId: 'outra', nextAttemptAt: 0 }),
+      makeItem({ id: 'f', createdAt: 2, action: 'start', status: 'failed' }),
+      makeItem({ id: 'held', createdAt: 3, nextAttemptAt: 0 }),
+      makeItem({ id: 'ok', createdAt: 4, workOrderId: OTHER_WO, nextAttemptAt: 9_000 }),
+    ];
+    expect(nextSendAt(items, 'user-1')).toBe(9_000);
+    expect(nextSendAt(items.slice(0, 3), 'user-1')).toBeNull();
+  });
+
+  it('a volta da rede tira a espera dos pendentes, sem zerar as tentativas', async () => {
+    await store.add(makeItem({ id: 'a', attempts: 6, nextAttemptAt: clock.now + 300_000 }));
+    await store.add(makeItem({ id: 'b', status: 'failed', nextAttemptAt: clock.now + 300_000 }));
+
+    await clearBackoff(store);
+
+    expect(await store.get('a')).toMatchObject({ nextAttemptAt: 0, attempts: 6 });
+    expect((await store.get('b')).nextAttemptAt).toBe(clock.now + 300_000);
+  });
+});
+
+describe('caminho das fotos da fila (audit F1)', () => {
+  it('grava o caminho relativo à pasta de documentos', () => {
+    expect(outboxPhotoPath('abc', 2)).toBe('outbox/abc/2.jpg');
+    expect(outboxPhotoSegments('outbox/abc/2.jpg')).toEqual(['outbox', 'abc', '2.jpg']);
+  });
+
+  it('refaz o caminho absoluto antigo a partir de outbox/ (pasta do app mudou no iOS)', () => {
+    const old =
+      'file:///var/mobile/Containers/Data/Application/1111-AAAA/Documents/outbox/abc/0.jpg';
+    expect(outboxPhotoSegments(old)).toEqual(['outbox', 'abc', '0.jpg']);
+    expect(outboxPhotoSegments('file:///data/user/0/br.alocidadao/files/outbox/abc/1.jpg')).toEqual(
+      ['outbox', 'abc', '1.jpg'],
+    );
+  });
+
+  it('não aceita caminho fora da fila', () => {
+    expect(outboxPhotoSegments('file:///cache/Camera/x.jpg')).toBeNull();
+    expect(outboxPhotoSegments('outbox/../drafts/x.jpg')).toBeNull();
+    expect(outboxPhotoSegments('outbox/abc/sub/0.jpg')).toBeNull();
+  });
+});
+
+describe('tempo limite do envio da foto (audit F6)', () => {
+  it('cresce com o tamanho, com teto de 5 min', () => {
+    expect(uploadTimeoutMs(0)).toBe(30_000);
+    expect(uploadTimeoutMs(300 * 1024)).toBe(30_000 + 75_000);
+    expect(uploadTimeoutMs(1024 * 1024)).toBe(30_000 + 256_000);
+    expect(uploadTimeoutMs(50 * 1024 * 1024)).toBe(300_000);
   });
 });

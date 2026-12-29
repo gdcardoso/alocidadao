@@ -3,6 +3,7 @@ import {
   LOW_STORAGE_BYTES,
   LOW_STORAGE_TEXT,
   STALLED_AFTER_MS,
+  SERVER_STALLED_TEXT,
   STALLED_TEXT,
   lowStorageWarning,
   stalledSendsWarning,
@@ -43,5 +44,17 @@ describe('stalledSendsWarning (#22)', () => {
     expect(
       stalledSendsWarning([...ten, pending('f', NOW - 2 * STALLED_AFTER_MS, 'failed')], NOW),
     ).toBeNull();
+  });
+});
+
+describe('envio parado por erro do servidor (audit F2)', () => {
+  it('não culpa o sinal quando o primeiro da fila recebeu erro do servidor', () => {
+    const old = NOW - STALLED_AFTER_MS - 1;
+    expect(
+      stalledSendsWarning([makeItem({ id: 'a', createdAt: old, lastError: 'http_503' })], NOW),
+    ).toBe(SERVER_STALLED_TEXT);
+    expect(
+      stalledSendsWarning([makeItem({ id: 'a', createdAt: old, lastError: 'Aborted' })], NOW),
+    ).toBe(STALLED_TEXT);
   });
 });

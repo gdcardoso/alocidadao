@@ -17,9 +17,10 @@ export interface AppDb {
  * Versão atual do banco do app (`PRAGMA user_version`). 1: fila com `kind`; 2: ação do agente
  * com a prefeitura no item e sem o cache de atividades do Laboratório; 3: cache das atividades
  * do agente e as atividades que ele já abriu; 4: registro de campo e falha recuperável no
- * item (`field_report_id`, `retryable`) e as fotos do cidadão guardadas (`agent_photos`).
+ * item (`field_report_id`, `retryable`) e as fotos do cidadão guardadas (`agent_photos`); 5:
+ * tentativas com erro do servidor no item (`server_attempts`).
  */
-export const OUTBOX_SCHEMA_VERSION = 4;
+export const OUTBOX_SCHEMA_VERSION = 5;
 
 const CREATE_OUTBOX_V1 = (table: string) => `
   CREATE TABLE ${table} (
@@ -58,6 +59,7 @@ export interface OutboxRow {
   created_at: number;
   field_report_id: string | null;
   retryable: number;
+  server_attempts: number;
 }
 
 /** Coluna de cada campo do item. */
@@ -77,6 +79,7 @@ export const OUTBOX_COLUMNS: Record<keyof OutboxItem, keyof OutboxRow> = {
   createdAt: 'created_at',
   fieldReportId: 'field_report_id',
   retryable: 'retryable',
+  serverAttempts: 'server_attempts',
 };
 
 /** Valor gravado na coluna para um campo do item. */
@@ -114,6 +117,7 @@ export function fromOutboxRow(row: OutboxRow): OutboxItem {
     createdAt: row.created_at,
     fieldReportId: row.field_report_id ?? null,
     retryable: row.retryable === 1,
+    serverAttempts: row.server_attempts ?? 0,
   };
 }
 
@@ -166,11 +170,16 @@ export function itemFromV0(row: OutboxRowV0, owner: string): OutboxItem {
     createdAt: row.created_at,
     fieldReportId: null,
     retryable: false,
+    serverAttempts: 0,
   };
 }
 
-/** Colunas que só existem a partir da versão 4. */
-const V4_COLUMNS: readonly (keyof OutboxRow)[] = ['field_report_id', 'retryable'];
+/** Colunas que só existem a partir da versão 4 (`server_attempts`, da 5). */
+const V4_COLUMNS: readonly (keyof OutboxRow)[] = [
+  'field_report_id',
+  'retryable',
+  'server_attempts',
+];
 
 /** Grava a linha na tabela. */
 async function insertRow(
@@ -211,6 +220,7 @@ export async function migrateOutbox(
   if (version < 2) await migrateToV2(db);
   if (version < 3) await migrateToV3(db);
   if (version < 4) await migrateToV4(db);
+  if (version < 5) await migrateToV5(db);
 }
 
 /**
@@ -322,6 +332,14 @@ async function migrateToV4(db: AppDb): Promise<void> {
       'CREATE INDEX IF NOT EXISTS agent_photos_work_order ON agent_photos (work_order_id)',
     );
     await db.execAsync('PRAGMA user_version = 4');
+  });
+}
+
+/** Versão 5: tentativas com erro do servidor, que tiram o item da frente da fila. */
+async function migrateToV5(db: AppDb): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await db.execAsync('ALTER TABLE outbox ADD COLUMN server_attempts INTEGER NOT NULL DEFAULT 0');
+    await db.execAsync('PRAGMA user_version = 5');
   });
 }
 

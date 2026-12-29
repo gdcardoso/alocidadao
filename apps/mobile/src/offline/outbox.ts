@@ -215,6 +215,12 @@ export const REJECTION_CODES: readonly string[] = [
   'category_unavailable',
   // Só se a reenviada sem respostas também for recusada assim (não deveria: ver abaixo).
   'form_changed',
+  // Catálogo de atividades: a abertura não confere com a atividade de agora (ou o app é antigo).
+  'activity_link_only',
+  'problem_required',
+  'problem_invalid',
+  'form_invalid',
+  'anonymous_not_allowed',
 ];
 
 /**

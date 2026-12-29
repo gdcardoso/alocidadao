@@ -5,7 +5,7 @@ describe('prontidão para ativar (J04)', () => {
   it('lista o que falta, na ordem da implantação', () => {
     expect(
       missingForActivation({ teamCount: 0, activeAgentCount: 0, activeCategoryCount: 0 }),
-    ).toEqual(['categoria ativa', 'equipe', 'agente ativo']);
+    ).toEqual(['atividade liberada', 'equipe', 'agente ativo']);
     expect(
       missingForActivation({ teamCount: 2, activeAgentCount: 0, activeCategoryCount: 5 }),
     ).toEqual(['agente ativo']);

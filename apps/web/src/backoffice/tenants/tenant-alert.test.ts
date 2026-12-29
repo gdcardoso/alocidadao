@@ -16,7 +16,7 @@ describe('tenantAlerts', () => {
     ).toEqual([
       { tone: 'warning', text: lateSummary(15, oldestDueAt, now) },
       { tone: 'warning', text: '2 impedidas há mais de 1 dia' },
-      { tone: 'info', text: 'Sem categorias configuradas' },
+      { tone: 'info', text: 'Sem atividades liberadas' },
     ]);
     expect(lateSummary(15, oldestDueAt, now)).toMatch(/^15 atrasadas/);
     expect(tenantAlerts({ ...base, staleImpedimentCount: 1 }, now)).toEqual([

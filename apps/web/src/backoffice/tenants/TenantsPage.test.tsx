@@ -195,7 +195,7 @@ describe('TenantsPage', () => {
     expect(within(rows[1]!).getAllByText('1 impedida há mais de 1 dia')[0]).toBeInTheDocument();
     expect(within(rows[2]!).getAllByText('Em implantação')[0]).toBeInTheDocument();
     expect(within(rows[2]!).getAllByText('Completo')[0]).toBeInTheDocument();
-    expect(within(rows[2]!).getAllByText('Sem categorias configuradas')[0]).toBeInTheDocument();
+    expect(within(rows[2]!).getAllByText('Sem atividades liberadas')[0]).toBeInTheDocument();
     expect(within(rows[3]!).getAllByText('Suspensa')[0]).toBeInTheDocument();
     expect(within(rows[3]!).getAllByText('Essencial')[0]).toBeInTheDocument();
 

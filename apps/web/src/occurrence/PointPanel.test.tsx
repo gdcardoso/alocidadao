@@ -180,7 +180,7 @@ describe('point panel', () => {
     // O raio de juntar vai na ajuda dos relatos (no cabeçalho, como selo, parecia status).
     expect(screen.queryByText('Junta até 15 m')).toBeNull();
     expect(
-      screen.getByText(/^Relatos da mesma categoria a até 15 m são sugeridos/),
+      screen.getByText(/^Relatos da mesma atividade a até 15 m são sugeridos/),
     ).toBeInTheDocument();
     expect(screen.getByText('Buraco grande perto da faixa de pedestres')).toBeInTheDocument();
     expect(
@@ -261,6 +261,46 @@ describe('point panel', () => {
       renderPanel();
       expect(await screen.findByText('Árvore caída')).toBeInTheDocument();
       expect(screen.getByText('Risco')).toBeInTheDocument();
+    });
+
+    it('mostra cada tipo de campo do formulário e o "Outro" do problema', async () => {
+      const base = detail();
+      panelOccurrence.mockResolvedValue({
+        ...base,
+        requests: [
+          {
+            ...base.requests[0]!,
+            problem: { name: 'Descreva o problema', other: true },
+            answers: [
+              {
+                label: 'Ponto de referência',
+                type: 'text',
+                display: 'Perto da escola',
+                risk: false,
+              },
+              { label: 'Tamanho', type: 'number', display: '2,5 m', risk: false },
+              { label: 'Onde', type: 'select', display: 'Calçada', risk: false },
+              { label: 'Confirmo que vi', type: 'checkbox', display: 'Confirmado', risk: false },
+            ],
+          },
+        ],
+      });
+      renderPanel();
+      for (const text of ['Perto da escola', '2,5 m', 'Calçada', 'Confirmado']) {
+        expect(await screen.findByText(text)).toBeInTheDocument();
+      }
+      expect(screen.getByText(/Descreva o problema/)).toBeInTheDocument();
+    });
+
+    it('relato anônimo diz "Cidadão anônimo" na linha de apoio', async () => {
+      const base = detail();
+      panelOccurrence.mockResolvedValue({
+        ...base,
+        requests: [{ ...base.requests[0]!, anonymous: true }, base.requests[1]!],
+      });
+      renderPanel();
+      expect(await screen.findByText(/· Cidadão anônimo$/)).toBeInTheDocument();
+      expect(screen.getAllByText(/Cidadão anônimo/)).toHaveLength(1);
     });
 
     it('relato sem problema nem respostas não mostra "Sem respostas"', async () => {

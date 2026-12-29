@@ -343,7 +343,7 @@ export function StationQueuePage() {
                 }
               />
               <FilterSelect
-                name="Categoria"
+                name="Atividade"
                 valueLabel={categoryId ? (categoryName ?? '…') : ALL}
                 value={categoryId ?? ALL}
                 options={[

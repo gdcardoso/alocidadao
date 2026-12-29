@@ -177,9 +177,9 @@ describe('in progress page', () => {
     ).toMatch(/beside/);
   });
 
-  it('filters go through the api and the activity options are the active statuses', async () => {
+  it('filters go through the api and the situation options are the active statuses', async () => {
     const user = renderListPage(<InProgressPage />, '/em-atendimento');
-    const activity = await screen.findByLabelText('Atividade');
+    const activity = await screen.findByLabelText('Situação');
     expect([...(activity as HTMLSelectElement).options].map((o) => o.text)).toEqual([
       'todas',
       'Atribuída',

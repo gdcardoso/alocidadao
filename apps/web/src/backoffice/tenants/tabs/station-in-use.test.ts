@@ -5,7 +5,7 @@ describe('inUseLines', () => {
   it('com um item só, o texto fica no singular', () => {
     const lines = inUseLines({ categories: 1, teams: 1, managers: 1, publishedWorkflows: 1 });
     expect(lines.map((line) => `${line.count}: ${line.fix}`)).toEqual([
-      '1 categoria ativa: o admin da prefeitura muda a secretaria dela ou a desativa no painel, em Categorias',
+      '1 atividade liberada: a equipe Alô Cidadão muda a secretaria dela ou a retira, na aba Atividades',
       '1 equipe ativa: mova a equipe para outra secretaria ou desative-a no painel da prefeitura, em Equipes e agentes (pelo modo suporte)',
       '1 gestor: o admin da prefeitura tira esta secretaria dele no painel, em Equipes e agentes › Gestores',
       '1 workflow publicado: publique uma versão sem esta secretaria nas etapas, na aba Workflows',

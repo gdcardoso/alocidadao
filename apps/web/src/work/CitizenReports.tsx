@@ -1,4 +1,4 @@
-import type { CitizenReport } from '@alocidadao/shared';
+import { ANONYMOUS_CITIZEN_LABEL, type CitizenReport } from '@alocidadao/shared';
 import { ImageOff } from 'lucide-react';
 import { formatDayMonth } from '../format/date';
 import { CitizenAnswers } from '../occurrence/CitizenAnswers';
@@ -45,6 +45,7 @@ export function CitizenReports({ reports, hint }: CitizenReportsProps) {
               </span>
               <span className={styles.meta}>
                 {report.protocol} · {formatDayMonth(new Date(report.createdAt))}
+                {report.anonymous ? ` · ${ANONYMOUS_CITIZEN_LABEL}` : null}
               </span>
               {/* O que o cidadão informou na abertura: quem reagenda ou publica vê o problema e o risco. */}
               {report.problem || report.answers.length > 0 ? (

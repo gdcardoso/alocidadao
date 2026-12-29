@@ -288,7 +288,7 @@ export function InProgressPage() {
         filters={
           <>
             <FilterSelect
-              name="Categoria"
+              name="Atividade"
               valueLabel={categoryId ? (categoryName ?? '…') : ALL}
               value={categoryId ?? ALL}
               options={[
@@ -306,7 +306,7 @@ export function InProgressPage() {
               />
             ) : null}
             <FilterSelect
-              name="Atividade"
+              name="Situação"
               valueLabel={workOrderStatus ? WORK_ORDER_STATUS_LABELS[workOrderStatus] : ALL}
               value={workOrderStatus ?? ALL}
               options={[

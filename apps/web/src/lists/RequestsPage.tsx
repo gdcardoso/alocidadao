@@ -67,7 +67,7 @@ const columns: DataTableColumn<RequestRow>[] = [
   {
     key: 'category',
     beside: true,
-    header: 'Categoria',
+    header: 'Atividade',
     width: 250,
     render: (row) => (
       <div className={styles.cell}>
@@ -329,7 +329,7 @@ export function RequestsPage() {
               }
             />
             <FilterSelect
-              name="Categoria"
+              name="Atividade"
               valueLabel={categoryId ? (categoryName ?? '…') : ALL}
               value={categoryId ?? ALL}
               options={[

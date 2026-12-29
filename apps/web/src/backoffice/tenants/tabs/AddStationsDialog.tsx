@@ -44,9 +44,9 @@ function boolField(error: unknown, key: string): boolean | undefined {
 function linkEffect(count: number): string {
   if (count === 0) return 'Nada muda até você marcar uma secretaria.';
   if (count === 1) {
-    return 'A secretaria marcada fica disponível para a prefeitura nas categorias, equipes, gestores e workflows.';
+    return 'A secretaria marcada fica disponível para a prefeitura nas atividades, equipes, gestores e workflows.';
   }
-  return `As ${count} secretarias marcadas ficam disponíveis para a prefeitura nas categorias, equipes, gestores e workflows.`;
+  return `As ${count} secretarias marcadas ficam disponíveis para a prefeitura nas atividades, equipes, gestores e workflows.`;
 }
 
 /**

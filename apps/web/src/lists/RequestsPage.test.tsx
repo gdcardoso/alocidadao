@@ -94,7 +94,7 @@ describe('requests page', () => {
   it('category options come from the scope route, not from the rows', async () => {
     renderListPage(<RequestsPage />, '/solicitacoes');
     await screen.findByRole('row', { name: 'Abrir 2026-000123' });
-    const select = screen.getByLabelText('Categoria') as HTMLSelectElement;
+    const select = screen.getByLabelText('Atividade') as HTMLSelectElement;
     expect([...select.options].map((o) => o.text)).toEqual([
       'todas',
       'Buraco na via',
@@ -222,7 +222,7 @@ describe('requests page', () => {
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
     expect(headers).toEqual([
       'Protocolo',
-      'Categoria',
+      'Atividade',
       'Local',
       'Status para o cidadão',
       'Data do relato',

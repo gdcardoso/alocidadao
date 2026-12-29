@@ -189,7 +189,7 @@ describe('menu by role', () => {
     await renderApp('/categorias');
     const nav = await screen.findByRole('navigation');
     expect(within(nav).getByRole('link', { name: 'Equipes e agentes' })).toBeInTheDocument();
-    expect(within(nav).queryByRole('link', { name: 'Categorias' })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Atividades' })).not.toBeInTheDocument();
     // O link aparece antes de o redirecionamento terminar; espera ele virar a página atual.
     await waitFor(() =>
       expect(screen.getByRole('link', { name: /Mapa/ })).toHaveAttribute('aria-current', 'page'),
@@ -226,7 +226,7 @@ describe('menu by role', () => {
     panelContext.mockResolvedValue(context({ role: 'tenant_admin', departments: [] }));
     await renderApp();
     const nav = await screen.findByRole('navigation');
-    expect(await within(nav).findByRole('link', { name: 'Categorias' })).toBeInTheDocument();
+    expect(await within(nav).findByRole('link', { name: 'Atividades' })).toBeInTheDocument();
   });
 });
 

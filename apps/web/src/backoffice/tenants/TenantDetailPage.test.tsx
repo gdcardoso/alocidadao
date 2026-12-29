@@ -247,7 +247,7 @@ describe('TenantDetailPage', () => {
     expect(setStatus).toHaveBeenCalledWith(id, { action: 'activate' });
     expect(
       await screen.findByText(
-        'Antes de ativar, cadastre ao menos uma categoria ativa e uma equipe.',
+        'Antes de ativar, libere ao menos uma atividade e cadastre uma equipe.',
       ),
     ).toBeInTheDocument();
 
@@ -358,7 +358,7 @@ describe('TenantDetailPage', () => {
       within(inner)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Secretarias', 'Categorias', 'Workflows', 'Parâmetros']);
+    ).toEqual(['Secretarias', 'Atividades', 'Workflows', 'Parâmetros']);
     expect(within(inner).getByRole('link', { name: 'Secretarias' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -399,8 +399,8 @@ describe('TenantDetailPage', () => {
     await user.click(screen.getByRole('link', { name: 'Gerenciar gestores' }));
     expect(screen.getByTestId('location')).toHaveTextContent('?aba=gestores');
     await user.click(screen.getByRole('link', { name: 'Visão geral' }));
-    await user.click(screen.getByRole('link', { name: 'Gerenciar categorias' }));
-    expect(screen.getByTestId('location')).toHaveTextContent('?aba=categorias');
+    await user.click(screen.getByRole('link', { name: 'Gerenciar atividades' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('?aba=atividades');
   });
 
   it('support sees the contract read-only and no Auditoria tab', async () => {

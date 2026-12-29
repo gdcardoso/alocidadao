@@ -398,7 +398,7 @@ export function WorkflowTemplateEditorPage() {
             </div>
             <div className={fields.field}>
               <label htmlFor="tpl-cat" className={fields.label}>
-                Categoria sugerida
+                Atividade sugerida
               </label>
               <input
                 id="tpl-cat"

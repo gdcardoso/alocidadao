@@ -23,8 +23,8 @@ import styles from './ImpedimentsPage.module.css';
 
 function subtitle(total: number): string {
   return total === 1
-    ? '1 atividade nas categorias das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.'
-    : `${total} atividades nas categorias das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.`;
+    ? '1 atividade das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.'
+    : `${total} atividades das suas secretarias que a equipe não conseguiu resolver. Decida o próximo passo.`;
 }
 
 /** W4 · Impedimentos: fila de atividades que o agente não conseguiu resolver, com o detalhe ao lado. */

@@ -70,14 +70,6 @@
   outline-offset: -2px;
 }
 
-.locked {
-  cursor: default;
-}
-
-.locked .box {
-  opacity: 0.6;
-}
-
 .box {
   flex: none;
   width: 20px;
@@ -98,15 +90,10 @@
   font-size: 15px;
 }
 
-.desc,
-.reason {
+.desc {
   color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.4;
-}
-
-.reason {
-  font-weight: 500;
 }
 
 .empty p {

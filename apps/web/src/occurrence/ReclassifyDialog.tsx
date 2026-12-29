@@ -52,7 +52,7 @@ export function ReclassifyDialog({
   return (
     <Dialog
       title="Reclassificar ocorrência"
-      subtitle={`Categoria atual: ${detail.category.name}`}
+      subtitle={`Atividade atual: ${detail.category.name}`}
       onClose={onCancel}
       footer={
         <>
@@ -72,7 +72,7 @@ export function ReclassifyDialog({
       <div className={fields.field}>
         <div className={fields.labelRow}>
           <label htmlFor={`${id}-cat`} className={fields.label}>
-            Nova categoria
+            Nova atividade
           </label>
           <span className={fields.hint}>obrigatório</span>
         </div>
@@ -82,7 +82,7 @@ export function ReclassifyDialog({
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
         >
-          <option value="">Selecione uma categoria…</option>
+          <option value="">Selecione uma atividade…</option>
           {options.map((cat) => (
             <option key={cat.id} value={cat.id}>
               {cat.name}
@@ -113,7 +113,7 @@ export function ReclassifyDialog({
           rows={3}
           maxLength={TRANSITION_REASON_MAX}
           value={reason}
-          placeholder="Explique por que a categoria foi alterada"
+          placeholder="Explique por que a atividade foi alterada"
           onChange={(e) => setReason(e.target.value)}
         />
       </div>

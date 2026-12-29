@@ -26,11 +26,11 @@ const TERMS: Term[] = [
   },
   {
     term: 'Juntar',
-    text: 'Passar os relatos de uma ocorrência parecida para esta. O raio para juntar é a distância em que o painel sugere ocorrências parecidas da mesma categoria.',
+    text: 'Passar os relatos de uma ocorrência parecida para esta. O raio para juntar é a distância em que o painel sugere ocorrências parecidas da mesma atividade.',
   },
   {
     term: 'Secretaria',
-    text: 'A parte da prefeitura que cuida de cada categoria (Obras, Limpeza Urbana…). Você vê as ocorrências das secretarias marcadas na sua conta.',
+    text: 'A parte da prefeitura que cuida de cada atividade (Obras, Limpeza Urbana…). Você vê as ocorrências das secretarias marcadas na sua conta.',
   },
   {
     term: 'Fluxo e etapa',

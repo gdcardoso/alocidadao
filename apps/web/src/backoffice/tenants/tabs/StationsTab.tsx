@@ -44,14 +44,14 @@ function inUseFromRow(station: StationRow): StationInUse | null {
 }
 
 /**
- * Cartão do celular numa linha só: "7 categorias · 2 equipes ativas · 1 gestor · 1 workflow
+ * Cartão do celular numa linha só: "7 atividades · 2 equipes ativas · 1 gestor · 1 workflow
  * ativo", no lugar de quatro linhas "Rótulo: n".
  */
 function stationCardMeta(row: StationRow) {
   return (
     <CardMeta
       items={[
-        plural(row.categoryCount, 'categoria', 'categorias'),
+        plural(row.categoryCount, 'atividade', 'atividades'),
         plural(row.teamCount, 'equipe ativa', 'equipes ativas'),
         plural(row.managerCount, 'gestor', 'gestores'),
         plural(row.publishedWorkflowCount, 'workflow ativo', 'workflows ativos'),
@@ -198,7 +198,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
     },
     {
       key: 'categories',
-      header: 'Categorias',
+      header: 'Atividades',
       width: 110,
       cardHide: true,
       render: (r) => r.categoryCount,
@@ -220,7 +220,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
     {
       key: 'workflows',
       // Conta só os workflows publicados com etapa fixada nesta secretaria (o que prende o
-      // desligar). O fluxo padrão segue a secretaria da categoria e não entra: "Workflows ativos
+      // desligar). O fluxo padrão segue a secretaria da atividade e não entra: "Workflows ativos
       // 0" parecia erro.
       header: 'Workflows com etapa fixa',
       width: 200,
@@ -265,7 +265,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
     <div className={styles.column}>
       <div className={styles.header}>
         <p className={styles.hint}>
-          Secretarias do catálogo que esta prefeitura usa nas categorias, equipes e workflows, mais
+          Secretarias do catálogo que esta prefeitura usa nas atividades, equipes e workflows, mais
           a central. A prefeitura consulta a lista em modo somente leitura.
         </p>
         {isAdmin ? (
@@ -326,7 +326,7 @@ export function StationsTab({ tenant, isAdmin }: TenantTabProps) {
       {dialog?.kind === 'unlink' ? (
         <ConfirmDialog
           title={`Desligar ${dialog.station.name}?`}
-          text="Ela sai desta prefeitura e deixa de aparecer na escolha de secretaria de categorias, equipes, gestores e workflows. Dá para ligar de novo depois."
+          text="Ela sai desta prefeitura e deixa de aparecer na escolha de secretaria de atividades, equipes, gestores e workflows. Dá para ligar de novo depois."
           confirmLabel="Desligar"
           tone="danger"
           pending={setLinked.isPending}

@@ -79,8 +79,8 @@ function uuidOrNull(value: string | null): string | null {
 function subtitle(total: number, late: string): string {
   const text =
     total === 1
-      ? '1 ocorrência nova nas categorias das suas secretarias'
-      : `${total} ocorrências novas nas categorias das suas secretarias`;
+      ? '1 ocorrência nova das suas secretarias'
+      : `${total} ocorrências novas das suas secretarias`;
   return late ? `${text} · ${late}` : `${text} · mais antigas primeiro`;
 }
 
@@ -378,7 +378,7 @@ export function TriagePage() {
         filters={
           <>
             <FilterSelect
-              name="Categoria"
+              name="Atividade"
               valueLabel={categoryId ? (categoryName ?? '…') : ALL}
               value={categoryId ?? ALL}
               options={[

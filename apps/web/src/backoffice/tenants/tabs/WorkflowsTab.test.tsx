@@ -112,7 +112,7 @@ describe('WorkflowsTab', () => {
     expect(within(dialog).getByText(/Copia a versão publicada \(v1\)\./)).toBeVisible();
     expect(
       within(dialog).getByText(
-        /As etapas que usam a secretaria da categoria ficam sem secretaria na cópia/,
+        /As etapas que usam a secretaria da atividade ficam sem secretaria na cópia/,
       ),
     ).toBeVisible();
     expect(within(dialog).getByLabelText('Nome do workflow')).toHaveValue('Cópia de Fluxo padrão');

@@ -1,5 +1,6 @@
 import { ApiError } from '@alocidadao/api-client';
 import {
+  ANONYMOUS_CITIZEN_LABEL,
   deadlineTag,
   IMPEDIMENT_REASON_LABELS,
   MAX_SUGGESTIONS,
@@ -129,7 +130,10 @@ function reportMeta(request: OccurrenceDetail['requests'][number]): string {
     request.distanceM < 1
       ? 'no ponto da ocorrência'
       : `a ${formatDistance(request.distanceM)} do ponto`;
-  return `${request.protocol} · ${formatDayMonth(new Date(request.createdAt))} · ${where}`;
+  const parts = [request.protocol, formatDayMonth(new Date(request.createdAt)), where];
+  // O painel nunca mostra quem relatou; o anonimato vai escrito para a equipe não procurar (RF-32).
+  if (request.anonymous) parts.push(ANONYMOUS_CITIZEN_LABEL);
+  return parts.join(' · ');
 }
 
 /** Ícone de cada status, junto com o tom de `statusTone`: espera, atendimento, cidadão, fim. */
@@ -383,7 +387,7 @@ export function PointPanel({
           <p className={styles.sectionHelp}>
             {[
               detail.status === 'triage'
-                ? `Relatos da mesma categoria a até ${detail.category.clusterRadiusM} m são sugeridos como esta ocorrência.`
+                ? `Relatos da mesma atividade a até ${detail.category.clusterRadiusM} m são sugeridos como esta ocorrência.`
                 : null,
               canSeparate
                 ? 'Todos entram juntos. Desmarque o relato que for outro problema para separá-lo.'

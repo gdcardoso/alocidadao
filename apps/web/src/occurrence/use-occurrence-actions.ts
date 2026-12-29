@@ -131,7 +131,7 @@ function notDone(action: OccurrenceAction): string {
     case 'transition':
       return `"${action.label}" não foi feito.`;
     case 'reclassify':
-      return 'A categoria não foi alterada.';
+      return 'A atividade não foi alterada.';
   }
 }
 
@@ -328,8 +328,8 @@ export function useOccurrenceActions(tenantId: string) {
     if (result.kind === 'reclassify') {
       toast.show(
         result.workflowChanged
-          ? `Categoria alterada. Novo fluxo iniciado em ${result.currentStepName}.`
-          : 'Categoria atualizada.',
+          ? `Atividade alterada. Novo fluxo iniciado em ${result.currentStepName}.`
+          : 'Atividade atualizada.',
       );
     }
     void refresh(action, result);

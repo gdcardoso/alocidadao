@@ -8,11 +8,9 @@ export interface CatalogPickerProps {
   label: string;
   /** Entradas do catálogo; as desativadas não aparecem para escolha. */
   entries: readonly CatalogEntry[];
-  /** Marcadas pela pessoa (sem as travadas). */
+  /** Marcadas pela pessoa. */
   selected: ReadonlySet<string>;
   onChange: (next: Set<string>) => void;
-  /** Marcadas e travadas, com o motivo (ex.: "Usada pelas categorias padrão"). */
-  locked?: ReadonlyMap<string, string>;
   /** Fora da lista (ex.: as que a prefeitura já usa). */
   hidden?: ReadonlySet<string>;
   /**
@@ -25,14 +23,13 @@ export interface CatalogPickerProps {
 /**
  * Lista do catálogo com busca e marcação múltipla. A busca filtra enquanto se digita sem tirar o
  * foco do campo (ignora maiúsculas, acentos e espaços); o contador é anunciado com educação ao
- * leitor de tela. Itens travados ficam marcados, sem poder desmarcar, com o motivo à vista.
+ * leitor de tela.
  */
 export function CatalogPicker({
   label,
   entries,
   selected,
   onChange,
-  locked,
   hidden,
   renderNoMatch,
 }: CatalogPickerProps) {
@@ -50,10 +47,7 @@ export function CatalogPicker({
   const queryKey = departmentNameKey(deferredQuery);
   const visible = queryKey ? available.filter((item) => item.key.includes(queryKey)) : available;
 
-  const lockedCount = available.filter((item) => locked?.has(item.entry.id)).length;
-  const chosenCount = available.filter(
-    (item) => selected.has(item.entry.id) && !locked?.has(item.entry.id),
-  ).length;
+  const chosenCount = available.filter((item) => selected.has(item.entry.id)).length;
 
   function toggle(entryId: string, checked: boolean) {
     const next = new Set(selected);
@@ -69,7 +63,7 @@ export function CatalogPicker({
           {label}
         </span>
         <span className={styles.count} aria-live="polite">
-          {selectedCountLabel(chosenCount + lockedCount)}
+          {selectedCountLabel(chosenCount)}
         </span>
       </div>
       <input
@@ -94,27 +88,16 @@ export function CatalogPicker({
         : null}
       <ul id={`${id}-list`} className={styles.list} hidden={visible.length === 0}>
         {visible.map(({ entry }) => {
-          const reason = locked?.get(entry.id);
-          const describedBy = [
-            entry.description ? `${id}-${entry.id}-desc` : null,
-            reason ? `${id}-${entry.id}-reason` : null,
-          ]
-            .filter(Boolean)
-            .join(' ');
           return (
             <li key={entry.id}>
-              <label className={`${styles.item} ${reason ? styles.locked : ''}`}>
+              <label className={styles.item}>
                 <input
                   type="checkbox"
                   className={styles.box}
-                  checked={reason !== undefined || selected.has(entry.id)}
-                  // Travada continua no Tab (aria-disabled), para o motivo ser ouvido.
-                  aria-disabled={reason !== undefined || undefined}
+                  checked={selected.has(entry.id)}
                   aria-labelledby={`${id}-${entry.id}-name`}
-                  aria-describedby={describedBy || undefined}
-                  onChange={(event) => {
-                    if (reason === undefined) toggle(entry.id, event.target.checked);
-                  }}
+                  aria-describedby={entry.description ? `${id}-${entry.id}-desc` : undefined}
+                  onChange={(event) => toggle(entry.id, event.target.checked)}
                 />
                 <span className={styles.text}>
                   <span id={`${id}-${entry.id}-name`} className={styles.name}>
@@ -123,11 +106,6 @@ export function CatalogPicker({
                   {entry.description ? (
                     <span id={`${id}-${entry.id}-desc`} className={styles.desc}>
                       {entry.description}
-                    </span>
-                  ) : null}
-                  {reason ? (
-                    <span id={`${id}-${entry.id}-reason`} className={styles.reason}>
-                      {reason}
                     </span>
                   ) : null}
                 </span>

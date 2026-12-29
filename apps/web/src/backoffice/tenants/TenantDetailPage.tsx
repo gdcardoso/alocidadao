@@ -19,7 +19,7 @@ import { formatCount, formatDays, formatIsoDate } from './format';
 import { StatCard } from './StatCard';
 import styles from './TenantDetailPage.module.css';
 import { AuditTab } from './tabs/AuditTab';
-import { CategoriesTab } from './tabs/CategoriesTab';
+import { ActivitiesTab } from './tabs/ActivitiesTab';
 import { CitizensTab } from './tabs/CitizensTab';
 import { ContractTab } from './tabs/ContractTab';
 import { ManagersTab } from './tabs/ManagersTab';
@@ -187,7 +187,7 @@ export function TenantDetailPage() {
       manage: { tab: 'managers' },
     },
     {
-      label: 'Categorias',
+      label: 'Atividades',
       value: countLabel(stats.activeCategoryCount, 'ativa', 'ativas'),
       manage: { tab: 'categories' },
     },
@@ -212,7 +212,7 @@ export function TenantDetailPage() {
 
   const late = stats.lateCount > 0;
   // O atraso já está no cartão "Na triagem e em atendimento", logo acima: a linha de alertas fica
-  // com o resto (impedidas, categorias), sem repetir a frase.
+  // com o resto (impedidas, atividades), sem repetir a frase.
   const alerts = tenantAlerts({ ...stats, lateCount: 0 }, now);
 
   return (
@@ -286,7 +286,7 @@ export function TenantDetailPage() {
         {activeTab === 'stations' ? <StationsTab tenant={tenant} isAdmin={isAdmin} /> : null}
         {activeTab === 'workflows' ? <WorkflowsTab tenant={tenant} isAdmin={isAdmin} /> : null}
         {activeTab === 'categories' ? (
-          <CategoriesTab tenant={tenant} isAdmin={isAdmin} onOpenPanel={enterAt} />
+          <ActivitiesTab tenant={tenant} isAdmin={isAdmin} onOpenPanel={enterAt} />
         ) : null}
         {activeTab === 'parameters' ? <ParametersTab tenant={tenant} isAdmin={isAdmin} /> : null}
         {activeTab === 'citizens' ? <CitizensTab tenant={tenant} isAdmin={isAdmin} /> : null}

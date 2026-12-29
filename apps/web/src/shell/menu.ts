@@ -68,7 +68,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     heading: 'Configurar',
     items: [
       { to: '/equipes', label: 'Equipes e agentes', icon: Users },
-      { to: '/categorias', label: 'Categorias', icon: Tags, adminOnly: true },
+      { to: '/categorias', label: 'Atividades', icon: Tags, adminOnly: true },
       { to: '/dados', label: 'Dados da prefeitura', icon: Building2 },
     ],
   },

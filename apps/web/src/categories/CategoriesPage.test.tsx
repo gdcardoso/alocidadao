@@ -80,7 +80,7 @@ beforeEach(() => {
 describe('CategoriesPage', () => {
   it('lista as categorias em ordem, só para leitura: secretaria, workflow, raio e "No app"', async () => {
     renderAdminPage(<CategoriesPage />, '/categorias');
-    expect(await screen.findByRole('heading', { name: 'Categorias', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Atividades', level: 1 })).toBeVisible();
     const rows = await screen.findAllByRole('row');
     expect(within(rows[1]!).getByText('Animal')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('Limpeza Urbana')).toBeInTheDocument();

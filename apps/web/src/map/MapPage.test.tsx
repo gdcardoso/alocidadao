@@ -154,7 +154,7 @@ describe('map page', () => {
 
   it('category options come from the map without the category filter', async () => {
     const user = renderPage();
-    const select = await screen.findByLabelText('Categoria');
+    const select = await screen.findByLabelText('Atividade');
     await screen.findByRole('option', { name: 'Buraco na via' });
     expect([...(select as HTMLSelectElement).options].map((o) => o.text)).toEqual([
       'todas',
@@ -162,7 +162,7 @@ describe('map page', () => {
       'Iluminação',
     ]);
     await user.selectOptions(select, holes);
-    expect(await screen.findByText('Categoria: Buraco na via')).toBeInTheDocument();
+    expect(await screen.findByText('Atividade: Buraco na via')).toBeInTheDocument();
     expect(
       await screen.findByText(
         metaText('1 ocorrência na triagem, em atendimento ou pendente · todo o período'),
@@ -207,7 +207,7 @@ describe('map page', () => {
   it('hides the neighborhood filter when the tenant has none', async () => {
     panelNeighborhoods.mockResolvedValue({ items: [], source: null, openCounts: {} });
     renderPage();
-    await screen.findByLabelText('Categoria');
+    await screen.findByLabelText('Atividade');
     await waitFor(() => expect(panelOccurrences).toHaveBeenCalled());
     expect(screen.queryByLabelText('Bairro')).not.toBeInTheDocument();
   });

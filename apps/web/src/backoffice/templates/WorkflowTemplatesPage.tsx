@@ -107,7 +107,7 @@ function CreateTemplateDialog({ onClose }: { onClose: () => void }) {
       <div className={fields.field}>
         <div className={fields.labelRow}>
           <label htmlFor={`${id}-cat`} className={fields.label}>
-            Categoria sugerida
+            Atividade sugerida
           </label>
           <span className={fields.hint}>opcional</span>
         </div>
@@ -204,7 +204,7 @@ export function WorkflowTemplatesPage() {
                         <Badge tone="muted">Sem versão publicada</Badge>
                       )}
                       {tpl.suggestedCategory && tpl.suggestedCategory !== tpl.name ? (
-                        <Badge tone="primary">{`Categoria: ${tpl.suggestedCategory}`}</Badge>
+                        <Badge tone="primary">{`Atividade: ${tpl.suggestedCategory}`}</Badge>
                       ) : null}
                     </div>
                   </div>

@@ -27,7 +27,20 @@ try {
 
 const storage = env.s3 ? createStorage(env.s3) : undefined;
 
-const databaseHandle = env.databaseUrl ? createDatabase(env.databaseUrl) : undefined;
+// Banco fora do ar: a conexão parada que caiu vai para o log, e a API continua de pé. Os pedidos
+// falham com 500 enquanto o banco não volta e se recuperam sozinhos depois.
+const databaseHandle = env.databaseUrl
+  ? createDatabase(env.databaseUrl, {
+      onIdleError: (error) =>
+        appLog
+          ? appLog.warn({ err: error }, 'Conexão do banco perdida')
+          : queuedLogs.push({
+              level: 'warn',
+              obj: { err: error },
+              msg: 'Conexão do banco perdida',
+            }),
+    })
+  : undefined;
 
 // Os caminhos dos arquivos são relativos a apps/api (o diretório de trabalho do servidor).
 // Sem Resend (só fora de produção), o e-mail sai no log da aplicação, criada logo abaixo.

@@ -487,24 +487,30 @@ describe('panel calls', () => {
     }
   });
 
-  it('panelUpdateCategory sends PATCH', async () => {
+  it('panelCategories só lê: secretaria, prazo e o workflow efetivo', async () => {
     const { calls, fakeFetch } = recorder(() =>
       Response.json({
-        id: REQUEST_ID,
-        name: 'Iluminação',
-        icon: null,
-        iconGroup: 'infrastructure',
-        departmentId: REQUEST_ID,
-        departmentName: 'Obras',
-        defaultDeadlineDays: 5,
-        clusterRadiusM: 50,
-        active: true,
+        items: [
+          {
+            id: REQUEST_ID,
+            name: 'Iluminação Pública',
+            icon: null,
+            iconGroup: 'infrastructure',
+            departmentId: REQUEST_ID,
+            departmentName: 'Obras',
+            defaultDeadlineDays: 5,
+            clusterRadiusM: 50,
+            active: true,
+            effectiveWorkflowName: 'Fluxo padrão',
+          },
+        ],
       }),
     );
     const api = createApiClient({ baseUrl: 'http://api', fetch: fakeFetch });
-    await api.panelUpdateCategory(TENANT_ID, REQUEST_ID, { defaultDeadlineDays: 5 });
-    expect(calls[0]?.url).toBe(`http://api/panel/categories/${REQUEST_ID}`);
-    expect(calls[0]?.init?.method).toBe('PATCH');
+    const { items } = await api.panelCategories(TENANT_ID);
+    expect(items[0]).toMatchObject({ workflowId: null, effectiveWorkflowName: 'Fluxo padrão' });
+    expect(calls[0]?.init?.method).toBe('GET');
+    expect(api).not.toHaveProperty('panelUpdateCategory');
   });
 });
 

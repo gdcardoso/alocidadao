@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { geoPoint, schema, withContext, type Database } from '@alocidadao/db';
+import { geoPoint, schema, withContext, type Database, type Transaction } from '@alocidadao/db';
+import { insertTestCategory } from '@alocidadao/db/testing';
 import type {
   AnswerSnapshot,
   GeoPoint,
@@ -16,7 +17,6 @@ const {
   memberships,
   departments,
   departmentManagers,
-  categories,
   teams,
   teamMembers,
   occurrences,
@@ -120,6 +120,37 @@ export function panelFixtures(owner: Database) {
   }
 
   /**
+   * Garante o problema (achado pelo nome) na lista da atividade e devolve o id dele. As
+   * atividades de teste são compartilhadas entre os testes: o vínculo é criado uma vez só.
+   */
+  async function ensureActivityProblem(
+    tx: Database | Transaction,
+    activityId: string,
+    name: string,
+  ): Promise<string> {
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      WITH found AS (
+        SELECT id FROM problems WHERE name_key = department_name_key(${name})
+      ), created AS (
+        INSERT INTO problems (name) SELECT ${name} WHERE NOT EXISTS (SELECT 1 FROM found)
+        RETURNING id
+      )
+      SELECT id FROM found UNION ALL SELECT id FROM created
+    `);
+    const problemId = rows[0]!.id;
+    await tx.execute(sql`
+      INSERT INTO activity_problems (activity_id, problem_id, position)
+      SELECT ${activityId}, ${problemId},
+        coalesce((SELECT max(position) + 1 FROM activity_problems WHERE activity_id = ${activityId}), 0)
+      WHERE NOT EXISTS (
+        SELECT 1 FROM activity_problems
+        WHERE activity_id = ${activityId} AND problem_id = ${problemId}
+      )
+    `);
+    return problemId;
+  }
+
+  /**
    * Prefeitura ativa com dois setores, Obras (categoria Buraco, raio 50 m, prazo 5 dias) e
    * Iluminação (categoria Poste apagado), e um cidadão.
    */
@@ -134,36 +165,41 @@ export function panelFixtures(owner: Database) {
           { tenantId, name: 'Iluminação' },
         ])
         .returning();
-      const [pothole, lamp] = await tx
-        .insert(categories)
-        .values([
-          {
-            tenantId,
-            departmentId: works!.id,
-            name: 'Buraco',
-            icon: 'construction',
-            iconGroup: 'infrastructure',
-            clusterRadiusM: 50,
-            defaultDeadlineDays: 5,
-          },
-          {
-            tenantId,
-            departmentId: lights!.id,
-            name: 'Poste apagado',
-            icon: 'lightbulb',
-            iconGroup: 'infrastructure',
-            clusterRadiusM: 50,
-          },
-        ])
-        .returning();
+      const pothole = await insertTestCategory(tx, {
+        tenantId,
+        departmentId: works!.id,
+        name: 'Buraco',
+        icon: 'construction',
+        iconGroup: 'infrastructure',
+        clusterRadiusM: 50,
+        defaultDeadlineDays: 5,
+      });
+      const lamp = await insertTestCategory(tx, {
+        tenantId,
+        departmentId: lights!.id,
+        name: 'Poste apagado',
+        icon: 'lightbulb',
+        iconGroup: 'infrastructure',
+        clusterRadiusM: 50,
+      });
+      // A abertura exige um problema da atividade (RF-30).
+      const potholeProblemId = await ensureActivityProblem(
+        tx,
+        pothole.activityId,
+        'Buraco na pista',
+      );
+      const lampProblemId = await ensureActivityProblem(tx, lamp.activityId, 'Lâmpada apagada');
       return {
         tenantId,
         citizen,
         citizenId: citizen.id,
         worksId: works!.id,
         lightsId: lights!.id,
-        potholeId: pothole!.id,
-        lampId: lamp!.id,
+        potholeId: pothole.id,
+        lampId: lamp.id,
+        potholeActivityId: pothole.activityId,
+        potholeProblemId,
+        lampProblemId,
       };
     });
   }
@@ -541,6 +577,7 @@ export function panelFixtures(owner: Database) {
     newStaff,
     newAdmin,
     seedPanelTenant,
+    ensureActivityProblem,
     addOccurrence,
     addRequest,
     addOccurrenceEvent,

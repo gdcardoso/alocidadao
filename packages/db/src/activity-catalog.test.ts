@@ -385,39 +385,49 @@ describe('liberação: cópia da atividade', () => {
     expect((await categoryOf(tenantA, a.id)).active).toBe(true);
   });
 
-  it('categoria sem atividade acha a do mesmo nome ou cria uma com os próprios dados', async () => {
-    const existing = await newActivity();
-    const found = await withContext(owner.db, { tenantId: tenantA }, async (tx) => {
-      const [row] = await tx
+  it('a liberação exige atividade, e a cópia da atividade vale em qualquer UPDATE (0074)', async () => {
+    const activity = await newActivity();
+    expect(
+      await dbError(
+        owner.db.execute(
+          sql`insert into categories (tenant_id, department_id, name)
+              values (${tenantA}, ${departmentA}, ${uniqueName('Sem atividade')})`,
+        ),
+      ),
+    ).toMatch(/activity_required/);
+
+    const row = await withContext(owner.db, { tenantId: tenantA }, async (tx) => {
+      const [inserted] = await tx
         .insert(categories)
         .values({
           tenantId: tenantA,
           departmentId: departmentA,
-          name: ` ${existing.name.toUpperCase()} `,
+          activityId: activity.id,
+          name: 'Nome qualquer',
+          icon: 'trash-2',
+          clusterRadiusM: 999,
         })
         .returning();
-      return row!;
+      return inserted!;
     });
-    expect(found).toMatchObject({ activityId: existing.id, name: existing.name, icon: 'bug' });
+    expect(row).toMatchObject({
+      name: activity.name,
+      icon: 'bug',
+      clusterRadiusM: activity.clusterRadiusM,
+    });
 
-    const name = uniqueName('Categoria nova');
-    const created = await withContext(owner.db, { tenantId: tenantA }, async (tx) => {
-      const [row] = await tx
-        .insert(categories)
-        .values({ tenantId: tenantA, departmentId: departmentA, name, clusterRadiusM: 70 })
-        .returning();
-      return row!;
-    });
-    const [activity] = await owner.db
-      .select()
-      .from(activities)
-      .where(eq(activities.id, created.activityId));
-    expect(activity).toMatchObject({
-      name,
-      icon: 'circle-ellipsis',
-      clusterRadiusM: 70,
-      origin: 'created',
-      groupId: null,
+    // Mudar o nome, o ícone ou o raio direto na liberação não vale: volta a cópia da atividade.
+    await withContext(owner.db, { tenantId: tenantA }, (tx) =>
+      tx
+        .update(categories)
+        .set({ name: 'Outro nome', icon: 'trash-2', clusterRadiusM: 5, defaultDeadlineDays: 9 })
+        .where(eq(categories.id, row.id)),
+    );
+    expect(await categoryOf(tenantA, row.id)).toMatchObject({
+      name: activity.name,
+      icon: 'bug',
+      clusterRadiusM: activity.clusterRadiusM,
+      defaultDeadlineDays: 9,
     });
   });
 

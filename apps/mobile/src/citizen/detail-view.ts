@@ -378,9 +378,12 @@ export function toDetailModel(
   if (detail.description.trim()) {
     facts.push({ icon: MessageSquare, label: 'Sua observação', value: detail.description });
   }
-  // Respostas da abertura (#11), com o texto da pergunta como era quando o cidadão respondeu.
-  for (const answer of detail.answers ?? []) {
-    facts.push({ icon: CircleHelp, label: answer.text, value: answer.answer ? 'Sim' : 'Não' });
+  // Problema e respostas da abertura, com o texto da pergunta como era quando o cidadão respondeu.
+  if (detail.problem) {
+    facts.push({ icon: CircleHelp, label: 'Problema', value: detail.problem.name });
+  }
+  for (const answer of detail.answers) {
+    facts.push({ icon: CircleHelp, label: answer.label, value: answer.display });
   }
   facts.push({ icon: Calendar, label: 'Aberta em', value: formatDateTime(detail.createdAt) });
 

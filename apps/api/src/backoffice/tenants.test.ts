@@ -8,6 +8,7 @@ import { panelAuthHeader, staffAuthHeader } from '../test/panel.js';
 import { panelFixtures } from '../test/panel-fixtures.js';
 import { appAuthHeader, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { insertTestCategory } from '@alocidadao/db/testing';
 
 const { staffAuditEvents, tenantContracts, tenants, categories, departments } = schema;
 
@@ -53,7 +54,7 @@ async function readyTenant(status: 'onboarding' | 'active', withTeam = true) {
   const tenantId = await fx.createTenant(status);
   const deptId = await withContext(owner.db, { tenantId }, async (tx) => {
     const [dept] = await tx.insert(departments).values({ tenantId, name: 'Obras' }).returning();
-    await tx.insert(categories).values({
+    await insertTestCategory(tx, {
       tenantId,
       departmentId: dept!.id,
       name: 'Buraco',

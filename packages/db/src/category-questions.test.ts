@@ -4,12 +4,12 @@ import {
   BURACO_TEMPLATE_NAME,
   workflowTemplateDefinitionSchema,
   type AnswerSnapshot,
-  type CategoryQuestion,
 } from '@alocidadao/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, geoPoint, withContext, type DbContext } from './client.js';
 import {
+  activities,
   categories,
   departments,
   memberships,
@@ -27,6 +27,7 @@ import {
   workflowVersions,
   workOrders,
 } from './schema.js';
+import { insertTestCategory } from './testing.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
 
 // Buraco na via (#11, migração 0061): perguntas da categoria, risco da solicitação, foto de
@@ -63,10 +64,6 @@ async function phoneUser(name: string, platformRole?: 'admin' | 'support') {
     .values({ name, phone: `+55629${randomInt(10_000_000, 99_999_999)}`, platformRole })
     .returning();
   return user!.id;
-}
-
-function question(text: string, risk: boolean): CategoryQuestion {
-  return { id: randomUUID(), text, risk };
 }
 
 async function newOccurrence() {
@@ -148,11 +145,12 @@ beforeAll(async () => {
       .returning(),
   );
   departmentId = department!.id;
-  const [category] = await owner.db
-    .insert(categories)
-    .values({ tenantId, departmentId, name: 'Buraco na via' })
-    .returning();
-  categoryId = category!.id;
+  const category = await insertTestCategory(owner.db, {
+    tenantId,
+    departmentId,
+    name: 'Buraco na via',
+  });
+  categoryId = category.id;
   const [team] = await owner.db
     .insert(teams)
     .values({ tenantId, departmentId, name: `Tapa-buraco ${randomUUID()}` })
@@ -175,73 +173,64 @@ afterAll(async () => {
   await app.pool.end();
 });
 
-describe('perguntas da categoria (extra_fields)', () => {
-  it('o Admin da plataforma grava as perguntas', async () => {
-    const questions = [question('Está no meio da pista?', true)];
-    await withContext(app.db, adminCtx, (tx) =>
-      tx.update(categories).set({ extraFields: questions }).where(eq(categories.id, categoryId)),
-    );
-    const [row] = await owner.db
-      .select({ extraFields: categories.extraFields })
-      .from(categories)
-      .where(eq(categories.id, categoryId));
-    expect(row!.extraFields).toEqual(questions);
-  });
+describe('liberação da atividade em categories (0074)', () => {
+  async function newActivityId() {
+    const [activity] = await owner.db
+      .insert(activities)
+      .values({ name: `Atividade ${randomUUID().slice(0, 8)}` })
+      .returning({ id: activities.id });
+    return activity!.id;
+  }
 
-  it('suporte e prefeitura não alteram as perguntas, mas editam o resto da categoria', async () => {
-    for (const ctx of [supportCtx, tenantAdminCtx]) {
-      const message = await dbError(
-        withContext(app.db, ctx, (tx) =>
-          tx
-            .update(categories)
-            .set({ extraFields: [question('Negada?', false)] })
-            .where(eq(categories.id, categoryId)),
-        ),
-      );
-      expect(message).toContain('questions_admin_only');
-    }
-    const renamed = await withContext(app.db, tenantAdminCtx, (tx) =>
+  it('o Admin da plataforma libera e altera', async () => {
+    const activityId = await newActivityId();
+    const created = await withContext(app.db, adminCtx, (tx) =>
+      tx.insert(categories).values({ tenantId, departmentId, activityId, name: '' }).returning(),
+    );
+    expect(created).toHaveLength(1);
+    const updated = await withContext(app.db, adminCtx, (tx) =>
       tx
         .update(categories)
-        .set({ defaultDeadlineDays: 5 })
-        .where(eq(categories.id, categoryId))
+        .set({ defaultDeadlineDays: 4 })
+        .where(eq(categories.id, created[0]!.id))
         .returning(),
     );
-    expect(renamed).toHaveLength(1);
+    expect(updated[0]!.defaultDeadlineDays).toBe(4);
   });
 
-  it('a prefeitura cria categoria sem perguntas, nunca com perguntas', async () => {
-    const created = await withContext(app.db, tenantAdminCtx, (tx) =>
-      tx.insert(categories).values({ tenantId, departmentId, name: 'Calçada' }).returning(),
-    );
-    expect(created[0]!.extraFields).toEqual([]);
-    const message = await dbError(
-      withContext(app.db, tenantAdminCtx, (tx) =>
-        tx.insert(categories).values({
-          tenantId,
-          departmentId,
-          name: 'Esgoto',
-          extraFields: [question('Cheiro?', false)],
-        }),
-      ),
-    );
-    expect(message).toContain('questions_admin_only');
-  });
-
-  it('o banco recusa mais de 5 perguntas e o que não for lista', async () => {
-    const six = Array.from({ length: 6 }, (_, i) => question(`Pergunta ${i}?`, false));
-    expect(
-      await dbError(
-        owner.db.update(categories).set({ extraFields: six }).where(eq(categories.id, categoryId)),
-      ),
-    ).toContain('categories_extra_fields_check');
-    expect(
-      await dbError(
-        owner.db.execute(
-          sql`update categories set extra_fields = '{}'::jsonb where id = ${categoryId}`,
+  it('suporte e prefeitura só leem: não liberam, não alteram e ninguém apaga', async () => {
+    for (const ctx of [supportCtx, tenantAdminCtx]) {
+      const activityId = await newActivityId();
+      expect(
+        await dbError(
+          withContext(app.db, ctx, (tx) =>
+            tx.insert(categories).values({ tenantId, departmentId, activityId, name: '' }),
+          ),
         ),
-      ),
-    ).toContain('categories_extra_fields_check');
+      ).toMatch(/row-level security/);
+      // UPDATE fora da política não falha: só não acha a linha.
+      const updated = await withContext(app.db, ctx, (tx) =>
+        tx
+          .update(categories)
+          .set({ defaultDeadlineDays: 5 })
+          .where(eq(categories.id, categoryId))
+          .returning(),
+      );
+      expect(updated).toEqual([]);
+      const visible = await withContext(app.db, ctx, (tx) =>
+        tx.select({ id: categories.id }).from(categories).where(eq(categories.id, categoryId)),
+      );
+      expect(visible).toHaveLength(1);
+    }
+    for (const ctx of [adminCtx, tenantAdminCtx]) {
+      expect(
+        await dbError(
+          withContext(app.db, ctx, (tx) =>
+            tx.delete(categories).where(eq(categories.id, categoryId)),
+          ),
+        ),
+      ).toMatch(/permission denied/);
+    }
   });
 });
 

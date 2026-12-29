@@ -13,6 +13,7 @@ import {
   users,
 } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // O dono do banco (superusuário) prepara os dados; os testes rodam como app_user,
 // a mesma conexão que a API usa, e provam que o banco barra o acesso cruzado
@@ -65,10 +66,11 @@ async function seedTenant(db: Database, label: string, ibgeCode: string): Promis
       .insert(departments)
       .values({ tenantId, name: 'Obras' })
       .returning();
-    const [category] = await tx
-      .insert(categories)
-      .values({ tenantId, departmentId: department!.id, name: 'Buraco na via' })
-      .returning();
+    const category = await insertTestCategory(tx, {
+      tenantId,
+      departmentId: department!.id,
+      name: 'Buraco na via',
+    });
     const [occurrence] = await tx
       .insert(occurrences)
       .values({ tenantId, categoryId: category!.id, location: geoPoint(LOCATION) })
@@ -156,10 +158,16 @@ describe('isolamento por prefeitura (RLS)', () => {
         .set({ description: 'alterado por outra prefeitura' })
         .where(eq(requests.id, b.requestId))
         .returning(),
-      deleted: await tx.delete(categories).where(eq(categories.id, b.categoryId)).returning(),
+      deleted: await tx.delete(requests).where(eq(requests.id, b.requestId)).returning(),
     }));
     expect(result.updated).toHaveLength(0);
     expect(result.deleted).toHaveLength(0);
+    // Liberação de atividade nem a própria prefeitura apaga (0074).
+    await expect(
+      withContext(app.db, { tenantId: b.tenantId }, (tx) =>
+        tx.delete(categories).where(eq(categories.id, b.categoryId)),
+      ),
+    ).rejects.toThrow();
 
     const [original] = await owner.db.select().from(requests).where(eq(requests.id, b.requestId));
     expect(original!.description).toContain('principal de b');

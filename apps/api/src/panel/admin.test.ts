@@ -2,8 +2,6 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { createDatabase, schema, withContext } from '@alocidadao/db';
 import {
   categoriesResponseSchema,
-  categoryRowSchema,
-  DEFAULT_CLUSTER_RADIUS_M,
   managerRowSchema,
   managersResponseSchema,
   type LocateResponse,
@@ -15,6 +13,7 @@ import { panelAuthHeader } from '../test/panel.js';
 import { panelFixtures } from '../test/panel-fixtures.js';
 import { appAuthHeader, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { insertTestCategory } from '@alocidadao/db/testing';
 
 const { categories, departmentManagers, memberships, users } = schema;
 
@@ -117,20 +116,6 @@ describe('gestores, categorias e setores na API', () => {
       ],
       ['PATCH', `/panel/managers/${someId}`, { action: 'deactivate' }],
       ['GET', '/panel/categories'],
-      [
-        'POST',
-        '/panel/categories',
-        {
-          name: 'Nova',
-          icon: 'trees',
-          iconGroup: 'environment',
-          departmentId: base.worksId,
-          defaultDeadlineDays: 7,
-          clusterRadiusM: 20,
-          active: true,
-        },
-      ],
-      ['PATCH', `/panel/categories/${base.potholeId}`, { active: false }],
     ];
     for (const [method, url, payload] of calls) {
       const response = await call(method, url, base.managerId, base.tenantId, payload);
@@ -469,12 +454,19 @@ describe('gestores, categorias e setores na API', () => {
 
   it('categories are listed alphabetically, inactive included', async () => {
     const base = await seedBase();
-    await withContext(owner.db, { tenantId: base.tenantId }, (tx) =>
-      tx.insert(categories).values([
-        { tenantId: base.tenantId, departmentId: base.worksId, name: 'Calçada', active: false },
-        { tenantId: base.tenantId, departmentId: base.lightsId, name: 'Árvore caída' },
-      ]),
-    );
+    await withContext(owner.db, { tenantId: base.tenantId }, async (tx) => {
+      await insertTestCategory(tx, {
+        tenantId: base.tenantId,
+        departmentId: base.worksId,
+        name: 'Calçada',
+        active: false,
+      });
+      await insertTestCategory(tx, {
+        tenantId: base.tenantId,
+        departmentId: base.lightsId,
+        name: 'Árvore caída',
+      });
+    });
     const response = await call('GET', '/panel/categories', base.adminId, base.tenantId);
     expect(response.statusCode).toBe(200);
     const { items } = categoriesResponseSchema.parse(response.json());
@@ -490,65 +482,39 @@ describe('gestores, categorias e setores na API', () => {
     });
   });
 
-  it('admin creates and edits a category', async () => {
+  it('o painel não cria nem edita a liberação (backoffice, RF-20); a lista diz o workflow que vale', async () => {
     const base = await seedBase();
     const created = await call('POST', '/panel/categories', base.adminId, base.tenantId, {
       name: 'Mato alto',
-      icon: 'trees',
-      iconGroup: 'environment',
       departmentId: base.worksId,
-      defaultDeadlineDays: 10,
-      active: true,
     });
-    expect(created.statusCode).toBe(201);
-    const row = categoryRowSchema.parse(created.json());
-    expect(row).toMatchObject({
-      name: 'Mato alto',
-      icon: 'trees',
-      iconGroup: 'environment',
-      departmentName: 'Obras',
-      defaultDeadlineDays: 10,
-      // O painel não grava o raio: a categoria nasce com o padrão e o backoffice ajusta (#12).
-      clusterRadiusM: DEFAULT_CLUSTER_RADIUS_M,
-    });
-
-    const edited = await call('PATCH', `/panel/categories/${row.id}`, base.adminId, base.tenantId, {
-      departmentId: base.lightsId,
-      defaultDeadlineDays: 3,
-    });
-    expect(edited.statusCode).toBe(200);
-    expect(categoryRowSchema.parse(edited.json())).toMatchObject({
-      departmentName: 'Iluminação',
-      defaultDeadlineDays: 3,
-      name: 'Mato alto',
-    });
-
-    const missing = await call(
+    expect(created.statusCode).toBe(404);
+    const edited = await call(
       'PATCH',
-      `/panel/categories/${randomUUID()}`,
+      `/panel/categories/${base.potholeId}`,
       base.adminId,
       base.tenantId,
-      {
-        active: false,
-      },
+      { active: false },
     );
-    expect(missing.statusCode).toBe(404);
-    expect(missing.json()).toEqual({ code: 'category_not_found' });
+    expect(edited.statusCode).toBe(404);
 
-    const badDepartment = await call(
-      'PATCH',
-      `/panel/categories/${row.id}`,
-      base.adminId,
-      base.tenantId,
-      {
-        departmentId: randomUUID(),
-      },
+    const response = await call('GET', '/panel/categories', base.adminId, base.tenantId);
+    const { items } = categoriesResponseSchema.parse(response.json());
+    const pothole = items.find((item) => item.id === base.potholeId)!;
+    expect(pothole.active).toBe(true);
+    // Sem workflow próprio, vale o padrão da prefeitura (ou nenhum, se ela não tiver).
+    const [fallback] = await withContext(owner.db, { tenantId: base.tenantId }, (tx) =>
+      tx
+        .select({ name: schema.workflows.name })
+        .from(schema.workflows)
+        .where(
+          and(eq(schema.workflows.tenantId, base.tenantId), eq(schema.workflows.isDefault, true)),
+        ),
     );
-    expect(badDepartment.statusCode).toBe(422);
-    expect(badDepartment.json()).toEqual({ code: 'department_not_found' });
+    expect(pothole.effectiveWorkflowName).toBe(fallback?.name ?? null);
   });
 
-  it('toggling a category hides it from the citizen catalog', async () => {
+  it('a liberação desligada some do catálogo do cidadão', async () => {
     const base = await seedBase();
     // Prefeitura com fronteira própria num ponto sorteado, para o /citizen/locate achá-la.
     const lat = -(randomInt(1, 60) + Math.random());
@@ -570,64 +536,15 @@ describe('gestores, categorias e setores na API', () => {
     };
 
     expect(await catalog()).toEqual(['Buraco', 'Poste apagado']);
-    const off = await call(
-      'PATCH',
-      `/panel/categories/${base.potholeId}`,
-      base.adminId,
-      base.tenantId,
-      {
-        active: false,
-      },
-    );
-    expect(off.statusCode).toBe(200);
+    // A liberação é desligada no backoffice; aqui, direto no banco.
+    const setActive = (active: boolean) =>
+      withContext(owner.db, { tenantId: base.tenantId }, (tx) =>
+        tx.update(categories).set({ active }).where(eq(categories.id, base.potholeId)),
+      );
+    await setActive(false);
     expect(await catalog()).toEqual(['Poste apagado']);
-    const on = await call(
-      'PATCH',
-      `/panel/categories/${base.potholeId}`,
-      base.adminId,
-      base.tenantId,
-      {
-        active: true,
-      },
-    );
-    expect(on.statusCode).toBe(200);
+    await setActive(true);
     expect(await catalog()).toEqual(['Buraco', 'Poste apagado']);
-  });
-
-  it('category with a repeated name is 409', async () => {
-    const base = await seedBase();
-    const body = {
-      name: 'Buraco',
-      icon: 'trees',
-      iconGroup: 'infrastructure',
-      departmentId: base.worksId,
-      defaultDeadlineDays: 7,
-      clusterRadiusM: 20,
-      active: true,
-    };
-    const created = await call('POST', '/panel/categories', base.adminId, base.tenantId, body);
-    expect(created.statusCode).toBe(409);
-    expect(created.json()).toEqual({ code: 'category_name_taken' });
-
-    const renamed = await call(
-      'PATCH',
-      `/panel/categories/${base.lampId}`,
-      base.adminId,
-      base.tenantId,
-      {
-        name: 'Buraco',
-      },
-    );
-    expect(renamed.statusCode).toBe(409);
-    expect(renamed.json()).toEqual({ code: 'category_name_taken' });
-
-    const unknown = await call('POST', '/panel/categories', base.adminId, base.tenantId, {
-      ...body,
-      name: 'Outra',
-      departmentId: randomUUID(),
-    });
-    expect(unknown.statusCode).toBe(422);
-    expect(unknown.json()).toEqual({ code: 'department_not_found' });
   });
 
   it('department writes are not exposed in /panel (managed in backoffice)', async () => {
@@ -648,43 +565,21 @@ describe('gestores, categorias e setores na API', () => {
 });
 
 describe('secretaria desligada pela equipe Alô Cidadão (RF-13)', () => {
-  /** Prefeitura base com uma categoria e um gestor em Iluminação, que é desligada em seguida. */
+  /** Prefeitura base com um gestor em Iluminação, que é desligada em seguida. */
   async function seedUnlinked() {
     const base = await seedBase();
     const lightsManagerId = await fx.newManager(base.tenantId, [base.worksId, base.lightsId]);
-    const created = await call('POST', '/panel/categories', base.adminId, base.tenantId, {
-      name: `Poste sem luz ${randomUUID().slice(0, 6)}`,
-      icon: 'trees',
-      iconGroup: 'infrastructure',
-      departmentId: base.lightsId,
-      defaultDeadlineDays: 5,
-      clusterRadiusM: 20,
-      active: true,
-    });
-    expect(created.statusCode).toBe(201);
     await withContext(owner.db, { tenantId: base.tenantId }, (tx) =>
       tx
         .update(schema.departments)
         .set({ active: false })
         .where(eq(schema.departments.id, base.lightsId)),
     );
-    return { ...base, lightsManagerId, categoryId: categoryRowSchema.parse(created.json()).id };
+    return { ...base, lightsManagerId };
   }
 
-  it('não aceita vínculo novo com ela: categoria, gestor e equipe', async () => {
+  it('não aceita vínculo novo com ela: gestor e equipe', async () => {
     const base = await seedUnlinked();
-    const category = await call('POST', '/panel/categories', base.adminId, base.tenantId, {
-      name: `Fio solto ${randomUUID().slice(0, 6)}`,
-      icon: 'trees',
-      iconGroup: 'infrastructure',
-      departmentId: base.lightsId,
-      defaultDeadlineDays: 5,
-      clusterRadiusM: 20,
-      active: true,
-    });
-    expect(category.statusCode).toBe(422);
-    expect(category.json()).toEqual({ code: 'department_not_found' });
-
     const cpf = newCpf();
     const manager = await call('POST', '/panel/managers', base.adminId, base.tenantId, {
       name: 'Fulano',
@@ -718,55 +613,6 @@ describe('secretaria desligada pela equipe Alô Cidadão (RF-13)', () => {
 
   it('o vínculo que já existe continua valendo ao editar', async () => {
     const base = await seedUnlinked();
-    const edited = await call(
-      'PATCH',
-      `/panel/categories/${base.categoryId}`,
-      base.adminId,
-      base.tenantId,
-      { departmentId: base.lightsId, defaultDeadlineDays: 3 },
-    );
-    expect(edited.statusCode).toBe(200);
-    expect(categoryRowSchema.parse(edited.json()).defaultDeadlineDays).toBe(3);
-
-    // Desativar passa; reativar na secretaria desligada é vínculo novo e é recusado.
-    const off = await call(
-      'PATCH',
-      `/panel/categories/${base.categoryId}`,
-      base.adminId,
-      base.tenantId,
-      {
-        active: false,
-      },
-    );
-    expect(off.statusCode).toBe(200);
-    const on = await call(
-      'PATCH',
-      `/panel/categories/${base.categoryId}`,
-      base.adminId,
-      base.tenantId,
-      {
-        active: true,
-      },
-    );
-    expect(on.statusCode).toBe(422);
-    expect(on.json()).toEqual({ code: 'department_not_found' });
-
-    const moveIn = await call('POST', '/panel/categories', base.adminId, base.tenantId, {
-      name: `Calçada torta ${randomUUID().slice(0, 6)}`,
-      icon: 'trees',
-      iconGroup: 'infrastructure',
-      departmentId: base.worksId,
-      defaultDeadlineDays: 5,
-      clusterRadiusM: 20,
-      active: true,
-    });
-    const movedId = categoryRowSchema.parse(moveIn.json()).id;
-    const move = await call('PATCH', `/panel/categories/${movedId}`, base.adminId, base.tenantId, {
-      departmentId: base.lightsId,
-    });
-    expect(move.statusCode).toBe(422);
-    expect(move.json()).toEqual({ code: 'department_not_found' });
-
     const managerUrl = `/panel/managers/${base.lightsManagerId}`;
     const deactivate = await call('PATCH', managerUrl, base.adminId, base.tenantId, {
       action: 'deactivate',

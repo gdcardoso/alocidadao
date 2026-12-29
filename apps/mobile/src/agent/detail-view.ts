@@ -60,10 +60,10 @@ export interface ReportView {
   /** `'20 out, 08:12'`. */
   date: string;
   /**
-   * Respostas da abertura (#11), na ordem das perguntas. `risky`: Sim numa pergunta de risco
-   * (a tela destaca com texto, não só cor). Vazio sem respostas.
+   * O problema e as respostas da abertura, na ordem do formulário da época. `risky`: a resposta
+   * indica risco (a tela destaca com texto, não só cor). Vazio sem nada.
    */
-  answers: { questionId: string; question: string; answer: 'Sim' | 'Não'; risky: boolean }[];
+  answers: { key: string; question: string; answer: string; risky: boolean }[];
 }
 
 /**
@@ -177,12 +177,17 @@ export function toAgentDetail(
     text: report.description.trim() || 'Sem observação',
     empty: !report.description.trim(),
     date: formatDayTime(report.createdAt),
-    answers: (report.answers ?? []).map((item) => ({
-      questionId: item.questionId,
-      question: item.text,
-      answer: item.answer ? 'Sim' : 'Não',
-      risky: item.risk && item.answer,
-    })),
+    answers: [
+      ...(report.problem
+        ? [{ key: 'problem', question: 'Problema', answer: report.problem.name, risky: false }]
+        : []),
+      ...report.answers.map((item, index) => ({
+        key: `${index}:${item.label}`,
+        question: item.label,
+        answer: item.display,
+        risky: item.risk,
+      })),
+    ],
   }));
 
   return {

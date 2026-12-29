@@ -10,14 +10,20 @@ import {
   CLUSTERABLE_OCCURRENCE_STATUSES,
   PUBLIC_STATUS_TO_OCCURRENCE_STATUS,
   apiErrorSchema,
+  PROBLEM_OTHER,
   createRequestInputSchema,
   createRequestResponseSchema,
-  validateAnswers,
+  formSnapshot,
+  openingErrorSchema,
+  problemSnapshot,
+  validateOpening,
   type CreateRequestInput,
   type CreateRequestResponse,
+  type FormDefinition,
+  type OpeningError,
   type RequestStatus,
 } from '@alocidadao/shared';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -45,11 +51,23 @@ const {
 const CREATE_REQUEST_KIND = 'create_request';
 
 const municipalitySchema = z.object({ ibgeCode: z.string(), name: z.string(), state: z.string() });
-/** 422 com o município do ponto, quando há; os outros 422 trazem só o código. */
+/**
+ * 422 com o município do ponto, quando há; `form_invalid` traz os campos recusados; os outros 422
+ * trazem só o código.
+ */
 const unprocessableSchema = z.object({
   code: z.string(),
   municipality: municipalitySchema.nullable().optional(),
+  fields: z.array(openingErrorSchema).optional(),
 });
+
+/** Recusas da abertura pelo formulário da atividade (RF-35). */
+type OpeningRefusal =
+  | 'problem_required'
+  | 'problem_invalid'
+  | 'form_changed'
+  | 'anonymous_not_allowed'
+  | 'form_invalid';
 
 type Municipality = z.infer<typeof municipalitySchema>;
 
@@ -60,7 +78,8 @@ type Outcome =
   | { kind: 'client_action_conflict' }
   | { kind: 'photo_already_used' }
   | { kind: 'category_unavailable' }
-  | { kind: 'invalid_answers'; reason: 'unknown_question' | 'missing_answer' | 'duplicate_answer' }
+  | { kind: 'activity_link_only' }
+  | { kind: OpeningRefusal; fields: OpeningError[] }
   | { kind: 'storage_not_configured' }
   | { kind: 'photo_missing' }
   | { kind: 'occurrence_unavailable' };
@@ -104,6 +123,66 @@ export async function photosExist(
   return true;
 }
 
+interface OpeningActivityRow extends Record<string, unknown> {
+  mode: 'request' | 'link_only';
+  allow_other: boolean;
+  form_id: string;
+  form_name: string;
+  definition: FormDefinition;
+  problems: { id: string; name: string; risk: boolean }[];
+}
+
+/**
+ * A atividade da liberação, como vale agora: o modo, os problemas ativos (com o risco) e o
+ * formulário (o da atividade ou o padrão). Nada quando a liberação ou a atividade estão inativas.
+ */
+async function openingActivity(
+  tx: Transaction,
+  tenantId: string,
+  categoryId: string,
+): Promise<OpeningActivityRow | undefined> {
+  const { rows } = await tx.execute<OpeningActivityRow>(sql`
+    SELECT a.mode, a.allow_other, form.id AS form_id, form.name AS form_name, form.definition,
+      coalesce((
+        SELECT json_agg(
+          json_build_object('id', p.id, 'name', p.name, 'risk', p.risk) ORDER BY ap.position
+        )
+        FROM activity_problems ap
+        JOIN problems p ON p.id = ap.problem_id
+        WHERE ap.activity_id = a.id AND p.active
+      ), '[]'::json) AS problems
+    FROM ${categories} c
+    JOIN activities a ON a.id = c.activity_id
+    JOIN LATERAL (
+      SELECT f.id, f.name, f.definition FROM forms f
+      WHERE (a.form_id IS NOT NULL AND f.id = a.form_id) OR (a.form_id IS NULL AND f.is_default)
+      LIMIT 1
+    ) form ON true
+    WHERE c.id = ${categoryId} AND c.tenant_id = ${tenantId} AND c.active AND a.active
+  `);
+  return rows[0];
+}
+
+/**
+ * Qual recusa vai para o app, em ordem: o problema primeiro (o app antigo não manda nenhum),
+ * depois um campo que o formulário não tem mais (o app recarrega o `locate`), o anonimato e, por
+ * fim, os campos que faltam ou não valem.
+ */
+function openingRefusal(errors: OpeningError[]): { kind: OpeningRefusal; fields: OpeningError[] } {
+  const problem = errors.find((error) => error.field === 'problem');
+  if (problem) {
+    return {
+      kind: problem.code === 'required' ? 'problem_required' : 'problem_invalid',
+      fields: [problem],
+    };
+  }
+  const unknown = errors.filter((error) => error.code === 'unknown');
+  if (unknown.length > 0) return { kind: 'form_changed', fields: unknown };
+  const anonymous = errors.find((error) => error.field === 'anonymous');
+  if (anonymous) return { kind: 'anonymous_not_allowed', fields: [anonymous] };
+  return { kind: 'form_invalid', fields: errors };
+}
+
 /** Entra na prefeitura que atende o ponto ajustado; sem ela, devolve o município (ou null). */
 async function enterTenantAt(
   tx: Transaction,
@@ -131,26 +210,42 @@ async function createRequest(
   const stored = await findStoredRequest(tx, input.clientActionId, userId);
   if (stored) return stored;
 
-  const [category] = await tx
-    .select({ id: categories.id, questions: categories.extraFields })
-    .from(categories)
-    .where(
-      and(
-        eq(categories.id, input.categoryId),
-        eq(categories.tenantId, tenantId),
-        eq(categories.active, true),
-      ),
-    );
-  if (!category) return { kind: 'category_unavailable' };
+  const activity = await openingActivity(tx, tenantId, input.categoryId);
+  if (!activity) return { kind: 'category_unavailable' };
+  if (activity.mode === 'link_only') return { kind: 'activity_link_only' };
 
-  // Respostas conferidas com as perguntas de agora; o snapshot guarda o texto e o risco como
-  // estavam na abertura (editar a pergunta depois não muda esta solicitação).
-  const answers = validateAnswers(category.questions, input.answers);
-  if (!answers.ok) return { kind: 'invalid_answers', reason: answers.error };
+  // Conferida com o formulário e os problemas de agora; a cópia guarda o problema, os campos e
+  // as respostas como estavam na abertura (mudar o formulário depois não muda esta solicitação).
+  const opening = validateOpening({
+    form: activity.definition,
+    problems: activity.problems,
+    allowOther: activity.allow_other,
+    problemId: input.problemId,
+    description: input.description,
+    photoCount: input.photoKeys.length,
+    answers: input.answers,
+    anonymous: input.anonymous,
+  });
+  if (!opening.ok) return openingRefusal(opening.errors);
+  const problemId = input.problemId!;
+  const chosenProblem =
+    problemId === PROBLEM_OTHER
+      ? PROBLEM_OTHER
+      : activity.problems.find((problem) => problem.id === problemId)!;
+  const extra = {
+    problem: problemSnapshot(chosenProblem),
+    form: formSnapshot(
+      { id: activity.form_id, name: activity.form_name, definition: activity.definition },
+      opening.values,
+    ),
+  };
 
-  if (!storage) return { kind: 'storage_not_configured' };
-  if (!(await photosExist(storage, secret, userId, input.photoKeys)))
-    return { kind: 'photo_missing' };
+  if (input.photoKeys.length > 0) {
+    if (!storage) return { kind: 'storage_not_configured' };
+    if (!(await photosExist(storage, secret, userId, input.photoKeys))) {
+      return { kind: 'photo_missing' };
+    }
+  }
 
   let occurrenceId: string;
   let status: RequestStatus;
@@ -224,28 +319,33 @@ async function createRequest(
       categoryId: input.categoryId,
       occurrenceId,
       status,
-      description: input.description ?? '',
+      description: input.description?.trim() ?? '',
       location: geoPoint(input.location),
       gpsLocation: geoPoint(input.gpsLocation),
       address: input.address ?? null,
       device: input.device ?? null,
-      extra: { answers: answers.snapshot },
+      problemId: chosenProblem === PROBLEM_OTHER ? null : chosenProblem.id,
+      problemOther: chosenProblem === PROBLEM_OTHER,
+      anonymous: input.anonymous ?? false,
+      extra,
       statusChangedAt: occurredAt,
       createdAt: occurredAt,
     })
     .returning({ id: requests.id, protocol: requests.protocol });
   const requestId = request!.id;
 
-  // Fotos do cidadão não passam por revisão (review fica nulo).
-  await tx.insert(photos).values(
-    input.photoKeys.map((storageKey) => ({
-      tenantId,
-      requestId,
-      storageKey,
-      uploadedBy: userId,
-      purpose: 'report' as const,
-    })),
-  );
+  // Fotos do cidadão não passam por revisão (review fica nulo). O formulário pode não pedir foto.
+  if (input.photoKeys.length > 0) {
+    await tx.insert(photos).values(
+      input.photoKeys.map((storageKey) => ({
+        tenantId,
+        requestId,
+        storageKey,
+        uploadedBy: userId,
+        purpose: 'report' as const,
+      })),
+    );
+  }
   await tx.insert(statusEvents).values({
     tenantId,
     occurrenceId,
@@ -340,14 +440,19 @@ export function registerCreateRequestRoutes(
           return reply
             .code(422)
             .send({ code: 'municipality_not_served', municipality: outcome.municipality });
-        case 'invalid_answers':
-          // O app com categorias antigas recarrega ao receber este código.
+        case 'problem_required':
+        case 'problem_invalid':
+        case 'form_changed':
+        case 'anonymous_not_allowed':
+        case 'form_invalid':
+          // Pico de `problem_required` depois de publicar: tester com o app antigo.
           request.log.warn(
-            { categoryId: input.categoryId, reason: outcome.reason },
-            'invalid_answers',
+            { categoryId: input.categoryId, code: outcome.kind, fields: outcome.fields },
+            'create_request_refused',
           );
-          return reply.code(422).send({ code: outcome.kind });
+          return reply.code(422).send({ code: outcome.kind, fields: outcome.fields });
         case 'category_unavailable':
+        case 'activity_link_only':
         case 'photo_missing':
           return reply.code(422).send({ code: outcome.kind });
         case 'client_action_conflict':

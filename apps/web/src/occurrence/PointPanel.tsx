@@ -1,7 +1,6 @@
 import { ApiError } from '@alocidadao/api-client';
 import {
   deadlineTag,
-  hasRisk as hasRiskAnswer,
   IMPEDIMENT_REASON_LABELS,
   MAX_SUGGESTIONS,
   PANEL_OCCURRENCE_STATUS_LABELS,
@@ -308,7 +307,7 @@ export function PointPanel({
   const canSplit = hasUnchecked && uncheckedIds.length < detail.requests.length;
   const hiddenCount = detail.requests.length - VISIBLE_REPORTS;
   // O mesmo OR das listas: algum relato ativo indicou risco (#11).
-  const hasRisk = detail.requests.some((request) => hasRiskAnswer(request.answers));
+  const hasRisk = detail.requests.some((request) => request.hasRisk);
   const requests = expanded ? detail.requests : detail.requests.slice(0, VISIBLE_REPORTS);
   const suggestions =
     inTriage || inProgress
@@ -413,9 +412,9 @@ export function PointPanel({
               <div className={styles.reportTexts}>
                 <p className={styles.reportText}>{request.description ?? 'Sem observação'}</p>
                 <p className={styles.reportMeta}>{reportMeta(request)}</p>
-                {/* Respostas da abertura (#11): só em categoria que pergunta, ou se vieram. */}
-                {detail.category.hasQuestions || request.answers ? (
-                  <CitizenAnswers answers={request.answers} />
+                {/* O que o cidadão informou na abertura: o problema e o formulário da época. */}
+                {request.problem || request.answers.length > 0 ? (
+                  <CitizenAnswers answers={request.answers} problem={request.problem} />
                 ) : null}
               </div>
             </li>

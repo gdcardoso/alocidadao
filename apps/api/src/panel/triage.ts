@@ -157,6 +157,8 @@ async function triageRows(
               AND o.category_id = occurrences.category_id
               AND o.id <> occurrences.id
               AND o.status IN (${sqlList(CLUSTERABLE_OCCURRENCE_STATUSES)})
+              -- Raio 0 desliga a duplicidade da atividade.
+              AND categories.cluster_radius_m > 0
               AND ST_DWithin(
                 o.location::geography,
                 occurrences.location::geography,

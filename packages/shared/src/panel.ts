@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { impedimentReasonSchema, reworkReasonSchema } from './agent.js';
-import { answerSnapshotSchema } from './category-questions.js';
+import { requestAnswerViewSchema, requestProblemViewSchema } from './activity-catalog.js';
 import { DEADLINE_FILTERS, DEADLINE_STATUSES } from './deadline.js';
 import { ICON_GROUPS } from './enums.js';
 import { geoPointSchema } from './geo.js';
@@ -234,8 +234,6 @@ export const occurrenceDetailSchema = z.object({
     defaultDeadlineDays: z.number().int(),
     departmentId: z.uuid(),
     departmentName: z.string(),
-    /** A categoria faz perguntas na abertura (#11): sem elas, o relato não mostra "Sem respostas". */
-    hasQuestions: z.boolean().default(false),
   }),
   address: z.string().nullable(),
   location: geoPointSchema,
@@ -248,8 +246,14 @@ export const occurrenceDetailSchema = z.object({
       createdAt: z.iso.datetime(),
       distanceM: z.number(),
       photoUrl: z.string().nullable(),
-      /** Respostas da abertura (#11) como eram quando o cidadão respondeu; null sem respostas. */
-      answers: z.array(answerSnapshotSchema).nullable().default(null),
+      /** Problema escolhido na abertura; nulo nas solicitações de antes do catálogo de atividades. */
+      problem: requestProblemViewSchema.nullable().default(null),
+      /** Respostas da abertura (perguntas antigas e formulário) como eram na época. */
+      answers: z.array(requestAnswerViewSchema).default([]),
+      /** O cidadão pediu anonimato: a tela mostra "Cidadão anônimo" (RF-32). */
+      anonymous: z.boolean().default(false),
+      /** O relato indicou risco: pelo problema, por uma opção ou por "Sim" numa pergunta (RF-26). */
+      hasRisk: z.boolean().default(false),
     }),
   ),
   /** Relatos cancelados pelo cidadão: fora da contagem e das ações, só para mostrar. */

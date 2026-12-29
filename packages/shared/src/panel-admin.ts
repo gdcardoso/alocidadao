@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { phoneSchema } from './auth.js';
 import { cpfSchema } from './cpf.js';
 import { PLANS } from './backoffice.js';
-import { categoryQuestionSchema } from './category-questions.js';
 import { ICON_GROUPS, MEMBERSHIP_STATUSES, TENANT_STATUSES, type IconGroup } from './enums.js';
 import { geoPointSchema } from './geo.js';
 import { PANEL_ROLES } from './panel.js';
@@ -280,30 +279,16 @@ export const categoryRowSchema = z.object({
   defaultDeadlineDays: z.number().int(),
   clusterRadiusM: z.number(),
   active: z.boolean(),
-  /** Perguntas da abertura (#11): a prefeitura só lê; a equipe Alô Cidadão edita no backoffice. */
-  questions: z.array(categoryQuestionSchema).default([]),
+  /**
+   * Workflow que a próxima abertura segue: o vinculado ou, sem vínculo, o padrão da prefeitura.
+   * Nulo só sem workflow padrão.
+   */
+  effectiveWorkflowName: z.string().nullable().default(null),
 });
 export type CategoryRow = z.infer<typeof categoryRowSchema>;
 
 export const categoriesResponseSchema = z.object({ items: z.array(categoryRowSchema) });
 export type CategoriesResponse = z.infer<typeof categoriesResponseSchema>;
-
-const ICON_KEYS = CATEGORY_ICON_OPTIONS.map((option) => option.key);
-
-export const categoryCreateBodySchema = z.object({
-  name: nameSchema(CATEGORY_NAME_MAX),
-  icon: z.string().refine((key) => ICON_KEYS.includes(key), { message: 'Ícone não permitido' }),
-  iconGroup: iconGroupSchema,
-  departmentId: z.uuid(),
-  defaultDeadlineDays: z.number().int().min(1).max(DEADLINE_DAYS_MAX),
-  active: z.boolean(),
-});
-export type CategoryCreateBody = z.infer<typeof categoryCreateBodySchema>;
-
-export const categoryUpdateBodySchema = categoryCreateBodySchema
-  .partial()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Informe ao menos um campo' });
-export type CategoryUpdateBody = z.infer<typeof categoryUpdateBodySchema>;
 
 // Setores
 

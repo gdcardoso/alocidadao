@@ -4,7 +4,6 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, geoPoint, withContext, type Database } from './client.js';
 import {
-  categories,
   departments,
   memberships,
   occurrences,
@@ -16,6 +15,7 @@ import {
   users,
   workOrders,
 } from './schema.js';
+import { insertTestCategory } from './testing.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
 
 // O dono do banco prepara os dados; os testes rodam como app_user (mesma conexão da API).
@@ -78,13 +78,16 @@ async function seedTenant(db: Database, label: string, ibgeCode: string): Promis
       .insert(teams)
       .values({ tenantId, departmentId: department!.id, name: 'Equipe 1' })
       .returning();
-    const [category, otherCategory] = await tx
-      .insert(categories)
-      .values([
-        { tenantId, departmentId: department!.id, name: 'Buraco na via' },
-        { tenantId, departmentId: department!.id, name: 'Calçada quebrada' },
-      ])
-      .returning();
+    const category = await insertTestCategory(tx, {
+      tenantId,
+      departmentId: department!.id,
+      name: 'Buraco na via',
+    });
+    const otherCategory = await insertTestCategory(tx, {
+      tenantId,
+      departmentId: department!.id,
+      name: 'Calçada quebrada',
+    });
     const [occurrence] = await tx
       .insert(occurrences)
       .values({ tenantId, categoryId: category!.id, location: geoPoint(GPS) })

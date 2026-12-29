@@ -9,16 +9,9 @@ import {
   findSimilarOccurrences,
   sortedPair,
 } from './geo.js';
-import {
-  categories,
-  departments,
-  memberships,
-  occurrences,
-  requests,
-  tenants,
-  users,
-} from './schema.js';
+import { departments, memberships, occurrences, requests, tenants, users } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // O dono do banco prepara os dados; as consultas rodam como app_user, a mesma conexão da API.
 
@@ -89,15 +82,12 @@ async function seedTenant(
 /** Categoria nova com raio de 20 m, para cada teste ter o seu conjunto de ocorrências. */
 async function newCategory(seed: TenantSeed): Promise<string> {
   return withContext(owner.db, { tenantId: seed.tenantId }, async (tx) => {
-    const [row] = await tx
-      .insert(categories)
-      .values({
-        tenantId: seed.tenantId,
-        departmentId: seed.departmentId,
-        name: `Buraco ${randomUUID()}`,
-        clusterRadiusM: 20,
-      })
-      .returning();
+    const row = await insertTestCategory(tx, {
+      tenantId: seed.tenantId,
+      departmentId: seed.departmentId,
+      name: `Buraco ${randomUUID()}`,
+      clusterRadiusM: 20,
+    });
     return row!.id;
   });
 }

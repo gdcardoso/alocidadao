@@ -3,8 +3,9 @@ import { eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, geoPoint, withContext } from './client.js';
 import { parseIbgeNeighborhoods, upsertIbgeNeighborhoods } from './neighborhoods.js';
-import { categories, departments, occurrences, tenantNeighborhoods, tenants } from './schema.js';
+import { departments, occurrences, tenantNeighborhoods, tenants } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // O dono do banco prepara os dados e carrega a malha do IBGE; a camada própria é carregada
 // como app_user, com o papel de admin ou de suporte no contexto, a mesma conexão da API.
@@ -42,10 +43,11 @@ async function seedTenant(label: string, ibgeCode: string) {
     .insert(departments)
     .values({ tenantId: tenant!.id, name: 'Obras' })
     .returning();
-  const [category] = await owner.db
-    .insert(categories)
-    .values({ tenantId: tenant!.id, departmentId: department!.id, name: 'Buraco' })
-    .returning();
+  const category = await insertTestCategory(owner.db, {
+    tenantId: tenant!.id,
+    departmentId: department!.id,
+    name: 'Buraco',
+  });
   return { tenantId: tenant!.id, categoryId: category!.id };
 }
 

@@ -214,7 +214,7 @@ export const REJECTION_CODES: readonly string[] = [
   'municipality_not_served',
   'category_unavailable',
   // Só se a reenviada sem respostas também for recusada assim (não deveria: ver abaixo).
-  'invalid_answers',
+  'form_changed',
 ];
 
 /**
@@ -270,7 +270,7 @@ export interface ProcessOutboxDeps {
    */
   ownerId?: string | null;
   /**
-   * Envio imediato pela tela (`submitCreateRequest`): a recusa `invalid_answers` volta para a
+   * Envio imediato pela tela (`submitCreateRequest`): a recusa `form_changed` volta para a
    * tela, que recarrega as perguntas e pede as respostas de novo. Na fila de fundo (padrão), o
    * relato é reenviado uma vez sem as respostas (#11).
    */
@@ -414,7 +414,7 @@ async function sendCreateRequest(deps: ProcessOutboxDeps, item: OutboxItem): Pro
 
   if (
     outcome.kind === 'rejected' &&
-    outcome.code === 'invalid_answers' &&
+    outcome.code === 'form_changed' &&
     input.answers &&
     !deps.interactive
   ) {

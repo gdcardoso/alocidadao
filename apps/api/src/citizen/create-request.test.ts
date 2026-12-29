@@ -5,10 +5,11 @@ import type {
   ConnectionContext,
   CreateRequestInput,
   CreateRequestResponse,
+  FormDefinition,
   GeoPoint,
   OccurrenceStatus,
 } from '@alocidadao/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { createStorage, newRequestPhotoKey } from '../storage/s3.js';
@@ -16,6 +17,7 @@ import { testStorageConfig } from '../storage/test-fixtures.js';
 import { panelAuthHeader } from '../test/panel.js';
 import { appAuthHeader, TEST_AUTH_SECRET, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
+import { insertTestCategory } from '@alocidadao/db/testing';
 
 const {
   users,
@@ -27,6 +29,9 @@ const {
   photos,
   statusEvents,
   clientActions,
+  activities,
+  activityProblems,
+  problems,
 } = schema;
 
 const owner = createDatabase(API_TEST_OWNER_URL);
@@ -48,6 +53,8 @@ let app: Awaited<ReturnType<typeof buildApp>>;
 let demoTenantId: string;
 let managerId: string;
 let categoryId: string;
+/** Problema "Tapa-buraco" de Pavimentação e Vias: o que o body padrão escolhe. */
+let problemId: string;
 let citizenId: string;
 let headers: Record<string, string>;
 
@@ -90,6 +97,7 @@ async function body(overrides: Partial<CreateRequestInput> = {}): Promise<Create
     address: 'Rua das Flores, 120',
     photoKeys: overrides.photoKeys ?? [await uploadPhoto()],
     connection,
+    problemId,
     ...overrides,
   };
 }
@@ -108,6 +116,64 @@ async function createOccurrence(status: OccurrenceStatus, point = randomDemoPoin
   });
 }
 
+async function problemByName(name: string) {
+  const { rows } = await owner.db.execute<{ id: string }>(
+    sql`SELECT id FROM problems WHERE name = ${name}`,
+  );
+  return rows[0]!.id;
+}
+
+/**
+ * A liberação da atividade do catálogo na prefeitura demo: o id que a abertura envia, os
+ * problemas em ordem e o formulário que vale (o da atividade ou o padrão).
+ */
+async function released(activityName: string) {
+  const { rows } = await owner.db.execute<{
+    category_id: string;
+    problem_ids: string[];
+    definition: FormDefinition;
+  }>(sql`
+    SELECT c.id AS category_id,
+      array(SELECT ap.problem_id::text FROM activity_problems ap
+            WHERE ap.activity_id = a.id ORDER BY ap.position) AS problem_ids,
+      coalesce(f.definition, (SELECT d.definition FROM forms d WHERE d.is_default)) AS definition
+    FROM categories c
+    JOIN activities a ON a.id = c.activity_id
+    LEFT JOIN forms f ON f.id = a.form_id
+    WHERE c.tenant_id = ${demoTenantId} AND a.name = ${activityName}
+  `);
+  const row = rows[0]!;
+  const field = (label: string) => row.definition.fields.find((f) => f.label === label)!;
+  return { categoryId: row.category_id, problemIds: row.problem_ids, form: row.definition, field };
+}
+
+/** Atividade nova, com um problema, liberada na prefeitura demo. */
+async function newReleasedActivity(values: Partial<typeof activities.$inferInsert> = {}) {
+  const [department] = await owner.db
+    .select({ id: departments.id })
+    .from(departments)
+    .where(eq(departments.tenantId, demoTenantId))
+    .limit(1);
+  const [activity] = await owner.db
+    .insert(activities)
+    .values({ name: `Temporária ${randomUUID()}`, ...values })
+    .returning();
+  const [problem] = await owner.db
+    .insert(problems)
+    .values({ name: `Problema ${randomUUID()}` })
+    .returning();
+  await owner.db
+    .insert(activityProblems)
+    .values({ activityId: activity!.id, problemId: problem!.id, position: 0 });
+  const category = await insertTestCategory(owner.db, {
+    tenantId: demoTenantId,
+    departmentId: department!.id,
+    activityId: activity!.id,
+    name: activity!.name,
+  });
+  return { categoryId: category.id, problemId: problem!.id, activityId: activity!.id };
+}
+
 beforeAll(async () => {
   const seeded = await seedDev(owner.db);
   demoTenantId = seeded.tenantId;
@@ -117,6 +183,7 @@ beforeAll(async () => {
     .from(categories)
     .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Pavimentação e Vias')));
   categoryId = category!.id;
+  problemId = await problemByName('Tapa-buraco');
   citizenId = await createCitizen();
   headers = await appAuthHeader(appDb.db, citizenId);
   app = await buildApp({
@@ -341,11 +408,10 @@ describe('POST /citizen/requests', () => {
 
   it('supporting an occurrence of another category is 409', async () => {
     const occurrenceId = await createOccurrence('triage');
-    const [other] = await owner.db
-      .select({ id: categories.id })
-      .from(categories)
-      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação Pública')));
-    const res = await post(await body({ occurrenceId, categoryId: other!.id }));
+    const other = await newReleasedActivity();
+    const res = await post(
+      await body({ occurrenceId, categoryId: other.categoryId, problemId: other.problemId }),
+    );
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual({ code: 'occurrence_unavailable' });
   });
@@ -371,26 +437,14 @@ describe('POST /citizen/requests', () => {
   });
 
   it('replay wins even when the category was deactivated since', async () => {
-    const [department] = await owner.db
-      .select({ id: departments.id })
-      .from(departments)
-      .where(eq(departments.tenantId, demoTenantId))
-      .limit(1);
-    const [temporary] = await owner.db
-      .insert(categories)
-      .values({
-        tenantId: demoTenantId,
-        departmentId: department!.id,
-        name: `Temporária ${randomUUID()}`,
-      })
-      .returning({ id: categories.id });
-    const input = await body({ categoryId: temporary!.id });
+    const temporary = await newReleasedActivity();
+    const input = await body({ categoryId: temporary.categoryId, problemId: temporary.problemId });
     const first = await post(input);
-    expect(first.statusCode).toBe(201);
+    expect(first.statusCode, first.body).toBe(201);
     await owner.db
       .update(categories)
       .set({ active: false })
-      .where(eq(categories.id, temporary!.id));
+      .where(eq(categories.id, temporary.categoryId));
     const second = await post(input);
     expect(second.statusCode).toBe(200);
     expect(second.json<CreateRequestResponse>().duplicate).toBe(true);
@@ -439,12 +493,13 @@ describe('POST /citizen/requests', () => {
       .insert(departments)
       .values({ tenantId: tenant!.id, name: 'Obras' })
       .returning({ id: departments.id });
-    const [foreign] = await owner.db
-      .insert(categories)
-      .values({ tenantId: tenant!.id, departmentId: department!.id, name: 'Buraco na via' })
-      .returning({ id: categories.id });
+    const foreign = await insertTestCategory(owner.db, {
+      tenantId: tenant!.id,
+      departmentId: department!.id,
+      name: 'Buraco na via',
+    });
 
-    const res = await post(await body({ categoryId: foreign!.id }));
+    const res = await post(await body({ categoryId: foreign.id }));
     expect(res.statusCode).toBe(422);
     expect(res.json()).toEqual({ code: 'category_unavailable' });
   });
@@ -498,187 +553,298 @@ describe('POST /citizen/requests', () => {
   });
 });
 
-describe('respostas às perguntas da categoria (#11)', () => {
-  const pista = { id: randomUUID(), text: 'O buraco está no meio da pista?', risk: true };
-  const sinal = { id: randomUUID(), text: 'Tem sinalização no local?', risk: false };
-
-  const setQuestions = (questions: (typeof pista)[]) =>
-    owner.db
-      .update(categories)
-      .set({ extraFields: questions })
-      .where(eq(categories.id, categoryId));
-
-  const storedRequest = async (requestId: string) => {
+describe('abertura com o catálogo de atividades', () => {
+  const stored = async (requestId: string) => {
     const [row] = await owner.db
-      .select({ extra: requests.extra, hasRisk: requests.hasRisk })
+      .select({
+        problemId: requests.problemId,
+        problemOther: requests.problemOther,
+        anonymous: requests.anonymous,
+        extra: requests.extra,
+        hasRisk: requests.hasRisk,
+        description: requests.description,
+      })
       .from(requests)
       .where(eq(requests.id, requestId));
     return row!;
   };
+  const created = (res: { json: <T>() => T }) => res.json<CreateRequestResponse>().requestId;
 
-  beforeAll(async () => {
-    await setQuestions([pista, sinal]);
-  });
+  it('Cascalho: grava a cópia do problema e do formulário; sem o aceite obrigatório, recusa o campo', async () => {
+    const gravel = await released('Apoio a Obras / Materiais');
+    const purpose = gravel.field('Finalidade');
+    const amount = gravel.field('Quantidade estimada');
+    const accept = gravel.field(
+      'Estou ciente de que o pedido passará por vistoria técnica e seguirá o cronograma da prefeitura',
+    );
+    if (purpose.type !== 'select') throw new Error('Finalidade deveria ser lista');
+    const answers = { [purpose.id]: purpose.options[0]!.id, [amount.id]: 2 };
 
-  afterAll(async () => {
-    await setQuestions([]);
-  });
+    const refused = await post(
+      await body({ categoryId: gravel.categoryId, problemId: gravel.problemIds[0], answers }),
+    );
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toEqual({
+      code: 'form_invalid',
+      fields: [{ field: accept.id, code: 'required' }],
+    });
 
-  it('grava o snapshot na ordem das perguntas e marca o risco', async () => {
     const res = await post(
       await body({
-        answers: [
-          { questionId: sinal.id, answer: false },
-          { questionId: pista.id, answer: true },
-        ],
+        categoryId: gravel.categoryId,
+        problemId: gravel.problemIds[0],
+        answers: { ...answers, [accept.id]: true },
       }),
     );
     expect(res.statusCode, res.body).toBe(201);
-    const stored = await storedRequest(res.json<CreateRequestResponse>().requestId);
-    expect(stored.extra).toEqual({
-      answers: [
-        { questionId: pista.id, text: pista.text, risk: true, answer: true },
-        { questionId: sinal.id, text: sinal.text, risk: false, answer: false },
-      ],
+    const row = await stored(created(res));
+    expect(row.problemId).toBe(gravel.problemIds[0]);
+    expect(row.problemOther).toBe(false);
+    expect(row.extra.problem).toMatchObject({
+      id: gravel.problemIds[0],
+      other: false,
+      risk: false,
     });
-    expect(stored.hasRisk).toBe(true);
+    expect(row.extra.form).toMatchObject({
+      formName: 'Cascalho / Terra',
+      values: {
+        [purpose.id]: { value: purpose.options[0]!.id, triggersRisk: false },
+        [amount.id]: { value: 2, triggersRisk: false },
+        [accept.id]: { value: true, triggersRisk: false },
+      },
+    });
+    // A cópia leva os campos da época: mudar o formulário depois não muda esta solicitação.
+    expect(row.extra.form!.fields).toEqual(gravel.form.fields);
+    expect(row.hasRisk).toBe(false);
   });
 
-  it('"Não" na pergunta de risco não marca risco', async () => {
-    const res = await post(
-      await body({
-        answers: [
-          { questionId: pista.id, answer: false },
-          { questionId: sinal.id, answer: true },
-        ],
-      }),
-    );
-    expect(res.statusCode).toBe(201);
-    expect((await storedRequest(res.json<CreateRequestResponse>().requestId)).hasRisk).toBe(false);
+  it('sem problema é problem_required (inclusive o app antigo, com a lista de respostas)', async () => {
+    const { problemId: _omit, ...withoutProblem } = await body();
+    const res = await post(withoutProblem);
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toEqual({
+      code: 'problem_required',
+      fields: [{ field: 'problem', code: 'required' }],
+    });
+    const old = await post({
+      ...withoutProblem,
+      answers: [{ questionId: randomUUID(), answer: true }],
+    });
+    expect(old.statusCode).toBe(422);
+    expect(old.json()).toMatchObject({ code: 'problem_required' });
   });
 
-  it('aceita sem respostas (app antigo) e grava answers nulo', async () => {
-    const res = await post(await body());
-    expect(res.statusCode).toBe(201);
-    const stored = await storedRequest(res.json<CreateRequestResponse>().requestId);
-    expect(stored.extra).toEqual({ answers: null });
-    expect(stored.hasRisk).toBe(false);
-  });
-
-  it('resposta faltando, repetida ou de pergunta desconhecida é 422 invalid_answers', async () => {
-    const invalid = [
-      [{ questionId: pista.id, answer: true }],
-      [
-        { questionId: pista.id, answer: true },
-        { questionId: pista.id, answer: false },
-      ],
-      [
-        { questionId: pista.id, answer: true },
-        { questionId: sinal.id, answer: true },
-        { questionId: randomUUID(), answer: true },
-      ],
-    ];
-    for (const answers of invalid) {
-      const input = await body({ answers });
-      const res = await post(input);
-      expect(res.statusCode, JSON.stringify(answers)).toBe(422);
-      expect(res.json()).toEqual({ code: 'invalid_answers' });
-      const created = await owner.db
-        .select({ id: clientActions.id })
-        .from(clientActions)
-        .where(eq(clientActions.id, input.clientActionId));
-      expect(created).toEqual([]);
+  it('problema de outra atividade ou "Outro" sem permissão é problem_invalid', async () => {
+    const gravel = await released('Apoio a Obras / Materiais');
+    const roads = await released('Cascalhamento');
+    for (const payload of [
+      { problemId: gravel.problemIds[0] },
+      { categoryId: roads.categoryId, problemId: 'other' as const },
+    ]) {
+      const res = await post(await body(payload));
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toMatchObject({ code: 'problem_invalid' });
     }
   });
 
-  it('repetir um envio já gravado depois de as perguntas mudarem é 200 duplicate, não 422', async () => {
-    const input = await body({
-      answers: [
-        { questionId: pista.id, answer: true },
-        { questionId: sinal.id, answer: false },
-      ],
+  it('"Outro" exige a descrição; com ela, grava sem problema do catálogo', async () => {
+    const refused = await post(await body({ problemId: 'other', description: '   ' }));
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toEqual({
+      code: 'form_invalid',
+      fields: [{ field: 'description', code: 'required' }],
     });
+
+    const res = await post(await body({ problemId: 'other', description: 'Bueiro sem tampa' }));
+    expect(res.statusCode, res.body).toBe(201);
+    const row = await stored(created(res));
+    expect(row).toMatchObject({
+      problemId: null,
+      problemOther: true,
+      description: 'Bueiro sem tampa',
+    });
+    expect(row.extra.problem).toEqual({ id: null, name: 'Outro', risk: false, other: true });
+  });
+
+  it('campo que o formulário não tem mais é form_changed (o app recarrega o locate)', async () => {
+    const res = await post(await body({ answers: { [randomUUID()]: true } }));
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toMatchObject({ code: 'form_changed' });
+  });
+
+  it('anonimato só quando o formulário permite', async () => {
+    const refused = await post(await body({ anonymous: true }));
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toMatchObject({ code: 'anonymous_not_allowed' });
+
+    const report = await released('Obras Irregulares');
+    const res = await post(
+      await body({
+        categoryId: report.categoryId,
+        problemId: report.problemIds[0],
+        anonymous: true,
+      }),
+    );
+    expect(res.statusCode, res.body).toBe(201);
+    expect((await stored(created(res))).anonymous).toBe(true);
+  });
+
+  it('atividade "só link" não abre solicitação', async () => {
+    const linkOnly = await newReleasedActivity({ mode: 'link_only' });
+    const res = await post(
+      await body({ categoryId: linkOnly.categoryId, problemId: linkOnly.problemId }),
+    );
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toEqual({ code: 'activity_link_only' });
+  });
+
+  it('as fotos seguem o formulário: obrigatória, opcional ou oculta', async () => {
+    const required = await post(await body({ photoKeys: [] }));
+    expect(required.statusCode).toBe(422);
+    expect(required.json()).toEqual({
+      code: 'form_invalid',
+      fields: [{ field: 'photos', code: 'required' }],
+    });
+
+    // Atendimento: foto opcional e descrição obrigatória.
+    const service = await released('Elogios e Sugestões');
+    const withoutPhoto = await post(
+      await body({
+        categoryId: service.categoryId,
+        problemId: service.problemIds[0],
+        photoKeys: [],
+        description: 'Quero registrar uma reclamação',
+      }),
+    );
+    expect(withoutPhoto.statusCode, withoutPhoto.body).toBe(201);
+    const none = await owner.db
+      .select()
+      .from(photos)
+      .where(eq(photos.requestId, created(withoutPhoto)));
+    expect(none).toEqual([]);
+
+    // Tributos: sem foto.
+    const taxes = await released('Tributos');
+    const hidden = await post(
+      await body({
+        categoryId: taxes.categoryId,
+        problemId: taxes.problemIds[0],
+        description: 'Segunda via do IPTU',
+      }),
+    );
+    expect(hidden.statusCode).toBe(422);
+    expect(hidden.json()).toEqual({
+      code: 'form_invalid',
+      fields: [{ field: 'photos', code: 'not_allowed' }],
+    });
+  });
+
+  it('o risco vem do problema, da opção de lista e do "Sim" na pergunta de risco', async () => {
+    const trees = await released('Arborização');
+    const fallen = await problemByName('Árvore caída');
+    const byProblem = await post(await body({ categoryId: trees.categoryId, problemId: fallen }));
+    expect(byProblem.statusCode, byProblem.body).toBe(201);
+    expect((await stored(created(byProblem))).hasRisk).toBe(true);
+
+    const roads = await released('Cascalhamento');
+    const situation = roads.field('Situação da via');
+    if (situation.type !== 'select') throw new Error('Situação da via deveria ser lista');
+    const blocked = situation.options.find((o) => o.label.startsWith('Trânsito totalmente'))!;
+    const reference = roads.field('Ponto de referência');
+    const required = { [reference.id]: 'Depois da ponte do córrego' };
+    const byOption = await post(
+      await body({
+        categoryId: roads.categoryId,
+        problemId: roads.problemIds[0],
+        answers: { ...required, [situation.id]: blocked.id },
+      }),
+    );
+    expect(byOption.statusCode, byOption.body).toBe(201);
+    expect((await stored(created(byOption))).hasRisk).toBe(true);
+
+    const paving = await released('Pavimentação e Vias');
+    const middle = paving.field('O buraco está no meio da pista?');
+    const yes = await post(await body({ answers: { [middle.id]: true } }));
+    const no = await post(await body({ answers: { [middle.id]: false } }));
+    expect((await stored(created(yes))).hasRisk).toBe(true);
+    expect((await stored(created(no))).hasRisk).toBe(false);
+  });
+
+  it('apoiar uma ocorrência também exige o problema e guarda a cópia própria', async () => {
+    const occurrenceId = await createOccurrence('triage');
+    const { problemId: _omit, ...withoutProblem } = await body({ occurrenceId });
+    const refused = await post(withoutProblem);
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toMatchObject({ code: 'problem_required' });
+
+    const res = await post(await body({ occurrenceId }));
+    expect(res.statusCode, res.body).toBe(201);
+    expect((await stored(created(res))).extra.problem).toMatchObject({ id: problemId });
+  });
+
+  it('repetir um envio já gravado vale mesmo com o formulário mudado depois', async () => {
+    const input = await body();
     expect((await post(input)).statusCode).toBe(201);
-    await setQuestions([sinal, { id: randomUUID(), text: 'Pergunta nova?', risk: false }]);
-    try {
-      const again = await post(input);
-      expect(again.statusCode, again.body).toBe(200);
-      expect(again.json<CreateRequestResponse>().duplicate).toBe(true);
-    } finally {
-      await setQuestions([pista, sinal]);
-    }
+    const again = await post({ ...input, answers: { [randomUUID()]: true } });
+    expect(again.statusCode).toBe(200);
+    expect(again.json<CreateRequestResponse>().duplicate).toBe(true);
   });
 
-  it('editar a pergunta depois não muda a solicitação antiga', async () => {
-    const res = await post(
-      await body({
-        answers: [
-          { questionId: pista.id, answer: true },
-          { questionId: sinal.id, answer: true },
-        ],
-      }),
-    );
-    const { requestId } = res.json<CreateRequestResponse>();
-    await setQuestions([{ ...pista, text: 'Texto novo da pergunta?', risk: false }, sinal]);
-    try {
-      const stored = await storedRequest(requestId);
-      expect(stored.extra.answers?.[0]).toMatchObject({ text: pista.text, risk: true });
-      expect(stored.hasRisk).toBe(true);
-    } finally {
-      await setQuestions([pista, sinal]);
-    }
-  });
-
-  it('apoiar uma ocorrência existente guarda as respostas próprias', async () => {
-    const point = randomDemoPoint();
-    const occurrenceId = await createOccurrence('in_progress', point);
-    const res = await post(
-      await body({
-        location: point,
-        gpsLocation: point,
-        occurrenceId,
-        answers: [
-          { questionId: pista.id, answer: false },
-          { questionId: sinal.id, answer: true },
-        ],
-      }),
-    );
-    expect(res.statusCode, res.body).toBe(201);
-    const stored = await storedRequest(res.json<CreateRequestResponse>().requestId);
-    expect(stored.extra.answers?.map((a) => a.answer)).toEqual([false, true]);
-  });
-
-  it('o locate entrega as perguntas sem o risco, e o detalhe do cidadão mostra as respostas', async () => {
-    const located = await app.inject({
-      method: 'GET',
-      url: `/citizen/locate?lat=${DEMO_CENTER.lat}&lng=${DEMO_CENTER.lng}`,
-      headers,
-    });
-    const served = located.json<{ categories: { id: string; questions: unknown }[] }>();
-    expect(served.categories.find((c) => c.id === categoryId)!.questions).toEqual([
-      { id: pista.id, text: pista.text },
-      { id: sinal.id, text: sinal.text },
-    ]);
-    expect(located.body).not.toContain('"risk"');
-
-    const res = await post(
-      await body({
-        answers: [
-          { questionId: pista.id, answer: true },
-          { questionId: sinal.id, answer: false },
-        ],
-      }),
-    );
+  it('o histórico do cidadão mostra o problema e as respostas, sem o risco', async () => {
+    const paving = await released('Pavimentação e Vias');
+    const middle = paving.field('O buraco está no meio da pista?');
+    const res = await post(await body({ answers: { [middle.id]: true } }));
     const detail = await app.inject({
       method: 'GET',
-      url: `/citizen/requests/${res.json<CreateRequestResponse>().requestId}`,
+      url: `/citizen/requests/${created(res)}`,
       headers,
     });
     expect(detail.statusCode, detail.body).toBe(200);
-    expect(detail.json().answers).toEqual([
-      { questionId: pista.id, text: pista.text, answer: true },
-      { questionId: sinal.id, text: sinal.text, answer: false },
-    ]);
+    expect(detail.json()).toMatchObject({
+      problem: { name: 'Tapa-buraco', other: false },
+      answers: [{ label: middle.label, type: 'yes_no', display: 'Sim' }],
+    });
     expect(detail.body).not.toContain('"risk"');
+  });
+
+  it('a solicitação anônima não identifica o cidadão no painel', async () => {
+    const report = await released('Obras Irregulares');
+    const anonymousId = await createCitizen();
+    const [citizen] = await owner.db.select().from(users).where(eq(users.id, anonymousId));
+    const res = await post(
+      await body({
+        categoryId: report.categoryId,
+        problemId: report.problemIds[0],
+        anonymous: true,
+        photoKeys: [await uploadPhoto(anonymousId)],
+      }),
+      await appAuthHeader(appDb.db, anonymousId),
+    );
+    expect(res.statusCode, res.body).toBe(201);
+    const [request] = await owner.db
+      .select({ occurrenceId: requests.occurrenceId })
+      .from(requests)
+      .where(eq(requests.id, created(res)));
+    const panel = await panelAuthHeader(appDb.db, managerId, demoTenantId);
+    const detail = await app.inject({
+      method: 'GET',
+      url: `/panel/occurrences/${request!.occurrenceId}`,
+      headers: panel,
+    });
+    const workflow = await app.inject({
+      method: 'GET',
+      url: `/panel/occurrences/${request!.occurrenceId}/workflow`,
+      headers: panel,
+    });
+    expect(detail.statusCode, detail.body).toBe(200);
+    expect(detail.json().requests[0]).toMatchObject({ anonymous: true });
+    expect(workflow.json().history[0]).toMatchObject({
+      opening: 'citizen',
+      actorName: 'Cidadão anônimo',
+    });
+    for (const text of [detail.body, workflow.body]) {
+      expect(text).not.toContain(citizen!.name);
+      expect(text).not.toContain(citizen!.phone!);
+    }
   });
 });

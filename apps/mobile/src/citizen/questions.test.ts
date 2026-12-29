@@ -5,23 +5,14 @@ import {
   keepAnswers,
   questionsOf,
   unansweredQuestions,
-  withQuestions,
+  withForms,
 } from './questions';
+import { categoryOption, yesNoForm } from './test-category';
 
 const pista = { id: '88888888-8888-4888-8888-888888888888', text: 'No meio da pista?' };
 const sinal = { id: '99999999-9999-4999-8999-999999999999', text: 'Tem sinalização?' };
-const buraco: CategoryOption = {
-  id: '55555555-5555-4555-8555-555555555555',
-  name: 'Buraco na via',
-  icon: 'construction',
-  iconGroup: 'infrastructure',
-  questions: [pista, sinal],
-};
-const semPerguntas: CategoryOption = {
-  ...buraco,
-  id: '66666666-6666-4666-8666-666666666666',
-  questions: [],
-};
+const buraco = categoryOption({ form: yesNoForm([pista, sinal]) });
+const semPerguntas = categoryOption({ id: '66666666-6666-4666-8666-666666666666' });
 
 describe('perguntas da abertura', () => {
   it('sem tipo escolhido não há perguntas', () => {
@@ -38,23 +29,35 @@ describe('perguntas da abertura', () => {
   it('ao trocar de tipo ou recarregar as perguntas, fica só o que ainda vale', () => {
     const answers = { [pista.id]: true, [sinal.id]: false };
     expect(keepAnswers(semPerguntas, answers)).toEqual({});
-    expect(keepAnswers({ ...buraco, questions: [sinal] }, answers)).toEqual({ [sinal.id]: false });
+    expect(keepAnswers({ ...buraco, form: yesNoForm([sinal]) }, answers)).toEqual({
+      [sinal.id]: false,
+    });
     expect(keepAnswers(buraco, answers)).toEqual(answers);
   });
 
-  it('o envio leva as respostas na ordem das perguntas; tipo sem perguntas não leva nada', () => {
-    expect(answersPayload(buraco, { [sinal.id]: true, [pista.id]: false })).toEqual([
-      { questionId: pista.id, answer: false },
-      { questionId: sinal.id, answer: true },
-    ]);
+  it('o envio leva as respostas pelo id do campo; tipo sem perguntas não leva nada', () => {
+    expect(answersPayload(buraco, { [sinal.id]: true, [pista.id]: false })).toEqual({
+      [pista.id]: false,
+      [sinal.id]: true,
+    });
     expect(answersPayload(semPerguntas, { [pista.id]: true })).toBeUndefined();
   });
 
-  it('tipos do cache antigo ganham a lista vazia de perguntas', () => {
-    const { questions: _q, ...old } = buraco;
-    expect(withQuestions([old as CategoryOption, buraco])).toEqual([
-      { ...old, questions: [] },
-      buraco,
-    ]);
+  it('só os campos Sim/Não do formulário viram perguntas', () => {
+    const mixed = categoryOption({
+      form: {
+        ...yesNoForm([pista]),
+        fields: [
+          ...yesNoForm([pista]).fields,
+          { id: sinal.id, type: 'checkbox', label: 'Confirmo', required: true },
+        ],
+      },
+    });
+    expect(questionsOf(mixed)).toEqual([pista]);
+  });
+
+  it('tipos do cache antigo, sem formulário, ficam de fora até o próximo locate', () => {
+    const { form: _form, ...old } = buraco;
+    expect(withForms([old as CategoryOption, buraco])).toEqual([buraco]);
   });
 });

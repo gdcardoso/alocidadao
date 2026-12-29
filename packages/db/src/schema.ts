@@ -23,7 +23,6 @@ import type {
   AgentFieldAction,
   AnswerSnapshot,
   AppDevice,
-  CategoryQuestion,
   FormDefinition,
   RequestFormSnapshot,
   RequestProblemSnapshot,
@@ -796,10 +795,9 @@ export const categories = pgTable(
   {
     id: id(),
     tenantId: tenantId(),
-    // Opcional na inserção: sem ele, o gatilho acha (ou cria) a atividade pelo nome (0072).
+    /** Atividade do catálogo liberada; nome, ícone, cor e raio são cópia dela (gatilho, 0074). */
     activityId: uuid('activity_id')
       .notNull()
-      .default(sql`null`)
       .references(() => activities.id),
     departmentId: uuid('department_id').notNull(),
     /** Workflow vinculado pela plataforma; nulo usa o workflow padrão da prefeitura. */
@@ -810,8 +808,6 @@ export const categories = pgTable(
     // Distância máxima para agrupar uma solicitação nova numa ocorrência aberta da categoria.
     clusterRadiusM: integer('cluster_radius_m').notNull().default(DEFAULT_CLUSTER_RADIUS_M),
     defaultDeadlineDays: integer('default_deadline_days').notNull().default(7),
-    /** Perguntas de sim/não da abertura (#11); só o Admin da plataforma altera (trigger). */
-    extraFields: jsonb('extra_fields').$type<CategoryQuestion[]>().notNull().default([]),
     /** URL de cada campo de link do formulário, só desta prefeitura (fieldId → https://…). */
     linkUrls: jsonb('link_urls').$type<Record<string, string>>().notNull().default({}),
     active: boolean('active').notNull().default(true),

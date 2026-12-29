@@ -1,5 +1,8 @@
+import { sql } from 'drizzle-orm';
 import pg from 'pg';
+import type { Database, Transaction } from './client.js';
 import { runMigrations } from './migrator.js';
+import { activities, categories } from './schema.js';
 
 /** Troca o nome do banco na URL de conexão. */
 function withDatabase(url: string, database: string): string {
@@ -54,4 +57,49 @@ export async function resetTestDatabase(
     await client.end();
   }
   await runMigrations(ownerUrl, migrationsFolder);
+}
+
+type CategoryInsert = typeof categories.$inferInsert;
+
+/** Dados da categoria de teste: os da liberação, mais o nome e a aparência da atividade. */
+export type TestCategoryValues = Omit<CategoryInsert, 'activityId'> & { activityId?: string };
+
+/**
+ * Libera uma atividade para a prefeitura nos testes (categories exige activity_id desde a 0074).
+ * Sem `activityId`, acha a atividade pelo nome (a mesma chave de `name_key`) ou cria uma com o
+ * nome, o ícone, a cor e o raio pedidos, como o gatilho da 0072 fazia. Nome, ícone, cor e raio da
+ * categoria são sempre cópia da atividade. Use com o dono do banco (a RLS só deixa o Admin da
+ * plataforma gravar).
+ */
+export async function insertTestCategory(
+  db: Database | Transaction,
+  values: TestCategoryValues,
+): Promise<typeof categories.$inferSelect> {
+  let activityId = values.activityId;
+  if (!activityId) {
+    const [found] = await db
+      .select({ id: activities.id })
+      .from(activities)
+      .where(sql`${activities.nameKey} = department_name_key(${values.name})`);
+    activityId =
+      found?.id ??
+      (
+        await db
+          .insert(activities)
+          .values({
+            name: values.name,
+            icon: values.icon ?? 'circle-ellipsis',
+            iconGroup: values.iconGroup ?? 'infrastructure',
+            ...(values.clusterRadiusM === undefined
+              ? {}
+              : { clusterRadiusM: values.clusterRadiusM }),
+          })
+          .returning({ id: activities.id })
+      )[0]!.id;
+  }
+  const [category] = await db
+    .insert(categories)
+    .values({ ...values, activityId })
+    .returning();
+  return category!;
 }

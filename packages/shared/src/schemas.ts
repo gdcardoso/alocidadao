@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { requestAnswersSchema } from './category-questions.js';
+import { FORM_PHOTOS_MAX, PROBLEM_OTHER, formAnswersSchema } from './activity-catalog.js';
 import {
   MAX_PHOTOS_PER_IMPEDIMENT,
   deviceLocationSchema,
@@ -19,7 +19,7 @@ export const connectionContextSchema = z.object({
 });
 export type ConnectionContext = z.infer<typeof connectionContextSchema>;
 
-export const MAX_PHOTOS_PER_REQUEST = 3;
+export const MAX_PHOTOS_PER_REQUEST = FORM_PHOTOS_MAX;
 export const MAX_PHOTOS_PER_COMPLETION = 3;
 
 /** Lado maior da foto reduzida no aparelho, em pixels. */
@@ -45,15 +45,26 @@ export const createRequestInputSchema = z
     address: z.string().trim().max(300).optional(),
     /** Ocorrência existente que o cidadão escolheu apoiar. */
     occurrenceId: z.uuid().optional(),
-    photoKeys: z.array(z.string().min(1)).min(1).max(MAX_PHOTOS_PER_REQUEST),
+    /** De 0 a 3: o mínimo e o máximo de cada atividade vêm do formulário. */
+    photoKeys: z.array(z.string().min(1)).max(MAX_PHOTOS_PER_REQUEST),
     connection: connectionContextSchema,
     /** Aparelho que enviou; falta no app antigo. */
     device: appDeviceSchema.optional(),
     /**
-     * Respostas às perguntas da categoria (#11). Ausente no app antigo (ou no cache sem
-     * perguntas): a solicitação é aceita sem respostas.
+     * Problema específico escolhido no select, ou `other` ("Outro"). Opcional no esquema só para o
+     * app antigo receber `problem_required` em vez de um erro genérico de validação.
      */
-    answers: requestAnswersSchema.optional(),
+    problemId: z.union([z.uuid(), z.literal(PROBLEM_OTHER)]).optional(),
+    /**
+     * Respostas dos campos do formulário, pelo id do campo. A lista do app antigo (perguntas de
+     * sim/não, #11) é ignorada: a abertura dele cai em `problem_required`.
+     */
+    answers: z.preprocess(
+      (value) => (Array.isArray(value) ? undefined : value),
+      formAnswersSchema.optional(),
+    ),
+    /** Pedido de anonimato: só vale quando o formulário permite (RF-32). */
+    anonymous: z.boolean().optional(),
   })
   .superRefine((value, ctx) => {
     if (distanceMeters(value.gpsLocation, value.location) > MAX_LOCATION_ADJUST_M) {

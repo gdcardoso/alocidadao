@@ -13,7 +13,6 @@ import {
 } from './auth.js';
 import { createDatabase, geoPoint, withContext, type Database } from './client.js';
 import {
-  categories,
   departments,
   devices,
   memberships,
@@ -25,6 +24,7 @@ import {
   verificationCodes,
 } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // Conta: troca de número, exclusão, congelamento do número reaproveitado e escrita só
 // na própria conta. O dono do banco prepara os dados; os testes rodam como app_user.
@@ -84,10 +84,11 @@ beforeAll(async () => {
       .insert(departments)
       .values({ tenantId, name: 'Obras' })
       .returning();
-    const [category] = await tx
-      .insert(categories)
-      .values({ tenantId, departmentId: department!.id, name: 'Buraco na via' })
-      .returning();
+    const category = await insertTestCategory(tx, {
+      tenantId,
+      departmentId: department!.id,
+      name: 'Buraco na via',
+    });
     return category!.id;
   });
   supportId = await createUser(owner.db, {

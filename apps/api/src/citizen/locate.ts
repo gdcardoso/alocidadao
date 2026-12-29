@@ -10,12 +10,17 @@ import {
   cityInterestBodySchema,
   locateQuerySchema,
   locateResponseSchema,
+  activityZones,
+  citizenActivityVisible,
   similarOccurrenceSchema,
   similarQuerySchema,
-  type CategoryOption,
+  toCitizenForm,
+  type CitizenActivityOption,
+  type FormDefinition,
+  type IconGroup,
   type LocateResponse,
 } from '@alocidadao/shared';
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -31,24 +36,55 @@ const NOT_SERVED = Symbol('not_served');
 /** Código IBGE fora de `municipalities`: 404 em /citizen/city-interest. */
 const UNKNOWN_MUNICIPALITY = Symbol('unknown_municipality');
 
-/** Categorias ativas da prefeitura do contexto, em ordem de nome. */
-async function activeCategories(tx: Transaction): Promise<CategoryOption[]> {
-  const rows = await tx
-    .select({
-      id: categories.id,
-      name: categories.name,
-      icon: categories.icon,
-      iconGroup: categories.iconGroup,
-      extraFields: categories.extraFields,
-    })
-    .from(categories)
-    .where(eq(categories.active, true))
-    .orderBy(asc(categories.name), asc(categories.id));
-  // A marca de risco é da prefeitura: o cidadão recebe só o id e o texto.
-  return rows.map(({ extraFields, ...category }) => ({
-    ...category,
-    questions: extraFields.map(({ id, text }) => ({ id, text })),
-  }));
+interface ReleasedActivityRow extends Record<string, unknown> {
+  id: string;
+  name: string;
+  icon: string | null;
+  icon_group: IconGroup;
+  link_urls: Record<string, string>;
+  zone_urban: boolean;
+  zone_rural: boolean;
+  mode: CitizenActivityOption['mode'];
+  allow_other: boolean;
+  definition: FormDefinition;
+  problems: { id: string; name: string }[];
+}
+
+/**
+ * Atividades liberadas e ativas da prefeitura do contexto, em ordem de nome, numa consulta só: os
+ * problemas ativos na ordem do select e o formulário da atividade (ou o padrão). A marca de risco
+ * fica no servidor; "só link" sem URL não aparece (RF-24).
+ */
+export async function releasedActivities(tx: Transaction): Promise<CitizenActivityOption[]> {
+  const { rows } = await tx.execute<ReleasedActivityRow>(sql`
+    SELECT c.id, c.name, c.icon, c.icon_group, c.link_urls,
+      a.zone_urban, a.zone_rural, a.mode, a.allow_other,
+      coalesce(f.definition, (SELECT d.definition FROM forms d WHERE d.is_default)) AS definition,
+      coalesce((
+        SELECT json_agg(json_build_object('id', p.id, 'name', p.name) ORDER BY ap.position)
+        FROM activity_problems ap
+        JOIN problems p ON p.id = ap.problem_id
+        WHERE ap.activity_id = a.id AND p.active
+      ), '[]'::json) AS problems
+    FROM categories c
+    JOIN activities a ON a.id = c.activity_id
+    LEFT JOIN forms f ON f.id = a.form_id
+    WHERE c.active AND a.active
+    ORDER BY c.name, c.id
+  `);
+  return rows
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      icon: row.icon,
+      iconGroup: row.icon_group,
+      zones: activityZones({ zoneUrban: row.zone_urban, zoneRural: row.zone_rural }),
+      mode: row.mode,
+      problems: row.problems,
+      allowOther: row.allow_other,
+      form: toCitizenForm(row.definition, row.link_urls),
+    }))
+    .filter(citizenActivityVisible);
 }
 
 /** Quem atende o ponto: a prefeitura ativa e as categorias dela, ou o município sem adesão. */
@@ -72,7 +108,7 @@ async function locate(
     .from(tenants)
     .where(eq(tenants.id, found.id));
   await enterTenant(tx, found.id);
-  return { status: 'served', tenant: tenant!, categories: await activeCategories(tx) };
+  return { status: 'served', tenant: tenant!, categories: await releasedActivities(tx) };
 }
 
 /**

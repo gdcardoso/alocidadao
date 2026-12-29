@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { answerSnapshotSchema } from './category-questions.js';
+import { requestAnswerViewSchema, requestProblemViewSchema } from './activity-catalog.js';
 import { photoViewSchema } from './citizen.js';
 import { ICON_GROUPS } from './enums.js';
 import { geoPointSchema } from './geo.js';
@@ -88,8 +88,12 @@ export const agentWorkOrderDetailSchema = agentWorkOrderCardSchema.extend({
     z.object({
       description: z.string(),
       createdAt: z.iso.datetime(),
-      /** Respostas da abertura (#11), com a marca de risco; null sem respostas. */
-      answers: z.array(answerSnapshotSchema).nullable().default(null),
+      /** Problema escolhido na abertura; nulo nas solicitações de antes do catálogo de atividades. */
+      problem: requestProblemViewSchema.nullable().default(null),
+      /** Respostas da abertura (perguntas antigas e formulário), com a marca de risco. */
+      answers: z.array(requestAnswerViewSchema).default([]),
+      /** O cidadão pediu anonimato (o detalhe do agente nunca traz quem relatou, RF-32). */
+      anonymous: z.boolean().default(false),
     }),
   ),
   photos: z.array(photoViewSchema),

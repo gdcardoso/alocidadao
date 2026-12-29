@@ -1,6 +1,7 @@
 import { schema, withContext, type Database, type Transaction } from '@alocidadao/db';
 import {
   ACTIVE_WORK_ORDER_STATUSES,
+  ANONYMOUS_CITIZEN_LABEL,
   FINAL_REQUEST_STATUSES,
   PUBLIC_STATUS_TO_OCCURRENCE_STATUS,
   STATION_QUEUE_LIMIT,
@@ -775,7 +776,16 @@ export async function loadOccurrenceWorkflow(
         e.transition_key,
         wt.label AS transition_label,
         wt.trigger,
-        u.name AS actor_name,
+        -- Cidadão que pediu anonimato não aparece pelo nome (RF-32). Vale para qualquer
+        -- solicitação anônima dele na prefeitura: a junção de ocorrências leva os relatos para
+        -- outra, mas os eventos ficam na de origem.
+        CASE
+          WHEN EXISTS (
+            SELECT 1 FROM requests ar
+            WHERE ar.tenant_id = e.tenant_id AND ar.citizen_id = e.actor_user_id AND ar.anonymous
+          ) THEN ${ANONYMOUS_CITIZEN_LABEL}
+          ELSE u.name
+        END AS actor_name,
         e.comment,
         e.visible_to_citizen,
         e.details,

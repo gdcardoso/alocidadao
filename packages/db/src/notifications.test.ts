@@ -12,7 +12,6 @@ import {
   processPendingUtilityReminders,
 } from './notifications.js';
 import {
-  categories,
   departmentManagers,
   departments,
   devices,
@@ -30,6 +29,7 @@ import {
   workOrders,
 } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // O dono do banco prepara os dados; os testes rodam como app_user, a mesma conexão da API.
 
@@ -71,10 +71,11 @@ async function seedTenant(label: string, ibgeCode: string) {
     .insert(departments)
     .values({ tenantId, name: 'Obras' })
     .returning();
-  const [category] = await owner
-    .insert(categories)
-    .values({ tenantId, departmentId: department!.id, name: 'Buraco' })
-    .returning();
+  const category = await insertTestCategory(owner, {
+    tenantId,
+    departmentId: department!.id,
+    name: 'Buraco',
+  });
   const [occurrence] = await owner
     .insert(occurrences)
     .values({
@@ -283,10 +284,11 @@ async function seedTown(): Promise<Town> {
     .insert(departments)
     .values({ tenantId, name: 'Limpeza' })
     .returning();
-  const [category] = await owner
-    .insert(categories)
-    .values({ tenantId, departmentId: department!.id, name: 'Poste apagado' })
-    .returning();
+  const category = await insertTestCategory(owner, {
+    tenantId,
+    departmentId: department!.id,
+    name: 'Poste apagado',
+  });
   const [team] = await owner
     .insert(teams)
     .values({ tenantId, departmentId: department!.id, name: 'Equipe Luz' })

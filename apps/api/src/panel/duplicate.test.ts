@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createDatabase, schema, withContext } from '@alocidadao/db';
 import { SEED_ACTIVITIES, triageResponseSchema, type GeoPoint } from '@alocidadao/shared';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -12,7 +13,7 @@ import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 // catálogo), a junção leva a solicitação para a ocorrência que já tem OS sem abrir outra, e o
 // cidadão dela passa a receber os avisos dessa ocorrência.
 
-const { categories, notificationOutbox, workOrders } = schema;
+const { activities, categories, notificationOutbox, workOrders } = schema;
 
 const owner = createDatabase(API_TEST_OWNER_URL);
 const appDb = createDatabase(API_TEST_APP_URL);
@@ -52,12 +53,17 @@ async function call(
 }
 
 /** Prefeitura de teste com o "Buraco" no raio do catálogo do Buraco na via. */
-async function seedPotholeTenant() {
+async function seedPotholeTenant(radiusM = POTHOLE_RADIUS_M) {
   const seed = await fx.seedPanelTenant();
+  // O raio é da atividade (a liberação copia): o Buraco passa a ser uma atividade com o raio dado.
+  const [activity] = await owner.db
+    .insert(activities)
+    .values({ name: `Buraco a ${radiusM} m ${randomUUID()}`, clusterRadiusM: radiusM })
+    .returning({ id: activities.id });
   await withContext(owner.db, { tenantId: seed.tenantId }, (tx) =>
     tx
       .update(categories)
-      .set({ clusterRadiusM: POTHOLE_RADIUS_M })
+      .set({ activityId: activity!.id })
       .where(eq(categories.id, seed.potholeId)),
   );
   return seed;
@@ -105,6 +111,25 @@ describe('duplicidade do Buraco na via (#12)', () => {
     );
     // Centro e "near" se sugerem (25 m); "far" está a 35 m do centro e a 60 m de "near".
     expect(counts).toEqual({ [center.id]: 1, [near.id]: 1, [far.id]: 0 });
+  });
+
+  it('atividade com raio 0 não sugere duplicidade, nem no mesmo ponto (RF-15)', async () => {
+    const seed = await seedPotholeTenant(0);
+    const adminId = await fx.newAdmin(seed.tenantId);
+    const first = await triageReport(seed, CENTER);
+    const same = await triageReport(seed, CENTER);
+
+    const res = await call('GET', '/panel/triage', adminId, seed.tenantId);
+    const counts = Object.fromEntries(
+      triageResponseSchema
+        .parse(res.json())
+        .items.map((row) => [row.occurrenceId, row.suggestionCount]),
+    );
+    expect(counts).toEqual({ [first.id]: 0, [same.id]: 0 });
+
+    const detail = await call('GET', `/panel/occurrences/${first.id}`, adminId, seed.tenantId);
+    expect(detail.statusCode, detail.body).toBe(200);
+    expect(detail.json().suggestions).toEqual([]);
   });
 
   it('a junção leva a solicitação para a OS que já existe e o cidadão recebe os avisos dela', async () => {

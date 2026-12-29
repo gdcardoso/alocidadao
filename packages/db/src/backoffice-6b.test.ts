@@ -3,7 +3,6 @@ import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, geoPoint, withContext, type DbContext } from './client.js';
 import {
-  categories,
   cityInterest,
   departments,
   memberships,
@@ -21,6 +20,7 @@ import {
   workOrders,
 } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // Backoffice 6b: interesse por cidade (P5), equipe interna (P6), auditoria (P7), conta congelada e
 // as correções sem tela. Funções SECURITY DEFINER; o dono prepara os dados e as funções rodam como
@@ -97,10 +97,11 @@ async function createTenant(label: string, ibgeCode = newIbge()) {
     .insert(departments)
     .values({ tenantId, name: 'Obras' })
     .returning();
-  const [category] = await owner.db
-    .insert(categories)
-    .values({ tenantId, departmentId: department!.id, name: 'Buraco na via' })
-    .returning();
+  const category = await insertTestCategory(owner.db, {
+    tenantId,
+    departmentId: department!.id,
+    name: 'Buraco na via',
+  });
   const [team] = await owner.db
     .insert(teams)
     .values({ tenantId, departmentId: department!.id, name: 'Equipe Centro' })

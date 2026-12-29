@@ -3,7 +3,6 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, geoPoint, withContext, type Transaction } from './client.js';
 import {
-  categories,
   departmentManagers,
   departments,
   fieldReports,
@@ -23,6 +22,7 @@ import {
   workOrders,
 } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 // Offline no app de campo (#22, migração 0062): hora do campo em status_events, registro de campo
 // (RLS, GRANT por coluna, CHECKs), fotos do registro, aviso no sino e "desde quando no status".
@@ -93,10 +93,11 @@ async function seedTown(label: string): Promise<Town> {
       .insert(departments)
       .values({ tenantId, name: `Limpeza ${randomUUID().slice(0, 6)}` })
       .returning();
-    const [category] = await tx
-      .insert(categories)
-      .values({ tenantId, departmentId: department!.id, name: 'Buraco' })
-      .returning();
+    const category = await insertTestCategory(tx, {
+      tenantId,
+      departmentId: department!.id,
+      name: 'Buraco',
+    });
     const [team] = await tx
       .insert(teams)
       .values({ tenantId, departmentId: department!.id, name: 'Equipe Asfalto' })

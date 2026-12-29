@@ -272,6 +272,15 @@ afterAll(async () => {
   await owner.pool.end();
 });
 
+/** Respostas antigas (#11) como o painel e o agente as mostram agora. */
+const legacyView = (items: { text: string; risk: boolean; answer: boolean }[]) =>
+  items.map((item) => ({
+    label: item.text,
+    type: 'yes_no',
+    display: item.answer ? 'Sim' : 'Não',
+    risk: item.risk && item.answer,
+  }));
+
 describe('GET /agent/work-orders', () => {
   it("list shows only my teams' work orders", async () => {
     const mine = await newWorkOrder();
@@ -462,7 +471,7 @@ describe('GET /agent/work-orders/:id', () => {
       ],
     });
     const { parsed } = await detail(order.id);
-    expect(parsed.reports.map((report) => report.answers)).toEqual([answers, null, null]);
+    expect(parsed.reports.map((report) => report.answers)).toEqual([legacyView(answers), [], []]);
   });
 
   it('detail exposes reports and photos without citizen identity', async () => {

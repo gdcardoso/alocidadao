@@ -77,6 +77,15 @@ const photoReviews = async (workOrderId: string) =>
     ).map((row) => [row.id, row.review]),
   );
 
+/** Respostas antigas (#11) como o painel e o agente as mostram agora. */
+const legacyView = (items: { text: string; risk: boolean; answer: boolean }[]) =>
+  items.map((item) => ({
+    label: item.text,
+    type: 'yes_no',
+    display: item.answer ? 'Sim' : 'Não',
+    risk: item.risk && item.answer,
+  }));
+
 describe('revisão na API', () => {
   it('review queue lists awaiting_review work orders oldest first with team and department', async () => {
     const base = await seedBase();
@@ -173,7 +182,9 @@ describe('revisão na API', () => {
       description: expect.any(String),
       createdAt: expect.any(String),
       photoUrl: expect.stringContaining('/requests/'),
-      answers: null,
+      problem: null,
+      answers: [],
+      anonymous: false,
     });
     expect(res.body).not.toContain('Cidadã Sigilosa');
 
@@ -229,7 +240,7 @@ describe('revisão na API', () => {
     );
     const detail = reviewDetailSchema.parse(detailRes.json());
     expect(detail.citizenReports.map((report) => report.answers)).toEqual(
-      expect.arrayContaining([null, answers]),
+      expect.arrayContaining([[], legacyView(answers)]),
     );
   });
 

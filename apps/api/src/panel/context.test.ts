@@ -8,6 +8,7 @@ import { panelAuthHeader } from '../test/panel.js';
 import { appAuthHeader, testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 import { nextIbgeCode } from '../test/ibge.js';
+import { insertTestCategory } from '@alocidadao/db/testing';
 
 const {
   users,
@@ -15,7 +16,6 @@ const {
   memberships,
   departments,
   departmentManagers,
-  categories,
   teams,
   occurrences,
   workOrders,
@@ -82,13 +82,16 @@ async function seedTenant() {
         { tenantId, name: 'Iluminação' },
       ])
       .returning();
-    const [pothole, lamp] = await tx
-      .insert(categories)
-      .values([
-        { tenantId, departmentId: works!.id, name: 'Buraco' },
-        { tenantId, departmentId: lights!.id, name: 'Poste apagado' },
-      ])
-      .returning();
+    const pothole = await insertTestCategory(tx, {
+      tenantId,
+      departmentId: works!.id,
+      name: 'Buraco',
+    });
+    const lamp = await insertTestCategory(tx, {
+      tenantId,
+      departmentId: lights!.id,
+      name: 'Poste apagado',
+    });
     const [worksTeam, lightsTeam] = await tx
       .insert(teams)
       .values([

@@ -25,16 +25,11 @@ import {
   sendMode,
   type NewRequestDraft,
 } from './new-request';
+import { categoryOption, yesNoForm } from './test-category';
 
 const GPS = { lat: -23.5505, lng: -46.6333 };
 
-const category: CategoryOption = {
-  id: '55555555-5555-4555-8555-555555555555',
-  name: 'Buraco na via',
-  icon: 'construction',
-  iconGroup: 'infrastructure',
-  questions: [],
-};
+const category = categoryOption();
 
 const draft = (overrides: Partial<NewRequestDraft> = {}): NewRequestDraft => ({
   photos: ['file:///a.jpg'],
@@ -135,7 +130,7 @@ describe('missingForSubmit (audit A3)', () => {
     );
     const withQuestion: CategoryOption = {
       ...category,
-      questions: [{ id: '88888888-8888-4888-8888-888888888888', text: 'No meio da pista?' }],
+      form: yesNoForm([{ id: '88888888-8888-4888-8888-888888888888', text: 'No meio da pista?' }]),
     };
     expect(missingForSubmit(draft({ category: withQuestion }))).toBe(
       'Para enviar: as respostas sobre o problema.',
@@ -146,7 +141,7 @@ describe('missingForSubmit (audit A3)', () => {
 describe('perguntas da abertura (#11)', () => {
   const pista = { id: '88888888-8888-4888-8888-888888888888', text: 'No meio da pista?' };
   const sinal = { id: '99999999-9999-4999-8999-999999999999', text: 'Tem sinalização?' };
-  const withQuestions: CategoryOption = { ...category, questions: [pista, sinal] };
+  const withQuestions: CategoryOption = { ...category, form: yesNoForm([pista, sinal]) };
 
   it('canSubmit espera todas as perguntas respondidas; sem perguntas, nada muda', () => {
     expect(canSubmit(draft())).toBe(true);
@@ -161,7 +156,7 @@ describe('perguntas da abertura (#11)', () => {
     ).toBe(true);
   });
 
-  it('buildCreateInput manda as respostas na ordem das perguntas e só quando há perguntas', () => {
+  it('buildCreateInput manda as respostas pelo id do campo e só quando há perguntas', () => {
     const ids = { clientActionId: '11111111-1111-4111-8111-111111111111' };
     const input = buildCreateInput(
       draft({
@@ -176,20 +171,17 @@ describe('perguntas da abertura (#11)', () => {
       new Date('2026-12-24T10:00:00.000Z'),
       ids,
     );
-    expect(input.answers).toEqual([
-      { questionId: pista.id, answer: true },
-      { questionId: sinal.id, answer: false },
-    ]);
+    expect(input.answers).toEqual({ [pista.id]: true, [sinal.id]: false });
     expect('answers' in buildCreateInput(draft(), new Date(), ids)).toBe(false);
   });
 
   it('checkAfterLocate: tipo mantido, tipo que sumiu e pergunta nova sem resposta', () => {
     const answered = draft({
-      category: { ...withQuestions, questions: [pista] },
+      category: { ...withQuestions, form: yesNoForm([pista]) },
       answers: { [pista.id]: true },
     });
     // Mesmas perguntas: segue com o tipo como a prefeitura o descreve agora.
-    const renamed = { ...withQuestions, name: 'Buraco', questions: [pista] };
+    const renamed = { ...withQuestions, name: 'Buraco', form: yesNoForm([pista]) };
     expect(checkAfterLocate(answered, [renamed])).toEqual({
       kind: 'ok',
       draft: { ...answered, category: renamed },
@@ -200,7 +192,7 @@ describe('perguntas da abertura (#11)', () => {
       draft: { ...answered, category: withQuestions, answers: { [pista.id]: true } },
     });
     // Pergunta removida: a resposta dela sai e o envio segue.
-    expect(checkAfterLocate(answered, [{ ...withQuestions, questions: [] }]).kind).toBe('ok');
+    expect(checkAfterLocate(answered, [{ ...withQuestions, form: yesNoForm([]) }]).kind).toBe('ok');
     // A prefeitura não oferece o tipo.
     expect(checkAfterLocate(answered, [])).toEqual({
       kind: 'category_unavailable',
@@ -208,8 +200,8 @@ describe('perguntas da abertura (#11)', () => {
     });
   });
 
-  it('tipo guardado por um app antigo, sem questions, envia sem respostas', () => {
-    const { questions: _questions, ...oldCategory } = category;
+  it('tipo guardado por um app antigo, sem formulário, envia sem respostas', () => {
+    const { form: _form, ...oldCategory } = category;
     const old = oldCategory as CategoryOption;
     expect(canSubmit(draft({ category: old }))).toBe(true);
     expect(

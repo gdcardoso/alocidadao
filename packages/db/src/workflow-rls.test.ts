@@ -19,6 +19,7 @@ import {
   workflows,
 } from './schema.js';
 import { TEST_APP_URL, TEST_OWNER_URL } from './test/urls.js';
+import { insertTestCategory } from './testing.js';
 
 const owner = createDatabase(TEST_OWNER_URL);
 const app = createDatabase(TEST_APP_URL);
@@ -84,10 +85,11 @@ async function seedTenant(db: Database, label: string, ibgeCode: string): Promis
       .insert(departments)
       .values({ tenantId, name: 'Obras', kind: 'regular' })
       .returning();
-    const [category] = await tx
-      .insert(categories)
-      .values({ tenantId, departmentId: department!.id, name: 'Buraco' })
-      .returning();
+    const category = await insertTestCategory(tx, {
+      tenantId,
+      departmentId: department!.id,
+      name: 'Buraco',
+    });
     const [occurrence] = await tx
       .insert(occurrences)
       .values({ tenantId, categoryId: category!.id, location: geoPoint(LOCATION) })
@@ -194,29 +196,23 @@ describe('workflow RLS e guardas no banco', () => {
       ).toMatch(/row-level security/);
     }
 
-    // Tenant admin não pode alterar categories.workflow_id (nem suporte).
+    // Prefeitura e suporte não alteram a liberação, nem o workflow nem o resto (0074): a RLS
+    // não deixa o UPDATE achar a linha.
     for (const ctx of [tenantCtx, supportCtx]) {
-      expect(
-        await dbError(
-          withContext(app.db, ctx, (tx) =>
-            tx
-              .update(categories)
-              .set({ workflowId: tenantA.defaultWorkflowId })
-              .where(eq(categories.id, tenantA.categoryId)),
-          ),
-        ),
-      ).toMatch(/workflow_admin_only/);
+      for (const change of [
+        { workflowId: tenantA.defaultWorkflowId },
+        { defaultDeadlineDays: 9 },
+      ]) {
+        const updated = await withContext(app.db, ctx, (tx) =>
+          tx
+            .update(categories)
+            .set(change)
+            .where(eq(categories.id, tenantA.categoryId))
+            .returning({ id: categories.id }),
+        );
+        expect(updated).toEqual([]);
+      }
     }
-
-    // Mas tenant_admin ainda edita outros campos da categoria normalmente.
-    const updated = await withContext(app.db, tenantCtx, (tx) =>
-      tx
-        .update(categories)
-        .set({ defaultDeadlineDays: 9 })
-        .where(eq(categories.id, tenantA.categoryId))
-        .returning({ defaultDeadlineDays: categories.defaultDeadlineDays }),
-    );
-    expect(updated[0]!.defaultDeadlineDays).toBe(9);
   });
 
   it('platform_admin cria postos, workflows, templates e liga categoria, respeitando isolamento por tenant', async () => {

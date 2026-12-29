@@ -3,10 +3,12 @@ import {
   ACTIVITY_ICON_KEYS,
   PROBLEM_OTHER,
   catalogNameKey,
+  citizenActivityVisible,
   displayAnswers,
   formDefinitionSchema,
   formSnapshot,
   preselectedProblem,
+  requestOpeningView,
   problemSnapshot,
   snapshotHasRisk,
   toCitizenForm,
@@ -259,6 +261,45 @@ describe('abertura: cópia e risco', () => {
       type: 'link',
       url: 'https://prefeitura.gov.br/iptu',
     });
+  });
+});
+
+describe('abertura: o que painel, agente e cidadão mostram', () => {
+  const form = { id: OPT_A, name: 'Teste', definition: FORM };
+
+  it('junta as perguntas antigas e o formulário, com o problema', () => {
+    const view = requestOpeningView({
+      answers: [
+        { questionId: YES_NO, text: 'Está no meio da pista?', risk: true, answer: true },
+        { questionId: TEXT, text: 'Causou acidente?', risk: true, answer: false },
+      ],
+      problem: problemSnapshot({ id: PROBLEM, name: 'Buraco', risk: false }),
+      form: formSnapshot(form, { [SELECT]: OPT_RISK }),
+    });
+    expect(view.problem).toEqual({ name: 'Buraco', other: false });
+    expect(view.answers).toEqual([
+      { label: 'Está no meio da pista?', type: 'yes_no', display: 'Sim', risk: true },
+      // "Não" numa pergunta de risco não marca risco.
+      { label: 'Causou acidente?', type: 'yes_no', display: 'Não', risk: false },
+      { label: 'Situação', type: 'select', display: 'Bloqueado', risk: true },
+    ]);
+  });
+
+  it('sem cópia (solicitação antiga sem respostas), nada a mostrar', () => {
+    expect(requestOpeningView({})).toEqual({ problem: null, answers: [] });
+    expect(requestOpeningView(null)).toEqual({ problem: null, answers: [] });
+    expect(requestOpeningView({ problem: problemSnapshot(PROBLEM_OTHER) }).problem).toEqual({
+      name: 'Outro',
+      other: true,
+    });
+  });
+
+  it('"só link" sem link com URL não aparece no app; com URL, aparece', () => {
+    const noLink = toCitizenForm(FORM, {});
+    const withLink = toCitizenForm(FORM, { [LINK]: 'https://prefeitura.gov.br/iptu' });
+    expect(citizenActivityVisible({ mode: 'link_only', form: noLink })).toBe(false);
+    expect(citizenActivityVisible({ mode: 'link_only', form: withLink })).toBe(true);
+    expect(citizenActivityVisible({ mode: 'request', form: noLink })).toBe(true);
   });
 });
 

@@ -2,18 +2,12 @@ import { schema, type Database, type Transaction } from '@alocidadao/db';
 import {
   apiErrorSchema,
   categoriesResponseSchema,
-  categoryCreateBodySchema,
-  categoryRowSchema,
-  categoryUpdateBodySchema,
   managerCreateBodySchema,
   managerRowSchema,
   managerUpdateBodySchema,
   managersResponseSchema,
   maskEmail,
-  type CategoryCreateBody,
-  type CategoryQuestion,
   type CategoryRow,
-  type CategoryUpdateBody,
   type ManagerCreateBody,
   type ManagerRow,
   type ManagerUpdateBody,
@@ -39,7 +33,7 @@ import { Refusal, run, runOrRefuse } from './actions.js';
 import { panelDbContext, requirePanelAdmin, type PanelIdentity } from './member.js';
 import { queryTenant } from './teams.js';
 
-const { categories, departmentManagers, departments, memberships } = schema;
+const { departmentManagers, departments, memberships } = schema;
 
 type AdminError =
   | {
@@ -68,7 +62,6 @@ const runAdmin = <T>(db: Database, identity: PanelIdentity, fn: (tx: Transaction
   runOrRefuse<AdminError, T>(db, identity, fn);
 
 const MANAGER_NOT_FOUND = { status: 404, code: 'manager_not_found' } as const;
-const CATEGORY_NOT_FOUND = { status: 404, code: 'category_not_found' } as const;
 const DEPARTMENT_NOT_ELIGIBLE = { status: 422, code: 'department_not_found' } as const;
 const CANNOT_CHANGE_SELF = { status: 422, code: 'cannot_change_self' } as const;
 
@@ -412,7 +405,7 @@ type CategoryQueryRow = {
   default_deadline_days: number;
   cluster_radius_m: number;
   active: boolean;
-  extra_fields: CategoryQuestion[];
+  effective_workflow_name: string | null;
 };
 
 async function queryCategories(
@@ -423,10 +416,12 @@ async function queryCategories(
   const result = await tx.execute<CategoryQueryRow>(sql`
     SELECT c.id, c.name, c.icon, c.icon_group, c.department_id, d.name AS department_name,
       c.workflow_id, w.name AS workflow_name,
-      c.default_deadline_days, c.cluster_radius_m, c.active, c.extra_fields
+      coalesce(w.name, dw.name) AS effective_workflow_name,
+      c.default_deadline_days, c.cluster_radius_m, c.active
     FROM categories c
     JOIN departments d ON d.tenant_id = c.tenant_id AND d.id = c.department_id
     LEFT JOIN workflows w ON w.tenant_id = c.tenant_id AND w.id = c.workflow_id
+    LEFT JOIN workflows dw ON dw.tenant_id = c.tenant_id AND dw.is_default
     WHERE c.tenant_id = ${identity.tenantId}
       AND ${categoryId ? sql`c.id = ${categoryId}` : sql`true`}
     ORDER BY lower(c.name), c.name, c.id
@@ -443,51 +438,12 @@ async function queryCategories(
     defaultDeadlineDays: Number(row.default_deadline_days),
     clusterRadiusM: Number(row.cluster_radius_m),
     active: row.active,
-    questions: row.extra_fields,
+    effectiveWorkflowName: row.effective_workflow_name,
   }));
 }
 
 export function loadCategories(db: Database, identity: PanelIdentity) {
   return run(db, identity, async (tx) => ({ items: await queryCategories(tx, identity) }));
-}
-
-export function createCategory(
-  db: Database,
-  identity: PanelIdentity,
-  body: CategoryCreateBody,
-): Promise<AdminResult<CategoryRow>> {
-  return guard(() =>
-    runAdmin(db, identity, async (tx) => {
-      await requireDepartments(tx, identity, [body.departmentId]);
-      const [created] = await tx
-        .insert(categories)
-        .values({ tenantId: identity.tenantId, ...body })
-        .returning({ id: categories.id });
-      return (await queryCategories(tx, identity, created!.id))[0]!;
-    }),
-  );
-}
-
-export function updateCategory(
-  db: Database,
-  identity: PanelIdentity,
-  categoryId: string,
-  body: CategoryUpdateBody,
-): Promise<AdminResult<CategoryRow>> {
-  return guard(() =>
-    runAdmin(db, identity, async (tx) => {
-      const [current] = await queryCategories(tx, identity, categoryId);
-      if (!current) throw new Refusal(CATEGORY_NOT_FOUND);
-      if (body.departmentId) {
-        await requireDepartments(tx, identity, [body.departmentId], [current.departmentId]);
-      }
-      await tx
-        .update(categories)
-        .set(body)
-        .where(and(eq(categories.tenantId, identity.tenantId), eq(categories.id, categoryId)));
-      return (await queryCategories(tx, identity, categoryId))[0]!;
-    }),
-  );
 }
 
 // ── Rotas ──
@@ -522,7 +478,6 @@ export function registerAdminRoutes(
 ) {
   const app = instance.withTypeProvider<ZodTypeProvider>();
   const preHandler = requireAuth(['panel']);
-  const idParams = z.object({ id: z.uuid() });
   const userParams = z.object({ userId: z.uuid() });
 
   app.get(
@@ -586,40 +541,6 @@ export function registerAdminRoutes(
       const identity = await requirePanelAdmin(db, request, reply);
       if (!identity) return reply;
       return loadCategories(db, identity);
-    },
-  );
-
-  app.post(
-    '/panel/categories',
-    {
-      preHandler,
-      schema: { body: categoryCreateBodySchema, response: { 201: categoryRowSchema, ...errors } },
-    },
-    async (request, reply) => {
-      const identity = await requirePanelAdmin(db, request, reply);
-      if (!identity) return reply;
-      const result = await createCategory(db, identity, request.body);
-      if ('error' in result) return sendAdminError(reply, result);
-      return reply.code(201).send(result.ok);
-    },
-  );
-
-  app.patch(
-    '/panel/categories/:id',
-    {
-      preHandler,
-      schema: {
-        params: idParams,
-        body: categoryUpdateBodySchema,
-        response: { 200: categoryRowSchema, ...errors },
-      },
-    },
-    async (request, reply) => {
-      const identity = await requirePanelAdmin(db, request, reply);
-      if (!identity) return reply;
-      const result = await updateCategory(db, identity, request.params.id, request.body);
-      if ('error' in result) return sendAdminError(reply, result);
-      return result.ok;
     },
   );
 }

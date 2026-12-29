@@ -15,6 +15,7 @@ import {
   requestCardSchema,
   requestDetailSchema,
   requestFilterStatuses,
+  requestOpeningView,
   requestListFilterSchema,
   type ContestBody,
   type OccurrenceAction,
@@ -23,6 +24,7 @@ import {
   type RequestActionBody,
   type RequestCard,
   type RequestDetail,
+  type RequestExtra,
   type RequestStatus,
 } from '@alocidadao/shared';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
@@ -351,9 +353,8 @@ async function loadDetail(
     ...toCard(row, serviceEnded !== null),
     serviceEnded,
     description: row.description,
-    answers:
-      row.extra.answers?.map(({ questionId, text, answer }) => ({ questionId, text, answer })) ??
-      null,
+    // Problema e respostas como eram na abertura; o risco fica só para o painel e o agente.
+    ...citizenOpeningView(row.extra),
     // geometry em modo xy: x = longitude, y = latitude.
     location: { lat: row.location.y, lng: row.location.x },
     photos: await photoViews(storage, ownPhotos, (photo) =>
@@ -637,6 +638,15 @@ async function respond(
 }
 
 /** Lista, detalhe e ações do cidadão sobre as próprias solicitações. */
+/** O problema e as respostas da abertura para o cidadão, sem a marca de risco. */
+function citizenOpeningView(extra: RequestExtra): Pick<RequestDetail, 'problem' | 'answers'> {
+  const view = requestOpeningView(extra);
+  return {
+    problem: view.problem,
+    answers: view.answers.map(({ label, type, display }) => ({ label, type, display })),
+  };
+}
+
 export function registerRequestRoutes(instance: FastifyInstance, deps: CitizenDeps) {
   const { db, storage } = deps;
   const app = instance.withTypeProvider<ZodTypeProvider>();

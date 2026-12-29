@@ -3,7 +3,6 @@ import {
   ACTIVE_WORK_ORDER_STATUSES,
   type DeviceLocation,
   type GeoPoint,
-  type IconGroup,
   type ImpedimentReason,
   type PlatformRole,
   type ReworkDetails,
@@ -11,6 +10,7 @@ import {
 import { and, asc, count, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { geoPoint, type Database, type Transaction } from './client.js';
 import {
+  activities,
   categories,
   cityInterest,
   departmentManagers,
@@ -49,8 +49,8 @@ const CLEANING_DEPARTMENT_NAME = 'Limpeza Urbana';
 const TEAM_NAME = 'Equipe Obras – Centro';
 const NORTH_TEAM_NAME = 'Equipe Obras – Norte';
 const CLEANING_TEAM_NAME = 'Equipe Limpeza – Centro';
-const CLEANING_CATEGORY_NAMES = ['Lixo e entulho', 'Poda de árvore'];
-const CATEGORY_NAME = 'Buraco na via';
+const CLEANING_CATEGORY_NAMES = ['Limpeza Urbana', 'Arborização'];
+const CATEGORY_NAME = 'Pavimentação e Vias';
 
 /** Ponto de referência (Praça Cívica, Goiânia) em torno do qual ficam as solicitações. */
 const CENTER = { lat: -16.6799, lng: -49.255 };
@@ -73,24 +73,6 @@ const DEMO_INTEREST_MUNICIPALITIES = [
   { ibgeCode: '5201108', name: 'Anápolis', center: { lat: -16.3281, lng: -48.9534 } },
   { ibgeCode: '5201405', name: 'Aparecida de Goiânia', center: { lat: -16.8198, lng: -49.2469 } },
 ] as const;
-
-/** Os 9 tipos da tela 5, com o ícone Lucide, o grupo e o raio de agrupamento (spec 5.2). */
-const DEMO_CATALOG: ReadonlyArray<{
-  name: string;
-  icon: string;
-  iconGroup: IconGroup;
-  clusterRadiusM: number;
-}> = [
-  { name: CATEGORY_NAME, icon: 'construction', iconGroup: 'infrastructure', clusterRadiusM: 30 },
-  { name: 'Iluminação', icon: 'lightbulb', iconGroup: 'infrastructure', clusterRadiusM: 25 },
-  { name: 'Lixo e entulho', icon: 'trash-2', iconGroup: 'environment', clusterRadiusM: 30 },
-  { name: 'Poda de árvore', icon: 'trees', iconGroup: 'environment', clusterRadiusM: 20 },
-  { name: 'Esgoto', icon: 'droplets', iconGroup: 'environment', clusterRadiusM: 20 },
-  { name: 'Calçada', icon: 'footprints', iconGroup: 'infrastructure', clusterRadiusM: 20 },
-  { name: 'Sinalização', icon: 'signpost', iconGroup: 'infrastructure', clusterRadiusM: 50 },
-  { name: 'Animal', icon: 'paw-print', iconGroup: 'public_services', clusterRadiusM: 50 },
-  { name: 'Outro', icon: 'circle-ellipsis', iconGroup: 'public_services', clusterRadiusM: 20 },
-];
 
 /** Quadrado de lado 2 × BOUNDARY_HALF_SIDE em torno de `center`, como MultiPolygon 4326. */
 function squareAround(center: GeoPoint) {
@@ -836,7 +818,7 @@ const DEMO_TRIAGE: DemoTriage[] = [
   {
     description: 'Poste apagado há uma semana, a rua fica escura à noite',
     address: 'Av. Paranaíba, 1200',
-    categoryName: 'Iluminação',
+    categoryName: 'Iluminação Pública',
     dLat: 0.003,
     dLng: -0.002,
     hoursAgo: 96,
@@ -845,7 +827,7 @@ const DEMO_TRIAGE: DemoTriage[] = [
   {
     description: 'Calçada quebrada, cadeirante não consegue passar',
     address: 'Av. T-63, 1500',
-    categoryName: 'Calçada',
+    categoryName: CATEGORY_NAME,
     dLat: -0.003,
     dLng: 0.003,
     hoursAgo: 5,
@@ -854,7 +836,7 @@ const DEMO_TRIAGE: DemoTriage[] = [
   {
     description: 'Entulho jogado na esquina há dias',
     address: 'Rua 9, 300',
-    categoryName: 'Lixo e entulho',
+    categoryName: 'Limpeza Urbana',
     dLat: 0.004,
     dLng: 0.002,
     hoursAgo: 24,
@@ -1237,8 +1219,8 @@ async function skipSeedNotifications(tx: Transaction): Promise<void> {
 }
 
 /**
- * Os 9 tipos da demo no setor demo. Idempotente: cria o que falta e atualiza ícone, grupo e
- * raio dos que já existem (o "Buraco na via" criado antes do catálogo ganha os campos novos).
+ * Libera para a prefeitura demo as atividades ativas do catálogo da planilha (migração 0073), na
+ * secretaria demo. Idempotente: só cria a liberação que falta.
  */
 async function seedCatalog(tx: Transaction, tenantId: string): Promise<void> {
   const [department] = await tx
@@ -1246,17 +1228,22 @@ async function seedCatalog(tx: Transaction, tenantId: string): Promise<void> {
     .from(departments)
     .where(and(eq(departments.tenantId, tenantId), eq(departments.name, DEPARTMENT_NAME)));
   if (!department) throw new Error('A prefeitura demo existe mas está incompleta');
+  const catalog = await tx
+    .select({ id: activities.id })
+    .from(activities)
+    .where(and(eq(activities.active, true), eq(activities.origin, 'base')));
+  if (catalog.length === 0) return;
   await tx
     .insert(categories)
-    .values(DEMO_CATALOG.map((item) => ({ ...item, tenantId, departmentId: department.id })))
-    .onConflictDoUpdate({
-      target: [categories.tenantId, categories.name],
-      set: {
-        icon: sql`excluded.icon`,
-        iconGroup: sql`excluded.icon_group`,
-        clusterRadiusM: sql`excluded.cluster_radius_m`,
-      },
-    });
+    .values(
+      catalog.map((activity) => ({
+        tenantId,
+        activityId: activity.id,
+        departmentId: department.id,
+        name: '',
+      })),
+    )
+    .onConflictDoNothing({ target: [categories.tenantId, categories.activityId] });
 }
 
 /**

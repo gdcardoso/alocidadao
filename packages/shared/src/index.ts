@@ -24,3 +24,5 @@ export * from './category-questions.js';
 export * from './route.js';
 export * from './route-order.js';
 export * from './navigation.js';
+export * from './activity-catalog.js';
+export * from './activity-catalog-seed.js';

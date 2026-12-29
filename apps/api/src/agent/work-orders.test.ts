@@ -198,11 +198,11 @@ function allKeys(value: unknown): string[] {
 beforeAll(async () => {
   const seeded = await seedDev(owner.db);
   ({ tenantId, teamId, agentId, managerId } = seeded);
-  // O "Buraco na via" da demo: ícone construction, grupo infrastructure.
+  // A Pavimentação e Vias da demo (o antigo Buraco na via): ícone construction, grupo infrastructure.
   const [category] = await owner.db
     .select({ id: categories.id })
     .from(categories)
-    .where(and(eq(categories.tenantId, tenantId), eq(categories.name, 'Buraco na via')));
+    .where(and(eq(categories.tenantId, tenantId), eq(categories.name, 'Pavimentação e Vias')));
   categoryId = category!.id;
 
   citizenIds = [];
@@ -336,7 +336,7 @@ describe('GET /agent/work-orders', () => {
       tenantId,
       status: 'in_execution',
       protocol: order.created[0]!.protocol,
-      categoryName: 'Buraco na via',
+      categoryName: 'Pavimentação e Vias',
       categoryIcon: 'construction',
       categoryGroup: 'infrastructure',
       address: 'Rua do Primeiro Relato, 1',

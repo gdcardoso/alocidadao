@@ -24,6 +24,9 @@ import type {
   AnswerSnapshot,
   AppDevice,
   CategoryQuestion,
+  FormDefinition,
+  RequestFormSnapshot,
+  RequestProblemSnapshot,
   SessionDevice,
   StepPosition,
   TeamEventActorRole,
@@ -688,11 +691,116 @@ export const teamMembers = pgTable(
   ],
 );
 
+/**
+ * Catálogo global de atividades (migração 0072, ver tasks/prd-catalogo-atividades): igual para
+ * todas as prefeituras; todo usuário autenticado lê, só o Admin da plataforma grava. Excluir é
+ * desativar (`active = false`). `name_key` (gerada) compara nomes sem maiúsculas, acentos e espaços.
+ */
+export const activityGroups = pgTable('activity_groups', {
+  id: id(),
+  name: text('name').notNull(),
+  nameKey: text('name_key')
+    .notNull()
+    .generatedAlwaysAs(sql`department_name_key(name)`),
+  /** Cor dos ícones das atividades da categoria interna. */
+  iconGroup: iconGroup('icon_group').notNull().default('infrastructure'),
+  active: boolean('active').notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Problemas específicos: as opções do select obrigatório da abertura. */
+export const problems = pgTable('problems', {
+  id: id(),
+  name: text('name').notNull(),
+  nameKey: text('name_key')
+    .notNull()
+    .generatedAlwaysAs(sql`department_name_key(name)`),
+  /** Escolher o problema marca a solicitação com risco (vale em todas as atividades). */
+  risk: boolean('risk').notNull().default(false),
+  active: boolean('active').notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Formulários: o que a abertura pede. O documento é validado pela API (`formDefinitionSchema`). */
+export const forms = pgTable('forms', {
+  id: id(),
+  name: text('name').notNull(),
+  nameKey: text('name_key')
+    .notNull()
+    .generatedAlwaysAs(sql`department_name_key(name)`),
+  definition: jsonb('definition').$type<FormDefinition>().notNull(),
+  /** O Formulário padrão: um só, sempre ativo, usado pela atividade sem formulário. */
+  isDefault: boolean('is_default').notNull().default(false),
+  active: boolean('active').notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Atividades: o que o cidadão escolhe no app. A liberação por prefeitura é `categories`. */
+export const activities = pgTable(
+  'activities',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    nameKey: text('name_key')
+      .notNull()
+      .generatedAlwaysAs(sql`department_name_key(name)`),
+    icon: text('icon').notNull().default('circle-ellipsis'),
+    iconGroup: iconGroup('icon_group').notNull().default('infrastructure'),
+    /** Categoria interna; nula só na atividade criada a partir de uma categoria antiga. */
+    groupId: uuid('group_id').references(() => activityGroups.id),
+    zoneUrban: boolean('zone_urban').notNull().default(true),
+    zoneRural: boolean('zone_rural').notNull().default(false),
+    allowOther: boolean('allow_other').notNull().default(true),
+    /** Nulo usa o Formulário padrão. */
+    formId: uuid('form_id').references(() => forms.id),
+    /** 0 desliga a verificação de duplicidade. */
+    clusterRadiusM: integer('cluster_radius_m').notNull().default(30),
+    mode: text('mode').$type<'request' | 'link_only'>().notNull().default('request'),
+    origin: text('origin').$type<'base' | 'created'>().notNull().default('created'),
+    active: boolean('active').notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('activities_zone_check', sql`${t.zoneUrban} OR ${t.zoneRural}`),
+    check('activities_cluster_radius_m_check', sql`${t.clusterRadiusM} between 0 and 1000`),
+  ],
+);
+
+/** Problemas de cada atividade, em ordem (um problema serve a várias atividades). */
+export const activityProblems = pgTable(
+  'activity_problems',
+  {
+    activityId: uuid('activity_id')
+      .notNull()
+      .references(() => activities.id, { onDelete: 'cascade' }),
+    problemId: uuid('problem_id')
+      .notNull()
+      .references(() => problems.id),
+    position: integer('position').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.activityId, t.problemId] })],
+);
+
+/**
+ * Liberação de uma atividade do catálogo para a prefeitura (migração 0072): o que é próprio da
+ * cidade (secretaria, workflow, prazo, links). `name`, `icon`, `iconGroup` e `clusterRadiusM` são
+ * cópia da atividade, mantida por gatilho; a tabela guarda o nome antigo "categories" para não
+ * mexer nas referências de ocorrências e solicitações.
+ */
 export const categories = pgTable(
   'categories',
   {
     id: id(),
     tenantId: tenantId(),
+    // Opcional na inserção: sem ele, o gatilho acha (ou cria) a atividade pelo nome (0072).
+    activityId: uuid('activity_id')
+      .notNull()
+      .default(sql`null`)
+      .references(() => activities.id),
     departmentId: uuid('department_id').notNull(),
     /** Workflow vinculado pela plataforma; nulo usa o workflow padrão da prefeitura. */
     workflowId: uuid('workflow_id'),
@@ -704,6 +812,8 @@ export const categories = pgTable(
     defaultDeadlineDays: integer('default_deadline_days').notNull().default(7),
     /** Perguntas de sim/não da abertura (#11); só o Admin da plataforma altera (trigger). */
     extraFields: jsonb('extra_fields').$type<CategoryQuestion[]>().notNull().default([]),
+    /** URL de cada campo de link do formulário, só desta prefeitura (fieldId → https://…). */
+    linkUrls: jsonb('link_urls').$type<Record<string, string>>().notNull().default({}),
     active: boolean('active').notNull().default(true),
     createdAt: createdAt(),
   },
@@ -718,7 +828,8 @@ export const categories = pgTable(
       columns: [t.tenantId, t.workflowId],
       foreignColumns: [workflows.tenantId, workflows.id],
     }),
-    check('categories_cluster_radius_m_check', sql`${t.clusterRadiusM} between 1 and 500`),
+    check('categories_cluster_radius_m_check', sql`${t.clusterRadiusM} between 0 and 1000`),
+    unique('categories_tenant_activity_key').on(t.tenantId, t.activityId),
   ],
 );
 
@@ -846,13 +957,28 @@ export const requests = pgTable(
     address: text('address'),
     /** Aparelho que enviou a solicitação; nunca muda depois. Nulo no app antigo. */
     device: jsonb('device').$type<AppDevice>(),
-    /** `answers`: perguntas e respostas da abertura como eram naquele momento (#11). */
-    extra: jsonb('extra').$type<{ answers?: AnswerSnapshot[] | null }>().notNull().default({}),
-    /** Um "Sim" numa pergunta de risco (coluna gerada a partir de `extra.answers`). */
+    /** Problema específico escolhido; nulo com "Outro" (`problemOther`). */
+    problemId: uuid('problem_id').references(() => problems.id),
+    problemOther: boolean('problem_other').notNull().default(false),
+    /** O cidadão pediu anonimato: painel e app do agente não o identificam (RF-32). */
+    anonymous: boolean('anonymous').notNull().default(false),
+    /**
+     * Cópia da abertura como era naquele momento: `answers` (perguntas de sim/não antigas, #11),
+     * `problem` e `form` (catálogo de atividades, RF-20).
+     */
+    extra: jsonb('extra')
+      .$type<{
+        answers?: AnswerSnapshot[] | null;
+        problem?: RequestProblemSnapshot;
+        form?: RequestFormSnapshot;
+      }>()
+      .notNull()
+      .default({}),
+    /** Risco: pergunta antiga, problema ou resposta do formulário (coluna gerada, 0072). */
     hasRisk: boolean('has_risk')
       .notNull()
       .generatedAlwaysAs(
-        sql`coalesce(jsonb_path_exists(extra, '$.answers[*] ? (@.risk == true && @.answer == true)'), false)`,
+        sql`coalesce(jsonb_path_exists(extra, '$.answers[*] ? (@.risk == true && @.answer == true)'), false) OR coalesce(jsonb_path_exists(extra, '$.problem ? (@.risk == true)'), false) OR coalesce(jsonb_path_exists(extra, '$.form.values.* ? (@.triggersRisk == true)'), false)`,
       ),
     dueAt: timestamp('due_at', { withTimezone: true }),
     statusChangedAt: timestamp('status_changed_at', { withTimezone: true }).notNull().defaultNow(),

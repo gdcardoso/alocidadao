@@ -96,9 +96,15 @@ describe('migração do raio do Buraco na via', () => {
       await client.end();
     }
 
-    await runMigrations(url);
-    // Rodar de novo não muda nada (o journal já registra a 0059).
-    await runMigrations(url);
+    // Só até a 0059: a 0073 troca as categorias antigas pelas atividades do catálogo.
+    const upToRadius = await migrationsUpTo('0059_pothole_cluster_radius');
+    try {
+      await runMigrations(url, upToRadius);
+      // Rodar de novo não muda nada (o journal já registra a 0059).
+      await runMigrations(url, upToRadius);
+    } finally {
+      await rm(upToRadius, { recursive: true, force: true });
+    }
 
     const after = new pg.Client({ connectionString: url });
     await after.connect();

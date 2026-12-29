@@ -115,7 +115,7 @@ beforeAll(async () => {
   const [category] = await owner.db
     .select({ id: categories.id })
     .from(categories)
-    .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Buraco na via')));
+    .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Pavimentação e Vias')));
   categoryId = category!.id;
   citizenId = await createCitizen();
   headers = await appAuthHeader(appDb.db, citizenId);
@@ -344,7 +344,7 @@ describe('POST /citizen/requests', () => {
     const [other] = await owner.db
       .select({ id: categories.id })
       .from(categories)
-      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação')));
+      .where(and(eq(categories.tenantId, demoTenantId), eq(categories.name, 'Iluminação Pública')));
     const res = await post(await body({ occurrenceId, categoryId: other!.id }));
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual({ code: 'occurrence_unavailable' });

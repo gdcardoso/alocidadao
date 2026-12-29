@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PhotoTooLargeError, cameraErrorMessage, compressToTarget, fitWithin } from './photo';
+import {
+  PhotoTooLargeError,
+  cameraErrorMessage,
+  compressToTarget,
+  fitWithin,
+  pickPictureSize,
+} from './photo';
 
 describe('fitWithin', () => {
   it('fits landscape', () => expect(fitWithin(4000, 3000)).toEqual({ width: 1600, height: 1200 }));
@@ -58,5 +64,22 @@ describe('cameraErrorMessage', () => {
       'Não foi possível usar a câmera. Tente de novo.',
     );
     expect(cameraErrorMessage('boom')).toBe('Não foi possível usar a câmera. Tente de novo.');
+  });
+});
+
+describe('pickPictureSize (P3)', () => {
+  it('escolhe o menor tamanho com 1600 px ou mais, na proporção do sensor', () => {
+    const sizes = ['4000x3000', '3264x2448', '2048x1536', '1920x1080', '1600x1200', '1280x960'];
+    expect(pickPictureSize(sizes)).toBe('1600x1200');
+  });
+
+  it('não troca a proporção do sensor (não corta a cena)', () => {
+    expect(pickPictureSize(['4000x3000', '1920x1080', '2560x1920'])).toBe('2560x1920');
+  });
+
+  it('sem tamanho que sirva, fica o padrão da câmera', () => {
+    expect(pickPictureSize(['1280x960', '640x480'])).toBeNull();
+    expect(pickPictureSize(['Photo', 'High'])).toBeNull();
+    expect(pickPictureSize([])).toBeNull();
   });
 });

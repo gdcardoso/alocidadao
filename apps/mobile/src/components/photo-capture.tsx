@@ -1,9 +1,18 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { cameraErrorMessage, type PhotoResult } from '../lib/photo';
+import { cameraErrorMessage, pickPictureSize, type PhotoResult } from '../lib/photo';
 import { compressPhoto, deleteFile, fileSize } from '../lib/photo-native';
 import { PrimaryButton } from '../ui/Button';
 import { fonts, makeStyles, useColors } from '../ui/theme';
@@ -34,6 +43,17 @@ export function PhotoCapture({ visible, onClose, onCaptured }: PhotoCaptureProps
   const camera = useRef<CameraView>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pictureSize, setPictureSize] = useState<string | undefined>(undefined);
+
+  // No Android, captura já perto do tamanho final (P3). No iOS o padrão ("Photo") já é leve
+  // e os tamanhos listados mudam a proporção.
+  const onCameraReady = () => {
+    if (Platform.OS !== 'android' || pictureSize !== undefined) return;
+    void camera.current
+      ?.getAvailablePictureSizesAsync()
+      .then((sizes) => setPictureSize(pickPictureSize(sizes) ?? undefined))
+      .catch((e: unknown) => console.warn('Falha ao ler os tamanhos da câmera', e));
+  };
 
   // Ao abrir, pede a permissão se ela ainda puder ser pedida.
   useEffect(() => {
@@ -47,7 +67,8 @@ export function PhotoCapture({ visible, onClose, onCaptured }: PhotoCaptureProps
     setError(null);
     let rawUri: string | null = null;
     try {
-      const raw = await camera.current.takePictureAsync({ quality: 1 });
+      // A foto é comprimida de novo na redução: qualidade máxima aqui só pesava no disco.
+      const raw = await camera.current.takePictureAsync({ quality: 0.85 });
       rawUri = raw.uri;
       const original = { width: raw.width, height: raw.height, bytes: fileSize(raw.uri) };
       const compressed = await compressPhoto(raw.uri);
@@ -80,7 +101,13 @@ export function PhotoCapture({ visible, onClose, onCaptured }: PhotoCaptureProps
     >
       <View style={styles.root}>
         {permission?.granted ? (
-          <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" />
+          <CameraView
+            ref={camera}
+            style={StyleSheet.absoluteFill}
+            facing="back"
+            pictureSize={pictureSize}
+            onCameraReady={onCameraReady}
+          />
         ) : denied ? (
           <View style={styles.denied}>
             <Text style={styles.deniedText}>{DENIED_TEXT}</Text>

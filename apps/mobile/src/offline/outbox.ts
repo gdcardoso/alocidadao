@@ -51,6 +51,11 @@ export interface OutboxItem {
   fieldReportId: string | null;
   /** Falha que vale tentar de novo ("Tentar de novo"): foto inválida, erro inesperado. */
   retryable: boolean;
+  /**
+   * Tentativas em que o servidor respondeu com erro (5xx, foto recusada pelo armazenamento).
+   * Falta de sinal não conta: com sinal ruim o item espera sem limite.
+   */
+  serverAttempts: number;
 }
 
 export type WorkOrderAction = WorkOrderActionInput['action'];
@@ -139,6 +144,47 @@ export interface Transport {
   sendCreateRequest(input: CreateRequestInput): Promise<SendCreateRequestResult>;
 }
 
+/** Pasta das fotos da fila, dentro da pasta de documentos do app. */
+export const OUTBOX_PHOTOS_DIR = 'outbox';
+
+/** Caminho gravado no item para a foto `index` (relativo à pasta de documentos). */
+export const outboxPhotoPath = (id: string, index: number) =>
+  `${OUTBOX_PHOTOS_DIR}/${id}/${index}.jpg`;
+
+/**
+ * Partes do caminho da foto da fila, relativas à pasta de documentos. No iOS essa pasta muda
+ * nas atualizações do app, então o caminho absoluto gravado antes (`file:///…/Documents/outbox/
+ * <id>/0.jpg`) é refeito a partir de `outbox/`. `null` para um caminho fora da fila.
+ */
+export function outboxPhotoSegments(path: string): string[] | null {
+  const prefix = `${OUTBOX_PHOTOS_DIR}/`;
+  let relative: string | null = null;
+  if (path.startsWith(prefix)) relative = path;
+  else {
+    const at = path.lastIndexOf(`/${prefix}`);
+    if (at >= 0) relative = path.slice(at + 1);
+  }
+  if (relative === null) return null;
+  const segments = relative.split('/').filter((part) => part !== '');
+  return segments.length === 3 && !segments.includes('..') ? segments : null;
+}
+
+/** Tempo limite de cada pedido à API. */
+export const REQUEST_TIMEOUT_MS = 30_000;
+/** Velocidade mínima que o envio da foto aceita antes de desistir (EDGE fraco: ~50 kbps). */
+const MIN_UPLOAD_BYTES_PER_S = 4 * 1024;
+/** Teto do tempo limite do envio da foto. */
+const MAX_UPLOAD_TIMEOUT_MS = 5 * 60_000;
+
+/**
+ * Tempo limite do envio da foto ao armazenamento: os 30 s dos pedidos, mais o tempo de subir o
+ * arquivo a 4 KB/s. Com 30 s fixos, uma foto de 300 KB nunca subia em sinal muito fraco.
+ */
+export function uploadTimeoutMs(bytes: number): number {
+  const transfer = (Math.max(bytes, 0) / MIN_UPLOAD_BYTES_PER_S) * 1000;
+  return Math.min(REQUEST_TIMEOUT_MS + Math.round(transfer), MAX_UPLOAD_TIMEOUT_MS);
+}
+
 /** Falha de rede ou tempo esgotado: o item volta para a fila. */
 export class NetworkError extends Error {
   constructor(message = 'network_error') {
@@ -185,6 +231,24 @@ export const ACTION_REJECTION_CODES: readonly string[] = [
 
 /** Erros inesperados (não de rede) esgotam a paciência depois de tantas tentativas. */
 export const MAX_UNEXPECTED_ATTEMPTS = 5;
+
+/**
+ * Respostas de erro do servidor seguidas antes de o item sair da frente da fila como falha
+ * recuperável ("Tentar de novo"). Com a espera crescente, são uns 15 minutos tentando.
+ */
+export const MAX_SERVER_ATTEMPTS = 8;
+
+/**
+ * O servidor respondeu, mas com erro que não passa com sinal melhor: 5xx da API ou do
+ * armazenamento, e o armazenamento recusando a foto (`put_4xx`). Tempo esgotado, sem rede,
+ * 408/429, redirecionamento e resposta que não é da API (portal cativo) não contam.
+ */
+export function isServerFailure(message: string): boolean {
+  const match = /^(http|uploads|put)_(\d{3})$/.exec(message);
+  if (!match) return false;
+  const status = Number(match[2]);
+  return status >= 500 || (match[1] === 'put' && status >= 400);
+}
 
 export function backoffMs(attempts: number): number {
   return Math.min(5_000 * 2 ** (attempts - 1), 300_000);
@@ -402,9 +466,23 @@ export async function processOutboxItem(
   } catch (error) {
     if (error instanceof NetworkError) {
       const attempts = item.attempts + 1;
+      const server = isServerFailure(error.message);
+      const serverAttempts = item.serverAttempts + (server ? 1 : 0);
+      if (server && serverAttempts >= MAX_SERVER_ATTEMPTS) {
+        // O servidor recusa sempre: o item sai da frente da fila para os outros seguirem.
+        await store.update(item.id, {
+          status: 'failed',
+          attempts,
+          serverAttempts,
+          lastError: error.message,
+          retryable: true,
+        });
+        return { kind: 'failed', code: error.message };
+      }
       await store.update(item.id, {
         status: 'pending',
         attempts,
+        serverAttempts,
         nextAttemptAt: now() + backoffMs(attempts),
         lastError: error.message,
       });
@@ -458,11 +536,59 @@ export async function retryItem(
   await store.update(id, {
     status: 'pending',
     attempts: 0,
+    serverAttempts: 0,
     nextAttemptAt: now(),
     lastError: null,
     retryable: false,
   });
   return true;
+}
+
+const workOrderOf = (item: OutboxItem): string | null =>
+  item.kind === 'work_order_action'
+    ? ((item.payload as Partial<WorkOrderActionPayload>).workOrderId ?? null)
+    : null;
+
+/**
+ * Os pendentes que a passada pode enviar, em ordem: do dono (ou sem dono) e sem uma ação
+ * anterior da mesma atividade com falha. Sem isso o "Concluir" sairia com o "Iniciar" parado,
+ * e o servidor o guardaria como registro de campo, com a atividade presa em execução.
+ * `items` é a fila inteira, em ordem de `createdAt`.
+ */
+export function sendableItems(items: readonly OutboxItem[], owner: string | null): OutboxItem[] {
+  const held = new Set<string>();
+  const sendable: OutboxItem[] = [];
+  for (const item of items) {
+    const workOrderId = workOrderOf(item);
+    if (item.status === 'failed') {
+      if (workOrderId) held.add(workOrderId);
+      continue;
+    }
+    if (item.status !== 'pending') continue;
+    // Defesa extra: a troca de conta já apaga a fila, mas item de outra pessoa nunca é enviado.
+    if (owner !== null && item.userId !== '' && item.userId !== owner) continue;
+    if (workOrderId && held.has(workOrderId)) continue;
+    sendable.push(item);
+  }
+  return sendable;
+}
+
+/**
+ * Quando a próxima passada tem o que enviar: a espera do primeiro item que ela pode enviar
+ * (a fila é FIFO, os de trás esperam por ele). `null` sem nada para enviar.
+ */
+export function nextSendAt(items: readonly OutboxItem[], owner: string | null): number | null {
+  return sendableItems(items, owner)[0]?.nextAttemptAt ?? null;
+}
+
+/**
+ * A rede voltou ou o app voltou ao primeiro plano: os pendentes saem já, sem esperar o fim da
+ * espera de até 5 min (o sinal pode durar só um minuto). As tentativas contadas ficam.
+ */
+export async function clearBackoff(store: OutboxStore): Promise<void> {
+  for (const item of await store.listPending()) {
+    if (item.nextAttemptAt > 0) await store.update(item.id, { nextAttemptAt: 0 });
+  }
 }
 
 export async function processOutbox(deps: ProcessOutboxDeps): Promise<ProcessOutboxResult> {
@@ -477,16 +603,17 @@ export async function processOutbox(deps: ProcessOutboxDeps): Promise<ProcessOut
   };
 
   await store.resetInFlight();
-  const owner = deps.ownerId ?? null;
-  // Defesa extra: a troca de conta já apaga a fila, mas item de outra pessoa nunca é enviado.
-  const items = (await store.listPending()).filter(
-    (item) => owner === null || item.userId === '' || item.userId === owner,
-  );
+  const items = sendableItems(await store.list(), deps.ownerId ?? null);
+  // Atividades com uma ação que falhou nesta passada: as seguintes dela esperam.
+  const heldNow = new Set<string>();
 
   for (const item of items) {
     // Fila estritamente FIFO: um item em espera de backoff trava os mais novos.
     if (item.nextAttemptAt > now()) break;
+    const workOrderId = workOrderOf(item);
+    if (workOrderId && heldNow.has(workOrderId)) continue;
     const outcome = await processOutboxItem(deps, item);
+    if (outcome.kind === 'failed' && workOrderId) heldNow.add(workOrderId);
     if (outcome.kind === 'retry') {
       result.stoppedByNetwork = true;
       break;
@@ -541,6 +668,7 @@ async function enqueue(
     createdAt: base.createdAt,
     fieldReportId: null,
     retryable: false,
+    serverAttempts: 0,
   };
   await store.add(item);
   return item;

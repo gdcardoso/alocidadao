@@ -84,7 +84,9 @@ export type QueuedRejection =
   /** As perguntas do tipo mudaram depois do relato (#11). */
   | { code: 'invalid_answers' }
   /** Outra recusa da API (foto sumida, envio inválido): também só sai com "Remover". */
-  | { code: 'send_failed' };
+  | { code: 'send_failed' }
+  /** Falha que pode passar (servidor fora, erro inesperado): tem "Tentar de novo". */
+  | { code: 'send_retryable' };
 
 /**
  * Solicitação ainda na fila offline, como a tela 4 precisa dela. A Task 9 monta este objeto
@@ -114,6 +116,8 @@ export interface QueuedCardModel {
   rejectionReason: string | null;
   /** Recusada: o cidadão tira o item da fila com "Remover". */
   canRemove: boolean;
+  /** Falha que pode passar: o cidadão manda de novo com "Tentar de novo" (audit F8). */
+  canRetry: boolean;
 }
 
 const WAITING_BADGE: StatusBadgeStyle = {
@@ -139,6 +143,9 @@ export function rejectionReason(rejection: QueuedRejection): string {
     return 'As perguntas deste tipo mudaram. Registre a solicitação de novo.';
   }
   if (rejection.code === 'send_failed') return 'Não foi possível enviar esta solicitação.';
+  if (rejection.code === 'send_retryable') {
+    return 'Não foi possível enviar agora. Tente de novo em alguns minutos.';
+  }
   return rejection.municipality
     ? `${rejection.municipality.name} ainda não usa o Alô Cidadão`
     : 'Sua cidade ainda não usa o Alô Cidadão';
@@ -156,6 +163,7 @@ export function toQueuedCardModel(item: QueuedRequest, now: Date = new Date()): 
     meta: formatShortDate(item.createdAt, now),
     rejectionReason: item.rejection ? rejectionReason(item.rejection) : null,
     canRemove: item.rejection !== null,
+    canRetry: item.rejection?.code === 'send_retryable',
   };
 }
 
@@ -168,7 +176,9 @@ const VISIBLE_STATUSES: readonly OutboxItem['status'][] = [
 ];
 
 function queuedRejection(item: OutboxItem): QueuedRejection | null {
-  if (item.status === 'failed') return { code: 'send_failed' };
+  if (item.status === 'failed') {
+    return item.retryable ? { code: 'send_retryable' } : { code: 'send_failed' };
+  }
   if (item.status !== 'rejected') return null;
   if (item.rejection?.code === 'municipality_not_served') {
     const m = item.rejection.municipality;

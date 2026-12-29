@@ -1,6 +1,8 @@
 import { ApiError } from '@alocidadao/api-client';
 import type { MeResponse, SessionTokens } from '@alocidadao/shared';
+import NetInfo from '@react-native-community/netinfo';
 import { router } from 'expo-router';
+import { AppState } from 'react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { nativePhotoFiles } from '../agent/native-photo-files';
 import { SqliteAgentPhotoCache } from '../agent/photo-cache';
@@ -27,6 +29,19 @@ import { restoreSession, signInWithOwnerCheck, signOutSafely } from './session-f
 import { SessionContext, type SessionStatus, type SignOutOptions } from './use-session';
 
 const isUnauthorized = (error: unknown) => error instanceof ApiError && error.status === 401;
+
+/**
+ * Na abertura, quanto esperar `me` antes de abrir logado com o que está guardado. Com sinal
+ * fraco o pedido ficava até 30 s pendurado, com a pessoa olhando a tela de abertura (P1).
+ */
+const RESTORE_ME_TIMEOUT_MS = 6_000;
+
+/** `me` com prazo próprio: no prazo, o pedido é cancelado e rejeita como falha de rede. */
+function meWithin(ms: number): Promise<MeResponse> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return sessionApi.me({ signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 /** Grava o modo com o dono (sem `me`, o dono da fila, que é a pessoa logada). */
 async function saveMode(mode: AppMode, userId: string | null): Promise<void> {
@@ -75,7 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const restored = await restoreSession({
         store: secureStore,
         hasTokens: () => session.isSignedIn(),
-        fetchMe: () => sessionApi.me(),
+        fetchMe: () => meWithin(RESTORE_ME_TIMEOUT_MS),
         clearOfflineData,
         dropTokens: () => session.signOut(),
         isUnauthorized,
@@ -107,6 +122,42 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       else throw error;
     }
   }, [dropSession]);
+
+  // Aberto sem `me` (sem rede, servidor lento ou fora): busca de novo quando a rede volta e
+  // quando o app volta ao primeiro plano, e registra o aparelho quando chegar.
+  useEffect(() => {
+    if (status !== 'signedIn' || me !== null) return;
+    let trying = false;
+    const retry = () => {
+      if (trying) return;
+      trying = true;
+      void sessionApi
+        .me()
+        .then(
+          (current) => {
+            setMe(current);
+            void registerDevice();
+          },
+          async (error: unknown) => {
+            if (isUnauthorized(error)) await dropSession();
+          },
+        )
+        .finally(() => {
+          trying = false;
+        });
+    };
+    retry();
+    const unsubscribeNet = NetInfo.addEventListener((state) => {
+      if (state.isConnected === true && state.isInternetReachable !== false) retry();
+    });
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') retry();
+    });
+    return () => {
+      unsubscribeNet();
+      sub.remove();
+    };
+  }, [status, me, dropSession]);
 
   // 403 `terms_required` em qualquer chamada: `me` volta com `termsAccepted: false` e o
   // layout leva à tela de aceite.

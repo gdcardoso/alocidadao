@@ -4,7 +4,14 @@ import { nodeDb } from '../offline/node-db';
 import type { OutboxItem } from '../offline/outbox';
 import { SqliteOutboxStore, migrateOutbox } from '../offline/outbox-schema';
 import { makeItem, makeRequestItem } from '../offline/test-helpers';
-import { offlineBanner, seenKey, teamHeader, toAgentList, type AgentListInput } from './agent-view';
+import {
+  offlineBanner,
+  seenKey,
+  staleBanner,
+  teamHeader,
+  toAgentList,
+  type AgentListInput,
+} from './agent-view';
 import { routeStopLabel, routeStopSpoken } from './route-label';
 import { TENANT_A, TENANT_B, makeCard, wo } from './test-helpers';
 
@@ -407,5 +414,21 @@ describe('routeStopLabel', () => {
     expect(routeStopLabel({ position: 2, isNext: true })).toBe('Parada 2 · Próxima');
     expect(routeStopLabel({ position: 3, isNext: false })).toBe('Parada 3');
     expect(routeStopSpoken({ position: 2, isNext: true })).toBe('Parada 2, próxima');
+  });
+});
+
+describe('staleBanner (audit F9)', () => {
+  const now = new Date('2026-12-29T12:00:00.000Z');
+  it('com rede e atualização falha, diz de quando é a lista', () => {
+    const tenMinAgo = now.getTime() - 10 * 60_000;
+    expect(staleBanner(true, true, tenMinAgo, now)).toBe(
+      'Não foi possível atualizar · última atualização há 10 min',
+    );
+    expect(staleBanner(true, true, null, now)).toBe('Não foi possível atualizar as atividades');
+  });
+
+  it('some sem falha ou sem rede (lá vale a faixa de sem conexão)', () => {
+    expect(staleBanner(false, true, 1, now)).toBeNull();
+    expect(staleBanner(true, false, 1, now)).toBeNull();
   });
 });

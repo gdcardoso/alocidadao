@@ -88,6 +88,15 @@ export class AgentWorkOrderStore {
     await this.prunePhotos();
   }
 
+  /** Quando o cache recebeu dados do servidor pela última vez (ms); `null` vazio. */
+  async lastUpdatedAt(): Promise<number | null> {
+    const row = await this.db.getFirstAsync<{ at: number | null }>(
+      'SELECT MAX(updated_at) AS at FROM agent_work_orders',
+      [],
+    );
+    return row?.at ?? null;
+  }
+
   async list(): Promise<AgentWorkOrderCard[]> {
     const rows = await this.db.getAllAsync<CardRow>(
       'SELECT card_json FROM agent_work_orders ORDER BY id',

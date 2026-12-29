@@ -1,18 +1,18 @@
-import { File } from 'expo-file-system';
 import type { CreateRequestInput, WorkOrderActionInput } from '@alocidadao/shared';
 import { clientFeatureHeaders } from '../lib/client-features';
+import { outboxPhotoFile } from './sqlite-outbox-store';
 import { mapActionResponse, mapCreateRequestResponse, parsePresignResponse } from './http-mapping';
 import {
   NetworkError,
   PhotoMissingError,
+  REQUEST_TIMEOUT_MS,
   UploadRejectedError,
+  uploadTimeoutMs,
   type OutboxKind,
   type SendActionResult,
   type SendCreateRequestResult,
   type Transport,
 } from './outbox';
-
-const TIMEOUT_MS = 30_000;
 
 export interface HttpTransportOptions {
   baseUrl: string;
@@ -31,10 +31,16 @@ interface HttpResult {
 export class HttpTransport implements Transport {
   constructor(private readonly options: HttpTransportOptions) {}
 
-  /** Toda chamada (inclusive a leitura do corpo) tem o tempo limite de 30 s. */
-  private async request(url: string, init: RequestInit): Promise<HttpResult> {
+  /**
+   * Toda chamada (inclusive a leitura do corpo) tem o tempo limite de 30 s; o envio da foto,
+   * um maior, conforme o tamanho (`timeoutMs`).
+   */
+  private async request(url: string, init: RequestInit, timeoutMs?: number): Promise<HttpResult> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.options.timeoutMs ?? TIMEOUT_MS);
+    const timer = setTimeout(
+      () => controller.abort(),
+      timeoutMs ?? this.options.timeoutMs ?? REQUEST_TIMEOUT_MS,
+    );
     try {
       const response = await fetch(url, { ...init, signal: controller.signal, redirect: 'manual' });
       return { status: response.status, ok: response.ok, text: await response.text() };
@@ -64,7 +70,7 @@ export class HttpTransport implements Transport {
     const agent = kind === 'work_order_action';
     // A foto do agente sobe na prefeitura da atividade; sem ela não há para onde enviar.
     if (agent && !tenantId) throw new UploadRejectedError('missing_tenant');
-    const file = new File(path);
+    const file = outboxPhotoFile(path);
     if (!file.exists) throw new PhotoMissingError(path);
 
     const presign = await this.request(
@@ -74,7 +80,11 @@ export class HttpTransport implements Transport {
     const { key, url, headers } = parsePresignResponse(presign.status, presign.text);
 
     const start = Date.now();
-    const put = await this.request(url, { method: 'PUT', headers, body: file });
+    const put = await this.request(
+      url,
+      { method: 'PUT', headers, body: file },
+      Math.max(uploadTimeoutMs(file.size), this.options.timeoutMs ?? 0),
+    );
     if (!put.ok) throw new NetworkError(`put_${put.status}`);
     return { key, durationMs: Date.now() - start };
   }

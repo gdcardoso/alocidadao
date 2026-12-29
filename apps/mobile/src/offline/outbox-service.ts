@@ -7,6 +7,8 @@ import { deviceInfo } from '../lib/device-info';
 import { readNetSnapshot } from '../lib/net-info';
 import { secureStore } from '../lib/secure-store';
 import {
+  clearBackoff,
+  nextSendAt,
   processOutbox,
   processOutboxItem,
   retryItem,
@@ -19,6 +21,8 @@ import {
   besideSyncPass,
   emitOutbox,
   exclusive,
+  getOutboxSnapshot,
+  subscribeOutbox,
   rememberSentRequests,
   setOutboxItems,
   type SentRequest,
@@ -76,15 +80,25 @@ export async function refreshOutbox(): Promise<void> {
 
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** Itens em espera de backoff: tenta de novo quando vencerem (só com rede). */
+/** Menor intervalo entre passadas do timer: uma passada que falha não vira laço. */
+const MIN_RETRY_DELAY_MS = 1_000;
+
+/**
+ * Tenta de novo quando vencer a espera do primeiro item que a passada pode enviar (só com
+ * rede). A passada para nesse item (FIFO), então a espera de um item de trás não adianta:
+ * usá-la fazia passadas seguidas, a cada 200 ms, até o primeiro vencer.
+ */
 async function scheduleRetry(): Promise<void> {
   if (retryTimer) clearTimeout(retryTimer);
   retryTimer = null;
   const store = await openOutboxStore();
-  const waiting = await store.listPending();
-  if (waiting.length === 0 || (await NetInfo.fetch()).isConnected !== true) return;
-  const next = Math.min(...waiting.map((i) => i.nextAttemptAt));
-  retryTimer = setTimeout(() => void syncOutbox(), Math.max(next - Date.now(), 0) + 200);
+  const ownerId = await secureStore.getItem(OUTBOX_OWNER_KEY);
+  const next = nextSendAt(await store.list(), ownerId);
+  if (next === null || (await NetInfo.fetch()).isConnected !== true) return;
+  retryTimer = setTimeout(
+    () => void syncOutbox(),
+    Math.max(next - Date.now(), 0) + MIN_RETRY_DELAY_MS,
+  );
 }
 
 /** Guarda as solicitações enviadas (com o id do servidor) antes de elas saírem da fila. */
@@ -134,6 +148,37 @@ async function syncPass(): Promise<void> {
 /** Uma passada pela fila; chamadas ao mesmo tempo compartilham a mesma passada. */
 export const syncOutbox: () => Promise<void> = createSingleFlight(() => exclusive(syncPass));
 
+/**
+ * A rede voltou ou o app voltou ao primeiro plano: tira a espera dos pendentes e passa pela
+ * fila. O sinal pode durar só um minuto, e a espera chega a 5 min.
+ */
+export async function syncOutboxNow(): Promise<void> {
+  await exclusive(async () => clearBackoff(await openOutboxStore())).catch((error: unknown) =>
+    console.warn('Falha ao tirar a espera da fila', error),
+  );
+  await syncOutbox();
+}
+
+/** Quanto a Nova solicitação espera uma passada em andamento antes de só guardar o relato. */
+const SUBMIT_WAIT_MS = 3_000;
+
+/** Resolve `true` se a passada em andamento terminar dentro de `ms` (ou se não houver). */
+function passEndsWithin(ms: number): Promise<boolean> {
+  if (!getOutboxSnapshot().syncing) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      unsubscribe();
+      resolve(false);
+    }, ms);
+    const unsubscribe = subscribeOutbox(() => {
+      if (getOutboxSnapshot().syncing) return;
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(true);
+    });
+  });
+}
+
 type EnqueueInput = Parameters<typeof enqueueCreateRequestNative>[1];
 
 /**
@@ -142,9 +187,21 @@ type EnqueueInput = Parameters<typeof enqueueCreateRequestNative>[1];
  * fica na fila: quem chama mostra o motivo com a tela ainda aberta. `online` diz só se o
  * aparelho tinha rede (o item criado sem ela vai marcado como offline).
  */
-export function submitCreateRequest(
+export async function submitCreateRequest(
   input: EnqueueInput & { sendNow: boolean },
 ): Promise<{ item: OutboxItem; outcome: ItemOutcome | null }> {
+  if (!(await passEndsWithin(SUBMIT_WAIT_MS))) {
+    // Passada lenta (sinal fraco, itens antigos): o botão não fica girando por minutos. O relato
+    // fica guardado já, e a passada seguinte o envia (ela reagenda ao terminar).
+    const { sendNow: _sendNow, ...enqueueInput } = input;
+    const item = await besideSyncPass(async () => {
+      const store = await openOutboxStore();
+      const queued = await enqueueCreateRequestNative(store, enqueueInput);
+      await refreshOutbox();
+      return queued;
+    });
+    return { item, outcome: { kind: 'retry', error: 'sync_in_progress' } };
+  }
   return exclusive(async () => {
     const store = await openOutboxStore();
     const { sendNow, ...enqueueInput } = input;

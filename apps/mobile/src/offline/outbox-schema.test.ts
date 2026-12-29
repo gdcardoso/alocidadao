@@ -106,6 +106,7 @@ describe('outbox migrations', () => {
         createdAt: 10,
         fieldReportId: null,
         retryable: false,
+        serverAttempts: 0,
       },
       expect.objectContaining({
         id: 'item-2',
@@ -188,9 +189,14 @@ const V1_TABLE = `
   PRAGMA user_version = 1;
 `;
 
-/** Grava o item na tabela da versão 1 a 3, que ainda não tem as colunas da versão 4. */
+/** Grava o item na tabela da versão 1 a 3, que ainda não tem as colunas das versões 4 e 5. */
 async function insertRow(db: AppDb, item: OutboxItem): Promise<void> {
-  const { field_report_id: _fieldReportId, retryable: _retryable, ...row } = toOutboxRow(item);
+  const {
+    field_report_id: _fieldReportId,
+    retryable: _retryable,
+    server_attempts: _serverAttempts,
+    ...row
+  } = toOutboxRow(item);
   const columns = Object.keys(row);
   await db.runAsync(
     `INSERT INTO outbox (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
@@ -360,6 +366,32 @@ describe('outbox schema version 4 (#22)', () => {
     expect(db.raw.prepare("SELECT retryable FROM outbox WHERE id = 'b'").get()).toEqual({
       retryable: 1,
     });
+  });
+});
+
+describe('outbox schema version 5', () => {
+  it('v4 → v5: os itens seguem, sem tentativas com erro do servidor', async () => {
+    const pending = makeItem({ id: 'a', attempts: 3, lastError: 'http_503' });
+    const db = await v3Db(pending);
+    await migrateOutbox(db, async () => null);
+    db.raw.exec('PRAGMA user_version = 4');
+    db.raw.exec('ALTER TABLE outbox DROP COLUMN server_attempts');
+
+    await migrateOutbox(db, async () => null);
+
+    expect(userVersion(db)).toBe(OUTBOX_SCHEMA_VERSION);
+    expect(await listItems(db)).toEqual([{ ...pending, serverAttempts: 0 }]);
+  });
+
+  it('grava e lê as tentativas com erro do servidor', async () => {
+    const db = nodeDb();
+    await migrateOutbox(db, async () => null);
+    const store = new SqliteOutboxStore(db, () => undefined);
+    await store.add(makeItem({ id: 'a' }));
+
+    await store.update('a', { serverAttempts: 4 });
+
+    expect((await store.list())[0]).toMatchObject({ serverAttempts: 4 });
   });
 });
 

@@ -236,6 +236,20 @@ Navegação de ponta a ponta no emulador Android (cidadão e agente), com GPS si
 - **Sugestão do número uma vez** (M13): no Android o autopreenchimento do campo de celular fica desligado, porque abria a folha do Google a cada foco. O Phone Number Hint sugere o número uma vez por tela.
 - **Mapa no tema escuro** (`ui/map-style.ts`, M14): o OpenFreeMap `dark` no tema escuro, `liberty` no claro, no mapa do agente e no ajuste do local. Atividades no mesmo ponto (a até ~10 m) se abrem em leque de 26 px (`markerOffsets`). Pinos próximos, mas não iguais, ainda se sobrepõem com o mapa afastado: agrupar por zoom fica para depois.
 
+### Audit do app 1: fila e envio (decisões)
+
+- **Erro do servidor tem limite** (`offline/outbox.ts`, F2): 5xx da API ou do armazenamento e a foto recusada pelo armazenamento (`put_4xx`) contam em `serverAttempts`. Na 8ª (`MAX_SERVER_ATTEMPTS`, uns 15 min de espera crescente) o item vira falha recuperável e sai da frente da fila. Falta de sinal, tempo esgotado, 408/429, redirecionamento e portal cativo não contam: com sinal ruim o item espera sem limite. O cidadão também tem "Tentar de novo" no cartão "Não enviada" ("Não foi possível enviar agora. Tente de novo em alguns minutos."), ao lado de "Remover" (F8). Com envios parados por erro do servidor, a faixa diz "o servidor não está aceitando agora", e não "procure um lugar com internet".
+- **Ação que depende de outra** (`sendableItems`, F7): enquanto uma ação da atividade está com falha, as seguintes da mesma atividade esperam na fila. O "Concluir" não sai sem o "Iniciar": o servidor o guardaria como registro de campo e a atividade ficaria presa em execução.
+- **Espera entre tentativas** (F3, F11): o timer usa a espera do primeiro item que a passada pode enviar. A rede voltar (estava sem e ficou com) e o app voltar ao primeiro plano tiram a espera dos pendentes, sem zerar as tentativas.
+- **Fotos da fila com caminho relativo** (F1): o item grava `outbox/<id>/<n>.jpg`, e o envio monta o caminho com a pasta de documentos do momento (no iOS ela muda nas atualizações do app). Itens antigos, com caminho absoluto, são refeitos a partir de `outbox/`.
+- **Tempo do envio da foto** (`uploadTimeoutMs`, F6): 30 s mais o tempo de subir o arquivo a 4 KB/s, até 5 min.
+- **Sair da conta** (F5): o aviso conta tudo o que não chegou à prefeitura (pendentes, falhas, recusas e conflitos sem registro): "Você tem {n} envios que ainda não chegaram à prefeitura. Se sair agora, eles serão apagados."
+- **Lista do agente velha** (F9): com rede, se a atualização falha e há lista guardada, a faixa da A1 diz "Não foi possível atualizar · última atualização há {tempo}".
+- **Nova solicitação com a fila ocupada** (F10): com uma passada em andamento, o envio espera até 3 s; depois disso o relato fica guardado na fila e a tela volta para a lista.
+- **Abertura com sinal fraco** (P1): com sessão guardada, a abertura espera `me` por até 6 s e abre com o que está no aparelho. Aberto sem `me`, o app busca de novo quando a rede volta e quando volta ao primeiro plano.
+- **Foto no tamanho certo** (`pickPictureSize`, P3): no Android a câmera captura no menor tamanho com o lado maior de pelo menos 1600 px, na proporção do sensor, e com qualidade 0,85. No iOS fica o padrão.
+- **Atividade reatribuída** (F4, sem mudança): a reatribuição cancela a atividade antiga e cria outra para a nova equipe, então o envio do agente cai na antiga, ainda da equipe dele, e vira registro de campo (`panel/field-reports.test.ts`). Agente desligado da prefeitura continua tendo as ações recusadas por `not_a_member` tiradas da fila (`endedAgentItemIds`): sem modo agente não há onde mostrá-las.
+
 ## Painel WEB
 
 Telas em `docs/superpowers/specs/2026-10-26-telas-painel-pencil.md`; no painel, em `apps/web/src/`. Os tokens moram em `apps/web/src/styles/tokens.css` como variáveis CSS com os mesmos nomes (`--primary`, `--text-secondary`…), inclusive `--warning-strong` (`#78350F`, texto âmbar sobre `warning-soft`). Desenho para 1440x900. Listas, tabelas e painéis rolam por dentro; a página nunca rola de lado. Três faixas:

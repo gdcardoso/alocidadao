@@ -266,13 +266,24 @@ export default function MinhasSolicitacoes() {
                 {row.model.rejectionReason ? (
                   <Text style={styles.reason}>{row.model.rejectionReason}</Text>
                 ) : null}
-                {row.model.canRemove ? (
-                  <TextButton
-                    label="Remover"
-                    variant="danger"
-                    onPress={() => void queue.remove(row.model.id)}
-                    style={styles.remove}
-                  />
+                {row.model.canRemove || row.model.canRetry ? (
+                  <View style={styles.queueActions}>
+                    {row.model.canRetry ? (
+                      <TextButton
+                        label="Tentar de novo"
+                        onPress={() => void queue.retry(row.model.id)}
+                        style={styles.remove}
+                      />
+                    ) : null}
+                    {row.model.canRemove ? (
+                      <TextButton
+                        label="Remover"
+                        variant="danger"
+                        onPress={() => void queue.remove(row.model.id)}
+                        style={styles.remove}
+                      />
+                    ) : null}
+                  </View>
                 ) : null}
               </RequestCard>
             </View>
@@ -337,4 +348,5 @@ const useStyles = makeStyles((colors) => ({
   },
   reason: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.danger },
   remove: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  queueActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 },
 }));

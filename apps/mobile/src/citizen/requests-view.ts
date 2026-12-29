@@ -81,8 +81,10 @@ export type QueuedRejection =
       municipality: { name: string; state: string } | null;
     }
   | { code: 'category_unavailable' }
-  /** As perguntas do tipo mudaram depois do relato (#11). */
+  /** O formulário ou os problemas do tipo mudaram depois do relato. */
   | { code: 'form_changed' }
+  /** A API exige o que esta versão do app não manda (o problema): só atualizando. */
+  | { code: 'app_outdated' }
   /** Outra recusa da API (foto sumida, envio inválido): também só sai com "Remover". */
   | { code: 'send_failed' }
   /** Falha que pode passar (servidor fora, erro inesperado): tem "Tentar de novo". */
@@ -140,8 +142,9 @@ export function rejectionReason(rejection: QueuedRejection): string {
     return 'Este tipo de solicitação não está disponível nesta cidade.';
   }
   if (rejection.code === 'form_changed') {
-    return 'As perguntas deste tipo mudaram. Registre a solicitação de novo.';
+    return 'O formulário deste tipo mudou. Registre a solicitação de novo.';
   }
+  if (rejection.code === 'app_outdated') return 'Atualize o app e registre a solicitação de novo.';
   if (rejection.code === 'send_failed') return 'Não foi possível enviar esta solicitação.';
   if (rejection.code === 'send_retryable') {
     return 'Não foi possível enviar agora. Tente de novo em alguns minutos.';
@@ -187,8 +190,19 @@ function queuedRejection(item: OutboxItem): QueuedRejection | null {
       municipality: m ? { name: m.name, state: m.state } : null,
     };
   }
-  if (item.rejection?.code === 'category_unavailable') return { code: 'category_unavailable' };
-  if (item.rejection?.code === 'form_changed') return { code: 'form_changed' };
+  const code = item.rejection?.code;
+  if (code === 'category_unavailable' || code === 'activity_link_only') {
+    return { code: 'category_unavailable' };
+  }
+  if (code === 'problem_required') return { code: 'app_outdated' };
+  if (
+    code === 'form_changed' ||
+    code === 'form_invalid' ||
+    code === 'problem_invalid' ||
+    code === 'anonymous_not_allowed'
+  ) {
+    return { code: 'form_changed' };
+  }
   return { code: 'send_failed' };
 }
 

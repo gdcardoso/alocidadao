@@ -3,26 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 // O lucide-react-native puxa o react-native, que não roda no Node: cada ícone vira o próprio nome.
 vi.mock('lucide-react-native', () => {
-  const names = [
-    'Construction',
-    'Lightbulb',
-    'Trash2',
-    'Trees',
-    'Droplets',
-    'Footprints',
-    'Signpost',
-    'PawPrint',
-    'CircleEllipsis',
-    'Inbox',
-    'HardHat',
-    'CirclePause',
-    'CircleAlert',
-    'CircleCheck',
-    'CircleX',
-    'Ban',
-    'WifiOff',
-  ];
-  return Object.fromEntries(names.map((name) => [name, name]));
+  // Cada ícone vira o próprio nome, qualquer que seja (a lista fixa do catálogo tem dezenas).
+  const icons = new Proxy({} as Record<string, string>, {
+    get: (_target, name) => (name === 'then' ? undefined : String(name)),
+    has: () => true,
+  });
+  return icons;
 });
 
 const {
@@ -162,7 +148,10 @@ describe('requests view', () => {
 
   it('recusa por perguntas que mudaram pede para registrar de novo', () => {
     expect(rejectionReason({ code: 'form_changed' })).toBe(
-      'As perguntas deste tipo mudaram. Registre a solicitação de novo.',
+      'O formulário deste tipo mudou. Registre a solicitação de novo.',
+    );
+    expect(rejectionReason({ code: 'app_outdated' })).toBe(
+      'Atualize o app e registre a solicitação de novo.',
     );
   });
 
@@ -205,6 +194,25 @@ describe('requests view', () => {
       code: 'municipality_not_served',
       municipality: { name: 'Campinas', state: 'SP' },
     });
+  });
+
+  it('as recusas do catálogo de atividades viram motivo próprio na fila', () => {
+    const refused = (id: string, code: string) =>
+      makeRequestItem({ id, createdAt: 1_000, status: 'rejected', rejection: { code } });
+    const byId = new Map(
+      toQueuedRequests([
+        refused('old-app', 'problem_required'),
+        refused('form', 'form_invalid'),
+        refused('problem', 'problem_invalid'),
+        refused('anon', 'anonymous_not_allowed'),
+        refused('link', 'activity_link_only'),
+      ]).map((q) => [q.id, q.rejection]),
+    );
+    expect(byId.get('old-app')).toEqual({ code: 'app_outdated' });
+    expect(byId.get('form')).toEqual({ code: 'form_changed' });
+    expect(byId.get('problem')).toEqual({ code: 'form_changed' });
+    expect(byId.get('anon')).toEqual({ code: 'form_changed' });
+    expect(byId.get('link')).toEqual({ code: 'category_unavailable' });
   });
 
   it('keeps a sent request on screen until the server list brings it', () => {

@@ -1,6 +1,10 @@
 import {
   MAX_PHOTOS_PER_REQUEST,
+  PROBLEM_OTHER,
+  descriptionRequired,
+  descriptionVisible,
   type CategoryOption as Category,
+  type Zone,
   type GeoPoint,
   type LocateResponse,
   type SimilarOccurrence,
@@ -35,7 +39,10 @@ import {
   canSubmit,
   missingForSubmit,
   checkAfterLocate,
+  chooseCategory,
   closestSimilar,
+  draftErrors,
+  isLinkOnly,
   decideFlow,
   formatAddress,
   draftPlaceText,
@@ -44,7 +51,8 @@ import {
   type NewRequestDraft,
 } from '../../citizen/new-request';
 import { PlaceCache, placeFromLocate } from '../../citizen/place-cache';
-import { QUESTIONS_CHANGED, keepAnswers, questionsOf } from '../../citizen/questions';
+import { APP_OUTDATED, FORM_CHANGED } from '../../citizen/form-answers';
+import { categoriesInZone, initialZone, zoneTabs } from '../../citizen/zones';
 import { requestHref } from '../../citizen/requests-view';
 import { PhotoCapture } from '../../components/photo-capture';
 import { getCurrentPoint } from '../../lib/location';
@@ -60,16 +68,19 @@ import {
 import { BottomSheet } from '../../ui/BottomSheet';
 import { PrimaryButton, SecondaryButton } from '../../ui/Button';
 import { CategoryOption } from '../../ui/CategoryOption';
+import { Checkbox } from '../../ui/Checkbox';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { FieldLabel } from '../../ui/FieldLabel';
 import { Footer } from '../../ui/Footer';
+import { FormFields, LinkButtons } from '../../ui/FormFields';
+import { ProblemSelect } from '../../ui/ProblemSelect';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Screen } from '../../ui/Screen';
 import { TextField } from '../../ui/TextField';
 import { fonts, radius, space, makeStyles, useColors } from '../../ui/theme';
 import { useFontScale } from '../../ui/use-font-scale';
 import { useKeyboardHeight } from '../../ui/use-keyboard-height';
-import { YesNoQuestion } from '../../ui/YesNoQuestion';
+import { ZoneTabs } from '../../ui/ZoneTabs';
 import { LiveText } from '../../ui/LiveText';
 import { useAnnounce } from '../../ui/use-announce';
 
@@ -82,6 +93,13 @@ const HOME_ROUTE = homeFor('citizen');
 
 const SEND_ERROR = 'Não foi possível enviar a solicitação. Tente de novo.';
 const CATEGORY_UNAVAILABLE = 'Este tipo de solicitação não está disponível nesta cidade.';
+/** Recusas da abertura em que o formulário ou os problemas mudaram desde que a tela abriu. */
+const FORM_REFUSALS: readonly string[] = [
+  'form_changed',
+  'form_invalid',
+  'problem_invalid',
+  'anonymous_not_allowed',
+];
 
 /**
  * A partir desta escala de fonte do sistema, a grade de tipos passa a 2 colunas. O degrau do
@@ -98,6 +116,11 @@ type CategoriesState =
  * handler `send` com código de render e acusa o `new Date()` dentro dele.
  */
 const reportTime = () => new Date();
+
+/** Fotos que o tipo aceita; antes de escolher, o máximo de sempre. */
+function photoLimit(category: Category | null): number {
+  return category ? Math.max(1, category.form.photos.max) : MAX_PHOTOS_PER_REQUEST;
+}
 
 /** Sem rede, o geocodificador do Android pode não responder nunca: depois disto, desiste. */
 const ADDRESS_TIMEOUT_MS = 8000;
@@ -137,8 +160,12 @@ export default function NovaSolicitacao() {
     location: null,
     address: null,
     description: '',
+    problemId: undefined,
     answers: {},
+    anonymous: false,
   });
+  // Aba de zona escolhida pelo cidadão; `null` até ele tocar numa (abre na do tipo ou na urbana).
+  const [zone, setZone] = useState<Zone | null>(null);
   const [locationPhase, setLocationPhase] = useState<LocationPhase>('locating');
   // Ponto cuja busca de endereço já terminou (com ou sem endereço).
   const [addressLookedUp, setAddressLookedUp] = useState<GeoPoint | null>(null);
@@ -293,7 +320,7 @@ export default function NovaSolicitacao() {
       return;
     }
     setDraft((d) => {
-      const photos = [...d.photos, kept].slice(0, MAX_PHOTOS_PER_REQUEST);
+      const photos = [...d.photos, kept].slice(0, photoLimit(d.category));
       setPhotoIndex(photos.length - 1);
       return { ...d, photos };
     });
@@ -370,23 +397,26 @@ export default function NovaSolicitacao() {
       goNotServed(outcome.rejection.municipality ?? null);
       return;
     }
-    if (outcome.kind === 'rejected' && outcome.rejection.code === 'form_changed') {
-      // As perguntas mudaram desde que a tela abriu: recarrega e o cidadão confere.
-      const refreshed = await refreshQuestions(current);
+    const code = outcome.kind === 'rejected' ? outcome.rejection.code : null;
+    if (code === 'problem_required') {
+      // A API exige o que esta versão do app não manda.
+      setError(APP_OUTDATED);
+      return;
+    }
+    if (code && (FORM_REFUSALS.includes(code) || code === 'activity_link_only')) {
+      // O formulário ou os problemas mudaram desde que a tela abriu: recarrega e o cidadão confere,
+      // com as respostas que ainda valem.
+      const refreshed = await refreshForm(current);
       setError(
         refreshed === 'category_unavailable'
           ? CATEGORY_UNAVAILABLE
           : refreshed === 'failed'
             ? SEND_ERROR
-            : QUESTIONS_CHANGED,
+            : FORM_CHANGED,
       );
       return;
     }
-    setError(
-      outcome.kind === 'rejected' && outcome.rejection.code === 'category_unavailable'
-        ? CATEGORY_UNAVAILABLE
-        : SEND_ERROR,
-    );
+    setError(code === 'category_unavailable' ? CATEGORY_UNAVAILABLE : SEND_ERROR);
   };
 
   /** A grade passa a ser a da prefeitura que o `locate` achou (e fica guardada para sem rede). */
@@ -397,11 +427,21 @@ export default function NovaSolicitacao() {
       .catch(() => undefined);
   };
 
+  /** Põe no rascunho o tipo como a prefeitura o descreve agora, com o que ainda vale. */
+  const applyChecked = (next: NewRequestDraft) =>
+    setDraft((d) => ({
+      ...d,
+      category: next.category,
+      problemId: next.problemId,
+      answers: next.answers,
+      anonymous: next.anonymous,
+    }));
+
   /**
-   * Recarrega os tipos do ponto e põe no rascunho as perguntas de agora, com as respostas que
+   * Recarrega os tipos do ponto e põe no rascunho o formulário de agora, com as respostas que
    * ainda valem. `failed`: não deu para recarregar (sem resposta ou fora de prefeitura).
    */
-  const refreshQuestions = async (
+  const refreshForm = async (
     current: NewRequestDraft,
   ): Promise<ReturnType<typeof checkAfterLocate>['kind'] | 'failed'> => {
     if (!current.location) return 'failed';
@@ -409,7 +449,7 @@ export default function NovaSolicitacao() {
     if (located?.status !== 'served') return 'failed';
     showServed(located);
     const checked = checkAfterLocate(current, located.categories);
-    setDraft((d) => ({ ...d, category: checked.draft.category, answers: checked.draft.answers }));
+    applyChecked(checked.draft);
     return checked.kind;
   };
 
@@ -427,15 +467,13 @@ export default function NovaSolicitacao() {
           located = await sessionApi.locate(draft.location);
           if (located.status === 'served') {
             // A grade pode ter vindo da última prefeitura guardada: passa a ser a desta, com o
-            // tipo e as perguntas como ela os descreve agora.
+            // tipo e o formulário como ela os descreve agora.
             showServed(located);
             const checked = checkAfterLocate(draft, located.categories);
             current = checked.draft;
-            setDraft((d) => ({ ...d, category: current.category, answers: current.answers }));
+            applyChecked(current);
             if (checked.kind !== 'ok') {
-              setError(
-                checked.kind === 'questions_changed' ? QUESTIONS_CHANGED : CATEGORY_UNAVAILABLE,
-              );
+              setError(checked.kind === 'form_changed' ? FORM_CHANGED : CATEGORY_UNAVAILABLE);
               return;
             }
             found = await sessionApi
@@ -551,7 +589,28 @@ export default function NovaSolicitacao() {
     </View>
   );
 
-  const categoryList = categories.phase === 'ready' ? categories.list : [];
+  const chosen = draft.category;
+  const linkOnly = isLinkOnly(chosen);
+  const errors = chosen ? draftErrors(draft) : [];
+  const maxPhotos = photoLimit(chosen);
+  const photosHidden = chosen?.form.photos.mode === 'hidden';
+  const photosOptional = chosen?.form.photos.mode === 'optional';
+  const photoError = errors.find((e) => e.field === 'photos');
+  const photoNotice =
+    linkOnly || !photoError
+      ? null
+      : photoError.code === 'not_allowed'
+        ? 'Este tipo de solicitação não usa foto. Remova as fotos para enviar.'
+        : photoError.code === 'too_many'
+          ? `Este tipo de solicitação aceita até ${maxPhotos} ${maxPhotos === 1 ? 'foto' : 'fotos'}. Remova as demais para enviar.`
+          : null;
+  const noteVisible = !chosen || descriptionVisible(chosen.form, draft.problemId);
+  const noteRequired = !!chosen && descriptionRequired(chosen.form, draft.problemId);
+
+  const allCategories = categories.phase === 'ready' ? categories.list : [];
+  const tabs = zoneTabs(allCategories);
+  const currentZone = tabs ? (zone ?? initialZone(tabs, draft.category)) : null;
+  const categoryList = categoriesInZone(allCategories, currentZone);
   const rows: Category[][] = [];
   // Fonte do sistema grande: 2 colunas, para "Lixo e entulho" não quebrar em três linhas.
   const columns = fontScale >= LARGE_FONT_SCALE ? 2 : 3;
@@ -605,12 +664,16 @@ export default function NovaSolicitacao() {
               </View>
             ) : (
               <View style={styles.photoEmpty}>
-                <SecondaryButton
-                  label="Adicionar foto"
-                  icon={Plus}
-                  size="medium"
-                  onPress={() => setCameraOpen(true)}
-                />
+                {photosHidden ? (
+                  <Text style={styles.photoNote}>Este tipo de solicitação não usa foto.</Text>
+                ) : (
+                  <SecondaryButton
+                    label={photosOptional ? 'Adicionar foto (opcional)' : 'Adicionar foto'}
+                    icon={Plus}
+                    size="medium"
+                    onPress={() => setCameraOpen(true)}
+                  />
+                )}
               </View>
             )}
             <Svg width={photoWidth} height={120} style={styles.gradient} pointerEvents="none">
@@ -627,9 +690,9 @@ export default function NovaSolicitacao() {
               <View style={styles.photoTop}>
                 <View style={styles.photosPill}>
                   <Text style={styles.photosCount}>
-                    {draft.photos.length} de {MAX_PHOTOS_PER_REQUEST}
+                    {draft.photos.length} de {maxPhotos}
                   </Text>
-                  {draft.photos.length < MAX_PHOTOS_PER_REQUEST ? (
+                  {draft.photos.length < maxPhotos ? (
                     <Pressable
                       onPress={() => setCameraOpen(true)}
                       accessibilityRole="button"
@@ -658,6 +721,7 @@ export default function NovaSolicitacao() {
             {pillBelow ? null : locationPill}
           </View>
           {pillBelow ? locationPill : null}
+          {photoNotice ? <LiveText style={styles.fieldError}>{photoNotice}</LiveText> : null}
 
           {/* 2. Tipo de solicitação. */}
           <View style={styles.section}>
@@ -672,66 +736,88 @@ export default function NovaSolicitacao() {
                   : 'Conecte-se à internet para carregar os tipos de solicitação.'}
               </Text>
             ) : (
-              <View
-                style={styles.grid}
-                accessibilityRole="radiogroup"
-                accessibilityLabel="Tipo de solicitação"
-              >
-                {rows.map((row) => (
-                  <View key={row[0]!.id} style={styles.gridRow}>
-                    {row.map((c) => (
-                      <CategoryOption
-                        key={c.id}
-                        name={c.name}
-                        icon={c.icon}
-                        group={c.iconGroup}
-                        selected={draft.category?.id === c.id}
-                        onPress={() => {
-                          // Trocar de tipo troca as perguntas: só ficam respostas que ainda valem.
-                          setDraft((d) => ({
-                            ...d,
-                            category: c,
-                            answers: keepAnswers(c, d.answers),
-                          }));
-                          // Escolheu de novo depois do tipo indisponível: o aviso sai.
-                          setError((e) => (e === CATEGORY_UNAVAILABLE ? null : e));
-                        }}
-                      />
-                    ))}
-                    {Array.from({ length: columns - row.length }, (_, i) => (
-                      <View key={`empty-${i}`} style={styles.flex} />
-                    ))}
-                  </View>
-                ))}
-              </View>
+              <>
+                {/* Abas de zona só quando se aplicam (RF-29). */}
+                {tabs && currentZone ? (
+                  <ZoneTabs tabs={tabs} value={currentZone} onChange={setZone} />
+                ) : null}
+                <View
+                  style={styles.grid}
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Tipo de solicitação"
+                >
+                  {rows.map((row) => (
+                    <View key={row[0]!.id} style={styles.gridRow}>
+                      {row.map((c) => (
+                        <CategoryOption
+                          key={c.id}
+                          name={c.name}
+                          icon={c.icon}
+                          group={c.iconGroup}
+                          selected={draft.category?.id === c.id}
+                          onPress={() => {
+                            // Trocar de tipo troca o formulário: só fica o que ainda vale.
+                            setDraft((d) => chooseCategory(d, c));
+                            // Escolheu de novo depois do tipo indisponível: o aviso sai.
+                            setError((e) => (e === CATEGORY_UNAVAILABLE ? null : e));
+                          }}
+                        />
+                      ))}
+                      {Array.from({ length: columns - row.length }, (_, i) => (
+                        <View key={`empty-${i}`} style={styles.flex} />
+                      ))}
+                    </View>
+                  ))}
+                </View>
+              </>
             )}
           </View>
 
-          {/* 2b. Perguntas do tipo (#11): Sim ou Não em cada uma; o envio espera todas. */}
-          {questionsOf(draft.category).length > 0 ? (
-            <View style={styles.questions}>
-              <FieldLabel label="Sobre o problema" requirement="required" section />
-              {questionsOf(draft.category).map((question) => (
-                <YesNoQuestion
-                  key={question.id}
-                  text={question.text}
-                  answer={draft.answers[question.id]}
-                  onAnswer={(answer) => {
-                    setDraft((d) => ({ ...d, answers: { ...d.answers, [question.id]: answer } }));
-                    setError((e) => (e === QUESTIONS_CHANGED ? null : e));
-                  }}
-                />
-              ))}
+          {chosen && linkOnly ? (
+            // 2b. Atividade "só link": o serviço é feito no site da prefeitura, sem envio.
+            <View style={styles.section}>
+              <Text style={styles.notice}>
+                Este serviço é feito no site da prefeitura. Toque para abrir no navegador.
+              </Text>
+              <LinkButtons category={chosen} />
             </View>
           ) : null}
 
-          {/* 3. Observação opcional. */}
-          {noteOpen ? (
+          {chosen && !linkOnly ? (
+            <>
+              {/* 2b. Problema (RF-30) e campos do formulário da atividade (RF-31). */}
+              <ProblemSelect
+                category={chosen}
+                value={draft.problemId}
+                onChange={(problemId) => {
+                  setDraft((d) => ({ ...d, problemId }));
+                  setError((e) => (e === FORM_CHANGED ? null : e));
+                }}
+              />
+              <FormFields
+                category={chosen}
+                answers={draft.answers}
+                errors={errors}
+                onChange={(fieldId, value) => {
+                  setDraft((d) => ({ ...d, answers: { ...d.answers, [fieldId]: value } }));
+                  setError((e) => (e === FORM_CHANGED ? null : e));
+                }}
+              />
+            </>
+          ) : null}
+
+          {/* 3. Observação: conforme o formulário, e obrigatória com "Outro" (RF-19). */}
+          {linkOnly || !noteVisible ? null : noteOpen || noteRequired ? (
             <TextField
               label="Observação"
-              requirement="optional"
+              requirement={noteRequired ? 'required' : 'optional'}
+              help={
+                draft.problemId === PROBLEM_OTHER
+                  ? 'Com "Outro", conte qual é o problema.'
+                  : undefined
+              }
               multiline
-              autoFocus
+              autoFocus={noteOpen}
               maxLength={MAX_DESCRIPTION_LENGTH}
               value={draft.description}
               onChangeText={(description) => setDraft((d) => ({ ...d, description }))}
@@ -748,23 +834,40 @@ export default function NovaSolicitacao() {
               <Text style={styles.optional}>opcional</Text>
             </Pressable>
           )}
+
+          {/* 4. Anonimato (RF-32), junto do envio, quando o formulário permite. */}
+          {chosen && !linkOnly && chosen.form.allowAnonymous ? (
+            <View style={styles.anonymous}>
+              <Checkbox
+                checked={draft.anonymous}
+                onChange={(anonymous) => setDraft((d) => ({ ...d, anonymous }))}
+                label="Solicitar anonimato"
+              />
+              <Text style={styles.anonymousHelp}>
+                A prefeitura e a equipe não verão seu nome, CPF nem contato. A solicitação continua
+                no seu histórico.
+              </Text>
+            </View>
+          ) : null}
         </ScrollView>
 
-        <Footer>
-          {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
-          <PrimaryButton
-            label="Enviar solicitação"
-            icon={Send}
-            onPress={() => void submit()}
-            disabled={!canSubmit(draft)}
-            accessibilityHint={missingForSubmit(draft) ?? undefined}
-            loading={sending}
-          />
-          <View style={styles.offline}>
-            <WifiOff size={16} color={colors.textSecondary} />
-            <Text style={styles.offlineText}>Sem internet? Enviamos assim que conectar.</Text>
-          </View>
-        </Footer>
+        {linkOnly ? null : (
+          <Footer>
+            {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
+            <PrimaryButton
+              label="Enviar solicitação"
+              icon={Send}
+              onPress={() => void submit()}
+              disabled={!canSubmit(draft)}
+              accessibilityHint={missingForSubmit(draft) ?? undefined}
+              loading={sending}
+            />
+            <View style={styles.offline}>
+              <WifiOff size={16} color={colors.textSecondary} />
+              <Text style={styles.offlineText}>Sem internet? Enviamos assim que conectar.</Text>
+            </View>
+          </Footer>
+        )}
       </View>
 
       <PhotoCapture
@@ -892,7 +995,22 @@ const useStyles = makeStyles((colors) => ({
   },
   adjustText: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.primary },
   section: { gap: 12 },
-  questions: { gap: 20 },
+  photoNote: {
+    fontFamily: fonts.bodySemibold,
+    fontSize: 16,
+    color: colors.onPrimary,
+    textAlign: 'center',
+    paddingHorizontal: 24,
+  },
+  fieldError: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.danger },
+  anonymous: { gap: 4 },
+  anonymousHelp: {
+    fontFamily: fonts.body,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.textSecondary,
+    paddingLeft: 36,
+  },
   grid: { gap: 12 },
   gridRow: { flexDirection: 'row', gap: 12 },
   notice: { fontFamily: fonts.body, fontSize: 16, color: colors.textSecondary },

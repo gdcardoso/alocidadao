@@ -1,6 +1,6 @@
 import type { CategoryOption, LocateResponse } from '@alocidadao/shared';
 import type { AppDb } from '../offline/outbox-schema';
-import { withForms } from './questions';
+import { withForms } from './form-answers';
 
 /** Última prefeitura que atendeu o cidadão, com os tipos dela (a tela 5 sem rede usa estes). */
 export interface CachedPlace {

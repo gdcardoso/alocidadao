@@ -23,9 +23,11 @@ import {
   similarBadgeStatus,
   similarDistanceLabel,
   sendMode,
+  chooseCategory,
+  isLinkOnly,
   type NewRequestDraft,
 } from './new-request';
-import { categoryOption, yesNoForm } from './test-category';
+import { POTHOLE_PROBLEM, categoryOption, yesNoForm } from './test-category';
 
 const GPS = { lat: -23.5505, lng: -46.6333 };
 
@@ -38,7 +40,9 @@ const draft = (overrides: Partial<NewRequestDraft> = {}): NewRequestDraft => ({
   location: GPS,
   address: 'Rua das Flores, 120 — Centro',
   description: '',
+  problemId: POTHOLE_PROBLEM.id,
   answers: {},
+  anonymous: false,
   ...overrides,
 });
 
@@ -133,17 +137,20 @@ describe('missingForSubmit (audit A3)', () => {
       form: yesNoForm([{ id: '88888888-8888-4888-8888-888888888888', text: 'No meio da pista?' }]),
     };
     expect(missingForSubmit(draft({ category: withQuestion }))).toBe(
-      'Para enviar: as respostas sobre o problema.',
+      'Para enviar: os campos do formulário.',
     );
+    expect(missingForSubmit(draft({ problemId: undefined }))).toBe('Para enviar: o problema.');
+    expect(missingForSubmit(draft({ problemId: 'other' }))).toBe('Para enviar: a observação.');
   });
 });
 
-describe('perguntas da abertura (#11)', () => {
+describe('abertura com o formulário da atividade', () => {
   const pista = { id: '88888888-8888-4888-8888-888888888888', text: 'No meio da pista?' };
   const sinal = { id: '99999999-9999-4999-8999-999999999999', text: 'Tem sinalização?' };
   const withQuestions: CategoryOption = { ...category, form: yesNoForm([pista, sinal]) };
+  const ids = { clientActionId: '11111111-1111-4111-8111-111111111111' };
 
-  it('canSubmit espera todas as perguntas respondidas; sem perguntas, nada muda', () => {
+  it('canSubmit espera os campos obrigatórios; sem campos, nada muda', () => {
     expect(canSubmit(draft())).toBe(true);
     expect(canSubmit(draft({ category: withQuestions }))).toBe(false);
     expect(canSubmit(draft({ category: withQuestions, answers: { [pista.id]: true } }))).toBe(
@@ -156,12 +163,91 @@ describe('perguntas da abertura (#11)', () => {
     ).toBe(true);
   });
 
-  it('buildCreateInput manda as respostas pelo id do campo e só quando há perguntas', () => {
-    const ids = { clientActionId: '11111111-1111-4111-8111-111111111111' };
+  it('o problema é obrigatório; "Outro" exige a observação (RF-19)', () => {
+    expect(canSubmit(draft({ problemId: undefined }))).toBe(false);
+    expect(canSubmit(draft({ problemId: 'other' }))).toBe(false);
+    expect(canSubmit(draft({ problemId: 'other', description: 'Bueiro sem tampa' }))).toBe(true);
+    // "Outro" desligado na atividade.
+    expect(
+      canSubmit(
+        draft({
+          category: { ...category, allowOther: false },
+          problemId: 'other',
+          description: 'x',
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('as fotos seguem o formulário: 0 a 3, obrigatória, opcional ou oculta', () => {
+    const optional = {
+      ...category,
+      form: { ...category.form, photos: { mode: 'optional' as const, min: 0, max: 3 } },
+    };
+    const hidden = {
+      ...category,
+      form: { ...category.form, photos: { mode: 'hidden' as const, min: 0, max: 0 } },
+    };
+    expect(canSubmit(draft({ category: optional, photos: [] }))).toBe(true);
+    expect(canSubmit(draft({ category: hidden, photos: [] }))).toBe(true);
+    expect(canSubmit(draft({ category: hidden }))).toBe(false);
+    expect(missingForSubmit(draft({ category: hidden }))).toBe(
+      'Para enviar: remover fotos a mais.',
+    );
+    const four = ['a', 'b', 'c', 'd'].map((n) => `file:///${n}.jpg`);
+    expect(canSubmit(draft({ photos: four }))).toBe(false);
+  });
+
+  it('anonimato só quando o formulário permite', () => {
+    expect(canSubmit(draft({ anonymous: true }))).toBe(false);
+    const allowed = { ...category, form: { ...category.form, allowAnonymous: true } };
+    expect(canSubmit(draft({ category: allowed, anonymous: true }))).toBe(true);
+    expect(
+      buildCreateInput(draft({ category: allowed, anonymous: true }), new Date(), ids),
+    ).toMatchObject({
+      anonymous: true,
+    });
+    expect(buildCreateInput(draft(), new Date(), ids)).not.toHaveProperty('anonymous');
+  });
+
+  it('a observação escondida pelo formulário não vai, a não ser com "Outro"', () => {
+    const noNote = {
+      ...category,
+      form: { ...category.form, description: { mode: 'hidden' as const } },
+    };
+    const typed = draft({ category: noNote, description: 'texto de antes' });
+    expect(canSubmit(typed)).toBe(true);
+    expect(buildCreateInput(typed, new Date(), ids)).not.toHaveProperty('description');
+    expect(buildCreateInput({ ...typed, problemId: 'other' }, new Date(), ids).description).toBe(
+      'texto de antes',
+    );
+  });
+
+  it('chooseCategory marca a opção única e mantém o que ainda vale', () => {
+    const single = { ...withQuestions, id: 'c-single', allowOther: false };
+    const next = chooseCategory(draft({ problemId: undefined, category: null }), single);
+    expect(next.problemId).toBe(POTHOLE_PROBLEM.id);
+    // Com "Outro" ligado há duas opções: nada vem marcado.
+    expect(
+      chooseCategory(draft({ problemId: undefined, category: null }), category).problemId,
+    ).toBeUndefined();
+    // Problema de outro tipo sai; resposta de campo que o tipo não tem também.
+    const other = { ...category, id: 'c-2', problems: [{ id: 'p-2', name: 'Outro problema' }] };
+    const moved = chooseCategory(
+      draft({ category: withQuestions, answers: { [pista.id]: true } }),
+      other,
+    );
+    expect(moved.problemId).toBeUndefined();
+    expect(moved.answers).toEqual({});
+    // O anonimato sai quando o novo tipo não permite.
+    expect(chooseCategory(draft({ anonymous: true }), category).anonymous).toBe(false);
+  });
+
+  it('buildCreateInput manda o problema e as respostas pelo id do campo', () => {
     const input = buildCreateInput(
       draft({
         category: withQuestions,
-        // Resposta de uma pergunta que o tipo não tem mais fica de fora.
+        // Resposta de um campo que o tipo não tem mais fica de fora.
         answers: {
           [sinal.id]: false,
           'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa': true,
@@ -171,45 +257,45 @@ describe('perguntas da abertura (#11)', () => {
       new Date('2026-12-24T10:00:00.000Z'),
       ids,
     );
+    expect(input.problemId).toBe(POTHOLE_PROBLEM.id);
     expect(input.answers).toEqual({ [pista.id]: true, [sinal.id]: false });
     expect('answers' in buildCreateInput(draft(), new Date(), ids)).toBe(false);
   });
 
-  it('checkAfterLocate: tipo mantido, tipo que sumiu e pergunta nova sem resposta', () => {
+  it('checkAfterLocate: tipo mantido, tipo que sumiu e formulário mudado (form_changed)', () => {
     const answered = draft({
       category: { ...withQuestions, form: yesNoForm([pista]) },
       answers: { [pista.id]: true },
     });
-    // Mesmas perguntas: segue com o tipo como a prefeitura o descreve agora.
+    // Mesmo formulário: segue com o tipo como a prefeitura o descreve agora.
     const renamed = { ...withQuestions, name: 'Buraco', form: yesNoForm([pista]) };
     expect(checkAfterLocate(answered, [renamed])).toEqual({
       kind: 'ok',
       draft: { ...answered, category: renamed },
     });
-    // Pergunta nova: o cidadão responde antes de enviar; a resposta que vale fica.
+    // Campo novo obrigatório: o cidadão preenche antes de enviar; a resposta que vale fica.
     expect(checkAfterLocate(answered, [withQuestions])).toEqual({
-      kind: 'questions_changed',
+      kind: 'form_changed',
       draft: { ...answered, category: withQuestions, answers: { [pista.id]: true } },
     });
-    // Pergunta removida: a resposta dela sai e o envio segue.
+    // Campo removido: a resposta dele sai e o envio segue.
     expect(checkAfterLocate(answered, [{ ...withQuestions, form: yesNoForm([]) }]).kind).toBe('ok');
-    // A prefeitura não oferece o tipo.
+    // O problema saiu da atividade.
+    expect(checkAfterLocate(answered, [{ ...renamed, problems: [] }]).kind).toBe('form_changed');
+    // A prefeitura não oferece o tipo, ou ele virou "só link".
     expect(checkAfterLocate(answered, [])).toEqual({
       kind: 'category_unavailable',
-      draft: { ...answered, category: null, answers: {} },
+      draft: { ...answered, category: null, problemId: undefined, answers: {} },
     });
+    expect(checkAfterLocate(answered, [{ ...renamed, mode: 'link_only' }]).kind).toBe(
+      'category_unavailable',
+    );
   });
 
-  it('tipo guardado por um app antigo, sem formulário, envia sem respostas', () => {
-    const { form: _form, ...oldCategory } = category;
-    const old = oldCategory as CategoryOption;
-    expect(canSubmit(draft({ category: old }))).toBe(true);
-    expect(
-      'answers' in
-        buildCreateInput(draft({ category: old }), new Date(), {
-          clientActionId: '11111111-1111-4111-8111-111111111111',
-        }),
-    ).toBe(false);
+  it('atividade "só link" não abre solicitação', () => {
+    const linkOnly = { ...category, mode: 'link_only' as const };
+    expect(isLinkOnly(linkOnly)).toBe(true);
+    expect(canSubmit(draft({ category: linkOnly }))).toBe(false);
   });
 });
 
@@ -227,6 +313,7 @@ describe('buildCreateInput', () => {
       location: GPS,
       address: 'Rua das Flores, 120 — Centro',
       description: 'Muito fundo',
+      problemId: POTHOLE_PROBLEM.id,
       display: { categoryName: 'Buraco na via', icon: 'construction', iconGroup: 'infrastructure' },
     });
   });

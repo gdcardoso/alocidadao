@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
+import { FieldLabel } from './FieldLabel';
 import { fonts, radius, makeStyles, useColors } from './theme';
 
 export interface YesNoQuestionProps {
@@ -7,6 +8,10 @@ export interface YesNoQuestionProps {
   /** `undefined` enquanto o cidadão não respondeu. */
   answer: boolean | undefined;
   onAnswer: (answer: boolean) => void;
+  /** Obrigatória: o rótulo diz "obrigatório" e, sem resposta, a dica pede para responder. */
+  required?: boolean;
+  /** Texto de ajuda do formulário, abaixo da pergunta. */
+  help?: string;
 }
 
 /** Dica sob a pergunta sem resposta; o leitor de tela a ouve nas próprias opções. */
@@ -22,12 +27,19 @@ const OPTIONS = [
  * um grupo de opções. Marcado: fundo `primary-soft`, borda `primary` 2 e o check. Sem resposta,
  * a dica abaixo diz que falta responder (o envio espera).
  */
-export function YesNoQuestion({ text, answer, onAnswer }: YesNoQuestionProps) {
+export function YesNoQuestion({
+  text,
+  answer,
+  onAnswer,
+  required = true,
+  help,
+}: YesNoQuestionProps) {
   const styles = useStyles();
   const colors = useColors();
   return (
     <View style={styles.question}>
-      <Text style={styles.text}>{text}</Text>
+      <FieldLabel label={text} requirement={required ? 'required' : 'optional'} />
+      {help ? <Text style={styles.hint}>{help}</Text> : null}
       {/* A pergunta é lida uma vez, no nome de cada opção; o grupo não repete o texto. */}
       <View style={styles.row} accessibilityRole="radiogroup">
         {OPTIONS.map((option) => {
@@ -38,8 +50,8 @@ export function YesNoQuestion({ text, answer, onAnswer }: YesNoQuestionProps) {
               onPress={() => onAnswer(option.value)}
               accessibilityRole="radio"
               accessibilityState={{ selected, checked: selected }}
-              accessibilityLabel={`${option.label}, ${text}`}
-              accessibilityHint={answer === undefined ? HINT : undefined}
+              accessibilityLabel={`${option.label}, ${text}${required ? ', obrigatório' : ''}`}
+              accessibilityHint={required && answer === undefined ? HINT : undefined}
               style={[styles.option, selected ? styles.selected : styles.idle]}
             >
               {selected ? <Check size={18} color={colors.primary} strokeWidth={3} /> : null}
@@ -48,7 +60,7 @@ export function YesNoQuestion({ text, answer, onAnswer }: YesNoQuestionProps) {
           );
         })}
       </View>
-      {answer === undefined ? (
+      {required && answer === undefined ? (
         <Text style={styles.hint} importantForAccessibility="no" accessibilityElementsHidden>
           {HINT}
         </Text>
@@ -59,7 +71,6 @@ export function YesNoQuestion({ text, answer, onAnswer }: YesNoQuestionProps) {
 
 const useStyles = makeStyles((colors) => ({
   question: { gap: 10 },
-  text: { fontFamily: fonts.bodyMedium, fontSize: 17, lineHeight: 24, color: colors.textPrimary },
   row: { flexDirection: 'row', gap: 12 },
   option: {
     flex: 1,

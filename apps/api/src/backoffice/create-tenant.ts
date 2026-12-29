@@ -2,16 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { schema, withContext, type Database } from '@alocidadao/db';
 import {
   apiErrorSchema,
-  DEFAULT_CATALOG,
-  DEFAULT_CATALOG_DEPARTMENTS,
-  DEFAULT_DEPARTMENT_SYSTEM_KEYS,
   maskEmail,
   municipalitySearchResponseSchema,
   tenantCreateBodySchema,
   tenantCreateResponseSchema,
   type TenantCreateBody,
 } from '@alocidadao/shared';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -31,8 +28,7 @@ import { Refusal } from '../panel/actions.js';
 import { insertStaffAudit } from '../panel/audit.js';
 import { requirePlatformStaff } from './staff.js';
 
-const { tenants, tenantContracts, memberships, departments, departmentCatalog, categories, users } =
-  schema;
+const { tenants, tenantContracts, memberships, departments, users } = schema;
 
 const staffErrors = {
   400: apiErrorSchema,
@@ -53,7 +49,6 @@ type CreateRefusal =
         | 'department_name_taken';
     }
   | { status: 409; code: 'email_mismatch'; maskedEmail: string }
-  | { status: 409; code: 'default_department_missing'; department: string }
   | { status: 422; code: 'municipality_not_found' };
 
 const REFUSE_TENANT_EXISTS = { status: 409, code: 'tenant_exists' } as const;
@@ -264,41 +259,9 @@ async function createTenant(
     description: 'Secretaria central da prefeitura',
   });
 
-  // Secretarias escolhidas do catálogo, mais as das categorias padrão quando copiadas. As padrão
-  // são achadas pela referência fixa (system_key), e uma entrada renomeada continua valendo; o
-  // nome vem do catálogo (gatilho).
+  // Secretarias escolhidas do catálogo. A prefeitura nasce sem nenhuma atividade liberada: a
+  // equipe libera depois, na aba Atividades (RF-26).
   const catalogIds = new Set(body.departmentCatalogIds);
-  const defaultEntry = new Map<string, string>();
-  if (body.copyDefaultCatalog) {
-    const entries = await tx
-      .select({
-        id: departmentCatalog.id,
-        name: departmentCatalog.name,
-        active: departmentCatalog.active,
-        systemKey: departmentCatalog.systemKey,
-      })
-      .from(departmentCatalog)
-      .where(
-        inArray(
-          departmentCatalog.systemKey,
-          DEFAULT_CATALOG_DEPARTMENTS.map((name) => DEFAULT_DEPARTMENT_SYSTEM_KEYS[name]),
-        ),
-      );
-    for (const name of DEFAULT_CATALOG_DEPARTMENTS) {
-      const entry = entries.find((e) => e.systemKey === DEFAULT_DEPARTMENT_SYSTEM_KEYS[name]);
-      if (!entry?.active) {
-        // O nome atual da entrada (pode ter sido renomeada), para a tela dizer qual reativar.
-        throw new Refusal<CreateRefusal>({
-          status: 409,
-          code: 'default_department_missing',
-          department: entry?.name ?? name,
-        });
-      }
-      defaultEntry.set(name, entry.id);
-      catalogIds.add(entry.id);
-    }
-  }
-
   const linked =
     catalogIds.size === 0
       ? []
@@ -311,22 +274,6 @@ async function createTenant(
       tx,
       { ...staff, tenantId },
       { action: 'station.link', targetType: 'department', targetId: row.id },
-    );
-  }
-
-  if (body.copyDefaultCatalog) {
-    const departmentOf = new Map(linked.map((row) => [row.catalogId, row.id]));
-    await tx.insert(categories).values(
-      DEFAULT_CATALOG.map((c) => ({
-        tenantId,
-        departmentId: departmentOf.get(defaultEntry.get(c.department)!)!,
-        name: c.name,
-        icon: c.icon,
-        iconGroup: c.iconGroup,
-        clusterRadiusM: c.clusterRadiusM,
-        defaultDeadlineDays: c.defaultDeadlineDays,
-        extraFields: (c.questions ?? []).map((question) => ({ ...question, id: randomUUID() })),
-      })),
     );
   }
 

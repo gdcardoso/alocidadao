@@ -1,4 +1,35 @@
 import {
+  activitiesResponseSchema,
+  activityGroupSchema,
+  activityGroupsResponseSchema,
+  activitySchema,
+  formDetailSchema,
+  formsResponseSchema,
+  problemSchema,
+  problemsResponseSchema,
+  tenantActivitiesResponseSchema,
+  tenantActivitySchema,
+  type ActivitiesResponse,
+  type Activity,
+  type ActivityCreateInput,
+  type ActivityGroup,
+  type ActivityGroupCreateBody,
+  type ActivityGroupsResponse,
+  type ActivityGroupUpdateBody,
+  type ActivityUpdateBody,
+  type CatalogListQuery,
+  type FormCreateBody,
+  type FormDetail,
+  type FormsResponse,
+  type FormUpdateBody,
+  type Problem,
+  type ProblemCreateBody,
+  type ProblemsResponse,
+  type ProblemUpdateBody,
+  type TenantActivitiesResponse,
+  type TenantActivity,
+  type TenantActivityReleaseBody,
+  type TenantActivityUpdateBody,
   CLIENT_FEATURES_HEADER,
   type ClientFeature,
   TERMS_VERSION,
@@ -131,9 +162,6 @@ import {
   type CategoryCreateBody,
   type CategoryRow,
   type CategoryUpdateBody,
-  type CategoryQuestionsBody,
-  type CategoryWorkflowUpdateBody,
-  type CategoryClusterRadiusUpdateBody,
   type DepartmentsResponse,
   type ImpedimentDetail,
   type InProgressQuery,
@@ -310,6 +338,11 @@ const agentWorkOrderCardsSchema = agentWorkOrderCardSchema.array();
 const similarOccurrencesSchema = similarOccurrenceSchema.array();
 
 /** Monta a query string à mão: o URLSearchParams do React Native é incompleto. */
+/** `?includeInactive=true` quando pedido; sem parâmetro, só os ativos. */
+function catalogQuery(params: CatalogListQuery): string {
+  return params.includeInactive === 'true' ? '?includeInactive=true' : '';
+}
+
 function query(params: Record<string, string | number>): string {
   return Object.entries(params)
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
@@ -848,6 +881,175 @@ export function createApiClient({
         await send('POST', tenantPath(tenantId, 'stations'), body, options),
       ),
 
+    // Backoffice: catálogo de atividades (categorias internas, problemas, formulários e
+    // atividades). `includeInactive` traz os excluídos.
+
+    backofficeActivityGroups: async (
+      params: CatalogListQuery = {},
+      options?: RequestOptions,
+    ): Promise<ActivityGroupsResponse> =>
+      activityGroupsResponseSchema.parse(
+        await send('GET', `/backoffice/catalog/groups${catalogQuery(params)}`, undefined, options),
+      ),
+
+    backofficeCreateActivityGroup: async (
+      body: ActivityGroupCreateBody,
+      options?: RequestOptions,
+    ): Promise<ActivityGroup> =>
+      activityGroupSchema.parse(await send('POST', '/backoffice/catalog/groups', body, options)),
+
+    backofficeUpdateActivityGroup: async (
+      id: string,
+      body: ActivityGroupUpdateBody,
+      options?: RequestOptions,
+    ): Promise<ActivityGroup> =>
+      activityGroupSchema.parse(
+        await send('PATCH', `/backoffice/catalog/groups/${encodeURIComponent(id)}`, body, options),
+      ),
+
+    backofficeProblems: async (
+      params: CatalogListQuery = {},
+      options?: RequestOptions,
+    ): Promise<ProblemsResponse> =>
+      problemsResponseSchema.parse(
+        await send(
+          'GET',
+          `/backoffice/catalog/problems${catalogQuery(params)}`,
+          undefined,
+          options,
+        ),
+      ),
+
+    backofficeCreateProblem: async (
+      body: ProblemCreateBody,
+      options?: RequestOptions,
+    ): Promise<Problem> =>
+      problemSchema.parse(await send('POST', '/backoffice/catalog/problems', body, options)),
+
+    backofficeUpdateProblem: async (
+      id: string,
+      body: ProblemUpdateBody,
+      options?: RequestOptions,
+    ): Promise<Problem> =>
+      problemSchema.parse(
+        await send(
+          'PATCH',
+          `/backoffice/catalog/problems/${encodeURIComponent(id)}`,
+          body,
+          options,
+        ),
+      ),
+
+    backofficeForms: async (
+      params: CatalogListQuery = {},
+      options?: RequestOptions,
+    ): Promise<FormsResponse> =>
+      formsResponseSchema.parse(
+        await send('GET', `/backoffice/catalog/forms${catalogQuery(params)}`, undefined, options),
+      ),
+
+    backofficeForm: async (id: string, options?: RequestOptions): Promise<FormDetail> =>
+      formDetailSchema.parse(
+        await send(
+          'GET',
+          `/backoffice/catalog/forms/${encodeURIComponent(id)}`,
+          undefined,
+          options,
+        ),
+      ),
+
+    backofficeCreateForm: async (
+      body: FormCreateBody,
+      options?: RequestOptions,
+    ): Promise<FormDetail> =>
+      formDetailSchema.parse(await send('POST', '/backoffice/catalog/forms', body, options)),
+
+    backofficeUpdateForm: async (
+      id: string,
+      body: FormUpdateBody,
+      options?: RequestOptions,
+    ): Promise<FormDetail> =>
+      formDetailSchema.parse(
+        await send('PATCH', `/backoffice/catalog/forms/${encodeURIComponent(id)}`, body, options),
+      ),
+
+    backofficeActivities: async (
+      params: CatalogListQuery = {},
+      options?: RequestOptions,
+    ): Promise<ActivitiesResponse> =>
+      activitiesResponseSchema.parse(
+        await send(
+          'GET',
+          `/backoffice/catalog/activities${catalogQuery(params)}`,
+          undefined,
+          options,
+        ),
+      ),
+
+    backofficeActivity: async (id: string, options?: RequestOptions): Promise<Activity> =>
+      activitySchema.parse(
+        await send(
+          'GET',
+          `/backoffice/catalog/activities/${encodeURIComponent(id)}`,
+          undefined,
+          options,
+        ),
+      ),
+
+    backofficeCreateActivity: async (
+      body: ActivityCreateInput,
+      options?: RequestOptions,
+    ): Promise<Activity> =>
+      activitySchema.parse(await send('POST', '/backoffice/catalog/activities', body, options)),
+
+    backofficeUpdateActivity: async (
+      id: string,
+      body: ActivityUpdateBody,
+      options?: RequestOptions,
+    ): Promise<Activity> =>
+      activitySchema.parse(
+        await send(
+          'PATCH',
+          `/backoffice/catalog/activities/${encodeURIComponent(id)}`,
+          body,
+          options,
+        ),
+      ),
+
+    // Backoffice: atividades liberadas para a prefeitura.
+
+    backofficeTenantActivities: async (
+      tenantId: string,
+      options?: RequestOptions,
+    ): Promise<TenantActivitiesResponse> =>
+      tenantActivitiesResponseSchema.parse(
+        await send('GET', tenantPath(tenantId, 'activities'), undefined, options),
+      ),
+
+    backofficeReleaseActivities: async (
+      tenantId: string,
+      body: TenantActivityReleaseBody,
+      options?: RequestOptions,
+    ): Promise<TenantActivitiesResponse> =>
+      tenantActivitiesResponseSchema.parse(
+        await send('POST', tenantPath(tenantId, 'activities'), body, options),
+      ),
+
+    backofficeUpdateTenantActivity: async (
+      tenantId: string,
+      categoryId: string,
+      body: TenantActivityUpdateBody,
+      options?: RequestOptions,
+    ): Promise<TenantActivity> =>
+      tenantActivitySchema.parse(
+        await send(
+          'PATCH',
+          tenantPath(tenantId, `activities/${encodeURIComponent(categoryId)}`),
+          body,
+          options,
+        ),
+      ),
+
     // Backoffice: catálogo geral de secretarias
 
     backofficeDepartmentCatalog: async (
@@ -1008,52 +1210,6 @@ export function createApiClient({
         options,
       );
     },
-
-    backofficeSetCategoryWorkflow: async (
-      tenantId: string,
-      categoryId: string,
-      body: CategoryWorkflowUpdateBody,
-      options?: RequestOptions,
-    ): Promise<CategoryRow> =>
-      categoryRowSchema.parse(
-        await send(
-          'PATCH',
-          tenantPath(tenantId, `categories/${encodeURIComponent(categoryId)}/workflow`),
-          body,
-          options,
-        ),
-      ),
-
-    /** Raio de duplicidade da categoria (só o Admin da plataforma; #12). */
-    backofficeUpdateCategoryClusterRadius: async (
-      tenantId: string,
-      categoryId: string,
-      body: CategoryClusterRadiusUpdateBody,
-      options?: RequestOptions,
-    ): Promise<CategoryRow> =>
-      categoryRowSchema.parse(
-        await send(
-          'PATCH',
-          tenantPath(tenantId, `categories/${encodeURIComponent(categoryId)}/cluster-radius`),
-          body,
-          options,
-        ),
-      ),
-
-    backofficeSetCategoryQuestions: async (
-      tenantId: string,
-      categoryId: string,
-      body: CategoryQuestionsBody,
-      options?: RequestOptions,
-    ): Promise<CategoryRow> =>
-      categoryRowSchema.parse(
-        await send(
-          'PUT',
-          tenantPath(tenantId, `categories/${encodeURIComponent(categoryId)}/questions`),
-          body,
-          options,
-        ),
-      ),
 
     backofficeWorkflowTemplates: async (
       options?: RequestOptions,

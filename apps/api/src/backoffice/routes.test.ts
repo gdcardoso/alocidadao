@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createDatabase, schema } from '@alocidadao/db';
-import { EMPTY_TRANSITION_REQUIREMENTS } from '@alocidadao/shared';
+import { EMPTY_TRANSITION_REQUIREMENTS, type FormDefinition } from '@alocidadao/shared';
 import { eq, sql } from 'drizzle-orm';
 import Fastify from 'fastify';
 import {
@@ -53,6 +53,40 @@ function newCpf(): string {
 }
 
 const newEmail = () => `auditoria.${randomUUID()}@teste.dev`;
+const uniqueName = (label: string) => `${label} ${randomUUID().slice(0, 8)}`;
+
+/** Formulário mínimo válido do catálogo de atividades. */
+const SIMPLE_FORM: FormDefinition = {
+  photos: { mode: 'optional', min: 0, max: 3 },
+  description: { mode: 'optional' },
+  location: { mode: 'required' },
+  allowAnonymous: false,
+  fields: [],
+};
+
+async function catalogGroup() {
+  const [group] = await owner.db
+    .insert(schema.activityGroups)
+    .values({ name: uniqueName('Grupo') })
+    .returning();
+  return group!;
+}
+
+async function catalogActivity() {
+  const group = await catalogGroup();
+  const [problem] = await owner.db
+    .insert(schema.problems)
+    .values({ name: uniqueName('Problema') })
+    .returning();
+  const [activity] = await owner.db
+    .insert(schema.activities)
+    .values({ name: uniqueName('Atividade'), groupId: group.id })
+    .returning();
+  await owner.db
+    .insert(schema.activityProblems)
+    .values({ activityId: activity!.id, problemId: problem!.id, position: 0 });
+  return activity!;
+}
 const newPhone = () => `+55519${String(randomInt(0, 100_000_000)).padStart(8, '0')}`;
 
 async function newMunicipality(name: string) {
@@ -132,7 +166,6 @@ const SCENARIOS: Record<string, (staffId: string) => Promise<Scenario>> = {
             startsOn: '2026-11-01',
             endsOn: null,
           },
-          copyDefaultCatalog: true,
         },
       },
       personal: [admin.name, admin.cpf, admin.email],
@@ -476,59 +509,135 @@ const SCENARIOS: Record<string, (staffId: string) => Promise<Scenario>> = {
       personal: [],
     };
   },
-  'PATCH /backoffice/tenants/:id/categories/:categoryId/workflow': async (staffId) => {
-    const seed = await fx.seedPanelTenant();
-    const headers = await staffAuthHeader(appDb.db, staffId);
-    const created = (
-      await app.inject({
-        method: 'POST',
-        url: `/backoffice/tenants/${seed.tenantId}/workflows`,
-        headers,
-        payload: { name: 'Fluxo Categoria' },
-      })
-    ).json<{ id: string }>();
-    await app.inject({
-      method: 'PUT',
-      url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/draft`,
-      headers,
-      payload: minimalWorkflowGraph(seed.worksId),
-    });
-    await app.inject({
+  'POST /backoffice/catalog/groups': async () => ({
+    call: {
       method: 'POST',
-      url: `/backoffice/tenants/${seed.tenantId}/workflows/${created.id}/publish`,
-      headers,
-    });
+      url: '/backoffice/catalog/groups',
+      payload: { name: uniqueName('Grupo'), iconGroup: 'environment' },
+    },
+    personal: [],
+  }),
+  'PATCH /backoffice/catalog/groups/:id': async () => {
+    const group = await catalogGroup();
     return {
       call: {
         method: 'PATCH',
-        url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/workflow`,
-        payload: { workflowId: created.id },
+        url: `/backoffice/catalog/groups/${group.id}`,
+        payload: { name: uniqueName('Grupo renomeado') },
       },
       personal: [],
     };
   },
-  'PATCH /backoffice/tenants/:id/categories/:categoryId/cluster-radius': async () => {
-    const seed = await fx.seedPanelTenant();
+  'POST /backoffice/catalog/problems': async () => ({
+    call: {
+      method: 'POST',
+      url: '/backoffice/catalog/problems',
+      payload: { name: uniqueName('Problema'), risk: true },
+    },
+    personal: [],
+  }),
+  'PATCH /backoffice/catalog/problems/:id': async () => {
+    const [problem] = await owner.db
+      .insert(schema.problems)
+      .values({ name: uniqueName('Problema') })
+      .returning();
     return {
       call: {
         method: 'PATCH',
-        url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/cluster-radius`,
-        payload: { clusterRadiusM: 35 },
+        url: `/backoffice/catalog/problems/${problem!.id}`,
+        payload: { risk: true },
       },
       personal: [],
     };
   },
-  'PUT /backoffice/tenants/:id/categories/:categoryId/questions': async () => {
-    const seed = await fx.seedPanelTenant();
-    const text = 'O buraco está no meio da pista?';
+  'POST /backoffice/catalog/forms': async () => ({
+    call: {
+      method: 'POST',
+      url: '/backoffice/catalog/forms',
+      payload: { name: uniqueName('Formulário'), definition: SIMPLE_FORM },
+    },
+    personal: [],
+  }),
+  'PATCH /backoffice/catalog/forms/:id': async () => {
+    const [form] = await owner.db
+      .insert(schema.forms)
+      .values({ name: uniqueName('Formulário'), definition: SIMPLE_FORM })
+      .returning();
     return {
       call: {
-        method: 'PUT',
-        url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/questions`,
-        payload: { questions: [{ id: randomUUID(), text, risk: true }] },
+        method: 'PATCH',
+        url: `/backoffice/catalog/forms/${form!.id}`,
+        payload: { name: uniqueName('Formulário renomeado') },
       },
-      // Não é dado pessoal, mas também não vai para a auditoria: só a ação e a categoria.
-      personal: [text],
+      personal: [],
+    };
+  },
+  'POST /backoffice/catalog/activities': async () => {
+    const group = await catalogGroup();
+    const [problem] = await owner.db
+      .insert(schema.problems)
+      .values({ name: uniqueName('Problema') })
+      .returning();
+    return {
+      call: {
+        method: 'POST',
+        url: '/backoffice/catalog/activities',
+        payload: {
+          name: uniqueName('Atividade'),
+          icon: 'bug',
+          groupId: group.id,
+          zones: ['urban'],
+          problemIds: [problem!.id],
+          allowOther: true,
+          formId: null,
+          clusterRadiusM: 30,
+          mode: 'request',
+        },
+      },
+      personal: [],
+    };
+  },
+  'PATCH /backoffice/catalog/activities/:id': async () => {
+    const activity = await catalogActivity();
+    return {
+      call: {
+        method: 'PATCH',
+        url: `/backoffice/catalog/activities/${activity.id}`,
+        payload: { clusterRadiusM: 45 },
+      },
+      personal: [],
+    };
+  },
+  'POST /backoffice/tenants/:id/activities': async () => {
+    const seed = await fx.seedPanelTenant();
+    const activity = await catalogActivity();
+    return {
+      call: {
+        method: 'POST',
+        url: `/backoffice/tenants/${seed.tenantId}/activities`,
+        payload: {
+          items: [
+            {
+              activityId: activity.id,
+              departmentId: seed.worksId,
+              deadlineDays: 5,
+              workflowId: null,
+            },
+          ],
+        },
+      },
+      personal: [],
+    };
+  },
+  'PATCH /backoffice/tenants/:id/activities/:categoryId': async () => {
+    const seed = await fx.seedPanelTenant();
+    return {
+      call: {
+        method: 'PATCH',
+        url: `/backoffice/tenants/${seed.tenantId}/activities/${seed.potholeId}`,
+        payload: { deadlineDays: 9 },
+      },
+      personal: [],
     };
   },
   'POST /backoffice/tenants/:id/workflows/:workflowId/migrate-instances': async (staffId) => {

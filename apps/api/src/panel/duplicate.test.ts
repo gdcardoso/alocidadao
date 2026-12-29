@@ -1,5 +1,5 @@
 import { createDatabase, schema, withContext } from '@alocidadao/db';
-import { DEFAULT_CATALOG, triageResponseSchema, type GeoPoint } from '@alocidadao/shared';
+import { SEED_ACTIVITIES, triageResponseSchema, type GeoPoint } from '@alocidadao/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
@@ -21,7 +21,10 @@ const fx = panelFixtures(owner.db);
 let app: Awaited<ReturnType<typeof buildApp>>;
 
 const CENTER: GeoPoint = { lat: -22.7, lng: -46.7 };
-const POTHOLE_RADIUS_M = DEFAULT_CATALOG.find((c) => c.name === 'Buraco na via')!.clusterRadiusM;
+// Raio do catálogo para Pavimentação e Vias (o antigo Buraco na via).
+const POTHOLE_RADIUS_M = SEED_ACTIVITIES.find(
+  (a) => a.name === 'Pavimentação e Vias',
+)!.clusterRadiusM;
 
 beforeAll(async () => {
   app = await buildApp({ database: appDb.db, auth: testAuthOptions });

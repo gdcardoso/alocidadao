@@ -9,8 +9,8 @@ import {
 } from '@alocidadao/shared';
 import { and, asc, count, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { geoPoint, type Database, type Transaction } from './client.js';
+import { releaseCatalog } from './release-catalog.js';
 import {
-  activities,
   categories,
   cityInterest,
   departmentManagers,
@@ -1220,7 +1220,7 @@ async function skipSeedNotifications(tx: Transaction): Promise<void> {
 
 /**
  * Libera para a prefeitura demo as atividades ativas do catálogo da planilha (migração 0073), na
- * secretaria demo. Idempotente: só cria a liberação que falta.
+ * secretaria demo, com a mesma função do script `db:release:test-tenants`. Idempotente.
  */
 async function seedCatalog(tx: Transaction, tenantId: string): Promise<void> {
   const [department] = await tx
@@ -1228,22 +1228,9 @@ async function seedCatalog(tx: Transaction, tenantId: string): Promise<void> {
     .from(departments)
     .where(and(eq(departments.tenantId, tenantId), eq(departments.name, DEPARTMENT_NAME)));
   if (!department) throw new Error('A prefeitura demo existe mas está incompleta');
-  const catalog = await tx
-    .select({ id: activities.id })
-    .from(activities)
-    .where(and(eq(activities.active, true), eq(activities.origin, 'base')));
-  if (catalog.length === 0) return;
-  await tx
-    .insert(categories)
-    .values(
-      catalog.map((activity) => ({
-        tenantId,
-        activityId: activity.id,
-        departmentId: department.id,
-        name: '',
-      })),
-    )
-    .onConflictDoNothing({ target: [categories.tenantId, categories.activityId] });
+  await releaseCatalog(tx, tenantId, {
+    departments: { mode: 'fixed', departmentId: department.id },
+  });
 }
 
 /**

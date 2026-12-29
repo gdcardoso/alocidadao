@@ -457,7 +457,7 @@ describe('POST /panel/routes', () => {
     const workflow = workflowDetailSchema.parse(applied.json());
     const linked = await app.inject({
       method: 'PATCH',
-      url: `/backoffice/tenants/${seed.tenantId}/categories/${seed.potholeId}/workflow`,
+      url: `/backoffice/tenants/${seed.tenantId}/activities/${seed.potholeId}`,
       headers: staff,
       payload: { workflowId: workflow.id },
     });

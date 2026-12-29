@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { COMMERCIAL_STATUSES } from './enums.js';
 import {
   COMMERCIAL_STATUS_LABELS,
-  DEFAULT_CATALOG,
   STAFF_AUDIT_ACTIONS,
   STAFF_AUDIT_ACTION_LABELS,
   cityInterestCsv,
@@ -25,29 +24,9 @@ const validBody = {
     startsOn: '2026-11-01',
     endsOn: '2027-10-31',
   },
-  copyDefaultCatalog: true,
 };
 
 describe('backoffice contracts', () => {
-  it('default catalog has 9 categories in 3 departments with the seed radii', () => {
-    expect(DEFAULT_CATALOG).toHaveLength(9);
-    expect(new Set(DEFAULT_CATALOG.map((c) => c.department))).toEqual(
-      new Set(['Obras', 'Meio Ambiente', 'Serviços Públicos']),
-    );
-    expect(Object.fromEntries(DEFAULT_CATALOG.map((c) => [c.name, c.clusterRadiusM]))).toEqual({
-      'Buraco na via': 30,
-      Iluminação: 25,
-      'Lixo e entulho': 30,
-      'Poda de árvore': 20,
-      Esgoto: 20,
-      Calçada: 20,
-      Sinalização: 50,
-      Animal: 50,
-      Outro: 20,
-    });
-    expect(DEFAULT_CATALOG.every((c) => c.defaultDeadlineDays === 7)).toBe(true);
-  });
-
   it('tenant create body lowercases the admin email, turns a blank central into null and rejects endsOn before startsOn', () => {
     const parsed = tenantCreateBodySchema.parse({ ...validBody, centralPhone: '   ' });
     expect(parsed.admin.email).toBe('maria@cidade.gov.br');
@@ -89,7 +68,9 @@ describe('backoffice contracts', () => {
       'Alterou o raio de duplicidade de uma categoria',
     );
     expect(STAFF_AUDIT_ACTION_LABELS['team.move']).toBe('Mudou a secretaria de uma equipe');
-    expect(STAFF_AUDIT_ACTIONS).toHaveLength(73);
+    // 73 de antes e 19 do catálogo de atividades (4 alvos × 4 ações, mais as 3 da liberação).
+    expect(STAFF_AUDIT_ACTIONS).toHaveLength(92);
+    expect(STAFF_AUDIT_ACTION_LABELS['tenant_activity.release']).toBeTruthy();
     expect(STAFF_AUDIT_ACTION_LABELS['category.questions_update']).toBe(
       'Alterou as perguntas de uma categoria',
     );

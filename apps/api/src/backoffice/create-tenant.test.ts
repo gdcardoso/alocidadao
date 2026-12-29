@@ -1,6 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createDatabase, schema, withContext } from '@alocidadao/db';
-import { BURACO_SUGGESTED_QUESTIONS } from '@alocidadao/shared';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
@@ -10,16 +9,8 @@ import { testAuthOptions } from '../test/session.js';
 import { API_TEST_APP_URL, API_TEST_OWNER_URL } from '../test/urls.js';
 import { nextIbgeCode } from '../test/ibge.js';
 
-const {
-  activities,
-  tenants,
-  tenantContracts,
-  categories,
-  departments,
-  memberships,
-  users,
-  staffAuditEvents,
-} = schema;
+const { tenants, tenantContracts, categories, departments, memberships, users, staffAuditEvents } =
+  schema;
 
 const owner = createDatabase(API_TEST_OWNER_URL);
 const appDb = createDatabase(API_TEST_APP_URL);
@@ -68,7 +59,6 @@ function body(ibgeCode: string, overrides: Record<string, unknown> = {}) {
       email: `admin.${randomUUID()}@prefeitura.gov.br`,
     },
     contract: { plan: 'essential', includedPanelUsers: 5, startsOn: '2026-11-01', endsOn: null },
-    copyDefaultCatalog: true,
     ...overrides,
   };
 }
@@ -177,48 +167,13 @@ describe('nova prefeitura', () => {
     ]);
   });
 
-  it('default catalog creates central station, 3 departments and 9 categories', async () => {
-    const staffId = await fx.newStaff('admin');
-    const code = await addMunicipality('Cidade Catalogo');
-    const { id } = (await create(staffId, body(code))).json();
-    const rows = await withContext(owner.db, { tenantId: id }, async (tx) => ({
-      depts: await tx.select().from(departments).where(eq(departments.tenantId, id)),
-      cats: await tx.select().from(categories).where(eq(categories.tenantId, id)),
-    }));
-    expect(rows.depts.map((d) => d.name).toSorted()).toEqual([
-      'Meio Ambiente',
-      'Obras',
-      'Prefeitura',
-      'Serviços Públicos',
-    ]);
-    expect(rows.depts.find((d) => d.name === 'Prefeitura')?.kind).toBe('central');
-    expect(rows.cats).toHaveLength(9);
-    const hole = rows.cats.find((c) => c.name === 'Buraco na via')!;
-    // Ícone, cor e raio são cópia da atividade do catálogo de mesmo nome (migração 0072), que
-    // outro teste pode ter criado antes: a prefeitura não define mais esses campos.
-    const [activity] = await owner.db
-      .select()
-      .from(activities)
-      .where(eq(activities.id, hole.activityId));
-    expect(hole).toMatchObject({
-      icon: activity!.icon,
-      iconGroup: activity!.iconGroup,
-      clusterRadiusM: activity!.clusterRadiusM,
-      defaultDeadlineDays: 7,
-    });
-    expect(rows.depts.find((d) => d.id === hole.departmentId)!.name).toBe('Obras');
-    // Buraco na via já nasce com as perguntas sugeridas (#11); as outras, sem perguntas.
-    expect(hole.extraFields.map(({ text, risk }) => ({ text, risk }))).toEqual(
-      BURACO_SUGGESTED_QUESTIONS,
-    );
-    expect(new Set(hole.extraFields.map((q) => q.id)).size).toBe(2);
-    expect(rows.cats.filter((c) => c !== hole).every((c) => c.extraFields.length === 0)).toBe(true);
-  });
-
-  it('tenant without catalog has central station and no categories', async () => {
+  it('a prefeitura nova nasce só com a central e sem nenhuma atividade liberada (RF-26)', async () => {
     const staffId = await fx.newStaff('admin');
     const code = await addMunicipality('Cidade Vazia');
-    const { id } = (await create(staffId, body(code, { copyDefaultCatalog: false }))).json();
+    // Um cliente antigo que ainda manda copyDefaultCatalog não muda nada.
+    const response = await create(staffId, body(code, { copyDefaultCatalog: true }));
+    expect(response.statusCode, response.body).toBe(201);
+    const { id } = response.json();
     const rows = await withContext(owner.db, { tenantId: id }, async (tx) => ({
       depts: await tx.select().from(departments).where(eq(departments.tenantId, id)),
       cats: await tx.select().from(categories).where(eq(categories.tenantId, id)),
@@ -229,45 +184,28 @@ describe('nova prefeitura', () => {
     expect(rows.cats).toEqual([]);
   });
 
-  it('liga as secretarias escolhidas do catálogo, somadas às das categorias padrão', async () => {
+  it('liga só as secretarias escolhidas do catálogo', async () => {
     const staffId = await fx.newStaff('admin');
     const entries = await owner.db
       .select({ id: schema.departmentCatalog.id, name: schema.departmentCatalog.name })
       .from(schema.departmentCatalog)
       .where(sql`${schema.departmentCatalog.name} IN ('Saúde', 'Obras', 'Cultura')`);
-    const ids = entries.map((e) => e.id);
-
-    const withDefaults = await create(
+    const response = await create(
       staffId,
-      body(await addMunicipality('Cidade Escolhida'), { departmentCatalogIds: ids }),
-    );
-    expect(withDefaults.statusCode).toBe(201);
-    const without = await create(
-      staffId,
-      body(await addMunicipality('Cidade Só Escolhidas'), {
-        copyDefaultCatalog: false,
-        departmentCatalogIds: ids,
+      body(await addMunicipality('Cidade Escolhida'), {
+        departmentCatalogIds: entries.map((e) => e.id),
       }),
     );
-    expect(without.statusCode).toBe(201);
-
-    const names = async (tenantId: string) =>
-      (
-        await withContext(owner.db, { tenantId }, (tx) =>
-          tx.select().from(departments).where(eq(departments.tenantId, tenantId)),
-        )
+    expect(response.statusCode).toBe(201);
+    const { id } = response.json();
+    const names = (
+      await withContext(owner.db, { tenantId: id }, (tx) =>
+        tx.select().from(departments).where(eq(departments.tenantId, id)),
       )
-        .map((d) => d.name)
-        .toSorted();
-    expect(await names(withDefaults.json().id)).toEqual([
-      'Cultura',
-      'Meio Ambiente',
-      'Obras',
-      'Prefeitura',
-      'Saúde',
-      'Serviços Públicos',
-    ]);
-    expect(await names(without.json().id)).toEqual(['Cultura', 'Obras', 'Prefeitura', 'Saúde']);
+    )
+      .map((d) => d.name)
+      .toSorted();
+    expect(names).toEqual(['Cultura', 'Obras', 'Prefeitura', 'Saúde']);
   });
 
   it('secretaria escolhida desativada ou inexistente recusa o cadastro inteiro', async () => {
@@ -286,66 +224,6 @@ describe('nova prefeitura', () => {
       expect(response.json()).toEqual({ code });
       const [tenant] = await owner.db.select().from(tenants).where(eq(tenants.ibgeCode, ibgeCode));
       expect(tenant).toBeUndefined();
-    }
-  });
-
-  it('a secretaria padrão renomeada no catálogo continua sendo ligada (referência fixa)', async () => {
-    const staffId = await fx.newStaff('admin');
-    // Os testes da API rodam em sequência: renomeia e restaura no fim.
-    const [entry] = await owner.db
-      .select()
-      .from(schema.departmentCatalog)
-      .where(eq(schema.departmentCatalog.systemKey, 'servicos_publicos'));
-    await owner.db
-      .update(schema.departmentCatalog)
-      .set({ name: 'Zeladoria Urbana' })
-      .where(eq(schema.departmentCatalog.id, entry!.id));
-    try {
-      const ibgeCode = await addMunicipality('Cidade Zeladoria');
-      const response = await create(staffId, body(ibgeCode));
-      expect(response.statusCode).toBe(201);
-      const { id } = response.json();
-      const rows = await withContext(owner.db, { tenantId: id }, async (tx) => ({
-        depts: await tx.select().from(departments).where(eq(departments.tenantId, id)),
-        cats: await tx.select().from(categories).where(eq(categories.tenantId, id)),
-      }));
-      const zeladoria = rows.depts.find((d) => d.catalogId === entry!.id)!;
-      expect(zeladoria.name).toBe('Zeladoria Urbana');
-      expect(rows.cats.find((c) => c.name === 'Outro')!.departmentId).toBe(zeladoria.id);
-    } finally {
-      await owner.db
-        .update(schema.departmentCatalog)
-        .set({ name: entry!.name })
-        .where(eq(schema.departmentCatalog.id, entry!.id));
-    }
-  });
-
-  it('sem a secretaria das categorias padrão no catálogo, recusa e diz qual', async () => {
-    const staffId = await fx.newStaff('admin');
-    // Tira a referência fixa e a devolve no fim (desativar exigiria desligar em toda prefeitura).
-    const [entry] = await owner.db
-      .select()
-      .from(schema.departmentCatalog)
-      .where(eq(schema.departmentCatalog.systemKey, 'servicos_publicos'));
-    await owner.db
-      .update(schema.departmentCatalog)
-      .set({ systemKey: null })
-      .where(eq(schema.departmentCatalog.id, entry!.id));
-    try {
-      const ibgeCode = await addMunicipality('Cidade Sem Serviços');
-      const response = await create(staffId, body(ibgeCode));
-      expect(response.statusCode).toBe(409);
-      expect(response.json()).toEqual({
-        code: 'default_department_missing',
-        department: 'Serviços Públicos',
-      });
-      const [tenant] = await owner.db.select().from(tenants).where(eq(tenants.ibgeCode, ibgeCode));
-      expect(tenant).toBeUndefined();
-    } finally {
-      await owner.db
-        .update(schema.departmentCatalog)
-        .set({ systemKey: 'servicos_publicos' })
-        .where(eq(schema.departmentCatalog.id, entry!.id));
     }
   });
 
@@ -454,13 +332,8 @@ describe('nova prefeitura', () => {
     const events = await withContext(owner.db, { tenantId: id }, (tx) =>
       tx.select().from(staffAuditEvents).where(eq(staffAuditEvents.tenantId, id)),
     );
-    // tenant.create e um station.link por secretaria ligada (as 3 das categorias padrão).
-    expect(events.map((e) => e.action).toSorted()).toEqual([
-      'station.link',
-      'station.link',
-      'station.link',
-      'tenant.create',
-    ]);
+    // Sem secretaria escolhida: só tenant.create (cada secretaria ligada grava um station.link).
+    expect(events.map((e) => e.action)).toEqual(['tenant.create']);
     expect(events.find((e) => e.action === 'tenant.create')).toMatchObject({
       action: 'tenant.create',
       staffUserId: staffId,

@@ -5,8 +5,6 @@ import {
   FINAL_REQUEST_STATUSES,
   PUBLIC_STATUS_TO_OCCURRENCE_STATUS,
   apiErrorSchema,
-  categoryRowSchema,
-  categoryWorkflowUpdateBodySchema,
   findGraphStructureIssues,
   migrateInstancesBodySchema,
   migrateInstancesResponseSchema,
@@ -33,10 +31,8 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { WORKFLOW_NAME_CONSTRAINT, isUniqueViolation, violatedConstraint } from '../db-errors.js';
 import { Refusal } from '../panel/actions.js';
-import { loadCategories } from '../panel/admin.js';
 import { insertStaffAudit } from '../panel/audit.js';
 import { requirePlatformStaff } from './staff.js';
-import { staffPanelIdentity } from './tenant-lists.js';
 
 const {
   categories,
@@ -60,7 +56,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const tenantParamsSchema = z.object({ id: z.uuid() });
 const workflowParamsSchema = z.object({ id: z.uuid(), workflowId: z.uuid() });
 const versionParamsSchema = z.object({ id: z.uuid(), workflowId: z.uuid(), versionId: z.uuid() });
-const categoryParamsSchema = z.object({ id: z.uuid(), categoryId: z.uuid() });
 
 const staffErrors = {
   400: apiErrorSchema,
@@ -76,12 +71,7 @@ const publishErrorSchema = apiErrorSchema.extend({
 export type WorkflowRefusal =
   | {
       status: 404;
-      code:
-        | 'tenant_not_found'
-        | 'workflow_not_found'
-        | 'draft_not_found'
-        | 'category_not_found'
-        | 'version_not_found';
+      code: 'tenant_not_found' | 'workflow_not_found' | 'draft_not_found' | 'version_not_found';
     }
   | {
       status: 409;
@@ -213,12 +203,18 @@ export async function loadWorkflowDetail(
     .select({ id: categories.id, name: categories.name })
     .from(categories)
     .where(
+      // Só as liberações ligadas: a retirada não usa mais o workflow em aberturas novas.
       wf.isDefault
         ? and(
             eq(categories.tenantId, tenantId),
+            eq(categories.active, true),
             sql`(${categories.workflowId} = ${wf.id} or ${categories.workflowId} is null)`,
           )
-        : and(eq(categories.tenantId, tenantId), eq(categories.workflowId, wf.id)),
+        : and(
+            eq(categories.tenantId, tenantId),
+            eq(categories.active, true),
+            eq(categories.workflowId, wf.id),
+          ),
     )
     .orderBy(asc(categories.name));
 
@@ -411,7 +407,7 @@ async function listWorkflows(tx: Transaction, tenantId: string): Promise<Workflo
   const catRows = await tx
     .select({ id: categories.id, name: categories.name, workflowId: categories.workflowId })
     .from(categories)
-    .where(eq(categories.tenantId, tenantId))
+    .where(and(eq(categories.tenantId, tenantId), eq(categories.active, true)))
     .orderBy(asc(categories.name));
 
   return wfRows.map((wf) => {
@@ -445,7 +441,7 @@ async function listWorkflows(tx: Transaction, tenantId: string): Promise<Workflo
   });
 }
 
-/** Rotas de gestão de workflows, rascunhos, validação, publicação e vínculo com categorias. */
+/** Rotas de gestão de workflows, rascunhos, validação e publicação (o vínculo é na liberação). */
 export function registerBackofficeWorkflowRoutes(
   instance: FastifyInstance,
   { db, preHandler }: { db: Database; preHandler: preHandlerHookHandler },
@@ -1086,97 +1082,6 @@ export function registerBackofficeWorkflowRoutes(
           const ref = error.refusal as WorkflowRefusal;
           if (ref.status === 404) return reply.code(404).send({ code: ref.code });
           if (ref.status === 409) return reply.code(409).send({ code: ref.code });
-        }
-        throw error;
-      }
-    },
-  );
-
-  app.patch(
-    '/backoffice/tenants/:id/categories/:categoryId/workflow',
-    {
-      preHandler,
-      schema: {
-        params: categoryParamsSchema,
-        body: categoryWorkflowUpdateBodySchema,
-        response: {
-          200: categoryRowSchema,
-          ...staffErrors,
-          422: apiErrorSchema,
-        },
-      },
-    },
-    async (request, reply) => {
-      const staff = await requirePlatformStaff(db, request, reply, ['admin']);
-      if (!staff) return reply;
-      const { id: tenantId, categoryId } = request.params;
-      const { workflowId } = request.body;
-
-      try {
-        await withContext(db, { ...staff, tenantId }, async (tx) => {
-          await ensureTenant(tx, tenantId);
-          const [cat] = await tx
-            .select({ id: categories.id })
-            .from(categories)
-            .where(and(eq(categories.tenantId, tenantId), eq(categories.id, categoryId)))
-            .limit(1);
-          if (!cat) {
-            throw new Refusal<WorkflowRefusal>({ status: 404, code: 'category_not_found' });
-          }
-
-          if (workflowId !== null) {
-            const [wf] = await tx
-              .select({ id: workflows.id })
-              .from(workflows)
-              .where(and(eq(workflows.tenantId, tenantId), eq(workflows.id, workflowId)))
-              .limit(1);
-            if (!wf) {
-              throw new Refusal<WorkflowRefusal>({ status: 404, code: 'workflow_not_found' });
-            }
-            const [pub] = await tx
-              .select({ id: workflowVersions.id })
-              .from(workflowVersions)
-              .where(
-                and(
-                  eq(workflowVersions.tenantId, tenantId),
-                  eq(workflowVersions.workflowId, workflowId),
-                  eq(workflowVersions.status, 'published'),
-                ),
-              )
-              .limit(1);
-            if (!pub) {
-              throw new Refusal<WorkflowRefusal>({
-                status: 422,
-                code: 'workflow_not_published',
-              });
-            }
-          }
-
-          await tx
-            .update(categories)
-            .set({ workflowId })
-            .where(and(eq(categories.tenantId, tenantId), eq(categories.id, categoryId)));
-
-          await insertStaffAudit(
-            tx,
-            { ...staff, tenantId },
-            {
-              action: 'category.workflow_update',
-              targetType: 'category',
-              targetId: categoryId,
-            },
-          );
-        });
-
-        const identity = staffPanelIdentity(staff, tenantId);
-        const { items } = await loadCategories(db, identity);
-        const updated = items.find((c) => c.id === categoryId)!;
-        return updated;
-      } catch (error) {
-        if (error instanceof Refusal) {
-          const ref = error.refusal as WorkflowRefusal;
-          if (ref.status === 404) return reply.code(404).send({ code: ref.code });
-          if (ref.status === 422) return reply.code(422).send({ code: ref.code });
         }
         throw error;
       }

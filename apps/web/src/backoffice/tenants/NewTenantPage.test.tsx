@@ -104,89 +104,34 @@ beforeEach(() => {
 });
 
 describe('NewTenantPage', () => {
-  it('as secretarias das categorias padrão ficam marcadas e travadas enquanto a opção está ligada', async () => {
-    const user = userEvent.setup();
+  it('nenhuma secretaria vem marcada nem travada, e não há opção de catálogo padrão', async () => {
     renderPage();
     const group = await screen.findByRole('group', { name: 'Secretarias do catálogo' });
-    for (const name of ['Obras', 'Meio Ambiente', 'Serviços Públicos']) {
+    for (const name of ['Obras', 'Meio Ambiente', 'Serviços Públicos', 'Saúde']) {
       const box = within(group).getByRole('checkbox', { name });
-      expect(box).toBeChecked();
-      expect(box).toHaveAttribute('aria-disabled', 'true');
-      expect(box).toHaveAccessibleDescription('Usada pelas categorias padrão');
+      expect(box).not.toBeChecked();
+      expect(box).not.toHaveAttribute('aria-disabled');
     }
-    expect(within(group).getByRole('checkbox', { name: 'Saúde' })).not.toBeChecked();
     expect(within(group).queryByRole('checkbox', { name: 'Turismo' })).not.toBeInTheDocument();
-    expect(within(group).getByText('3 secretarias marcadas')).toBeVisible();
-    expect(screen.getByText(/A central \(Prefeitura\) já vem com toda prefeitura/)).toBeVisible();
-
-    await user.click(screen.getByRole('checkbox', { name: /Copiar o catálogo padrão/ }));
-    const obras = within(group).getByRole('checkbox', { name: 'Obras' });
-    expect(obras).not.toBeChecked();
-    expect(obras).not.toHaveAttribute('aria-disabled');
     expect(within(group).getByText('Nenhuma secretaria marcada')).toBeVisible();
+    expect(screen.getByText(/A central \(Prefeitura\) já vem com toda prefeitura/)).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: /Copiar o catálogo padrão/ })).toBeNull();
   });
 
-  it('trava a secretaria padrão pela referência fixa, mesmo renomeada no catálogo', async () => {
-    listCatalog.mockResolvedValue({
-      items: [
-        entry(OBRAS, 'Obras', true, 'obras'),
-        entry(MEIO, 'Meio Ambiente', true, 'meio_ambiente'),
-        entry(SERVICOS, 'Zeladoria Urbana', true, 'servicos_publicos'),
-        entry(SAUDE, 'Serviços Públicos'),
-      ],
-    });
-    renderPage();
-    const group = await screen.findByRole('group', { name: 'Secretarias do catálogo' });
-    const renamed = within(group).getByRole('checkbox', { name: 'Zeladoria Urbana' });
-    expect(renamed).toBeChecked();
-    expect(renamed).toHaveAttribute('aria-disabled', 'true');
-    // Uma entrada qualquer com o nome antigo não é a padrão.
-    expect(within(group).getByRole('checkbox', { name: 'Serviços Públicos' })).not.toBeChecked();
-  });
-
-  it('envia as secretarias escolhidas, sem repetir as das categorias padrão', async () => {
+  it('envia só as secretarias escolhidas', async () => {
     const user = userEvent.setup();
     create.mockResolvedValue({ id: '11111111-1111-4111-8111-111111111111' });
     renderPage();
     await pickMunicipality(user);
     await fillRest(user);
     const group = await screen.findByRole('group', { name: 'Secretarias do catálogo' });
-    await user.click(within(group).getByRole('checkbox', { name: 'Saúde' }));
-    await user.click(within(group).getByRole('checkbox', { name: 'Cultura' }));
-    await user.click(screen.getByRole('button', { name: 'Criar prefeitura' }));
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ copyDefaultCatalog: true, departmentCatalogIds: [SAUDE, CULTURA] }),
-    );
-  });
-
-  it('sem categorias padrão, uma secretaria antes travada só vai se marcada', async () => {
-    const user = userEvent.setup();
-    create.mockResolvedValue({ id: '11111111-1111-4111-8111-111111111111' });
-    renderPage();
-    await pickMunicipality(user);
-    await fillRest(user);
-    const group = await screen.findByRole('group', { name: 'Secretarias do catálogo' });
-    await user.click(screen.getByRole('checkbox', { name: /Copiar o catálogo padrão/ }));
     await user.click(within(group).getByRole('checkbox', { name: 'Obras' }));
+    await user.click(within(group).getByRole('checkbox', { name: 'Saúde' }));
     await user.click(screen.getByRole('button', { name: 'Criar prefeitura' }));
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ copyDefaultCatalog: false, departmentCatalogIds: [OBRAS] }),
+      expect.objectContaining({ departmentCatalogIds: [OBRAS, SAUDE] }),
     );
-  });
-
-  it('recusa por secretaria padrão fora do catálogo diz qual', async () => {
-    const user = userEvent.setup();
-    create.mockRejectedValue(
-      new ApiError(409, { code: 'default_department_missing', department: 'Obras' }),
-    );
-    renderPage();
-    await pickMunicipality(user);
-    await fillRest(user);
-    await screen.findByRole('group', { name: 'Secretarias do catálogo' });
-    await user.click(screen.getByRole('button', { name: 'Criar prefeitura' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'A secretaria Obras das categorias padrão não está ativa no catálogo.',
-    );
+    expect(create.mock.calls[0]![0]).not.toHaveProperty('copyDefaultCatalog');
   });
 
   it('choosing a municipality fills the display name and shows the IBGE notice', async () => {
@@ -230,7 +175,6 @@ describe('NewTenantPage', () => {
       centralPhone: '156',
       admin: { name: 'Maria Souza', cpf: '52998224725', email: 'maria@sorocaba.sp.gov.br' },
       contract: { plan: 'essential', includedPanelUsers: 50, startsOn: '2026-11-01', endsOn: null },
-      copyDefaultCatalog: true,
       departmentCatalogIds: [],
     });
   });

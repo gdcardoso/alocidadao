@@ -1,11 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { toAgentDetail } from '../../../../../agent/detail-view';
 import { useAgentWorkOrder } from '../../../../../agent/use-agent-work-order';
 import { ScreenHeader } from '../../../../../ui/ScreenHeader';
 import { Screen } from '../../../../../ui/Screen';
-import { ReportList } from '../../../../../ui/agent/ReportList';
+import { ReportRow } from '../../../../../ui/agent/ReportList';
 import { fonts, space, makeStyles, useColors } from '../../../../../ui/theme';
 
 /** Relatos dos cidadãos: todos os relatos da ocorrência ("Ver os N relatos" da A2/A5). */
@@ -24,9 +24,22 @@ export default function RelatosDosCidadaos() {
     <Screen>
       <ScreenHeader title="Relatos dos cidadãos" subtitle={view?.subtitle} />
       {view ? (
-        <ScrollView contentContainerStyle={styles.content}>
-          <ReportList reports={view.reports.all} />
-        </ScrollView>
+        // Lista virtualizada: uma ocorrência pode juntar muitos relatos, e montar todos de uma
+        // vez travava a abertura da tela (P9).
+        <FlatList
+          data={view.reports.all}
+          // A lista não muda de ordem; o índice basta.
+          keyExtractor={(_, index) => String(index)}
+          contentContainerStyle={styles.content}
+          renderItem={({ item, index }) => (
+            <ReportRow
+              report={item}
+              framed
+              first={index === 0}
+              last={index === view.reports.all.length - 1}
+            />
+          )}
+        />
       ) : state.phase === 'loading' ? (
         <View style={styles.state}>
           <ActivityIndicator size="large" color={colors.primary} accessibilityLabel="Carregando" />

@@ -16,6 +16,7 @@ import { cameraErrorMessage, pickPictureSize, type PhotoResult } from '../lib/ph
 import { compressPhoto, deleteFile, fileSize } from '../lib/photo-native';
 import { PrimaryButton } from '../ui/Button';
 import { fonts, makeStyles, useColors } from '../ui/theme';
+import { LiveText } from '../ui/LiveText';
 
 /** Foto reduzida no aparelho, com as medidas da original (o Laboratório compara as duas). */
 export interface CapturedPhoto extends PhotoResult {
@@ -118,7 +119,7 @@ export function PhotoCapture({ visible, onClose, onCaptured }: PhotoCaptureProps
           </View>
         ) : (
           <View style={styles.denied}>
-            <ActivityIndicator color={colors.onPrimary} />
+            <ActivityIndicator color={colors.onPrimary} accessibilityLabel="Abrindo a câmera" />
           </View>
         )}
 
@@ -134,11 +135,7 @@ export function PhotoCapture({ visible, onClose, onCaptured }: PhotoCaptureProps
 
         {permission?.granted ? (
           <View style={[styles.bottom, { paddingBottom: insets.bottom + 28 }]}>
-            {error ? (
-              <Text style={styles.error} accessibilityLiveRegion="polite">
-                {error}
-              </Text>
-            ) : null}
+            {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
             <Pressable
               onPress={() => void capture()}
               disabled={busy}

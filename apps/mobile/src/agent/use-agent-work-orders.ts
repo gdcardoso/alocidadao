@@ -1,11 +1,16 @@
-import type { AgentWorkOrderCard, AgentWorkOrderDetail, GeoPoint } from '@alocidadao/shared';
+import {
+  distanceMeters,
+  type AgentWorkOrderCard,
+  type AgentWorkOrderDetail,
+  type GeoPoint,
+} from '@alocidadao/shared';
 import NetInfo from '@react-native-community/netinfo';
 import { useFocusEffect } from 'expo-router';
 import { AppState } from 'react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sessionApi } from '../auth/native-session';
 import { useSession } from '../auth/use-session';
-import { getCurrentPoint } from '../lib/location';
+import { getRoughPoint } from '../lib/location';
 import { isOnline } from '../lib/net-info';
 import { onOutboxSynced, removeSentAgentActions } from '../offline/outbox-service';
 import { openAppDatabase, openOutboxStore } from '../offline/sqlite-outbox-store';
@@ -32,6 +37,12 @@ export async function openPhotoCache(): Promise<SqliteAgentPhotoCache> {
 }
 
 /** Cache das atividades no banco do app, com as fotos guardadas de cada uma. */
+/** Deslocamento mínimo para a lista refazer as distâncias (P6). */
+const HERE_MIN_MOVE_M = 50;
+
+/** Quando cada detalhe foi baixado nesta sessão do app (P2): os outros não saem de novo. */
+const detailFetchedAt = new Map<string, number>();
+
 export async function openAgentStore(): Promise<AgentWorkOrderStore> {
   const db = await openAppDatabase();
   return new AgentWorkOrderStore(db, Date.now, new SqliteAgentPhotoCache(db, nativePhotoFiles));
@@ -117,11 +128,18 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
   const readHere = useCallback(async () => {
     // Leitura de fundo (a distância): sem a tela do Google, que tirava o app da frente e
     // disparava outra atualização (M01).
-    const current = await getCurrentPoint({ askSettings: false });
-    if ('point' in current) setHere(current.point);
+    const current = await getRoughPoint();
+    // Andou menos de 50 m: fica a posição anterior, e a lista não é refeita à toa (P6).
+    if ('point' in current) {
+      const next = current.point;
+      setHere((prev) => (prev && distanceMeters(prev, next) < HERE_MIN_MOVE_M ? prev : next));
+    }
     // Sem permissão a distância some; GPS sem resposta mantém a última posição.
     else if (current.error === 'permission_denied') setHere(null);
   }, []);
+
+  /** "Puxar para atualizar" ou "Tentar de novo" pedido: a próxima passada baixa todos os detalhes. */
+  const forceNext = useRef(false);
 
   /** Uma atualização: listas de todas as prefeituras, depois os detalhes. */
   const pass = useCallback(async () => {
@@ -150,6 +168,8 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
       return;
     }
     setRefreshing(true);
+    const force = forceNext.current;
+    forceNext.current = false;
     try {
       const { failed } = await refreshAgentWorkOrders({
         store: await openAgentStore(),
@@ -161,6 +181,8 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
         refreshMe: () => refreshMeRef.current(),
         onListsSaved: reloadCache,
         syncPhotos: async (detail) => (await openPhotoCache()).sync(detail),
+        detailFetchedAt,
+        force,
       });
       await reloadCache();
       setError(failed);
@@ -177,7 +199,7 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
   // Uma atualização por vez; um pedido durante a atual roda de novo no fim (ex.: `me` mudou).
   const running = useRef<Promise<void> | null>(null);
   const again = useRef(false);
-  const refresh = useCallback((): Promise<void> => {
+  const update = useCallback((): Promise<void> => {
     if (running.current) {
       again.current = true;
       return running.current;
@@ -193,13 +215,18 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
     });
     return running.current;
   }, [pass]);
+  /** Pedido da pessoa (puxar a lista, "Tentar de novo"): baixa também todos os detalhes. */
+  const refresh = useCallback((): Promise<void> => {
+    forceNext.current = true;
+    return update();
+  }, [update]);
 
   // Ao abrir e quando as prefeituras do agente mudam (ex.: vínculo encerrado): atualiza. Cada
   // atualização também relê a posição do aparelho (mesmo sem rede).
   useEffect(() => {
     tenantsRef.current = tenantKey === null ? null : tenantKey.split(',').filter(Boolean);
-    void refresh();
-  }, [tenantKey, refresh]);
+    void update();
+  }, [tenantKey, update]);
 
   // Ao abrir e ao voltar para a tela (ex.: depois do detalhe), relê o cache e as atividades
   // abertas: sem rede, a lista já aparece.
@@ -223,28 +250,28 @@ export function useAgentWorkOrders(): AgentWorkOrdersState {
       NetInfo.addEventListener((state) => {
         const next = state.isConnected === true && state.isInternetReachable !== false;
         setOnline(next);
-        if (next && !wasOnline.current) void refresh();
+        if (next && !wasOnline.current) void update();
         wasOnline.current = next;
       }),
-    [refresh],
+    [update],
   );
 
   // Volta ao primeiro plano (ex.: toque na push "Novo roteiro" com o app aberto): atualiza, para a
   // atividade ou o roteiro novo aparecer sem puxar a lista (#13).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
+      if (state === 'active') void update();
     });
     return () => sub.remove();
-  }, [refresh]);
+  }, [update]);
 
   // A fila enviou algo: o servidor já tem o status novo.
   useEffect(
     () =>
       onOutboxSynced(({ sent }) => {
-        if (sent > 0) void refresh();
+        if (sent > 0) void update();
       }),
-    [refresh],
+    [update],
   );
 
   const list = useMemo(

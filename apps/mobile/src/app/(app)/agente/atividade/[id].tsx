@@ -26,6 +26,7 @@ import { QueueNotice } from '../../../../ui/agent/QueueNotice';
 import { ReportList } from '../../../../ui/agent/ReportList';
 import { WorkOrderUnavailable } from '../../../../ui/agent/WorkOrderUnavailable';
 import { fonts, space, makeStyles, useColors } from '../../../../ui/theme';
+import { LiveText } from '../../../../ui/LiveText';
 
 const HOME_ROUTE = homeFor('agent');
 const GALLERY_ROUTE = '/(app)/galeria';
@@ -205,9 +206,9 @@ function DetailFooter({
   return (
     <Footer>
       {error ? (
-        <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
+        <LiveText style={styles.error} alert>
           {error}
-        </Text>
+        </LiveText>
       ) : null}
       <PrimaryButton
         label={view.primaryLabel}

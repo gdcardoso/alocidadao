@@ -272,4 +272,19 @@ describe('cache das atividades com as fotos (#22)', () => {
     expect(await store.detail(wo(1))).not.toBeNull();
     expect(await store.offlineReadyIds()).toEqual(new Set());
   });
+
+  it('pronta sem internet: só as 3 primeiras fotos contam; sem id ou detalhe estragado, não (P4)', async () => {
+    const { db, photos, store } = await setup();
+    const four = detailWith(1, [photo('a'), photo('b'), photo('c'), photo('d')]);
+    const noId = detailWith(2, [photo(undefined, 'https://s/x.jpg')]);
+    for (const detail of [four, noId]) {
+      await store.saveDetail(detail);
+      await photos.sync(detail);
+    }
+    await store.saveDetail(detailWith(3, []));
+    await store.saveDetail(detailWith(4, []));
+    await db.runAsync('UPDATE agent_work_orders SET detail_json = ? WHERE id = ?', ['{', wo(4)]);
+
+    expect(await store.offlineReadyIds()).toEqual(new Set([wo(1), wo(3)]));
+  });
 });

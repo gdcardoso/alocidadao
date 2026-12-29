@@ -11,12 +11,13 @@ import { MAX_LOCATION_ADJUST_M, distanceMeters, type GeoPoint } from '@alocidada
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, MapPin } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View, type NativeSyntheticEvent } from 'react-native';
+import { StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
 import { setAdjustedLocation } from '../../citizen/adjust-channel';
 import { circleRing, limitAdjust } from '../../citizen/new-request';
 import { PrimaryButton } from '../../ui/Button';
 import { Footer } from '../../ui/Footer';
 import { ScreenHeader } from '../../ui/ScreenHeader';
+import { LiveText } from '../../ui/LiveText';
 import { Screen } from '../../ui/Screen';
 import { fonts, makeStyles, useColors } from '../../ui/theme';
 import { useMapStyle } from '../../ui/map-style';
@@ -107,7 +108,7 @@ export default function AjustarLocal() {
             />
           </GeoJSONSource>
           <Marker id="gps" lngLat={[gps.lng, gps.lat]}>
-            <View style={styles.gpsDot} accessibilityLabel="Onde a foto foi tirada" />
+            <View style={styles.gpsDot} accessible accessibilityLabel="Onde a foto foi tirada" />
           </Marker>
         </MapView>
         {/* O pino fica parado no centro; quem se move é o mapa. A ponta marca o local. */}
@@ -116,12 +117,13 @@ export default function AjustarLocal() {
         </View>
       </View>
       <Footer>
-        <Text
-          style={[styles.notice, clamped && styles.noticeWarning]}
-          accessibilityLiveRegion="polite"
-        >
-          O ponto pode ficar a até 200 m de onde a foto foi tirada.
-        </Text>
+        {/* O texto muda no limite, além da cor: a cor nunca é o único sinal, e o leitor de tela
+            só lê a mudança do texto (A5). */}
+        <LiveText style={[styles.notice, clamped && styles.noticeWarning]}>
+          {clamped
+            ? 'O ponto voltou para o limite: até 200 m de onde a foto foi tirada.'
+            : 'O ponto pode ficar a até 200 m de onde a foto foi tirada.'}
+        </LiveText>
         <PrimaryButton label="Confirmar local" icon={Check} onPress={confirm} />
       </Footer>
     </Screen>

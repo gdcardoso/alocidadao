@@ -1,8 +1,9 @@
 import { NotificationPrompt } from '../../../../ui/NotificationPrompt';
 import { router, type Href } from 'expo-router';
 import { Clock, List, Map as MapIcon } from 'lucide-react-native';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
+import type { AgentListEntry } from '../../../../agent/agent-view';
 import { runNoticeAction } from '../../../../agent/notice-actions';
 import { useAgentWorkOrders } from '../../../../agent/use-agent-work-orders';
 import { useSession } from '../../../../auth/use-session';
@@ -25,6 +26,20 @@ const SEGMENTS: readonly Choice<DisplayMode>[] = [
 ];
 
 const openWorkOrder = (id: string) => router.push(`/(app)/agente/atividade/${id}` as Href);
+
+/**
+ * Uma linha da lista, memorizada: a fila e a atualização mudam o estado da tela várias vezes por
+ * passada, e sem isso todos os cartões eram desenhados de novo a cada vez (P6).
+ */
+const EntryRow = memo(function EntryRow({ entry }: { entry: AgentListEntry }) {
+  return entry.kind === 'route' ? (
+    <RouteBlock route={entry.route} onOpen={openWorkOrder} />
+  ) : (
+    <WorkOrderCard view={entry.view} onPress={() => openWorkOrder(entry.view.id)} />
+  );
+});
+
+const renderEntry = ({ item }: { item: AgentListEntry }) => <EntryRow entry={item} />;
 
 /** A1 · Minhas atividades: a tela inicial do modo agente, em lista ou mapa. */
 export default function MinhasAtividades() {
@@ -119,13 +134,7 @@ export default function MinhasAtividades() {
               tintColor={colors.primary}
             />
           }
-          renderItem={({ item }) =>
-            item.kind === 'route' ? (
-              <RouteBlock route={item.route} onOpen={openWorkOrder} />
-            ) : (
-              <WorkOrderCard view={item.view} onPress={() => openWorkOrder(item.view.id)} />
-            )
-          }
+          renderItem={renderEntry}
         />
       ) : (
         <View style={styles.mapMode}>

@@ -85,6 +85,49 @@ export function canSendImpediment({
   );
 }
 
+/** Junta os itens que faltam numa frase ("Para enviar: a, b e c."); `null` sem nada. */
+function missingText(missing: readonly string[]): string | null {
+  if (missing.length === 0) return null;
+  const list =
+    missing.length === 1 ? missing[0]! : `${missing.slice(0, -1).join(', ')} e ${missing.at(-1)!}`;
+  return `Para enviar: ${list}.`;
+}
+
+/** O relato curto demais (ou longo demais) dito ao leitor de tela. */
+function noteMissing(note: string, max: number, what: string): string | null {
+  const length = note.trim().length;
+  if (length < MIN_NOTE_LENGTH) return `${what} com pelo menos ${MIN_NOTE_LENGTH} letras`;
+  if (length > max) return `${what} com até ${max} caracteres`;
+  return null;
+}
+
+/**
+ * Por que o envio da A3 está desativado, para o leitor de tela (audit A3); `null` quando dá
+ * para enviar.
+ */
+export function completionMissing({ photos, note }: { photos: readonly string[]; note: string }) {
+  const missing: string[] = [];
+  if (photos.length === 0) missing.push('uma foto do serviço');
+  const noteGap = noteMissing(note, MAX_COMPLETION_NOTE, 'o relato do que foi feito');
+  if (noteGap) missing.push(noteGap);
+  return missingText(missing);
+}
+
+/** Por que o envio da A4 está desativado, para o leitor de tela; `null` quando dá para enviar. */
+export function impedimentMissing({
+  reason,
+  note,
+}: {
+  reason: ImpedimentReason | null;
+  note: string;
+}) {
+  const missing: string[] = [];
+  if (reason === null) missing.push('o motivo');
+  const noteGap = noteMissing(note, MAX_IMPEDIMENT_NOTE, 'os detalhes');
+  if (noteGap) missing.push(noteGap);
+  return missingText(missing);
+}
+
 /** Informação da A3, pelo número de cidadãos que ainda acompanham a ocorrência. */
 export function infoText(citizenCount: number): string {
   if (citizenCount <= 0) return 'O gestor revisa as fotos e o relato.';

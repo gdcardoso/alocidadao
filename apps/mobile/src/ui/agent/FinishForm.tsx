@@ -2,6 +2,7 @@ import { HardDrive, Info, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import { fonts, radius, makeStyles, useColors } from '../theme';
+import { useAnnounce } from '../use-announce';
 
 // Peças comuns da A3 e da A4.
 
@@ -42,10 +43,12 @@ export function SectionLabelWithHint({ label, hint }: { label: string; hint: str
 
 export interface NoteFieldProps extends Omit<TextInputProps, 'style' | 'multiline'> {
   accessibilityLabel: string;
+  /** Campo obrigatório: o leitor de tela diz junto com o rótulo (A13). */
+  required?: boolean;
 }
 
 /** Campo multilinha do Pencil: altura 110, raio 20, padding 16, foco com borda `primary` 2. */
-export function NoteField({ onFocus, onBlur, ...input }: NoteFieldProps) {
+export function NoteField({ onFocus, onBlur, required = false, ...input }: NoteFieldProps) {
   const styles = useStyles();
   const colors = useColors();
   const [focused, setFocused] = useState(false);
@@ -63,6 +66,7 @@ export function NoteField({ onFocus, onBlur, ...input }: NoteFieldProps) {
     >
       <TextInput
         {...input}
+        accessibilityLabel={input.accessibilityLabel + (required ? ', obrigatório' : '')}
         multiline
         placeholderTextColor={colors.textPlaceholder}
         onFocus={(event) => {
@@ -98,6 +102,7 @@ export function InfoNote({ text }: { text: string }) {
 export function StorageNote({ text }: { text: string }) {
   const styles = useStyles();
   const colors = useColors();
+  useAnnounce(text);
   return (
     <View
       style={styles.storage}

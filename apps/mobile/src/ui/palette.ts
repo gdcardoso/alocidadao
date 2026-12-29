@@ -16,7 +16,8 @@ const light = {
   surface: '#FFFFFF',
   textPrimary: '#0F172A',
   textSecondary: '#475569',
-  textPlaceholder: '#64748B',
+  // Os mesmos do painel e do design system (audit A11): `#64748B` dava 4,4:1 sobre `bg`.
+  textPlaceholder: '#5B6B82',
   border: '#E2E8F0',
   borderInput: '#7C8798',
   primary: '#0057B8',
@@ -25,7 +26,8 @@ const light = {
   onPrimary: '#FFFFFF',
   success: '#007A4A',
   successSoft: '#E6F5EE',
-  warning: '#B45309',
+  // `#B45309` passava por 0,01 sobre `warning-soft` (4,51:1); este dá 5,4:1.
+  warning: '#A14A08',
   warningSoft: '#FEF3C7',
   danger: '#B91C1C',
   dangerSoft: '#FEE2E2',

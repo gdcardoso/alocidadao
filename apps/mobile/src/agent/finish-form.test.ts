@@ -11,6 +11,8 @@ import {
   hasDraft,
   infoText,
   locationBand,
+  completionMissing,
+  impedimentMissing,
 } from './finish-form';
 import { makeDetail, wo } from './test-helpers';
 
@@ -153,5 +155,19 @@ describe('finishIsReadOnly', () => {
     const sent = view('in_execution', [queued]);
     expect(sent.footer).toBeNull();
     expect(finishIsReadOnly(sent, { busy: true })).toBe(false);
+  });
+});
+
+describe('o que falta para enviar (audit A3)', () => {
+  it('Concluir: foto e relato com pelo menos 3 letras', () => {
+    expect(completionMissing({ photos: ['a.jpg'], note: 'Feito' })).toBeNull();
+    expect(completionMissing({ photos: [], note: 'ok' })).toBe(
+      'Para enviar: uma foto do serviço e o relato do que foi feito com pelo menos 3 letras.',
+    );
+  });
+
+  it('Impedimento: motivo e detalhes', () => {
+    expect(impedimentMissing({ reason: 'inaccessible', note: 'Rua fechada' })).toBeNull();
+    expect(impedimentMissing({ reason: null, note: 'Rua fechada' })).toBe('Para enviar: o motivo.');
   });
 });

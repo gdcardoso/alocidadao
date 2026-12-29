@@ -1,8 +1,8 @@
 import { Camera, Map as MapView, Marker } from '@maplibre/maplibre-react-native';
 import type { GeoPoint } from '@alocidadao/shared';
 import { WifiOff } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { mapBounds, markerOffsets } from '../../agent/agent-screen';
 import type { AgentCardView } from '../../agent/agent-view';
 import { CategoryIcon } from '../CategoryIcon';
@@ -39,13 +39,21 @@ export function WorkOrderMap({ items, here, online, bottomInset, onOpen }: WorkO
   // No Android o toque no pino também chega ao mapa logo depois: esse não limpa a escolha.
   const markerPress = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => clearTimeout(markerPress.current ?? undefined), []);
-  const select = (id: string) => {
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+  // Estável: os pinos memorizados não são refeitos a cada mudança da tela (P5).
+  const select = useCallback((id: string) => {
     clearTimeout(markerPress.current ?? undefined);
     markerPress.current = setTimeout(() => {
       markerPress.current = null;
     }, MARKER_PRESS_WINDOW_MS);
     setSelectedId(id);
-  };
+    // O cartão abre no rodapé, longe do pino: o leitor de tela diz que ele abriu (A9).
+    const item = itemsRef.current.find((candidate) => candidate.id === id);
+    if (item) AccessibilityInfo.announceForAccessibility(`Cartão aberto: ${item.categoryName}`);
+  }, []);
   const clearSelection = () => {
     if (markerPress.current === null) setSelectedId(null);
   };
@@ -88,28 +96,21 @@ export function WorkOrderMap({ items, here, online, bottomInset, onOpen }: WorkO
           }
         />
         {items.map((item) => {
-          const active = item.id === selectedId;
-          const offset = offsets.get(item.id) ?? [0, 0];
+          const [dx, dy] = offsets.get(item.id) ?? [0, 0];
           return (
-            <Marker
+            <WorkOrderPin
               key={item.id}
-              id={`wo-${item.id}`}
-              lngLat={[item.location.lng, item.location.lat]}
-              offset={offset}
-              onPress={() => select(item.id)}
-            >
-              <View
-                style={[styles.pin, active && styles.pinActive]}
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel={[item.categoryName, item.address, item.badge.label]
-                  .filter(Boolean)
-                  .join(', ')}
-                accessibilityState={{ selected: active }}
-              >
-                <CategoryIcon icon={item.categoryIcon} group={item.categoryGroup} shape="circle" />
-              </View>
-            </Marker>
+              id={item.id}
+              lng={item.location.lng}
+              lat={item.location.lat}
+              dx={dx}
+              dy={dy}
+              icon={item.categoryIcon}
+              group={item.categoryGroup}
+              label={[item.categoryName, item.address, item.badge.label].filter(Boolean).join(', ')}
+              active={item.id === selectedId}
+              onSelect={select}
+            />
           );
         })}
         {here ? (
@@ -126,6 +127,53 @@ export function WorkOrderMap({ items, here, online, bottomInset, onOpen }: WorkO
     </View>
   );
 }
+
+interface WorkOrderPinProps {
+  id: string;
+  lng: number;
+  lat: number;
+  dx: number;
+  dy: number;
+  icon: AgentCardView['categoryIcon'];
+  group: AgentCardView['categoryGroup'];
+  label: string;
+  active: boolean;
+  onSelect: (id: string) => void;
+}
+
+/**
+ * Pino de uma atividade. O `Marker` é uma View nativa por cima do mapa: memorizado e com
+ * propriedades simples, ele só atravessa a ponte quando muda (P5).
+ */
+const WorkOrderPin = memo(function WorkOrderPin({
+  id,
+  lng,
+  lat,
+  dx,
+  dy,
+  icon,
+  group,
+  label,
+  active,
+  onSelect,
+}: WorkOrderPinProps) {
+  const styles = useStyles();
+  const lngLat = useMemo<[number, number]>(() => [lng, lat], [lng, lat]);
+  const offset = useMemo<[number, number]>(() => [dx, dy], [dx, dy]);
+  return (
+    <Marker id={`wo-${id}`} lngLat={lngLat} offset={offset} onPress={() => onSelect(id)}>
+      <View
+        style={[styles.pin, active && styles.pinActive]}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: active }}
+      >
+        <CategoryIcon icon={icon} group={group} shape="circle" />
+      </View>
+    </Marker>
+  );
+});
 
 const useStyles = makeStyles((colors) => ({
   box: { flex: 1, backgroundColor: colors.border },

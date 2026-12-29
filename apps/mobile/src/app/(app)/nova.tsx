@@ -33,6 +33,7 @@ import {
   MAX_DESCRIPTION_LENGTH,
   buildCreateInput,
   canSubmit,
+  missingForSubmit,
   checkAfterLocate,
   closestSimilar,
   decideFlow,
@@ -69,6 +70,8 @@ import { fonts, radius, space, makeStyles, useColors } from '../../ui/theme';
 import { useFontScale } from '../../ui/use-font-scale';
 import { useKeyboardHeight } from '../../ui/use-keyboard-height';
 import { YesNoQuestion } from '../../ui/YesNoQuestion';
+import { LiveText } from '../../ui/LiveText';
+import { useAnnounce } from '../../ui/use-announce';
 
 const PERMISSION_ROUTE = '/(app)/permissao-local';
 const NOT_SERVED_ROUTE = '/(app)/nao-atende';
@@ -505,6 +508,49 @@ export default function NovaSolicitacao() {
           'Não encontramos sua localização. Ligue a localização do aparelho ou vá para céu aberto.'
         : draftPlaceText(draft.address, addressLookedUp === draft.location);
 
+  // O fim da busca do local é lido (no iOS por anúncio; no Android pela região viva do texto):
+  // sem isso, o GPS falhava em silêncio e o envio ficava desativado sem explicação (A4).
+  useAnnounce(locationPhase === 'locating' ? null : locationText);
+  // Fonte grande: a pílula do local sai de cima da foto, onde o endereço era cortado (A7).
+  const pillBelow = fontScale >= LARGE_FONT_SCALE;
+  const locationPill = (
+    <View
+      style={[styles.locationPill, pillBelow ? styles.locationPillBelow : styles.locationPillOver]}
+    >
+      <MapPin size={20} color={colors.primary} />
+      <Text
+        style={[styles.locationText, pillBelow && styles.locationTextBelow]}
+        accessibilityLiveRegion="polite"
+        // Com fonte grande a pílula fica fora da foto e mostra o endereço inteiro (A7).
+        numberOfLines={pillBelow ? undefined : locationPhase === 'unavailable' ? 4 : 2}
+      >
+        {locationText}
+      </Text>
+      {locationPhase === 'locating' ? (
+        <ActivityIndicator size="small" color={colors.primary} />
+      ) : locationPhase === 'unavailable' ? (
+        <Pressable
+          onPress={() => void locate()}
+          accessibilityRole="button"
+          hitSlop={4}
+          style={[styles.adjust, pillBelow && styles.adjustBelow]}
+        >
+          <Text style={styles.adjustText}>Tentar de novo</Text>
+        </Pressable>
+      ) : (
+        <Pressable
+          onPress={openAdjust}
+          accessibilityRole="button"
+          accessibilityLabel="Ajustar local"
+          hitSlop={4}
+          style={[styles.adjust, pillBelow && styles.adjustBelow]}
+        >
+          <Text style={styles.adjustText}>Ajustar</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+
   const categoryList = categories.phase === 'ready' ? categories.list : [];
   const rows: Category[][] = [];
   // Fonte do sistema grande: 2 colunas, para "Lixo e entulho" não quebrar em três linhas.
@@ -526,25 +572,37 @@ export default function NovaSolicitacao() {
           {/* 1. Foto, com as fotos, o contador e o local por cima. */}
           <View style={[styles.photo, { width: photoWidth }]}>
             {draft.photos.length > 0 ? (
-              <ScrollView
-                ref={photoScroll}
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={(e) =>
-                  setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / photoWidth))
-                }
+              // Uma peça só para o leitor de tela: diz qual foto está à vista e troca com o gesto
+              // de ajuste (deslizar para cima ou para baixo), sem depender do gesto de paginação.
+              <View
+                accessible
+                accessibilityRole="adjustable"
+                accessibilityLabel={`Foto ${photoIndex + 1} de ${draft.photos.length}`}
+                accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+                onAccessibilityAction={(e) => {
+                  const step = e.nativeEvent.actionName === 'increment' ? 1 : -1;
+                  setPhotoIndex((i) => Math.max(0, Math.min(i + step, draft.photos.length - 1)));
+                }}
               >
-                {draft.photos.map((uri, i) => (
-                  <Image
-                    key={uri}
-                    source={{ uri }}
-                    style={{ width: photoWidth, height: PHOTO_HEIGHT }}
-                    resizeMode="cover"
-                    accessibilityLabel={`Foto ${i + 1} de ${draft.photos.length}`}
-                  />
-                ))}
-              </ScrollView>
+                <ScrollView
+                  ref={photoScroll}
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  onMomentumScrollEnd={(e) =>
+                    setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / photoWidth))
+                  }
+                >
+                  {draft.photos.map((uri) => (
+                    <Image
+                      key={uri}
+                      source={{ uri }}
+                      style={{ width: photoWidth, height: PHOTO_HEIGHT }}
+                      resizeMode="cover"
+                    />
+                  ))}
+                </ScrollView>
+              </View>
             ) : (
               <View style={styles.photoEmpty}>
                 <SecondaryButton
@@ -587,7 +645,9 @@ export default function NovaSolicitacao() {
                 <Pressable
                   onPress={removePhoto}
                   accessibilityRole="button"
-                  accessibilityLabel="Remover foto"
+                  accessibilityLabel={`Remover foto ${photoIndex + 1} de ${draft.photos.length}`}
+                  // 44 visível: a área de toque chega a 48.
+                  hitSlop={2}
                   style={styles.removePhoto}
                 >
                   <Trash2 size={18} color={colors.onPrimary} />
@@ -595,38 +655,9 @@ export default function NovaSolicitacao() {
               </View>
             ) : null}
 
-            <View style={styles.locationPill}>
-              <MapPin size={20} color={colors.primary} />
-              <Text
-                style={styles.locationText}
-                numberOfLines={locationPhase === 'unavailable' ? 4 : 2}
-              >
-                {locationText}
-              </Text>
-              {locationPhase === 'locating' ? (
-                <ActivityIndicator size="small" color={colors.primary} />
-              ) : locationPhase === 'unavailable' ? (
-                <Pressable
-                  onPress={() => void locate()}
-                  accessibilityRole="button"
-                  hitSlop={4}
-                  style={styles.adjust}
-                >
-                  <Text style={styles.adjustText}>Tentar de novo</Text>
-                </Pressable>
-              ) : (
-                <Pressable
-                  onPress={openAdjust}
-                  accessibilityRole="button"
-                  accessibilityLabel="Ajustar local"
-                  hitSlop={4}
-                  style={styles.adjust}
-                >
-                  <Text style={styles.adjustText}>Ajustar</Text>
-                </Pressable>
-              )}
-            </View>
+            {pillBelow ? null : locationPill}
           </View>
+          {pillBelow ? locationPill : null}
 
           {/* 2. Tipo de solicitação. */}
           <View style={styles.section}>
@@ -641,7 +672,11 @@ export default function NovaSolicitacao() {
                   : 'Conecte-se à internet para carregar os tipos de solicitação.'}
               </Text>
             ) : (
-              <View style={styles.grid} accessibilityRole="radiogroup">
+              <View
+                style={styles.grid}
+                accessibilityRole="radiogroup"
+                accessibilityLabel="Tipo de solicitação"
+              >
                 {rows.map((row) => (
                   <View key={row[0]!.id} style={styles.gridRow}>
                     {row.map((c) => (
@@ -716,16 +751,13 @@ export default function NovaSolicitacao() {
         </ScrollView>
 
         <Footer>
-          {error ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
+          {error ? <LiveText style={styles.error}>{error}</LiveText> : null}
           <PrimaryButton
             label="Enviar solicitação"
             icon={Send}
             onPress={() => void submit()}
             disabled={!canSubmit(draft)}
+            accessibilityHint={missingForSubmit(draft) ?? undefined}
             loading={sending}
           />
           <View style={styles.offline}>
@@ -821,10 +853,6 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: 'center',
   },
   locationPill: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 12,
     minHeight: 48,
     borderRadius: 24,
     backgroundColor: colors.glass,
@@ -835,6 +863,19 @@ const useStyles = makeStyles((colors) => ({
     paddingRight: 4,
     paddingVertical: 4,
   },
+  locationPillOver: { position: 'absolute', left: 12, right: 12, bottom: 12 },
+  // Fonte grande: o botão desce para a linha de baixo, e o texto usa a largura toda (A7).
+  locationPillBelow: {
+    marginTop: -12,
+    backgroundColor: colors.surface,
+    paddingVertical: 8,
+    paddingRight: 8,
+    flexWrap: 'wrap',
+    borderRadius: 16,
+  },
+  locationTextBelow: { flexBasis: '80%', flexGrow: 1 },
+  // Alinhado com o texto: o ícone (20) mais o espaço (8).
+  adjustBelow: { marginLeft: 28 },
   locationText: {
     flex: 1,
     fontFamily: fonts.bodySemibold,

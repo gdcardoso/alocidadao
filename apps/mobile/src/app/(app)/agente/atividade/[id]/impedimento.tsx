@@ -6,7 +6,11 @@ import {
 import { useLocalSearchParams } from 'expo-router';
 import { Camera, Send } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { MAX_IMPEDIMENT_NOTE, canSendImpediment } from '../../../../../agent/finish-form';
+import {
+  MAX_IMPEDIMENT_NOTE,
+  canSendImpediment,
+  impedimentMissing,
+} from '../../../../../agent/finish-form';
 import { RESTORED_DRAFT_NOTE, useFinishScreen } from '../../../../../agent/use-finish-screen';
 import { PhotoCapture } from '../../../../../components/photo-capture';
 import { PrimaryButton } from '../../../../../ui/Button';
@@ -81,7 +85,11 @@ export default function NaoConsigoResolver() {
         >
           <View style={styles.section}>
             <SectionLabel label="Qual o motivo?" requirement="required" />
-            <View style={styles.options} accessibilityRole="radiogroup">
+            <View
+              style={styles.options}
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Qual o motivo?"
+            >
               {IMPEDIMENT_REASONS.map((reason) => (
                 <ReasonOption
                   key={reason}
@@ -96,6 +104,7 @@ export default function NaoConsigoResolver() {
           <View style={styles.section}>
             <SectionLabel label="Detalhes" requirement="required" />
             <NoteField
+              required
               value={form.note}
               onChangeText={form.setNote}
               maxLength={MAX_IMPEDIMENT_NOTE}
@@ -144,6 +153,9 @@ export default function NaoConsigoResolver() {
             variant="warning"
             onPress={send}
             disabled={!canSend || form.addingPhoto}
+            accessibilityHint={
+              impedimentMissing({ reason: form.reason, note: form.note }) ?? undefined
+            }
             loading={form.sending}
           />
           <OfflineHint />

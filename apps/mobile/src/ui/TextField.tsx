@@ -2,6 +2,7 @@ import { useState, type ComponentRef, type Ref } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import { FieldLabel } from './FieldLabel';
 import { fonts, radius, makeStyles, useColors } from './theme';
+import { LiveText } from './LiveText';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label: string;
@@ -53,7 +54,11 @@ export function TextField({
           ref={ref}
           {...input}
           multiline={multiline}
-          accessibilityLabel={input.accessibilityLabel ?? label}
+          // O requisito vai junto: o foco direto no campo não passa pelo rótulo visível (A13).
+          accessibilityLabel={
+            (input.accessibilityLabel ?? label) +
+            (requirement === 'required' ? ', obrigatório' : '')
+          }
           accessibilityHint={input.accessibilityHint ?? error ?? help}
           placeholderTextColor={colors.textPlaceholder}
           onFocus={(event) => {
@@ -68,9 +73,7 @@ export function TextField({
         />
       </View>
       {error ? (
-        <Text style={styles.error} accessibilityLiveRegion="polite">
-          {error}
-        </Text>
+        <LiveText style={styles.error}>{error}</LiveText>
       ) : help ? (
         <Text style={styles.help}>{help}</Text>
       ) : null}

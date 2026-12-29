@@ -66,6 +66,10 @@ dc run --rm dbtools node dist/release-test-tenants.js
 com prazo de 7 dias. Pode rodar de novo sem duplicar nada. É só para homologação: em produção a
 liberação é sempre manual, pelo backoffice.
 
+Sem acesso ao servidor, a liberação roda pelo GitHub Actions: workflow **Liberar atividades em
+homologação** (aba Actions, "Run workflow", digite `LIBERAR`), ou
+`gh workflow run homolog-release-activities.yml -f confirmar=LIBERAR`.
+
 ## Publicar
 
 Normalmente pelo GitHub Actions (push na `develop`). À mão, no servidor:

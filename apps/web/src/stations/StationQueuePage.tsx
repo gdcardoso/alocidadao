@@ -10,6 +10,7 @@ import { formatElapsed } from '../format/elapsed';
 import { useNow } from '../format/use-now';
 import { ClearFiltersButton, FilterSelect } from '../map/MapFilters';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
+import { useOpenOccurrencePage } from '../occurrence/occurrence-page';
 import { useSession } from '../session/SessionProvider';
 import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
@@ -103,6 +104,7 @@ export function StationQueuePage() {
   const { tenantId, context } = usePanel();
   const { session } = useSession();
   const [params, setParams] = useSearchParams();
+  const openPage = useOpenOccurrencePage();
   const requestedAll = params.get('posto') === ALL_STATIONS;
   const requestedStationId = uuidOrNull(params.get('posto'));
   const categoryId = uuidOrNull(params.get('categoria'));
@@ -428,7 +430,9 @@ export function StationQueuePage() {
                         className={styles.row}
                         data-selected={selected}
                         aria-current={selected || undefined}
-                        onClick={() => update({ occurrenceId: row.occurrenceId })}
+                        data-row-id={row.occurrenceId}
+                        // O clique abre a tela cheia; J/K seguem abrindo a prévia ao lado (#47).
+                        onClick={() => openPage(row.occurrenceId, row.protocol)}
                       >
                         <td>
                           <div className={styles.request}>
@@ -524,7 +528,7 @@ export function StationQueuePage() {
                             aria-label={`Abrir ${row.categoryName} ${row.protocol}`}
                             onClick={(event) => {
                               event.stopPropagation();
-                              update({ occurrenceId: row.occurrenceId });
+                              openPage(row.occurrenceId, row.protocol);
                             }}
                           >
                             Abrir

@@ -8,6 +8,7 @@ import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-e
 import { useNow } from '../format/use-now';
 import { FilterSelect } from '../map/MapFilters';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
+import { useOpenOccurrencePage } from '../occurrence/occurrence-page';
 import { UNDO_WINDOW_MS, useOccurrenceActions } from '../occurrence/use-occurrence-actions';
 import { useSession } from '../session/SessionProvider';
 import { QueueTabs } from '../shell/QueueTabs';
@@ -103,6 +104,7 @@ export function TriagePage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const [params, setParams] = useSearchParams();
+  const openPage = useOpenOccurrencePage();
   const categoryId = uuidOrNull(params.get('categoria'));
   const onlySuggestions = params.get('sugestao') === '1';
   // Celular: Lista | Mapa vai para a linha do título (os filtros recolhem em "Filtros (n)").
@@ -476,7 +478,9 @@ export function TriagePage() {
                           aria-current={row.occurrenceId === occurrenceId || undefined}
                           data-checked={checked.has(row.occurrenceId) || undefined}
                           data-in-flight={inFlight.has(row.occurrenceId) || undefined}
-                          onClick={() => update({ occurrenceId: row.occurrenceId })}
+                          data-row-id={row.occurrenceId}
+                          // O clique abre a tela cheia; J/K seguem abrindo a prévia ao lado (#47).
+                          onClick={() => openPage(row.occurrenceId, row.protocol)}
                         >
                           <td>
                             <div className={styles.request}>
@@ -580,7 +584,7 @@ export function TriagePage() {
                               aria-label={`Abrir ${row.categoryName} ${row.protocol}`}
                               onClick={(event) => {
                                 event.stopPropagation();
-                                update({ occurrenceId: row.occurrenceId });
+                                openPage(row.occurrenceId, row.protocol);
                               }}
                             >
                               Abrir

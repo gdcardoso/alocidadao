@@ -10,6 +10,7 @@ import styles from '../lists/Lists.module.css';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
 import { ShortcutsHint } from '../ui/ShortcutsHint';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
+import { useOpenOccurrencePage } from '../occurrence/occurrence-page';
 import { useSession } from '../session/SessionProvider';
 import { QueueTabs } from '../shell/QueueTabs';
 import { usePanel } from '../shell/use-panel';
@@ -45,6 +46,7 @@ export function UtilityPendingPage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const [params, setParams] = useSearchParams();
+  const openPage = useOpenOccurrencePage();
   const occurrenceId = params.get('ocorrencia');
   const now = useNow();
 
@@ -143,16 +145,9 @@ export function UtilityPendingPage() {
                 rowKey={(row) => row.occurrenceId}
                 rowLabel={(row) => `Abrir ${row.protocol}`}
                 isSelected={(row) => row.occurrenceId === occurrenceId}
-                onRowClick={(row) =>
-                  setParams(
-                    (previous) => {
-                      const search = new URLSearchParams(previous);
-                      search.set('ocorrencia', row.occurrenceId);
-                      return search;
-                    },
-                    { replace: true },
-                  )
-                }
+                rowId={(row) => row.occurrenceId}
+                // O clique abre a tela cheia; J/K seguem abrindo a prévia ao lado (#47).
+                onRowClick={(row) => openPage(row.occurrenceId, row.protocol)}
               />
               <p className={styles.footer}>
                 Mostrando {rows.length} de {data?.total ?? rows.length}

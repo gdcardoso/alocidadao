@@ -19,6 +19,7 @@ import { knownNeighborhood, neighborhoodOrNull, periodLabel, periodPhrase } from
 import { ClearFiltersButton, FilterSelect, NeighborhoodFilter } from '../map/MapFilters';
 import { useNeighborhoods } from '../map/use-neighborhoods';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
+import { useOpenOccurrencePage } from '../occurrence/occurrence-page';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
@@ -140,6 +141,7 @@ export function RequestsPage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const [params, setParams] = useSearchParams();
+  const openPage = useOpenOccurrencePage();
 
   const statusParam = params.get('status');
   const status = REQUEST_STATUSES.find((item) => item === statusParam) ?? null;
@@ -417,7 +419,9 @@ export function RequestsPage() {
                 rowKey={(row) => row.requestId}
                 rowLabel={(row) => `Abrir ${row.protocol}`}
                 isSelected={(row) => row.occurrenceId === occurrenceParam}
-                onRowClick={(row) => update({ occurrenceId: row.occurrenceId })}
+                rowId={(row) => row.occurrenceId}
+                // O clique abre a tela cheia, com espaço para as fotos e as ações (#47).
+                onRowClick={(row) => openPage(row.occurrenceId, row.protocol)}
                 cardMeta={requestCardMeta}
               />
               <div className={styles.footer}>

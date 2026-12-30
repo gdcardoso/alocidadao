@@ -50,6 +50,11 @@ export interface DataTableProps<T> {
   columns: readonly DataTableColumn<T>[];
   rows: readonly T[];
   rowKey: (row: T) => string;
+  /**
+   * Id posto na linha (`data-row-id`): a volta da tela cheia da ocorrência põe essa linha à vista
+   * e devolve o foco a ela.
+   */
+  rowId?: (row: T) => string;
   onRowClick?: (row: T) => void;
   /** Nome acessível da linha clicável. */
   rowLabel: (row: T) => string;
@@ -97,6 +102,7 @@ export function DataTable<T>({
   columns,
   rows,
   rowKey,
+  rowId,
   onRowClick,
   rowLabel,
   dense = false,
@@ -200,6 +206,7 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               className={onRowClick ? styles.clickable : undefined}
+              data-row-id={rowId?.(row)}
               data-selected={isSelected?.(row) ?? false}
               aria-current={isSelected?.(row) || undefined}
               tabIndex={onRowClick ? 0 : undefined}

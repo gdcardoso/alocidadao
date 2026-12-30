@@ -422,3 +422,150 @@
   width: 100%;
   justify-content: center;
 }
+
+/*
+ * Tela cheia da ocorrência (/relatos/:protocolo, #47). Duas colunas: à esquerda o que se lê para
+ * decidir (relatos com fotos grandes e respostas); à direita a situação, as ações e o andamento,
+ * presos no topo enquanto os relatos rolam.
+ */
+.page {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+.pageGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  gap: 24px;
+  align-items: start;
+}
+
+.pageMain {
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  container: occurrence-reports / inline-size;
+}
+
+.pageSide {
+  grid-row: 1;
+  grid-column: 2;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Mais alta que a área (fluxo longo, histórico aberto), a coluna rola por dentro: as ações do
+     topo dela seguem à vista. */
+  max-height: calc(100dvh - var(--shell-top, 0px) - 160px);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sideCard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+/* As ações no cartão da situação: sem a faixa do rodapé da gaveta. */
+.sideCard .footer {
+  padding: 0;
+  border-top: 0;
+}
+
+.page .reports {
+  gap: 12px;
+}
+
+.page .report {
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px;
+  background: var(--surface);
+}
+
+.page .reportTexts {
+  flex: 1;
+  gap: 4px;
+}
+
+.page .reportText {
+  font-size: 15px;
+}
+
+.page .checkWrap {
+  margin-top: 4px;
+}
+
+.thumbLarge {
+  width: 240px;
+  height: 180px;
+  border-radius: 12px;
+}
+
+.photoLink {
+  display: inline-flex;
+  flex: none;
+  border-radius: 12px;
+}
+
+.photoLink:hover .thumbLarge {
+  filter: brightness(0.94);
+}
+
+.photoLink:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Tablet: uma coluna, com a situação e as ações antes dos relatos (a ordem do DOM). */
+@media (max-width: 1023px) {
+  .pageGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pageMain,
+  .pageSide {
+    grid-row: auto;
+    grid-column: auto;
+  }
+
+  .pageSide {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/*
+ * Coluna dos relatos estreita (1024 com a coluna da situação ao lado, celular): a foto vai em cima
+ * do texto, na largura do relato. Ao lado, ela espremia as respostas do formulário.
+ */
+@container occurrence-reports (max-width: 640px) {
+  .page .report {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page .checkWrap {
+    margin-top: 0;
+  }
+
+  .thumbLarge,
+  .photoLink {
+    width: 100%;
+    height: auto;
+    max-height: 320px;
+    aspect-ratio: 4 / 3;
+  }
+}

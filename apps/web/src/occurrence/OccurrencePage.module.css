@@ -1,0 +1,4 @@
+/* A coluna da direita fica presa no topo desta área, que é quem rola. */
+.content {
+  padding-top: 20px;
+}

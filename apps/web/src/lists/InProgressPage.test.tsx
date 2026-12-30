@@ -149,11 +149,17 @@ describe('in progress page', () => {
     expect(screen.queryByRole('columnheader', { name: 'Em atendimento' })).not.toBeInTheDocument();
   });
 
-  it('clicking a row opens the drawer with the occurrence', async () => {
+  it('clicking a row opens the full page of the occurrence (#47)', async () => {
     const user = renderListPage(<InProgressPage />, '/em-atendimento');
     const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
+    expect(row).toHaveAttribute('data-row-id', holeId);
     await user.click(row);
-    expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${holeId}`);
+    expect(screen.getByTestId('location')).toHaveTextContent('/relatos/2026-000123');
+  });
+
+  it('the preview drawer (J/K, ?ocorrencia=) opens beside the list', async () => {
+    renderListPage(<InProgressPage />, `/em-atendimento?ocorrencia=${holeId}`);
+    const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
     expect(
       await screen.findByRole('complementary', { name: 'Painel da ocorrência' }),
     ).toBeVisible();

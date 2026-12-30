@@ -15,6 +15,7 @@ import { Sidebar } from './Sidebar';
 import { SupportBanner } from './SupportBanner';
 import { panelCountsKey, PanelValueContext, type PanelValue } from './use-panel';
 import { useSupportContact } from '../support/support-contact';
+import { useReturnToRow } from '../occurrence/occurrence-page';
 
 const COUNTS_REFRESH_MS = 60_000;
 
@@ -39,6 +40,8 @@ export function PanelLayout() {
   const queryClient = useQueryClient();
   // Lê o contato do suporte cedo: as mensagens de erro que o citam já saem com o canal.
   useSupportContact();
+  // Volta da tela cheia da ocorrência: a linha de onde ela foi aberta volta à vista, com o foco.
+  useReturnToRow();
   const [noAccess, setNoAccess] = useState(false);
   // Equipe interna numa prefeitura: o `sessionStorage` mantém o modo suporte ao recarregar.
   const [support, setSupport] = useState(getSupportTenant);

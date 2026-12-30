@@ -140,6 +140,10 @@ const HowItWorksPage = page(
   () => import('./profile/HowItWorksPage'),
   (m) => m.HowItWorksPage,
 );
+const OccurrencePage = page(
+  () => import('./occurrence/OccurrencePage'),
+  (m) => m.OccurrencePage,
+);
 const TriagePage = page(
   () => import('./triage/TriagePage'),
   (m) => m.TriagePage,
@@ -175,6 +179,8 @@ export default function App() {
             <Route path="/concessionaria" element={<UtilityPendingPage />} />
             <Route path="/em-atendimento" element={<InProgressPage />} />
             <Route path="/solicitacoes" element={<RequestsPage />} />
+            {/* Tela cheia da ocorrência pelo protocolo de um relato, com link próprio (#47). */}
+            <Route path="/relatos/:protocol" element={<OccurrencePage />} />
             <Route path="/roteiros" element={<RoutesPage />} />
             <Route path="/roteiros/encerrados" element={<RoutesPage />} />
             <Route path="/roteiros/:id" element={<RouteDetailPage />} />

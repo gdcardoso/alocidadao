@@ -268,11 +268,16 @@ describe('triage page', () => {
     expect((select as HTMLSelectElement).options).toHaveLength(4);
   });
 
-  it('analyze opens the point panel drawer and updates the url', async () => {
+  it('abrir leva à tela cheia da ocorrência pelo protocolo (#47)', async () => {
     const user = renderPage();
     const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
     await user.click(within(row).getByRole('button', { name: /^Abrir / }));
-    expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${holeId}`);
+    expect(screen.getByTestId('location')).toHaveTextContent('/relatos/2026-000123');
+  });
+
+  it('the preview drawer (J/K, ?ocorrencia=) opens beside the list and closes with Esc', async () => {
+    const user = renderPage(`/triagem?ocorrencia=${holeId}`);
+    const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
     expect(
       await screen.findByRole('complementary', { name: 'Painel da ocorrência' }),
     ).toBeVisible();

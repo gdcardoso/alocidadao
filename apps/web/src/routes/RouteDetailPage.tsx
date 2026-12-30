@@ -3,13 +3,14 @@ import { routeProgressText, type RouteDetail, type RouteStop } from '@alocidadao
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { useNow } from '../format/use-now';
 import { withTeam } from '../format/team';
 import { SelectionMap } from '../map/SelectionMap';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
+import { useOpenOccurrencePage } from '../occurrence/occurrence-page';
 import { errorCode, occurrenceKey } from '../occurrence/use-occurrence-actions';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
@@ -46,7 +47,7 @@ export function RouteDetailPage() {
   const now = useNow();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [, setParams] = useSearchParams();
+  const openPage = useOpenOccurrencePage();
   // Nova ordem das pendentes, enquanto não salva.
   const [draft, setDraft] = useState<string[] | null>(null);
   const [removing, setRemoving] = useState<RouteStop | null>(null);
@@ -159,15 +160,9 @@ export function RouteDetailPage() {
     setAnnounce(`${stop.protocol} agora é a parada ${at}. Salve para valer.`);
   }
 
+  // A parada abre a tela cheia da ocorrência (#47); o Voltar traz de volta ao roteiro.
   function open(stop: RouteStop) {
-    setParams(
-      (previous) => {
-        const search = new URLSearchParams(previous);
-        search.set('ocorrencia', stop.occurrenceId);
-        return search;
-      },
-      { replace: true },
-    );
+    openPage(stop.occurrenceId, stop.protocol);
   }
 
   return (

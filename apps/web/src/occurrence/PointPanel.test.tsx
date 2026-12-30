@@ -128,6 +128,7 @@ function renderPanel(
   props: {
     onAssign?: () => void;
     onChanged?: () => void;
+    onExpand?: (protocol: string) => void;
     dueAt?: string | null;
   } = {},
 ) {
@@ -154,6 +155,7 @@ function renderPanel(
                 onClose={onClose}
                 onAssign={onAssign}
                 onChanged={onChanged}
+                onExpand={props.onExpand}
               />
             </ToastProvider>
           </MemoryRouter>
@@ -170,6 +172,19 @@ beforeEach(() => {
 });
 
 describe('point panel', () => {
+  it('a prévia leva à tela cheia pelo protocolo do primeiro relato (#47)', async () => {
+    const onExpand = vi.fn();
+    const { user } = renderPanel({ onExpand });
+    await user.click(await screen.findByRole('button', { name: 'Abrir em tela cheia' }));
+    expect(onExpand).toHaveBeenCalledWith('2026-000123');
+  });
+
+  it('sem onExpand (a própria tela cheia), não há o botão de expandir', async () => {
+    renderPanel();
+    await screen.findByRole('heading', { name: 'Buraco na via' });
+    expect(screen.queryByRole('button', { name: 'Abrir em tela cheia' })).toBeNull();
+  });
+
   it('point panel shows two reports and expands the rest', async () => {
     const { user } = renderPanel();
     expect(await screen.findByRole('heading', { name: 'Buraco na via' })).toBeInTheDocument();

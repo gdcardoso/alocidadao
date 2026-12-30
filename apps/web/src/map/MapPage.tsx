@@ -4,6 +4,7 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../api';
 import { AssignDialog } from '../occurrence/AssignDialog';
+import { useOpenOccurrencePage } from '../occurrence/occurrence-page';
 import { PointPanel } from '../occurrence/PointPanel';
 import type { OccurrenceActionResult } from '../occurrence/use-occurrence-actions';
 import { useSession } from '../session/SessionProvider';
@@ -47,6 +48,7 @@ const OccurrenceMap = lazy(() =>
 /** W1 · Mapa de ocorrências: filtros e ponto aberto na URL, mapa e painel do ponto. */
 export function MapPage() {
   const { tenantId, context } = usePanel();
+  const openPage = useOpenOccurrencePage();
   const { session } = useSession();
   const [params, setParams] = useSearchParams();
   const parsed = useMemo(() => parseMapQuery(params), [params]);
@@ -216,6 +218,7 @@ export function MapPage() {
             onClose={() => update({ occurrenceId: null })}
             onAssign={setAssignTarget}
             onChanged={onChanged}
+            onExpand={(protocol) => openPage(state.occurrenceId!, protocol)}
           />
         ) : null}
       </div>

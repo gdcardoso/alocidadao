@@ -85,10 +85,17 @@ describe('aba Concessionária (#14)', () => {
     expect(screen.queryByText(/Atrasada/)).not.toBeInTheDocument();
   });
 
-  it('clicar na linha abre a gaveta; ?ocorrencia= (destino do lembrete) já abre direto', async () => {
+  it('clicar na linha abre a tela cheia da ocorrência (#47)', async () => {
     const user = renderListPage(<UtilityPendingPage />, '/concessionaria');
     const row = (await screen.findByText('2026-000123')).closest('tr') as HTMLElement;
     await user.click(row);
+    expect(screen.getByTestId('location')).toHaveTextContent('/relatos/2026-000123');
+  });
+
+  it('J abre a prévia na gaveta, com a ocorrência', async () => {
+    const user = renderListPage(<UtilityPendingPage />, '/concessionaria');
+    await screen.findByText('2026-000123');
+    await user.keyboard('j');
     expect(screen.getByTestId('location')).toHaveTextContent(`?ocorrencia=${holeId}`);
     expect(
       await screen.findByRole('complementary', { name: 'Painel da ocorrência' }),

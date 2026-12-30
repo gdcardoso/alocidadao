@@ -16,6 +16,7 @@ import { ClearFiltersButton, FilterSelect, NeighborhoodFilter } from '../map/Map
 import { knownNeighborhood, neighborhoodOrNull } from '../map/map-query';
 import { useNeighborhoods } from '../map/use-neighborhoods';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
+import { useOpenOccurrencePage } from '../occurrence/occurrence-page';
 import { useSession } from '../session/SessionProvider';
 import { usePanel } from '../shell/use-panel';
 import { Badge } from '../ui/Badge';
@@ -50,6 +51,7 @@ export function InProgressPage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const [params, setParams] = useSearchParams();
+  const openPage = useOpenOccurrencePage();
   const rawCategory = params.get('categoria');
   const categoryId = rawCategory && UUID.test(rawCategory) ? rawCategory : null;
   const rawStatus = params.get('atividade');
@@ -358,16 +360,9 @@ export function InProgressPage() {
                 rowLabel={(row) => `Abrir ${row.protocol}`}
                 isSelected={(row) => row.occurrenceId === occurrenceId}
                 cardMeta={inProgressCardMeta}
-                onRowClick={(row) =>
-                  setParams(
-                    (previous) => {
-                      const search = new URLSearchParams(previous);
-                      search.set('ocorrencia', row.occurrenceId);
-                      return search;
-                    },
-                    { replace: true },
-                  )
-                }
+                rowId={(row) => row.occurrenceId}
+                // O clique abre a tela cheia; J/K seguem abrindo a prévia ao lado (#47).
+                onRowClick={(row) => openPage(row.occurrenceId, row.protocol)}
               />
               <p className={styles.footer}>
                 Mostrando {rows.length} de{' '}

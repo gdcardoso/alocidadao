@@ -24,6 +24,7 @@ import {
   similarDistanceLabel,
   sendMode,
   chooseCategory,
+  hasDraftData,
   isLinkOnly,
   type NewRequestDraft,
 } from './new-request';
@@ -390,5 +391,110 @@ describe('categoryAfterLocate', () => {
 
   it('clears the choice when the located city does not offer it', () => {
     expect(categoryAfterLocate(hole, [lighting])).toBeNull();
+  });
+});
+
+describe('Nova pela atividade (#48)', () => {
+  const pista = { id: '88888888-8888-4888-8888-888888888888', text: 'No meio da pista?' };
+  const withQuestion: CategoryOption = { ...category, form: yesNoForm([pista]) };
+  // Atividade sem "Outro": o problema único já vem marcado pelo chooseCategory.
+  const single: CategoryOption = { ...category, id: 'c-single', allowOther: false };
+  const empty = draft({ photos: [], category: null, problemId: undefined });
+
+  describe('hasDraftData (RF-12)', () => {
+    it('não conta a atividade escolhida sozinha', () => {
+      expect(hasDraftData(empty)).toBe(false);
+      expect(hasDraftData(chooseCategory(empty, category))).toBe(false);
+    });
+
+    it('não conta o problema que já vem marcado com uma opção só', () => {
+      const chosen = chooseCategory(empty, single);
+      expect(chosen.problemId).toBe(POTHOLE_PROBLEM.id);
+      expect(hasDraftData(chosen)).toBe(false);
+    });
+
+    it('conta foto, observação com texto e resposta do formulário', () => {
+      expect(hasDraftData({ ...empty, photos: ['file:///a.jpg'] })).toBe(true);
+      expect(hasDraftData({ ...empty, description: 'Buraco fundo' })).toBe(true);
+      expect(
+        hasDraftData({ ...empty, category: withQuestion, answers: { [pista.id]: true } }),
+      ).toBe(true);
+      // "Não" também é resposta.
+      expect(
+        hasDraftData({ ...empty, category: withQuestion, answers: { [pista.id]: false } }),
+      ).toBe(true);
+    });
+
+    it('conta o ponto ajustado no mapa e o anonimato marcado', () => {
+      const moved = { lat: GPS.lat + 0.001, lng: GPS.lng };
+      expect(hasDraftData({ ...empty, location: moved })).toBe(true);
+      expect(hasDraftData({ ...empty, anonymous: true })).toBe(true);
+    });
+
+    it('não conta o ponto lido do GPS nem a falta de localização', () => {
+      // O mesmo ponto em outro objeto (por exemplo, depois de voltar do mapa sem mover).
+      expect(hasDraftData({ ...empty, location: { ...GPS } })).toBe(false);
+      expect(hasDraftData({ ...empty, gps: null, location: null })).toBe(false);
+    });
+
+    it('não conta observação nem resposta de texto só com espaços', () => {
+      expect(hasDraftData({ ...empty, description: '   ' })).toBe(false);
+      expect(hasDraftData({ ...empty, answers: { campo: '  ' } })).toBe(false);
+    });
+  });
+
+  describe('chooseCategory ao trocar de atividade (RF-11)', () => {
+    const filled = draft({
+      photos: ['file:///a.jpg', 'file:///b.jpg'],
+      description: 'Perto da escola',
+      category: withQuestion,
+      answers: { [pista.id]: true },
+    });
+    const other: CategoryOption = {
+      ...category,
+      id: 'c-2',
+      problems: [{ id: 'p-2', name: 'Poste apagado' }],
+      form: { ...yesNoForm([]), allowAnonymous: false },
+    };
+
+    it('mantém as fotos, o local, o endereço e a observação', () => {
+      const moved = chooseCategory(filled, other);
+      expect(moved.category).toBe(other);
+      expect(moved.photos).toEqual(filled.photos);
+      expect(moved.gps).toEqual(filled.gps);
+      expect(moved.location).toEqual(filled.location);
+      expect(moved.address).toBe(filled.address);
+      expect(moved.description).toBe('Perto da escola');
+      expect(hasDraftData(moved)).toBe(true);
+    });
+
+    it('tira o problema e as respostas que a nova atividade não tem, e o anonimato não permitido', () => {
+      const moved = chooseCategory({ ...filled, anonymous: true }, other);
+      expect(moved.problemId).toBeUndefined();
+      expect(moved.answers).toEqual({});
+      expect(moved.anonymous).toBe(false);
+    });
+
+    it('voltar para a mesma atividade mantém o problema e as respostas', () => {
+      const again = chooseCategory(filled, withQuestion);
+      expect(again.problemId).toBe(POTHOLE_PROBLEM.id);
+      expect(again.answers).toEqual({ [pista.id]: true });
+    });
+  });
+
+  describe('missingForSubmit com a atividade já escolhida', () => {
+    it('pede a foto sem citar o tipo de solicitação', () => {
+      expect(missingForSubmit(draft({ photos: [] }))).toBe('Para enviar: uma foto.');
+    });
+
+    it('pede o problema e a localização quando faltam', () => {
+      expect(missingForSubmit(draft({ problemId: undefined }))).toBe('Para enviar: o problema.');
+      expect(missingForSubmit(draft({ gps: null, location: null }))).toBe(
+        'Para enviar: a localização.',
+      );
+      expect(missingForSubmit(draft({ photos: [], problemId: undefined }))).toBe(
+        'Para enviar: uma foto e o problema.',
+      );
+    });
   });
 });

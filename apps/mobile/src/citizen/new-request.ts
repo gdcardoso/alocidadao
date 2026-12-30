@@ -12,7 +12,13 @@ import {
 } from '@alocidadao/shared';
 import type { CreateRequestPayload } from '../offline/outbox';
 import { formatDistance } from '../ui/format';
-import { answersPayload, keepAnswers, openingErrors, type DraftAnswers } from './form-answers';
+import {
+  answersPayload,
+  keepAnswers,
+  openingErrors,
+  type DraftAnswers,
+  type DraftValue,
+} from './form-answers';
 
 // Regras da Nova solicitação (telas 5, 5b e 5c), sem nada nativo (testável em Node).
 
@@ -134,9 +140,33 @@ export function missingForSubmit(draft: NewRequestDraft): string | null {
   return `Para enviar: ${list}.`;
 }
 
-/** Algo que se perderia ao fechar a tela. */
+/** Resposta que o cidadão deu: texto em branco não conta; sim/não e confirmação contam. */
+function isAnswered(value: DraftValue): boolean {
+  return typeof value === 'boolean' || value.trim() !== '';
+}
+
+/** O cidadão moveu o ponto no mapa: o local do relato não é mais o lido do GPS. */
+function locationAdjusted(draft: NewRequestDraft): boolean {
+  const { gps, location } = draft;
+  return (
+    gps !== null && location !== null && (gps.lat !== location.lat || gps.lng !== location.lng)
+  );
+}
+
+/**
+ * Algo que se perderia ao fechar a tela (RF-12 do #48): foto, observação, resposta do formulário,
+ * ponto ajustado no mapa ou anonimato marcado. A atividade escolhida, sozinha, não conta: é o
+ * primeiro passo da abertura, e escolher de novo custa um toque. O problema também não conta,
+ * porque o `chooseCategory` já o marca quando há uma opção só.
+ */
 export function hasDraftData(draft: NewRequestDraft): boolean {
-  return draft.photos.length > 0 || draft.category !== null || draft.description.trim() !== '';
+  return (
+    draft.photos.length > 0 ||
+    draft.description.trim() !== '' ||
+    Object.values(draft.answers).some(isAnswered) ||
+    locationAdjusted(draft) ||
+    draft.anonymous
+  );
 }
 
 /** Payload da fila (sem fotos e conexão, que entram no envio). */

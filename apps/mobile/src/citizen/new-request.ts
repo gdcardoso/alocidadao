@@ -351,6 +351,24 @@ export function draftPlaceText(address: string | null, lookupDone: boolean): str
   return lookupDone ? 'Endereço não encontrado. Confira o ponto no mapa.' : 'Buscando o endereço…';
 }
 
+/** Fase da leitura do local na abertura da Nova. */
+export type LocationPhase = 'locating' | 'ready' | 'unavailable';
+
+/**
+ * Texto da pílula do local. Sem GPS, diz o que fazer, não só que falhou: o ponto fica a até
+ * 200 m dele.
+ */
+export function locationPillText(
+  phase: LocationPhase,
+  draft: Pick<NewRequestDraft, 'location' | 'address'>,
+  addressLookedUp: GeoPoint | null,
+): string {
+  if (phase === 'locating') return 'Buscando sua localização…';
+  if (phase === 'unavailable' || !draft.location)
+    return 'Não encontramos sua localização. Ligue a localização do aparelho ou vá para céu aberto.';
+  return draftPlaceText(draft.address, addressLookedUp === draft.location);
+}
+
 /** Distância da 5b. Abaixo de 15 m o GPS não separa "aqui" de "ali". */
 export function similarDistanceLabel(meters: number): string {
   if (meters < 15) return 'Bem perto de você';

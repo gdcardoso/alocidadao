@@ -4,14 +4,11 @@ import {
   descriptionRequired,
   descriptionVisible,
   type CategoryOption as Category,
-  type Zone,
-  type GeoPoint,
   type LocateResponse,
   type SimilarOccurrence,
 } from '@alocidadao/shared';
 import { randomUUID } from 'expo-crypto';
-import * as Location from 'expo-location';
-import { router, useFocusEffect, useNavigation, usePreventRemove, type Href } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { MapPin, MessageSquarePlus, Plus, Send, Trash2, WifiOff } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -26,66 +23,54 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { homeFor } from '../../auth/app-mode';
-import { OUTBOX_OWNER_KEY } from '../../auth/login-flow';
-import { sessionApi } from '../../auth/native-session';
-import { useSession } from '../../auth/use-session';
-import { takeAdjustedLocation } from '../../citizen/adjust-channel';
-import { offerSimilar, takeSimilarAnswer } from '../../citizen/similar-channel';
-import { SimilarPrompt } from '../../components/SimilarPrompt';
+import { homeFor } from '../../../auth/app-mode';
+import { OUTBOX_OWNER_KEY } from '../../../auth/login-flow';
+import { sessionApi } from '../../../auth/native-session';
+import { useSession } from '../../../auth/use-session';
+import { takeAdjustedLocation } from '../../../citizen/adjust-channel';
+import { offerSimilar, takeSimilarAnswer } from '../../../citizen/similar-channel';
+import { SimilarPrompt } from '../../../components/SimilarPrompt';
 import {
   MAX_DESCRIPTION_LENGTH,
   buildCreateInput,
   canSubmit,
   missingForSubmit,
   checkAfterLocate,
-  chooseCategory,
   closestSimilar,
   draftErrors,
   isLinkOnly,
   decideFlow,
-  formatAddress,
-  draftPlaceText,
-  hasDraftData,
+  locationPillText,
   sendMode,
   type NewRequestDraft,
-} from '../../citizen/new-request';
-import { PlaceCache, placeFromLocate } from '../../citizen/place-cache';
-import { APP_OUTDATED, FORM_CHANGED } from '../../citizen/form-answers';
-import { categoriesInZone, initialZone, zoneTabs } from '../../citizen/zones';
-import { requestHref } from '../../citizen/requests-view';
-import { PhotoCapture } from '../../components/photo-capture';
-import { getCurrentPoint } from '../../lib/location';
-import { isOnline } from '../../lib/net-info';
-import { secureStore } from '../../lib/secure-store';
-import type { OutboxMunicipality } from '../../offline/outbox';
-import { submitCreateRequest, syncOutbox } from '../../offline/outbox-service';
-import {
-  clearDraftPhotos,
-  keepDraftPhoto,
-  openAppDatabase,
-} from '../../offline/sqlite-outbox-store';
-import { BottomSheet } from '../../ui/BottomSheet';
-import { PrimaryButton, SecondaryButton } from '../../ui/Button';
-import { CategoryOption } from '../../ui/CategoryOption';
-import { Checkbox } from '../../ui/Checkbox';
-import { ConfirmDialog } from '../../ui/ConfirmDialog';
-import { FieldLabel } from '../../ui/FieldLabel';
-import { Footer } from '../../ui/Footer';
-import { FormFields, LinkButtons } from '../../ui/FormFields';
-import { ProblemSelect } from '../../ui/ProblemSelect';
-import { ScreenHeader } from '../../ui/ScreenHeader';
-import { Screen } from '../../ui/Screen';
-import { TextField } from '../../ui/TextField';
-import { fonts, radius, space, makeStyles, useColors } from '../../ui/theme';
-import { useFontScale } from '../../ui/use-font-scale';
-import { useKeyboardHeight } from '../../ui/use-keyboard-height';
-import { ZoneTabs } from '../../ui/ZoneTabs';
-import { LiveText } from '../../ui/LiveText';
-import { useAnnounce } from '../../ui/use-announce';
+} from '../../../citizen/new-request';
+import { useDiscardGuard, useNewRequest } from '../../../citizen/use-new-request';
+import { APP_OUTDATED, FORM_CHANGED } from '../../../citizen/form-answers';
+import { activityRows, categoriesInZone, initialZone, zoneTabs } from '../../../citizen/zones';
+import { requestHref } from '../../../citizen/requests-view';
+import { PhotoCapture } from '../../../components/photo-capture';
+import { isOnline } from '../../../lib/net-info';
+import { secureStore } from '../../../lib/secure-store';
+import { submitCreateRequest, syncOutbox } from '../../../offline/outbox-service';
+import { keepDraftPhoto } from '../../../offline/sqlite-outbox-store';
+import { BottomSheet } from '../../../ui/BottomSheet';
+import { PrimaryButton, SecondaryButton } from '../../../ui/Button';
+import { CategoryOption } from '../../../ui/CategoryOption';
+import { Checkbox } from '../../../ui/Checkbox';
+import { FieldLabel } from '../../../ui/FieldLabel';
+import { Footer } from '../../../ui/Footer';
+import { FormFields, LinkButtons } from '../../../ui/FormFields';
+import { ProblemSelect } from '../../../ui/ProblemSelect';
+import { ScreenHeader } from '../../../ui/ScreenHeader';
+import { Screen } from '../../../ui/Screen';
+import { TextField } from '../../../ui/TextField';
+import { fonts, radius, space, makeStyles, useColors } from '../../../ui/theme';
+import { useFontScale } from '../../../ui/use-font-scale';
+import { useKeyboardHeight } from '../../../ui/use-keyboard-height';
+import { ZoneTabs } from '../../../ui/ZoneTabs';
+import { LiveText } from '../../../ui/LiveText';
+import { useAnnounce } from '../../../ui/use-announce';
 
-const PERMISSION_ROUTE = '/(app)/permissao-local';
-const NOT_SERVED_ROUTE = '/(app)/nao-atende';
 const ADJUST_ROUTE = '/(app)/ajustar-local';
 const SIMILAR_ROUTE = '/(app)/solicitacao-parecida';
 // Fluxo do cidadão: volta sempre à lista do cidadão.
@@ -107,10 +92,6 @@ const FORM_REFUSALS: readonly string[] = [
  */
 const LARGE_FONT_SCALE = 1.25;
 
-type LocationPhase = 'locating' | 'ready' | 'unavailable';
-type CategoriesState =
-  { phase: 'loading' } | { phase: 'ready'; list: Category[] } | { phase: 'missing' };
-
 /**
  * Momento do relato, lido no envio. Fica no módulo porque o lint `react(purity)` confunde o
  * handler `send` com código de render e acusa o `new Date()` dentro dele.
@@ -122,166 +103,47 @@ function photoLimit(category: Category | null): number {
   return category ? Math.max(1, category.form.photos.max) : MAX_PHOTOS_PER_REQUEST;
 }
 
-/** Sem rede, o geocodificador do Android pode não responder nunca: depois disto, desiste. */
-const ADDRESS_TIMEOUT_MS = 8000;
-
-async function addressFor(point: GeoPoint): Promise<string | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), ADDRESS_TIMEOUT_MS);
-  });
-  try {
-    const lookup = Location.reverseGeocodeAsync({ latitude: point.lat, longitude: point.lng }).then(
-      ([first]) => (first ? formatAddress(first) : null),
-    );
-    return await Promise.race([lookup, timeout]);
-  } catch {
-    // Sem rede ou sem serviço de endereço: a pílula pede para conferir o ponto no mapa.
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** Tela 5 · Nova solicitação, com o painel 5b de relato parecido. */
 export default function NovaSolicitacao() {
   const styles = useStyles();
   const colors = useColors();
   const { me } = useSession();
-  const navigation = useNavigation();
   const { width } = useWindowDimensions();
   const fontScale = useFontScale();
   const photoWidth = width - space.gutter * 2;
 
-  const [draft, setDraft] = useState<NewRequestDraft>({
-    photos: [],
-    category: null,
-    gps: null,
-    location: null,
-    address: null,
-    description: '',
-    problemId: undefined,
-    answers: {},
-    anonymous: false,
-  });
-  // Aba de zona escolhida pelo cidadão; `null` até ele tocar numa (abre na do tipo ou na urbana).
-  const [zone, setZone] = useState<Zone | null>(null);
-  const [locationPhase, setLocationPhase] = useState<LocationPhase>('locating');
-  // Ponto cuja busca de endereço já terminou (com ou sem endereço).
-  const [addressLookedUp, setAddressLookedUp] = useState<GeoPoint | null>(null);
-  const [categories, setCategories] = useState<CategoriesState>({ phase: 'loading' });
-  const [cameraOpen, setCameraOpen] = useState(false);
+  const {
+    draft,
+    locationPhase,
+    addressLookedUp,
+    categories,
+    zone,
+    permission,
+    exiting,
+    setDraft,
+    chooseActivity,
+    setZone,
+    retryLocate,
+    setLocation,
+    showServed,
+    leave,
+    goNotServed,
+    close,
+  } = useNewRequest();
+  // `null` até o cidadão abrir ou fechar a câmera: ela abre sozinha quando a permissão chega.
+  const [cameraOpen, setCameraOpen] = useState<boolean | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [noteOpen, setNoteOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [similar, setSimilar] = useState<SimilarOccurrence | null>(null);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  // Saída da tela já decidida: libera o "Fechar" sem confirmação e navega no efeito.
-  const [exit, setExit] = useState<(() => void) | null>(null);
-  const pendingRemoval = useRef<Parameters<typeof navigation.dispatch>[0] | null>(null);
   const photoScroll = useRef<ScrollViewInstance>(null);
   const formScroll = useRef<ScrollViewInstance>(null);
   // No lugar do KeyboardAvoidingView: no Android com edge-to-edge a janela não encolhe com o
   // teclado, e o formulário ficava atrás dele (mesmo padrão do FormLayout).
   const keyboardHeight = useKeyboardHeight();
 
-  const dirty = hasDraftData(draft);
-
-  usePreventRemove(dirty && exit === null, ({ data }) => {
-    pendingRemoval.current = data.action;
-    setConfirmDiscard(true);
-  });
-
-  useEffect(() => {
-    exit?.();
-  }, [exit]);
-
-  const leave = useCallback((go: () => void) => setExit(() => go), []);
-
-  const goNotServed = useCallback(
-    (municipality: OutboxMunicipality | null) => {
-      setCameraOpen(false);
-      leave(() =>
-        router.replace({
-          pathname: NOT_SERVED_ROUTE,
-          params: municipality
-            ? {
-                name: municipality.name,
-                state: municipality.state,
-                ibgeCode: municipality.ibgeCode,
-              }
-            : {},
-        } as Href),
-      );
-    },
-    [leave],
-  );
-
-  /** Tipos da prefeitura do ponto; sem rede (ou sem resposta), os da última prefeitura. */
-  const loadCategories = useCallback(
-    async (point: GeoPoint | null) => {
-      const db = await openAppDatabase();
-      const cache = new PlaceCache(db);
-      if (point && (await isOnline())) {
-        let locate: LocateResponse | null = null;
-        try {
-          locate = await sessionApi.locate(point);
-        } catch {
-          locate = null;
-        }
-        if (locate?.status === 'not_served') {
-          goNotServed(locate.municipality);
-          return;
-        }
-        if (locate?.status === 'served') {
-          setCategories({ phase: 'ready', list: locate.categories });
-          await cache.save(placeFromLocate(locate, Date.now())).catch(() => undefined);
-          return;
-        }
-      }
-      const cached = await cache.load().catch(() => null);
-      setCategories(cached ? { phase: 'ready', list: cached.categories } : { phase: 'missing' });
-    },
-    [goNotServed],
-  );
-
-  const locate = useCallback(async () => {
-    setLocationPhase('locating');
-    const current = await getCurrentPoint();
-    if ('error' in current) {
-      setLocationPhase('unavailable');
-      await loadCategories(null);
-      return;
-    }
-    const { point } = current;
-    setDraft((d) => ({ ...d, gps: point, location: point, address: null }));
-    setLocationPhase('ready');
-    void addressFor(point).then((address) => {
-      setDraft((d) => (d.location === point ? { ...d, address } : d));
-      setAddressLookedUp(point);
-    });
-    await loadCategories(point);
-  }, [loadCategories]);
-
-  // Abertura: sem permissão de localização, vai para a tela que pede; com ela, abre a câmera
-  // e lê o local ao mesmo tempo.
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      const permission = await Location.getForegroundPermissionsAsync();
-      if (!active) return;
-      if (!permission.granted) {
-        leave(() => router.replace(PERMISSION_ROUTE as Href));
-        return;
-      }
-      setCameraOpen(true);
-      await locate();
-    })();
-    return () => {
-      active = false;
-    };
-  }, [leave, locate]);
+  useDiscardGuard();
 
   // Volta da folha de solicitação parecida (iOS) com a escolha; fechada sem escolha, nada muda.
   // A escolha usa a versão mais recente do envio (o rascunho pode ter mudado).
@@ -301,12 +163,8 @@ export default function NovaSolicitacao() {
     useCallback(() => {
       const adjusted = takeAdjustedLocation();
       if (!adjusted) return;
-      setDraft((d) => ({ ...d, location: adjusted, address: null }));
-      void addressFor(adjusted).then((address) => {
-        setDraft((d) => (d.location === adjusted ? { ...d, address } : d));
-        setAddressLookedUp(adjusted);
-      });
-    }, []),
+      setLocation(adjusted);
+    }, [setLocation]),
   );
 
   const addPhoto = async (uri: string) => {
@@ -326,12 +184,6 @@ export default function NovaSolicitacao() {
     });
   };
 
-  // As fotos de rascunho de uma tela anterior não servem mais; ao sair, as desta também não.
-  useEffect(() => {
-    clearDraftPhotos();
-    return clearDraftPhotos;
-  }, []);
-
   // A observação é o último campo: com o teclado aberto, rola até ela para não ficar escondida.
   useEffect(() => {
     if (noteOpen && keyboardHeight > 0) formScroll.current?.scrollToEnd({ animated: true });
@@ -346,18 +198,6 @@ export default function NovaSolicitacao() {
     const photos = draft.photos.filter((_, i) => i !== photoIndex);
     setDraft((d) => ({ ...d, photos }));
     setPhotoIndex(Math.max(0, Math.min(photoIndex, photos.length - 1)));
-  };
-
-  const close = () => {
-    if (dirty) setConfirmDiscard(true);
-    else router.back();
-  };
-
-  const discard = () => {
-    setConfirmDiscard(false);
-    const action = pendingRemoval.current;
-    pendingRemoval.current = null;
-    leave(() => (action ? navigation.dispatch(action) : router.back()));
   };
 
   /** Guarda na fila e, com rede e o local conferido, envia na hora. */
@@ -417,14 +257,6 @@ export default function NovaSolicitacao() {
       return;
     }
     setError(code === 'category_unavailable' ? CATEGORY_UNAVAILABLE : SEND_ERROR);
-  };
-
-  /** A grade passa a ser a da prefeitura que o `locate` achou (e fica guardada para sem rede). */
-  const showServed = (served: Extract<LocateResponse, { status: 'served' }>) => {
-    setCategories({ phase: 'ready', list: served.categories });
-    void openAppDatabase()
-      .then((db) => new PlaceCache(db).save(placeFromLocate(served, Date.now())))
-      .catch(() => undefined);
   };
 
   /** Põe no rascunho o tipo como a prefeitura o descreve agora, com o que ainda vale. */
@@ -538,13 +370,7 @@ export default function NovaSolicitacao() {
     } as Href);
   };
 
-  const locationText =
-    locationPhase === 'locating'
-      ? 'Buscando sua localização…'
-      : locationPhase === 'unavailable' || !draft.location
-        ? // O local vem do GPS (o ponto fica a até 200 m dele): diz o que fazer, não só que falhou.
-          'Não encontramos sua localização. Ligue a localização do aparelho ou vá para céu aberto.'
-        : draftPlaceText(draft.address, addressLookedUp === draft.location);
+  const locationText = locationPillText(locationPhase, draft, addressLookedUp);
 
   // O fim da busca do local é lido (no iOS por anúncio; no Android pela região viva do texto):
   // sem isso, o GPS falhava em silêncio e o envio ficava desativado sem explicação (A4).
@@ -568,7 +394,7 @@ export default function NovaSolicitacao() {
         <ActivityIndicator size="small" color={colors.primary} />
       ) : locationPhase === 'unavailable' ? (
         <Pressable
-          onPress={() => void locate()}
+          onPress={() => void retryLocate()}
           accessibilityRole="button"
           hitSlop={4}
           style={[styles.adjust, pillBelow && styles.adjustBelow]}
@@ -611,12 +437,9 @@ export default function NovaSolicitacao() {
   const tabs = zoneTabs(allCategories);
   const currentZone = tabs ? (zone ?? initialZone(tabs, draft.category)) : null;
   const categoryList = categoriesInZone(allCategories, currentZone);
-  const rows: Category[][] = [];
   // Fonte do sistema grande: 2 colunas, para "Lixo e entulho" não quebrar em três linhas.
   const columns = fontScale >= LARGE_FONT_SCALE ? 2 : 3;
-  for (let i = 0; i < categoryList.length; i += columns) {
-    rows.push(categoryList.slice(i, i + columns));
-  }
+  const rows = activityRows(categoryList, columns);
 
   return (
     <Screen>
@@ -757,7 +580,7 @@ export default function NovaSolicitacao() {
                           selected={draft.category?.id === c.id}
                           onPress={() => {
                             // Trocar de tipo troca o formulário: só fica o que ainda vale.
-                            setDraft((d) => chooseCategory(d, c));
+                            chooseActivity(c);
                             // Escolheu de novo depois do tipo indisponível: o aviso sai.
                             setError((e) => (e === CATEGORY_UNAVAILABLE ? null : e));
                           }}
@@ -871,7 +694,8 @@ export default function NovaSolicitacao() {
       </View>
 
       <PhotoCapture
-        visible={cameraOpen}
+        // Com a saída decidida (ex.: "não atende"), a câmera fecha antes de a tela sair.
+        visible={(cameraOpen ?? permission === 'granted') && !exiting}
         onClose={() => setCameraOpen(false)}
         onCaptured={(photo) => void addPhoto(photo.uri)}
       />
@@ -888,19 +712,6 @@ export default function NovaSolicitacao() {
           />
         ) : null}
       </BottomSheet>
-
-      <ConfirmDialog
-        visible={confirmDiscard}
-        title="Descartar esta solicitação?"
-        confirmLabel="Descartar"
-        cancelLabel="Continuar editando"
-        destructive
-        onConfirm={discard}
-        onCancel={() => {
-          pendingRemoval.current = null;
-          setConfirmDiscard(false);
-        }}
-      />
     </Screen>
   );
 }

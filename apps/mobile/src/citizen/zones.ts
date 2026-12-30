@@ -35,3 +35,12 @@ export function initialZone(
   if (chosen && !chosen.zones.includes('urban')) return 'rural';
   return 'urban';
 }
+
+/** Linhas da grade de atividades, com `columns` por linha (a última pode ficar incompleta). */
+export function activityRows<T>(list: readonly T[], columns: number): T[][] {
+  if (columns < 1)
+    throw new RangeError(`activityRows: columns deve ser ao menos 1 (veio ${columns})`);
+  const rows: T[][] = [];
+  for (let i = 0; i < list.length; i += columns) rows.push(list.slice(i, i + columns));
+  return rows;
+}

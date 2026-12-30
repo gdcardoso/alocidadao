@@ -26,6 +26,7 @@ import {
   chooseCategory,
   hasDraftData,
   isLinkOnly,
+  locationPillText,
   type NewRequestDraft,
 } from './new-request';
 import { POTHOLE_PROBLEM, categoryOption, yesNoForm } from './test-category';
@@ -496,5 +497,40 @@ describe('Nova pela atividade (#48)', () => {
         'Para enviar: uma foto e o problema.',
       );
     });
+  });
+});
+
+describe('pílula do local da Nova', () => {
+  const point = { lat: -23.5, lng: -46.6 };
+
+  it('enquanto o GPS busca, diz que está buscando', () => {
+    expect(locationPillText('locating', { location: null, address: null }, null)).toBe(
+      'Buscando sua localização…',
+    );
+  });
+
+  it('sem GPS (ou sem ponto), diz o que fazer', () => {
+    const unavailable =
+      'Não encontramos sua localização. Ligue a localização do aparelho ou vá para céu aberto.';
+    expect(locationPillText('unavailable', { location: point, address: 'Rua A' }, point)).toBe(
+      unavailable,
+    );
+    expect(locationPillText('ready', { location: null, address: null }, null)).toBe(unavailable);
+  });
+
+  it('com o ponto, mostra o endereço, a busca dele ou o aviso de conferir no mapa', () => {
+    expect(locationPillText('ready', { location: point, address: 'Rua A, 10' }, point)).toBe(
+      'Rua A, 10',
+    );
+    expect(locationPillText('ready', { location: point, address: null }, null)).toBe(
+      'Buscando o endereço…',
+    );
+    expect(locationPillText('ready', { location: point, address: null }, point)).toBe(
+      'Endereço não encontrado. Confira o ponto no mapa.',
+    );
+    // A busca que terminou era de outro ponto (o cidadão ajustou no mapa): ainda busca.
+    expect(locationPillText('ready', { location: point, address: null }, { ...point })).toBe(
+      'Buscando o endereço…',
+    );
   });
 });

@@ -17,8 +17,8 @@ export interface NewRequestState {
   categories: CategoriesState;
   /** Aba de zona escolhida pelo cidadão; `null` até ele tocar numa. */
   zone: Zone | null;
-  /** `granted` depois que a abertura confirmou a permissão de localização. */
-  permission: 'checking' | 'granted';
+  /** Aviso do passo 1 (ex.: a atividade deixou de estar disponível no envio). */
+  notice: string | null;
   /** Saída já decidida: libera o descarte sem confirmação até a navegação acontecer. */
   exiting: boolean;
 }
@@ -28,6 +28,7 @@ export interface NewRequestActions {
   /** Trocar de atividade troca o formulário: só fica o que ainda vale. */
   chooseActivity(category: CategoryOption): void;
   setZone(zone: Zone): void;
+  setNotice(notice: string | null): void;
   retryLocate(): Promise<void>;
   /** Volta do ajuste no mapa: o ponto novo, com o endereço buscado de novo. */
   setLocation(point: GeoPoint): void;

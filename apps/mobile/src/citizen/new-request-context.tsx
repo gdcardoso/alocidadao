@@ -70,10 +70,10 @@ const EMPTY_DRAFT: NewRequestDraft = {
 export function NewRequestProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState<NewRequestDraft>(EMPTY_DRAFT);
   const [zone, setZone] = useState<Zone | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [locationPhase, setLocationPhase] = useState<LocationPhase>('locating');
   const [addressLookedUp, setAddressLookedUp] = useState<GeoPoint | null>(null);
   const [categories, setCategories] = useState<CategoriesState>({ phase: 'loading' });
-  const [permission, setPermission] = useState<NewRequestState['permission']>('checking');
   // Saída já decidida: navega no efeito, depois que a prevenção do descarte saiu.
   const [exit, setExit] = useState<(() => void) | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -182,7 +182,6 @@ export function NewRequestProvider({ children }: { children: ReactNode }) {
         leave(() => router.replace(PERMISSION_ROUTE as Href));
         return;
       }
-      setPermission('granted');
       await locate();
     })();
     return () => {
@@ -234,6 +233,7 @@ export function NewRequestProvider({ children }: { children: ReactNode }) {
       setDraft,
       chooseActivity,
       setZone,
+      setNotice,
       retryLocate: locate,
       setLocation,
       showServed,
@@ -252,10 +252,10 @@ export function NewRequestProvider({ children }: { children: ReactNode }) {
       addressLookedUp,
       categories,
       zone,
-      permission,
+      notice,
       exiting: exit !== null,
     }),
-    [draft, locationPhase, addressLookedUp, categories, zone, permission, exit],
+    [draft, locationPhase, addressLookedUp, categories, zone, notice, exit],
   );
 
   return (

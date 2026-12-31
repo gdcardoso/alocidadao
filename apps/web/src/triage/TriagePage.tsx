@@ -47,6 +47,9 @@ import { withTeam } from '../format/team';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALL = 'todas';
 
+/** Dica da linha que não entra no lote (#50). */
+const SUGGESTION_PENDING_HINT = 'Decida sobre o relato parecido antes';
+
 /** Lista | Mapa da Triagem. */
 function ViewSwitch({
   mapView,
@@ -189,8 +192,11 @@ export function TriagePage() {
 
   const data = queue.data;
   const rows = data?.items ?? [];
-  // A seleção vale só para o que está na tela (um filtro esconde, a seleção acompanha).
-  const selectable = rows.filter((row) => !inFlight.has(row.occurrenceId));
+  // A seleção vale só para o que está na tela (um filtro esconde, a seleção acompanha). Linha com
+  // relato parecido sem decisão não entra no lote: a decisão vem antes de atribuir (#50).
+  const selectable = rows.filter(
+    (row) => !inFlight.has(row.occurrenceId) && row.suggestionCount === 0,
+  );
   const selected = selectable.filter((row) => checked.has(row.occurrenceId));
   const stations = [...new Set(selected.map((row) => row.departmentId))];
   const sameStation = stations.length === 1;
@@ -515,9 +521,16 @@ export function TriagePage() {
                           <td>
                             <div className={styles.request}>
                               <Checkbox
-                                label={`Selecionar ${row.protocol}`}
+                                label={
+                                  row.suggestionCount > 0
+                                    ? `Selecionar ${row.protocol}: ${SUGGESTION_PENDING_HINT.toLowerCase()}`
+                                    : `Selecionar ${row.protocol}`
+                                }
+                                title={
+                                  row.suggestionCount > 0 ? SUGGESTION_PENDING_HINT : undefined
+                                }
                                 checked={checked.has(row.occurrenceId)}
-                                disabled={inFlight.has(row.occurrenceId)}
+                                disabled={inFlight.has(row.occurrenceId) || row.suggestionCount > 0}
                                 onChange={(on) => toggleRow(row.occurrenceId, on)}
                               />
                               <span className={styles.requestIcon}>
@@ -757,9 +770,6 @@ export function TriagePage() {
           rows={selected}
           onClose={() => setBatchOpen(false)}
           onConfirm={confirmBatch}
-          onRemove={(ids) =>
-            setChecked((current) => new Set([...current].filter((id) => !ids.includes(id))))
-          }
         />
       ) : null}
     </div>

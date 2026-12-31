@@ -124,6 +124,83 @@ const occurrenceEvents = (tenantId: string, occurrenceId: string) =>
 const REASON = 'Fora da responsabilidade da prefeitura.';
 
 describe('POST /panel/occurrences/:id/assign', () => {
+  it('etapa de campo sem atividade (#50): atribuir também espera a decisão', async () => {
+    const seed = await fx.seedPanelTenant();
+    const { tenantId, potholeId, worksId } = seed;
+    const managerId = await fx.newManager(tenantId, [worksId]);
+    const teamId = await fx.addTeam(tenantId, { departmentId: worksId, name: 'Equipe A' });
+    const body = { teamId, dueDate: addDays(todayInSaoPaulo(), 3), instructions: null };
+    const a = await occurrenceWithReports(seed, { categoryId: potholeId, at: CENTER });
+    const first = await post(`/panel/occurrences/${a.id}/assign`, managerId, tenantId, body);
+    expect(first.statusCode).toBe(200);
+    // A atividade sai (ex.: cancelada) e a ocorrência fica "Em andamento" na etapa de campo,
+    // esperando equipe; depois, um relato parecido chega perto.
+    await withContext(owner.db, { tenantId }, (tx) =>
+      tx.update(workOrders).set({ status: 'cancelled' }).where(eq(workOrders.occurrenceId, a.id)),
+    );
+    expect((await loadOccurrence(tenantId, a.id)).status).toBe('in_progress');
+    const twin = await occurrenceWithReports(seed, {
+      categoryId: potholeId,
+      at: metersNorth(CENTER, 10),
+    });
+
+    const blocked = await post(`/panel/occurrences/${a.id}/assign`, managerId, tenantId, body);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json()).toEqual({ code: 'merge_suggestion_pending' });
+
+    // A decisão pela outra ponta (a nova) também libera: o par é o mesmo.
+    const dismiss = await post(
+      `/panel/occurrences/${twin.id}/dismiss-suggestion`,
+      managerId,
+      tenantId,
+      { otherOccurrenceId: a.id },
+    );
+    expect(dismiss.statusCode).toBe(204);
+    const freed = await post(`/panel/occurrences/${a.id}/assign`, managerId, tenantId, body);
+    expect(freed.statusCode, freed.body).toBe(200);
+  });
+
+  it('relato parecido sem decisão (#50): 409 até juntar ou marcar "É outro problema"', async () => {
+    const seed = await fx.seedPanelTenant();
+    const { tenantId, potholeId, worksId } = seed;
+    const managerId = await fx.newManager(tenantId, [worksId]);
+    const teamId = await fx.addTeam(tenantId, { departmentId: worksId, name: 'Equipe A' });
+    const body = { teamId, dueDate: addDays(todayInSaoPaulo(), 3), instructions: null };
+    const a = await occurrenceWithReports(seed, { categoryId: potholeId, at: CENTER });
+    const b = await occurrenceWithReports(seed, {
+      categoryId: potholeId,
+      at: metersNorth(CENTER, 10),
+    });
+    const c = await occurrenceWithReports(seed, {
+      categoryId: potholeId,
+      at: metersNorth(CENTER, 15),
+    });
+
+    const blocked = await post(`/panel/occurrences/${a.id}/assign`, managerId, tenantId, body);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json()).toEqual({ code: 'merge_suggestion_pending' });
+    expect(await loadWorkOrders(tenantId, a.id)).toHaveLength(0);
+    expect((await loadOccurrence(tenantId, a.id)).status).toBe('triage');
+
+    // Juntar uma não basta: todas as sugestões precisam de decisão.
+    const merge = await post(`/panel/occurrences/${a.id}/merge`, managerId, tenantId, {
+      otherOccurrenceId: b.id,
+    });
+    expect(merge.statusCode).toBe(200);
+    const still = await post(`/panel/occurrences/${a.id}/assign`, managerId, tenantId, body);
+    expect(still.statusCode).toBe(409);
+
+    const dismiss = await post(
+      `/panel/occurrences/${a.id}/dismiss-suggestion`,
+      managerId,
+      tenantId,
+      { otherOccurrenceId: c.id },
+    );
+    expect(dismiss.statusCode).toBe(204);
+    const freed = await post(`/panel/occurrences/${a.id}/assign`, managerId, tenantId, body);
+    expect(freed.statusCode, freed.body).toBe(200);
+  });
+
   it('assign creates the work order and moves occurrence and open requests to in progress', async () => {
     const seed = await fx.seedPanelTenant();
     const { tenantId, potholeId, worksId } = seed;

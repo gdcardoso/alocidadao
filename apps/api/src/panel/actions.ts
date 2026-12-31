@@ -6,6 +6,7 @@ import {
   type Database,
   type Transaction,
 } from '@alocidadao/db';
+import { MERGE_SUGGESTION_PENDING, hasPendingMergeSuggestion } from './merge-guard.js';
 import {
   ACTIVE_WORK_ORDER_STATUSES,
   applyOccurrenceAction,
@@ -46,7 +47,10 @@ const {
 export type ActionError = {
   error:
     | { status: 404; code: 'occurrence_not_found' | 'work_order_not_found' }
-    | { status: 409; code: 'occurrence_unavailable' | 'both_have_work_orders' }
+    | {
+        status: 409;
+        code: 'occurrence_unavailable' | 'both_have_work_orders' | 'merge_suggestion_pending';
+      }
     | {
         status: 409;
         code: 'work_order_unavailable';
@@ -324,6 +328,10 @@ export async function assignInTx(
     occurrence.status === 'in_progress' && activeInst?.stepType === 'field';
   if (!canAssignFromTriage && (route || !isFieldStepAwaitingTeam)) {
     return UNAVAILABLE;
+  }
+  // Relato parecido sem decisão (#50): juntar ou "É outro problema" antes de mandar a equipe.
+  if (await hasPendingMergeSuggestion(tx, occurrence.id)) {
+    return { error: { status: 409, code: MERGE_SUGGESTION_PENDING } };
   }
 
   // Pela Triagem, a equipe é a da etapa para onde "atribuir" leva, que pode ser outra

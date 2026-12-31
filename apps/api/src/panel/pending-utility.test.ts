@@ -14,6 +14,7 @@ import {
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
+import { addDays, todayInSaoPaulo } from './occurrences.js';
 import { pendingUtilityNote } from '../workflow/pending-utility.js';
 import { panelAuthHeader } from '../test/panel.js';
 import { daysAgo, metersNorth, panelFixtures } from '../test/panel-fixtures.js';
@@ -216,6 +217,85 @@ async function agentImpediment(s: Seeded, workOrderId: string) {
 }
 
 describe('Pendente (concessionária) no painel (#14)', () => {
+  it('relato parecido sem decisão (#50): encaminhar e atribuir pelo fluxo dão 409; recusar não', async () => {
+    const s = await seedWithTeam();
+    const twin = await fx.addOccurrence(s.tenantId, {
+      categoryId: s.potholeId,
+      at: metersNorth(CENTER, 10),
+    });
+    await fx.addRequest(s.tenantId, {
+      occurrenceId: twin,
+      categoryId: s.potholeId,
+      citizenId: s.citizenId,
+      at: metersNorth(CENTER, 10),
+    });
+    const attempt = (payload: Record<string, unknown>) =>
+      app.inject({
+        method: 'POST',
+        url: `/panel/occurrences/${s.occurrenceId}/workflow/transitions`,
+        headers: s.headers,
+        payload,
+      });
+
+    for (const payload of [
+      { transition: 'pendente_concessionaria' },
+      { transition: 'atribuir', teamId: s.teamId, dueDate: addDays(todayInSaoPaulo(), 2) },
+    ]) {
+      const blocked = await attempt(payload);
+      expect(blocked.statusCode, blocked.body).toBe(409);
+      expect(blocked.json()).toEqual({ code: 'merge_suggestion_pending' });
+    }
+    expect((await statuses(s)).occurrence).toBe('triage');
+
+    // "É outro problema" libera.
+    await fx.separate(s.tenantId, s.occurrenceId, twin);
+    await transition(s, { transition: 'pendente_concessionaria' });
+    expect((await statuses(s)).occurrence).toBe('pending_utility');
+  });
+
+  it('relato parecido novo (#50) não trava quem já está em execução', async () => {
+    const s = await seedWithTeam();
+    await transition(s, { transition: 'atribuir', teamId: s.teamId, dueDate: tomorrow() });
+    const first = (await statuses(s)).orders[0]!;
+    // Um cidadão relata perto depois: nasce outra ocorrência na triagem, sugerida para esta.
+    const twin = await fx.addOccurrence(s.tenantId, {
+      categoryId: s.potholeId,
+      at: metersNorth(CENTER, 10),
+    });
+    await fx.addRequest(s.tenantId, {
+      occurrenceId: twin,
+      categoryId: s.potholeId,
+      citizenId: s.citizenId,
+      at: metersNorth(CENTER, 10),
+    });
+
+    // Impedimento → concessionária, retomar (OS nova) e execução → concessionária seguem livres.
+    await agentImpediment(s, first.id);
+    await transition(s, { transition: 'pendente_concessionaria' });
+    await transition(s, { transition: 'retomar_execucao', teamId: s.teamId, dueDate: tomorrow() });
+    await transition(s, { transition: 'pendente_concessionaria' });
+    expect((await statuses(s)).occurrence).toBe('pending_utility');
+  });
+
+  it('relato parecido sem decisão (#50) não impede recusar', async () => {
+    const s = await seedWithTeam();
+    const twin = await fx.addOccurrence(s.tenantId, {
+      categoryId: s.potholeId,
+      at: metersNorth(CENTER, 10),
+    });
+    await fx.addRequest(s.tenantId, {
+      occurrenceId: twin,
+      categoryId: s.potholeId,
+      citizenId: s.citizenId,
+      at: metersNorth(CENTER, 10),
+    });
+    await transition(s, {
+      transition: 'recusar',
+      reason: 'Fora da área atendida pela prefeitura neste momento.',
+    });
+    expect((await statuses(s)).occurrence).toBe('rejected');
+  });
+
   it('entra pelo impedimento "vazamento", retoma com OS nova, entra pela execução, devolve e recusa', async () => {
     const s = await seedWithTeam();
     await transition(s, { transition: 'atribuir', teamId: s.teamId, dueDate: tomorrow() });
@@ -452,6 +532,9 @@ describe('Pendente (concessionária) no painel (#14)', () => {
       citizenId: s.citizenId,
       at: metersNorth(CENTER, 10),
     });
+    // Encaminhar pede decidir o relato parecido (#50): "É outro problema" antes; juntar continua
+    // possível depois (a junção não olha a separação).
+    await fx.separate(s.tenantId, s.occurrenceId, second);
     await transition({ ...s, occurrenceId: second }, { transition: 'pendente_concessionaria' });
     // A primeira entrou na pendência há 5 dias.
     await withContext(owner.db, { tenantId: s.tenantId }, (tx) =>

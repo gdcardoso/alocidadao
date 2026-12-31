@@ -112,6 +112,28 @@ describe('GET /panel/triage (localização)', () => {
   });
 });
 
+describe('POST /panel/routes com relato parecido (#50)', () => {
+  it('a parada com relato parecido sem decisão impede o roteiro, com o motivo', async () => {
+    const { seed, managerId, teamId } = await setup();
+    const a = await pothole(seed, CENTER);
+    await pothole(seed, metersNorth(CENTER, 10)); // parecida de "a", sem decisão
+    const far = await pothole(seed, metersNorth(CENTER, 300));
+    await fx.separate(seed.tenantId, far.id, a.id);
+
+    const response = await call(
+      'POST',
+      '/panel/routes',
+      managerId,
+      seed.tenantId,
+      routeBody(teamId, [a.id, far.id]),
+    );
+    expect(response.statusCode).toBe(409);
+    const body = routeErrorSchema.parse(response.json());
+    expect(body.code).toBe('route_stops_unavailable');
+    expect(body.unavailable).toEqual([{ occurrenceId: a.id, code: 'merge_suggestion_pending' }]);
+  });
+});
+
 describe('GET /panel/triage/nearby', () => {
   it('traz os da mesma categoria e secretaria na triagem dentro do raio, do mais perto ao mais longe', async () => {
     const { seed, managerId, teamId } = await setup();
@@ -121,6 +143,9 @@ describe('GET /panel/triage/nearby', () => {
     await pothole(seed, metersNorth(CENTER, 800)); // fora de 500 m
     await pothole(seed, metersNorth(CENTER, 40), seed.lampId); // outra categoria
     const assigned = await pothole(seed, metersNorth(CENTER, 30)); // já atribuída
+    // Atribuir pede decidir os relatos parecidos (#50).
+    for (const other of [origin, near, nearer])
+      await fx.separate(seed.tenantId, assigned.id, other.id);
     await call('POST', `/panel/occurrences/${assigned.id}/assign`, managerId, seed.tenantId, {
       teamId,
       dueDate: addDays(todayInSaoPaulo(), 2),

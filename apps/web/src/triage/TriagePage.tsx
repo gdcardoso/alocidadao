@@ -1,11 +1,14 @@
-import { deadlineTag } from '@alocidadao/shared';
+import { TRIAGE_SORTS, deadlineTag } from '@alocidadao/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Map as MapIcon, Merge, Route, UserCheck, Users } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
+import { formatOpened } from '../format/opened';
 import { useNow } from '../format/use-now';
+import { ariaSort, describeQueueSort, writeQueueSort } from '../lists/queue-sort';
+import { useQueueSort } from '../lists/use-queue-sort';
 import { FilterSelect } from '../map/MapFilters';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
 import { useOpenOccurrencePage } from '../occurrence/occurrence-page';
@@ -16,6 +19,7 @@ import { usePanel } from '../shell/use-panel';
 import { Button } from '../ui/Button';
 import { CategorySquare } from '../ui/CategorySquare';
 import { RiskBadge } from '../ui/RiskBadge';
+import { SortHeader } from '../ui/SortHeader';
 import { Checkbox } from '../ui/Checkbox';
 import { EmptyQueue } from '../ui/EmptyQueue';
 import { lateSummary, queueBands } from '../ui/late-band';
@@ -77,12 +81,12 @@ function uuidOrNull(value: string | null): string | null {
   return value && UUID.test(value) ? value : null;
 }
 
-function subtitle(total: number, late: string): string {
+function subtitle(total: number, late: string, order: string): string {
   const text =
     total === 1
       ? '1 ocorrência nova das suas secretarias'
       : `${total} ocorrências novas das suas secretarias`;
-  return late ? `${text} · ${late}` : `${text} · mais antigas primeiro`;
+  return `${text} · ${late || order}`;
 }
 
 /** O que dizer quando o roteiro não foi criado (fora o 409, que reabre o diálogo). */
@@ -126,6 +130,7 @@ export function TriagePage() {
     unavailable: UnavailableStop[];
   } | null>(null);
   const [announce, setAnnounce] = useState('');
+  const { choice: sort, sortBy, announcement } = useQueueSort(TRIAGE_SORTS);
 
   function update(next: {
     categoryId?: string | null;
@@ -144,22 +149,33 @@ export function TriagePage() {
     if (state.onlySuggestions) search.set('sugestao', '1');
     if (state.occurrenceId) search.set('ocorrencia', state.occurrenceId);
     if (state.mapView) search.set('vista', 'mapa');
+    // A ordem escolhida fica: os filtros não a desfazem (#49).
+    writeQueueSort(search, sort);
     setParams(search, { replace: true });
   }
 
   // A chave começa com 'triage': as ações do painel invalidam esse prefixo.
   const queue = useQuery({
-    queryKey: ['triage', tenantId, categoryId, onlySuggestions],
+    queryKey: ['triage', tenantId, categoryId, onlySuggestions, sort.sort, sort.order],
     queryFn: () =>
       session.withAuth(() =>
-        api.panelTriage(tenantId, { ...(categoryId ? { categoryId } : {}), onlySuggestions }),
+        api.panelTriage(tenantId, {
+          ...(categoryId ? { categoryId } : {}),
+          onlySuggestions,
+          sort: sort.sort,
+          order: sort.order,
+        }),
       ),
     placeholderData: keepPreviousData,
   });
   // Opções de categoria: a fila sem os filtros (sem filtro, é a mesma consulta).
   const optionsQuery = useQuery({
-    queryKey: ['triage', tenantId, null, false],
-    queryFn: () => session.withAuth(() => api.panelTriage(tenantId, { onlySuggestions: false })),
+    // Na mesma ordem da fila: sem filtro, é a mesma consulta (e o mesmo cache).
+    queryKey: ['triage', tenantId, null, false, sort.sort, sort.order],
+    queryFn: () =>
+      session.withAuth(() =>
+        api.panelTriage(tenantId, { onlySuggestions: false, sort: sort.sort, order: sort.order }),
+      ),
     placeholderData: keepPreviousData,
   });
   const categories = useMemo(() => {
@@ -325,8 +341,8 @@ export function TriagePage() {
           }),
     });
   }
-  // A lista vem das mais antigas para as mais novas: a primeira atrasada é a mais antiga.
-  // A lista vem das mais antigas para as mais novas; o resumo aponta a mais atrasada.
+  // A lista pode vir em qualquer ordem (#49): as atrasadas vão pelo prazo, e o resumo aponta a
+  // mais atrasada.
   const bandOf = queueBands(
     rows,
     (row) => row.occurrenceId,
@@ -353,7 +369,7 @@ export function TriagePage() {
       <TopBar
         title="Minha fila"
         tabs={<QueueTabs />}
-        subtitle={data ? subtitle(data.total, late) : undefined}
+        subtitle={data ? subtitle(data.total, late, describeQueueSort(sort)) : undefined}
         subtitleShort={
           data && late
             ? lateSummary(lateRows.length, lateRows[0]?.dueAt ?? null, now, { total: data.total })
@@ -437,7 +453,7 @@ export function TriagePage() {
                   </colgroup>
                   <thead>
                     <tr>
-                      <th scope="col">
+                      <th scope="col" aria-sort={ariaSort(sort, 'opened')}>
                         <span className={styles.headCheck}>
                           <Checkbox
                             label="Selecionar todas as ocorrências da lista"
@@ -450,7 +466,13 @@ export function TriagePage() {
                               )
                             }
                           />
-                          Ocorrência
+                          <SortHeader
+                            label="Ocorrência"
+                            sortName="abertura"
+                            column="opened"
+                            choice={sort}
+                            onSort={sortBy}
+                          />
                         </span>
                       </th>
                       <th scope="col" className={styles.besideHide}>
@@ -459,7 +481,15 @@ export function TriagePage() {
                       <th scope="col" className={styles.wideOnly}>
                         Relatos
                       </th>
-                      <th scope="col">Prazo</th>
+                      <th scope="col" aria-sort={ariaSort(sort, 'due')}>
+                        <SortHeader
+                          label="Prazo"
+                          sortName="prazo"
+                          column="due"
+                          choice={sort}
+                          onSort={sortBy}
+                        />
+                      </th>
                       <th scope="col" className={styles.wideOnly}>
                         Secretaria
                       </th>
@@ -504,6 +534,14 @@ export function TriagePage() {
                                   {row.contestedAt ? <ContestedBadge size="sm" /> : null}
                                 </span>
                                 <span className={styles.protocol}>{row.protocol}</span>
+                                {/* Abertura: o primeiro relato da ocorrência (#49). Linha própria: a coluna é
+                                    estreita, e ao lado do protocolo a data quebrava no meio. */}
+                                <time
+                                  className={`${styles.protocol} ${styles.opened}`}
+                                  dateTime={row.openedAt}
+                                >
+                                  {formatOpened(new Date(row.openedAt), now)}
+                                </time>
                                 {/* Tablet (768–1279): Relatos e Secretaria saem das colunas e vêm aqui,
                                     para o Local caber. */}
                                 <span className={styles.inlineMeta}>
@@ -569,7 +607,14 @@ export function TriagePage() {
                           </td>
                           <td>
                             {row.dueAt ? (
-                              <LateText band={bandOf(row)}>{deadlineTag(row.dueAt, now)}</LateText>
+                              // Pelo prazo mais próximo, as mais atrasadas já estão no topo (A304); em
+                              // qualquer outra ordem, o selo as aponta (#49).
+                              <LateText
+                                band={bandOf(row)}
+                                marker={!(sort.sort === 'due' && sort.order === 'asc')}
+                              >
+                                {deadlineTag(row.dueAt, now)}
+                              </LateText>
                             ) : (
                               <span className={styles.muted}>Sem prazo</span>
                             )}
@@ -676,6 +721,9 @@ export function TriagePage() {
       </div>
       <p className={styles.srOnly} aria-live="polite">
         {announce}
+      </p>
+      <p role="status" className={styles.srOnly}>
+        {announcement}
       </p>
       {routeOpen && selected.length > 0 ? (
         <CreateRouteDialog

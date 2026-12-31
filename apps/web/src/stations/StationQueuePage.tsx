@@ -1,5 +1,11 @@
 import { ApiError } from '@alocidadao/api-client';
-import { WORK_ORDER_STATUS_LABELS, deadlineTag, type StationQueueItem } from '@alocidadao/shared';
+import {
+  DEFAULT_QUEUE_SORT,
+  STATION_QUEUE_SORTS,
+  WORK_ORDER_STATUS_LABELS,
+  deadlineTag,
+  type StationQueueItem,
+} from '@alocidadao/shared';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { Map as MapIcon, Users } from 'lucide-react';
 import { Fragment, useMemo } from 'react';
@@ -7,6 +13,10 @@ import { Link, useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatElapsed } from '../format/elapsed';
+import { formatOpened } from '../format/opened';
+import { ariaSort, compareQueueRows, describeQueueSort, writeQueueSort } from '../lists/queue-sort';
+import { useQueueSort } from '../lists/use-queue-sort';
+import { SortHeader } from '../ui/SortHeader';
 import { useNow } from '../format/use-now';
 import { ClearFiltersButton, FilterSelect } from '../map/MapFilters';
 import { OccurrenceDrawer } from '../occurrence/OccurrenceDrawer';
@@ -38,7 +48,7 @@ const ALL_STATIONS = 'todos';
 /** Linha da fila com o posto (na visão de todos os postos). */
 type QueueRow = StationQueueItem & { stationName?: string };
 
-/** Prazo mais próximo primeiro (vencidas no topo); sem prazo por último. */
+/** Prazo mais próximo primeiro (vencidas no topo); sem prazo por último: o resumo de atraso. */
 function byDue(a: StationQueueItem, b: StationQueueItem): number {
   if (a.stepDueAt === b.stepDueAt) return a.enteredAt.localeCompare(b.enteredAt);
   if (!a.stepDueAt) return 1;
@@ -75,14 +85,15 @@ const STATUS_ECHO: Partial<Record<keyof typeof WORK_ORDER_STATUS_LABELS, RegExp>
 };
 
 /**
- * `Obras · 13 de 15 ocorrências dos seus postos · prazo mais próximo primeiro`. Com um posto só
- * (ou antes de saber a soma), sem o "de N".
+ * `Obras · 13 de 15 ocorrências dos seus postos · abertura mais recente primeiro`. Com um posto só
+ * (ou antes de saber a soma), sem o "de N". Com atrasadas, o atraso toma o lugar da ordem.
  */
 function subtitle(
   stationName: string,
   total: number,
   allTotal: number | null,
   late: string,
+  order: string,
   fieldCount = 0,
 ): string {
   // "Em campo" entra na conta: por isso "Todas" passa da soma das abas Triagem, Revisão,
@@ -96,7 +107,7 @@ function subtitle(
         : total === 1
           ? `1 ocorrência com as secretarias${inField}`
           : `${total} ocorrências com as secretarias${inField}`;
-  return `${stationName} · ${countText} · ${late || 'prazo mais próximo primeiro'}`;
+  return `${stationName} · ${countText} · ${late || order}`;
 }
 
 /** Fila operacional de ocorrências no posto selecionado (Fase 3 · Workflow de Postos). */
@@ -123,6 +134,7 @@ export function StationQueuePage() {
     );
   }
   const now = useNow();
+  const { choice: sort, sortBy, announcement } = useQueueSort(STATION_QUEUE_SORTS);
 
   const stations = useMemo(
     () => context.departments.toSorted((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
@@ -133,8 +145,23 @@ export function StationQueuePage() {
   // decide onde a fila abre, para o número do menu (a soma dos postos) não enganar.
   const stationTotals = useQueries({
     queries: stations.map((station) => ({
-      queryKey: ['station-queue', tenantId, station.id, null, null],
-      queryFn: () => session.withAuth(() => api.panelStationQueue(tenantId, station.id, {})),
+      // Na ordem padrão, como a fila sem filtro e sem ordem escolhida: o mesmo cache.
+      queryKey: [
+        'station-queue',
+        tenantId,
+        station.id,
+        null,
+        null,
+        DEFAULT_QUEUE_SORT.sort,
+        DEFAULT_QUEUE_SORT.order,
+      ],
+      queryFn: () =>
+        session.withAuth(() =>
+          api.panelStationQueue(tenantId, station.id, {
+            sort: DEFAULT_QUEUE_SORT.sort,
+            order: DEFAULT_QUEUE_SORT.order,
+          }),
+        ),
     })),
   });
   const totals = new Map<string, number>();
@@ -175,15 +202,19 @@ export function StationQueuePage() {
     if (state.categoryId) search.set('categoria', state.categoryId);
     if (state.stepType) search.set('tipo', state.stepType);
     if (state.occurrenceId) search.set('ocorrencia', state.occurrenceId);
+    // A ordem escolhida fica: os filtros não a desfazem (#49).
+    writeQueueSort(search, sort);
     setParams(search, { replace: true });
   }
 
   const queue = useQuery({
-    queryKey: ['station-queue', tenantId, stationId, categoryId, stepType],
+    queryKey: ['station-queue', tenantId, stationId, categoryId, stepType, sort.sort, sort.order],
     queryFn: async (): Promise<{ stationName: string; total: number; items: QueueRow[] }> => {
       const filters = {
         ...(categoryId ? { categoryId } : {}),
         ...(stepType ? { stepType } : {}),
+        sort: sort.sort,
+        order: sort.order,
       };
       if (stationId !== ALL_STATIONS) {
         return session.withAuth(() => api.panelStationQueue(tenantId, stationId!, filters));
@@ -198,7 +229,8 @@ export function StationQueuePage() {
       const items = all
         .flatMap((res) => res.items.map((item) => ({ ...item, stationName: res.stationName })))
         .filter((item) => !seen.has(item.occurrenceId) && Boolean(seen.add(item.occurrenceId)))
-        .toSorted(byDue);
+        // A mesma ordem de uma fila só (o ORDER BY da API).
+        .toSorted(compareQueueRows(sort));
       return { stationName: 'Todas as secretarias', total: items.length, items };
     },
     enabled: stationId !== null,
@@ -218,15 +250,15 @@ export function StationQueuePage() {
   const allRows: QueueRow[] = data?.items ?? [];
   // A busca filtra a fila já carregada (vem inteira, até 200 por secretaria; A324).
   const rows = term.trim() ? allRows.filter((row) => matchesQueueSearch(row, term)) : allRows;
-  // A fila vem pelo prazo mais próximo: a primeira atrasada é a que está há mais tempo vencida.
-  // Marcas e resumo contam a fila inteira: a busca só esconde linhas, não muda o atraso.
+  // Marcas e resumo contam a fila inteira: a busca só esconde linhas, não muda o atraso. A fila
+  // pode vir em outra ordem (#49): as atrasadas vão pelo prazo, e a primeira é a mais vencida.
   const bandOf = queueBands(
     allRows,
     (row) => row.occurrenceId,
     (row) => row.stepDueAt,
     now,
   );
-  const lateRows = allRows.filter((row) => bandOf(row) !== 'none');
+  const lateRows = allRows.filter((row) => bandOf(row) !== 'none').toSorted(byDue);
   const late = lateSummary(lateRows.length, lateRows[0]?.stepDueAt ?? null, now);
   // Na versão curta, o tamanho da fila vem junto ("3 de 13 atrasadas"): só as atrasadas
   // escondiam que havia outras 10 esperando.
@@ -252,6 +284,9 @@ export function StationQueuePage() {
 
   return (
     <div className={styles.page}>
+      <p role="status" className={styles.srOnly}>
+        {announcement}
+      </p>
       <TopBar
         title="Minha fila"
         tabs={
@@ -287,6 +322,7 @@ export function StationQueuePage() {
                 data.total,
                 stations.length > 1 && !showAll ? allTotal : null,
                 late,
+                describeQueueSort(sort),
                 data.items.filter((item) => item.stepType === 'field').length,
               )
             : showAll
@@ -408,14 +444,36 @@ export function StationQueuePage() {
                 </colgroup>
                 <thead>
                   <tr>
-                    <th scope="col">Ocorrência</th>
-                    <th scope="col" className={own.stepCol}>
-                      Etapa atual
+                    <th scope="col" aria-sort={ariaSort(sort, 'opened')}>
+                      <SortHeader
+                        label="Ocorrência"
+                        sortName="abertura"
+                        column="opened"
+                        choice={sort}
+                        onSort={sortBy}
+                      />
+                    </th>
+                    <th scope="col" className={own.stepCol} aria-sort={ariaSort(sort, 'stage')}>
+                      <SortHeader
+                        label="Etapa atual"
+                        sortName="etapa atual"
+                        column="stage"
+                        choice={sort}
+                        onSort={sortBy}
+                      />
                     </th>
                     <th scope="col" className={`${own.placeCol} ${styles.besideHide}`}>
                       Local
                     </th>
-                    <th scope="col">Prazo</th>
+                    <th scope="col" aria-sort={ariaSort(sort, 'due')}>
+                      <SortHeader
+                        label="Prazo"
+                        sortName="prazo"
+                        column="due"
+                        choice={sort}
+                        onSort={sortBy}
+                      />
+                    </th>
                     <th scope="col">
                       <span className={styles.srOnly}>Ações</span>
                     </th>
@@ -454,6 +512,10 @@ export function StationQueuePage() {
                                     ? '1 relato'
                                     : `${row.requestCount} relatos`}
                                 </span>
+                                {/* Abertura: o primeiro relato da ocorrência (#49). */}
+                                <time className={own.opened} dateTime={row.openedAt}>
+                                  {formatOpened(new Date(row.openedAt), now)}
+                                </time>
                               </span>
                               {/* Tablet estreito (768–1023): o Local sai da coluna e vem aqui,
                                   com espaço para o endereço não quebrar palavra por linha. */}
@@ -504,7 +566,12 @@ export function StationQueuePage() {
                           {/* Prazo e permanência juntos: o prazo em cima, o tempo na etapa embaixo. */}
                           <div className={own.stage}>
                             {row.stepDueAt ? (
-                              <LateText band={bandOf(row)} marker={false}>
+                              // Pelo prazo mais próximo, as mais atrasadas já estão no topo (A304);
+                              // em qualquer outra ordem, o selo as aponta (#49).
+                              <LateText
+                                band={bandOf(row)}
+                                marker={!(sort.sort === 'due' && sort.order === 'asc')}
+                              >
                                 {deadlineFor(
                                   row.activeWorkOrder?.status,
                                   deadlineTag(row.stepDueAt, now),

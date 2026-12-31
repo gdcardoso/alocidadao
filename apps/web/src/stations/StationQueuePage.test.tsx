@@ -1,8 +1,8 @@
 import type { PanelContext, StationQueueResponse } from '@alocidadao/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
 import { createPanelSession } from '../session/panel-session';
@@ -37,6 +37,9 @@ const context: PanelContext = {
   ],
 };
 
+/** A ordem padrão vai sempre para a API (#49). */
+const OPENED_DESC = { sort: 'opened', order: 'desc' };
+
 const sampleQueue: StationQueueResponse = {
   stationId: centralId,
   stationName: 'Central 156',
@@ -57,13 +60,18 @@ const sampleQueue: StationQueueResponse = {
       stepType: 'review',
       stepDueAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
       enteredAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
-      openedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+      openedAt: new Date(Date.now() - 5 * 3_600_000).toISOString(),
       requestCount: 2,
       hasRisk: false,
       activeWorkOrder: null,
     },
   ],
 };
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
+}
 
 function renderQueue() {
   const session = createPanelSession({
@@ -81,7 +89,15 @@ function renderQueue() {
           <ToastProvider>
             <MemoryRouter initialEntries={['/fila']}>
               <Routes>
-                <Route path="/fila" element={<StationQueuePage />} />
+                <Route
+                  path="/fila"
+                  element={
+                    <>
+                      <StationQueuePage />
+                      <LocationProbe />
+                    </>
+                  }
+                />
               </Routes>
             </MemoryRouter>
           </ToastProvider>
@@ -128,12 +144,72 @@ describe('StationQueuePage', () => {
     expect(await screen.findByText('Risco')).toBeVisible();
   });
 
+  it('mostra a abertura e ordena pelos títulos, com a ordem anunciada (#49)', async () => {
+    const user = renderQueue();
+    expect(await screen.findByText(/· há 5 h$/)).toBeVisible();
+    const due = screen.getByRole('button', { name: 'Ordenar por prazo' });
+    expect(
+      screen.getByRole('button', { name: 'Ordenar por abertura' }).closest('th'),
+    ).toHaveAttribute('aria-sort', 'descending');
+    expect(due.closest('th')).not.toHaveAttribute('aria-sort');
+
+    await user.click(due);
+    expect(stationQueue).toHaveBeenCalledWith(tenantId, centralId, {
+      sort: 'due',
+      order: 'asc',
+    });
+    expect(due.closest('th')).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByText('Ordenado por prazo, mais próximos primeiro')).toHaveAttribute(
+      'role',
+      'status',
+    );
+
+    // O segundo clique inverte.
+    await user.click(due);
+    expect(stationQueue).toHaveBeenCalledWith(tenantId, centralId, {
+      sort: 'due',
+      order: 'desc',
+    });
+    expect(due.closest('th')).toHaveAttribute('aria-sort', 'descending');
+  });
+
+  it('a ordem fica ao trocar o filtro, e o selo "Mais atrasada" some só no prazo mais próximo (#49)', async () => {
+    const day = 86_400_000;
+    const late = (n: number, daysLate: number) => ({
+      ...sampleQueue.items[0]!,
+      occurrenceId: `aaaaaaaa-aaaa-4aaa-8aaa-00000000000${n}`,
+      protocol: `2026-00010${n}`,
+      stepDueAt: new Date(Date.now() - daysLate * day).toISOString(),
+      openedAt: new Date(Date.now() - (n + 20) * day).toISOString(),
+    });
+    stationQueue.mockResolvedValue({
+      ...sampleQueue,
+      total: 5,
+      items: [late(1, 9), late(2, 3), late(3, 2), late(4, 1), late(5, 1)],
+    });
+    const user = renderQueue();
+    // Pela abertura, a mais atrasada não está no topo: o selo a aponta.
+    expect(await screen.findAllByText('Mais atrasada')).not.toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: 'Ordenar por prazo' }));
+    await waitFor(() => expect(screen.queryByText('Mais atrasada')).not.toBeInTheDocument());
+    expect(screen.getByTestId('location')).toHaveTextContent('ordem=prazo');
+
+    await user.selectOptions(screen.getByLabelText('Onde está'), 'field');
+    expect(screen.getByTestId('location')).toHaveTextContent('tipo=field&ordem=prazo');
+
+    // Prazo mais distante primeiro: as mais atrasadas vão para o fim, e o selo volta.
+    await user.click(screen.getByRole('button', { name: 'Ordenar por prazo' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('ordem=prazo&sentido=desc');
+    expect(await screen.findAllByText('Mais atrasada')).not.toHaveLength(0);
+  });
+
   it('loads the default station queue and allows switching station', async () => {
     const user = renderQueue();
     expect(await screen.findByText('Triagem na Central')).toBeVisible();
     // Na coluna Local e, para o tablet estreito e a tabela compacta, embaixo do protocolo.
     expect(screen.getAllByText('Av. Principal, 45')[0]).toBeVisible();
-    expect(stationQueue).toHaveBeenCalledWith(tenantId, centralId, {});
+    expect(stationQueue).toHaveBeenCalledWith(tenantId, centralId, OPENED_DESC);
 
     stationQueue.mockResolvedValueOnce({
       stationId: obrasId,
@@ -144,15 +220,16 @@ describe('StationQueuePage', () => {
 
     await user.selectOptions(screen.getByLabelText('Secretaria'), obrasId);
     expect(await screen.findByText(/Nenhuma ocorrência na fila desta secretaria/)).toBeVisible();
-    expect(stationQueue).toHaveBeenLastCalledWith(tenantId, obrasId, {});
+    expect(stationQueue).toHaveBeenLastCalledWith(tenantId, obrasId, OPENED_DESC);
   });
 
-  it('opens on all stations, merged by due date, and a station shows its share', async () => {
+  it('opens on all stations, merged by opening, and a station shows its share', async () => {
     const obrasItem = {
       ...sampleQueue.items[0]!,
       occurrenceId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
       protocol: '2026-000099',
       stepDueAt: new Date(Date.now() - 86_400_000).toISOString(),
+      openedAt: new Date(Date.now() - 3_600_000).toISOString(),
     };
     stationQueue.mockImplementation(async (_tenant, stationId) =>
       stationId === obrasId
@@ -171,9 +248,9 @@ describe('StationQueuePage', () => {
       within(select).getByRole('option', { name: 'Todas as secretarias · 2' }),
     ).toBeInTheDocument();
     expect(within(select).getByRole('option', { name: 'Central 156 · 1' })).toBeInTheDocument();
-    // Vencida primeiro, com o posto sob o local.
-    const protocols = screen.getAllByText(/^2026-0000/).map((el) => el.textContent);
-    expect(protocols[0]).toBe('2026-000099');
+    // A aberta mais recentemente primeiro (#49), com o posto sob o local.
+    const protocols = screen.getAllByText(/^2026-000\d{3}$/).map((el) => el.textContent);
+    expect(protocols).toEqual(['2026-000099', '2026-000999']);
     expect(screen.getAllByText('Secretaria: Obras').length).toBeGreaterThan(0);
 
     await user.selectOptions(select, obrasId);
@@ -182,5 +259,27 @@ describe('StationQueuePage', () => {
     ).toBeVisible();
     // Na versão curta do celular baixo, a secretaria escolhida segue junto das atrasadas.
     expect(screen.getByText(/^Obras · 1 atrasada, há/)).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('em todas as secretarias, a junção segue a ordem escolhida (#49)', async () => {
+    const obrasItem = {
+      ...sampleQueue.items[0]!,
+      occurrenceId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+      protocol: '2026-000099',
+      // Aberta antes, mas vence antes.
+      stepDueAt: new Date(Date.now() - 86_400_000).toISOString(),
+      openedAt: new Date(Date.now() - 10 * 3_600_000).toISOString(),
+    };
+    stationQueue.mockImplementation(async (_tenant, stationId) =>
+      stationId === obrasId
+        ? { ...sampleQueue, stationId: obrasId, stationName: 'Obras', total: 1, items: [obrasItem] }
+        : { ...sampleQueue, total: 1 },
+    );
+    const user = renderQueue();
+    const protocols = () => screen.getAllByText(/^2026-000\d{3}$/).map((el) => el.textContent);
+    await screen.findByText(metaText(/^Todas as secretarias · 2 ocorrências/));
+    expect(protocols()).toEqual(['2026-000999', '2026-000099']);
+    await user.click(screen.getByRole('button', { name: 'Ordenar por prazo' }));
+    await waitFor(() => expect(protocols()).toEqual(['2026-000099', '2026-000999']));
   });
 });

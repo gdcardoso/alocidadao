@@ -31,6 +31,8 @@ const panelTeams = vi.mocked(api.panelTeams);
 const panelAssign = vi.mocked(api.panelAssign);
 
 const tenantId = '3f2b8c1e-5a4d-4e6f-8a7b-9c0d1e2f3a4b';
+/** A ordem padrão vai sempre para a API (#49). */
+const OPENED_DESC = { sort: 'opened', order: 'desc' };
 const lightId = '11111111-1111-4111-8111-111111111111';
 const holeId = '22222222-2222-4222-8222-222222222222';
 const holesCategory = '44444444-4444-4444-8444-444444444444';
@@ -241,13 +243,38 @@ describe('triage page', () => {
   it('only-suggestions toggle filters through the api', async () => {
     const user = renderPage();
     await screen.findByText('2026-000088');
-    expect(panelTriage).toHaveBeenCalledWith(tenantId, { onlySuggestions: false });
+    expect(panelTriage).toHaveBeenCalledWith(tenantId, { onlySuggestions: false, ...OPENED_DESC });
 
     await user.click(screen.getByRole('button', { name: 'Só com relato parecido' }));
-    expect(panelTriage).toHaveBeenCalledWith(tenantId, { onlySuggestions: true });
+    expect(panelTriage).toHaveBeenCalledWith(tenantId, { onlySuggestions: true, ...OPENED_DESC });
     expect(screen.getByTestId('location')).toHaveTextContent('?sugestao=1');
     expect(await screen.findByText('2026-000123')).toBeInTheDocument();
     expect(screen.queryByText('2026-000088')).not.toBeInTheDocument();
+  });
+
+  it('ordena pelo prazo, guarda a ordem na URL e a mantém ao filtrar (#49)', async () => {
+    const user = renderPage();
+    const due = await screen.findByRole('button', { name: 'Ordenar por prazo' });
+    expect(
+      screen.getByRole('button', { name: 'Ordenar por abertura' }).closest('th'),
+    ).toHaveAttribute('aria-sort', 'descending');
+    await user.click(due);
+    expect(panelTriage).toHaveBeenCalledWith(tenantId, {
+      onlySuggestions: false,
+      sort: 'due',
+      order: 'asc',
+    });
+    expect(screen.getByTestId('location')).toHaveTextContent('?ordem=prazo');
+    expect(due.closest('th')).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByText('Ordenado por prazo, mais próximos primeiro')).toHaveAttribute(
+      'role',
+      'status',
+    );
+
+    await user.selectOptions(await screen.findByLabelText('Atividade'), holesCategory);
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      `?categoria=${holesCategory}&ordem=prazo`,
+    );
   });
 
   it('category filter comes from the unfiltered queue and goes through the api', async () => {
@@ -264,6 +291,7 @@ describe('triage page', () => {
     expect(panelTriage).toHaveBeenCalledWith(tenantId, {
       categoryId: holesCategory,
       onlySuggestions: false,
+      ...OPENED_DESC,
     });
     expect(screen.getByTestId('location')).toHaveTextContent(`?categoria=${holesCategory}`);
     expect(await screen.findByText('Atividade: Buraco na via')).toBeInTheDocument();

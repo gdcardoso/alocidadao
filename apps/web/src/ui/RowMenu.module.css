@@ -106,3 +106,10 @@
   left: 0;
   min-width: max(100%, 220px);
 }
+
+/* Bloqueado, mas à vista e alcançável pelo teclado: o motivo está no rodapé. */
+.item[aria-disabled='true'] {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+  opacity: 0.6;
+}

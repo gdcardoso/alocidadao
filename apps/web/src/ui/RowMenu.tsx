@@ -8,6 +8,8 @@ export interface RowMenuItem {
   tone?: 'danger';
   /** Item atual (ex.: a situação já escolhida): `aria-current` e um visto. */
   current?: boolean;
+  /** Item à vista mas bloqueado (ex.: relato parecido sem decisão): `aria-disabled`, sem ação. */
+  disabled?: boolean;
 }
 
 export interface RowMenuProps {
@@ -102,9 +104,11 @@ export function RowMenu({
                 type="button"
                 role="menuitem"
                 aria-current={item.current ? 'true' : undefined}
+                aria-disabled={item.disabled || undefined}
                 className={`${styles.item} ${item.tone === 'danger' ? styles.danger : ''}`}
                 onClick={(event) => {
                   event.stopPropagation();
+                  if (item.disabled) return;
                   setOpen(false);
                   item.onSelect();
                 }}

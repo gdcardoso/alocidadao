@@ -369,4 +369,15 @@ describe('assign dialog', () => {
     ).toBeInTheDocument();
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('409 merge_suggestion_pending fecha, avisa e recarrega a ocorrência (#50)', async () => {
+    panelAssign.mockRejectedValue(new ApiError(409, { code: 'merge_suggestion_pending' }));
+    const { user, onClose } = renderDialog();
+    await screen.findByRole('radio', { name: /Obras · Centro/ });
+    await user.click(screen.getByRole('button', { name: 'Atribuir' }));
+    expect(
+      await screen.findByText('Há um relato parecido sem decisão. Decida antes de atribuir.'),
+    ).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalled();
+  });
 });

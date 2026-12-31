@@ -15,6 +15,13 @@
   font-size: 13px;
 }
 
+/* Abertura: inteira numa linha; sem espaço, desce para a linha de baixo (cartões, gaveta). */
+.opened {
+  color: var(--text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 .stage {
   display: flex;
   flex-direction: column;

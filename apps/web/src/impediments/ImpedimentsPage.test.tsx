@@ -198,6 +198,17 @@ const confirm = () =>
   });
 
 describe('ImpedimentsPage', () => {
+  it('mostra a abertura no cartão e ordena pelo seletor (#49)', async () => {
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Buraco na via · Rua das Flores, 120' });
+    expect(panelImpediments).toHaveBeenLastCalledWith(tenantId, { sort: 'opened', order: 'desc' });
+    expect(screen.getAllByText(/ · há 3 h$/).length).toBeGreaterThan(0);
+    await user.selectOptions(screen.getByLabelText('Ordenar por'), 'opened-asc');
+    await waitFor(() =>
+      expect(panelImpediments).toHaveBeenLastCalledWith(tenantId, { sort: 'opened', order: 'asc' }),
+    );
+  });
+
   it('impediment card shows the reason badge', async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Buraco na via · Rua das Flores, 120' });

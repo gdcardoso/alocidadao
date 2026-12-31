@@ -4,6 +4,8 @@ import {
   compareQueueRows,
   describeQueueSort,
   nextQueueSort,
+  parseQueueSortOption,
+  queueSortOptions,
   readQueueSort,
   writeQueueSort,
   type SortableRow,
@@ -125,5 +127,17 @@ describe('compareQueueRows', () => {
       '1',
       '3',
     ]);
+  });
+});
+
+describe('queueSortOptions', () => {
+  it('lists each sort in both directions, the first-click one first', () => {
+    expect(queueSortOptions(['opened', 'due'])).toEqual([
+      { value: 'opened-desc', label: 'abertura mais recente' },
+      { value: 'opened-asc', label: 'abertura mais antiga' },
+      { value: 'due-asc', label: 'prazo mais próximo' },
+      { value: 'due-desc', label: 'prazo mais distante' },
+    ]);
+    expect(parseQueueSortOption('due-desc')).toEqual({ sort: 'due', order: 'desc' });
   });
 });

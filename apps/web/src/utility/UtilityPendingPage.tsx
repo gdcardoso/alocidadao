@@ -1,10 +1,14 @@
-import type { UtilityPendingItem } from '@alocidadao/shared';
+import { UTILITY_PENDING_SORTS, type UtilityPendingItem } from '@alocidadao/shared';
 import { ApiError } from '@alocidadao/api-client';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatElapsed } from '../format/elapsed';
+import { formatOpened } from '../format/opened';
+import { ariaSort } from '../lists/queue-sort';
+import { useQueueSort } from '../lists/use-queue-sort';
+import { SortHeader } from '../ui/SortHeader';
 import { useNow } from '../format/use-now';
 import styles from '../lists/Lists.module.css';
 import { useRowShortcuts } from '../ui/use-row-shortcuts';
@@ -38,9 +42,10 @@ function subtitleShort(total: number): string {
 }
 
 /**
- * Aba "Concessionária" de Minha fila (#14): ocorrências pendentes no alcance, das que esperam há
- * mais tempo para as mais novas, com a gaveta do ponto (`?ocorrencia=`, também o destino do
- * lembrete do sino). Sem prazo: a espera não é atraso da prefeitura.
+ * Aba "Concessionária" de Minha fila (#14): ocorrências pendentes no alcance, da abertura mais
+ * recente para a mais antiga (#49; o título "Ocorrência" inverte), com a gaveta do ponto
+ * (`?ocorrencia=`, também o destino do lembrete do sino). Sem prazo: a espera não é atraso da
+ * prefeitura.
  */
 export function UtilityPendingPage() {
   const { tenantId } = usePanel();
@@ -50,10 +55,16 @@ export function UtilityPendingPage() {
   const occurrenceId = params.get('ocorrencia');
   const now = useNow();
 
+  const { choice: sort, sortBy, announcement } = useQueueSort(UTILITY_PENDING_SORTS);
   // A chave começa com 'utility-pending': as ações do painel invalidam esse prefixo.
   const list = useQuery({
-    queryKey: ['utility-pending', tenantId],
-    queryFn: () => session.withAuth(() => api.panelUtilityPending(tenantId)),
+    queryKey: ['utility-pending', tenantId, sort.sort, sort.order],
+    // Trocar a ordem mantém a tabela (e o foco no título) até a nova chegar.
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      session.withAuth(() =>
+        api.panelUtilityPending(tenantId, { sort: sort.sort, order: sort.order }),
+      ),
   });
   const data = list.data;
   const rows = data?.items ?? [];
@@ -80,6 +91,16 @@ export function UtilityPendingPage() {
     {
       key: 'occurrence',
       header: 'Ocorrência',
+      sortHeader: (
+        <SortHeader
+          label="Ocorrência"
+          sortName="abertura"
+          column="opened"
+          choice={sort}
+          onSort={sortBy}
+        />
+      ),
+      ariaSort: ariaSort(sort, 'opened'),
       width: 200,
       render: (row) => (
         <div className={styles.cell}>
@@ -91,6 +112,10 @@ export function UtilityPendingPage() {
           <div className={styles.cellText}>
             <strong>{row.categoryName}</strong>
             <span className={styles.protocol}>{row.protocol}</span>
+            {/* Abertura: o primeiro relato da ocorrência (#49). */}
+            <time className={styles.protocol} dateTime={row.openedAt}>
+              {formatOpened(new Date(row.openedAt), now)}
+            </time>
           </div>
         </div>
       ),
@@ -127,6 +152,9 @@ export function UtilityPendingPage() {
         subtitleShort={data ? subtitleShort(data.total) : undefined}
         tabs={<QueueTabs />}
       />
+      <p role="status" className={styles.srOnly}>
+        {announcement}
+      </p>
       <div className={styles.area}>
         <div className={styles.content}>
           {error ? <LoadError message={error} onRetry={() => void list.refetch()} /> : null}

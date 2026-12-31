@@ -126,3 +126,34 @@ export function compareQueueRows(
     sign * compareText(a.protocol, b.protocol) ||
     byId(a, b);
 }
+
+const OPTION_LABELS: Record<QueueSort, Record<SortOrder, string>> = {
+  opened: { desc: 'abertura mais recente', asc: 'abertura mais antiga' },
+  due: { asc: 'prazo mais próximo', desc: 'prazo mais distante' },
+  stage: { asc: 'etapa de A a Z', desc: 'etapa de Z a A' },
+};
+
+/** Opções do seletor "Ordenar por" das listas sem tabela: cada critério nas duas direções. */
+export function queueSortOptions(
+  allowed: readonly QueueSort[],
+): { value: string; label: string }[] {
+  return allowed.flatMap((sort) => {
+    const first = FIRST_SORT_ORDER[sort];
+    const second: SortOrder = first === 'asc' ? 'desc' : 'asc';
+    return [first, second].map((order) => ({
+      value: `${sort}-${order}`,
+      label: OPTION_LABELS[sort][order],
+    }));
+  });
+}
+
+/** O valor de uma opção de `queueSortOptions` de volta para a escolha. */
+export function parseQueueSortOption(value: string): QueueSortChoice {
+  const [sort, order] = value.split('-') as [QueueSort, SortOrder];
+  return { sort, order };
+}
+
+/** O texto da opção ativa: "abertura mais recente". */
+export function queueSortLabel(choice: QueueSortChoice): string {
+  return OPTION_LABELS[choice.sort][choice.order];
+}

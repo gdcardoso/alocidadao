@@ -75,3 +75,12 @@
   color: var(--text-secondary);
   font-size: 12px;
 }
+
+/* Região viva da ordem (#49): só para o leitor de tela. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

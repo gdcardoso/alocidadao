@@ -69,6 +69,33 @@ beforeEach(() => {
 });
 
 describe('aba Concessionária (#14)', () => {
+  it('mostra a abertura e inverte a ordem pelo título Ocorrência (#49)', async () => {
+    const user = renderListPage(<UtilityPendingPage />, '/concessionaria');
+    await screen.findByText('2026-000123');
+    expect(screen.getByText(/ · há 16 dias$/)).toBeInTheDocument();
+    expect(panelUtilityPending).toHaveBeenLastCalledWith(tenantId, {
+      sort: 'opened',
+      order: 'desc',
+    });
+    const header = screen.getByRole('button', { name: 'Ocorrência, ordenar por abertura' });
+    expect(header.closest('th')).toHaveAttribute('aria-sort', 'descending');
+    await user.click(header);
+    expect(panelUtilityPending).toHaveBeenLastCalledWith(tenantId, {
+      sort: 'opened',
+      order: 'asc',
+    });
+    expect(screen.getByTestId('location')).toHaveTextContent('sentido=asc');
+    expect(
+      screen.getByRole('button', { name: 'Ocorrência, ordenar por abertura' }).closest('th'),
+    ).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByText('Ordenado por abertura, mais antigas primeiro')).toHaveAttribute(
+      'role',
+      'status',
+    );
+    // A tabela não sai da tela enquanto a nova ordem chega.
+    expect(screen.getByText('2026-000123')).toBeInTheDocument();
+  });
+
   it('lista as pendentes com secretaria, há quanto tempo esperam e os relatos', async () => {
     renderListPage(<UtilityPendingPage />, '/concessionaria');
     await screen.findByText('2026-000123');

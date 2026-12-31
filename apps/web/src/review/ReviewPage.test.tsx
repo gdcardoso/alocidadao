@@ -199,6 +199,37 @@ async function publishAndConfirm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ReviewPage', () => {
+  it('lê a ordem da URL na primeira carga e ignora um critério que a aba não tem (#49)', async () => {
+    renderPage('/revisao?ordem=prazo&sentido=desc');
+    await screen.findByRole('heading', { name: 'Buraco na via · Rua das Flores, 120' });
+    expect(panelReviews).toHaveBeenLastCalledWith(tenantId, { sort: 'due', order: 'desc' });
+    expect(screen.getByText('Ordenar por: prazo mais distante')).toBeInTheDocument();
+  });
+
+  it('etapa não é critério da Revisão: volta para a abertura mais recente (#49)', async () => {
+    renderPage('/revisao?ordem=etapa');
+    await screen.findByRole('heading', { name: 'Buraco na via · Rua das Flores, 120' });
+    expect(panelReviews).toHaveBeenLastCalledWith(tenantId, { sort: 'opened', order: 'desc' });
+    expect(screen.getByText('Ordenar por: abertura mais recente')).toBeInTheDocument();
+  });
+
+  it('mostra a abertura no cartão e ordena por "Ordenar por", na URL e na API (#49)', async () => {
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Buraco na via · Rua das Flores, 120' });
+    expect(panelReviews).toHaveBeenLastCalledWith(tenantId, { sort: 'opened', order: 'desc' });
+    expect(screen.getAllByText(/ · há 3 h$/).length).toBeGreaterThan(0);
+    await user.selectOptions(screen.getByLabelText('Ordenar por'), 'due-asc');
+    await waitFor(() =>
+      expect(panelReviews).toHaveBeenLastCalledWith(tenantId, { sort: 'due', order: 'asc' }),
+    );
+    expect(screen.getByTestId('location')).toHaveTextContent('ordem=prazo');
+    expect(screen.getByText('Ordenar por: prazo mais próximo')).toBeInTheDocument();
+    expect(screen.getByText('Ordenado por prazo, mais próximos primeiro')).toHaveAttribute(
+      'role',
+      'status',
+    );
+  });
+
   it('risco (#11): o cartão leva o selo e o relato mostra a resposta que indica risco', async () => {
     panelReviews.mockResolvedValue({ total: 2, items: [{ ...hole, hasRisk: true }, tree] });
     panelReview.mockResolvedValue(

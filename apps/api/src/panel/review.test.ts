@@ -87,14 +87,21 @@ const legacyView = (items: { text: string; risk: boolean; answer: boolean }[]) =
   }));
 
 describe('revisão na API', () => {
-  it('review queue lists awaiting_review work orders oldest first with team and department', async () => {
+  it('review queue lists awaiting_review work orders by opening, newest first, with team and department', async () => {
     const base = await seedBase();
-    const recent = await fx.seedReview(base, { teamId: base.teamId, at: CENTER, hoursAgo: 3 });
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+    const recent = await fx.seedReview(base, {
+      teamId: base.teamId,
+      at: CENTER,
+      hoursAgo: 3,
+      openedAt: hoursAgo(10),
+    });
     const old = await fx.seedReview(base, {
       teamId: base.teamId,
       at: metersNorth(CENTER, 500),
       hoursAgo: 30,
       address: 'Rua Antiga, 1',
+      openedAt: hoursAgo(50),
     });
     // Impedida e em execução não entram na fila de revisão.
     const other = await fx.addOccurrence(base.tenantId, {
@@ -112,20 +119,52 @@ describe('revisão na API', () => {
     expect(res.statusCode).toBe(200);
     const queue = workQueueResponseSchema.parse(res.json());
     expect(queue.total).toBe(2);
+    // Abertura mais recente primeiro (#49): recent aberta há 10 h, old há 50 h.
     expect(queue.items.map((item) => item.workOrderId)).toEqual([
-      old.workOrderId,
       recent.workOrderId,
+      old.workOrderId,
     ]);
-    expect(queue.items[0]).toMatchObject({
+    expect(queue.items[1]).toMatchObject({
       categoryName: 'Buraco',
       departmentName: 'Obras',
       teamName: 'Equipe Norte',
       address: 'Rua Antiga, 1',
       impedimentReason: null,
     });
-    const waited = Date.now() - new Date(queue.items[0]!.statusSince).getTime();
+    const waited = Date.now() - new Date(queue.items[1]!.statusSince).getTime();
     expect(waited).toBeGreaterThan(29 * 3_600_000);
     expect(waited).toBeLessThan(31 * 3_600_000);
+    expect(Math.abs(Date.parse(queue.items[1]!.openedAt!) - hoursAgo(50).getTime())).toBeLessThan(
+      60_000,
+    );
+  });
+
+  it('review queue sorts by the deadline, without deadline last in both directions (#49)', async () => {
+    const base = await seedBase();
+    const day = 86_400_000;
+    const review = async (openedDaysAgo: number, dueInDays: number | null, north: number) => {
+      const seeded = await fx.seedReview(base, {
+        teamId: base.teamId,
+        at: metersNorth(CENTER, north),
+        openedAt: new Date(Date.now() - openedDaysAgo * day),
+      });
+      await owner.db
+        .update(workOrders)
+        .set({ dueAt: dueInDays === null ? null : new Date(Date.now() + dueInDays * day) })
+        .where(eq(workOrders.id, seeded.workOrderId));
+      return seeded.workOrderId;
+    };
+    const soon = await review(5, 1, 0);
+    const later = await review(1, 4, 400);
+    const none = await review(2, null, 800);
+    const ids = async (query: string) =>
+      workQueueResponseSchema
+        .parse((await call('GET', `/panel/reviews${query}`, base.adminId, base.tenantId)).json())
+        .items.map((item) => item.workOrderId);
+
+    expect(await ids('')).toEqual([later, none, soon]);
+    expect(await ids('?sort=due')).toEqual([soon, later, none]);
+    expect(await ids('?sort=due&order=desc')).toEqual([later, soon, none]);
   });
 
   it('review detail brings agent, distance, pending photos and one citizen photo per request', async () => {

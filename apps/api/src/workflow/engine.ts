@@ -26,7 +26,9 @@ import {
   type WorkflowTransitionResponse,
   type WorkflowTransitionTrigger,
   type PanelTransitionKey,
+  resolveQueueSort,
 } from '@alocidadao/shared';
+import { queueOrderSql } from '../panel/queue-order.js';
 import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { panelDbContext, type PanelIdentity } from '../panel/member.js';
 import { occurrenceHasRiskSql } from '../panel/occurrences.js';
@@ -1713,6 +1715,7 @@ export async function loadStationQueue(
       step_type: WorkflowStepType;
       step_due_at_ms: number | null;
       entered_at_ms: number;
+      opened_at_ms: number;
       request_count: number;
       has_risk: boolean;
       wo_id: string | null;
@@ -1741,6 +1744,7 @@ export async function loadStationQueue(
             ELSE ow.step_due_at
           END) * 1000)::float8 AS step_due_at_ms,
           (extract(epoch FROM ow.entered_at) * 1000)::float8 AS entered_at_ms,
+          (extract(epoch FROM oldest.opened_at) * 1000)::float8 AS opened_at_ms,
           oldest.request_count,
           ${occurrenceHasRiskSql(sql.raw('o'))} AS has_risk,
           wo.id AS wo_id,
@@ -1753,7 +1757,7 @@ export async function loadStationQueue(
         JOIN workflows w ON w.tenant_id = wv.tenant_id AND w.id = wv.workflow_id
         JOIN workflow_steps ws ON ws.tenant_id = ow.tenant_id AND ws.id = ow.current_step_id
         CROSS JOIN LATERAL (
-          SELECT r.protocol, r.address, count(*) OVER ()::int AS request_count
+          SELECT r.protocol, r.address, r.created_at AS opened_at, count(*) OVER ()::int AS request_count
           FROM requests r
           WHERE r.tenant_id = o.tenant_id
             AND r.occurrence_id = o.id
@@ -1778,7 +1782,13 @@ export async function loadStationQueue(
           AND ${query.categoryId ? sql`o.category_id = ${query.categoryId}` : sql`true`}
           AND ${query.stepType ? sql`ws.step_type = ${query.stepType}` : sql`true`}
       ) q
-      ORDER BY step_due_at_ms ASC NULLS LAST, entered_at_ms ASC, occurrence_id ASC
+      ORDER BY ${queueOrderSql(resolveQueueSort(query), {
+        opened: sql.raw('opened_at_ms'),
+        protocol: sql.raw('protocol'),
+        id: sql.raw('occurrence_id'),
+        due: sql.raw('step_due_at_ms'),
+        stage: sql.raw('step_name'),
+      })}
       LIMIT ${STATION_QUEUE_LIMIT}
     `);
 
@@ -1802,6 +1812,7 @@ export async function loadStationQueue(
         stepType: row.step_type,
         stepDueAt: row.step_due_at_ms === null ? null : new Date(row.step_due_at_ms).toISOString(),
         enteredAt: new Date(row.entered_at_ms).toISOString(),
+        openedAt: new Date(row.opened_at_ms).toISOString(),
         requestCount: Number(row.request_count),
         hasRisk: row.has_risk,
         activeWorkOrder:

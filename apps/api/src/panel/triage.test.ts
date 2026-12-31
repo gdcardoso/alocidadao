@@ -117,19 +117,20 @@ async function seedTriage() {
 }
 
 describe('GET /panel/triage', () => {
-  it('triage orders by statusSince and counts suggestions', async () => {
+  it('triage orders by opening, newest first, and counts suggestions', async () => {
     const { seed, oldest, middle, newest, lamp } = await seedTriage();
     const adminId = await fx.newAdmin(seed.tenantId);
 
+    // Abertura (o relato mais antigo): lamp 0,5 d, middle 2 d, oldest 3 d, newest 10 d (#49).
     const body = await triage('', adminId, seed.tenantId);
     expect(body.total).toBe(4);
     expect(body.items.map((row) => row.occurrenceId)).toEqual([
-      oldest.id,
-      middle.id,
-      newest.id,
       lamp.id,
+      middle.id,
+      oldest.id,
+      newest.id,
     ]);
-    expect(body.items[0]).toEqual({
+    expect(body.items.find((row) => row.occurrenceId === oldest.id)).toEqual({
       occurrenceId: oldest.id,
       protocol: oldest.request.protocol,
       categoryId: expect.any(String),
@@ -141,6 +142,8 @@ describe('GET /panel/triage', () => {
       departmentId: expect.any(String),
       departmentName: 'Obras',
       requestCount: 2,
+      // O relato mais antigo da ocorrência, não o segundo (2,5 d).
+      openedAt: expect.any(String),
       hasRisk: false,
       // A do meio (30 m) e a em atendimento (30 m); a juntada não conta.
       suggestionCount: 2,
@@ -151,16 +154,42 @@ describe('GET /panel/triage', () => {
       contestedAt: null,
     });
     // A do meio está a 60 m da em atendimento, fora do raio de 50 m.
-    expect(body.items.map((row) => row.suggestionCount)).toEqual([2, 1, 0, 0]);
-    expect(Math.abs(Date.parse(body.items[2]!.statusSince) - daysAgo(1).getTime())).toBeLessThan(
+    expect(body.items.map((row) => row.suggestionCount)).toEqual([0, 1, 2, 0]);
+    expect(Math.abs(Date.parse(body.items[3]!.statusSince) - daysAgo(1).getTime())).toBeLessThan(
       60_000,
     );
-    expect(body.items[3]!.departmentName).toBe('Iluminação');
+    expect(Math.abs(Date.parse(body.items[2]!.openedAt) - daysAgo(3).getTime())).toBeLessThan(
+      60_000,
+    );
+    expect(body.items[0]!.departmentName).toBe('Iluminação');
 
     // Par descartado deixa de contar.
     await fx.separate(seed.tenantId, oldest.id, middle.id);
     const after = await triage('', adminId, seed.tenantId);
-    expect(after.items.map((row) => row.suggestionCount)).toEqual([1, 0, 0, 0]);
+    expect(after.items.map((row) => row.suggestionCount)).toEqual([0, 0, 1, 0]);
+  });
+
+  it('triage sorts by the chosen column and refuses one it does not have', async () => {
+    const { seed, oldest, middle, newest, lamp } = await seedTriage();
+    const adminId = await fx.newAdmin(seed.tenantId);
+
+    const ascending = await triage('?sort=opened&order=asc', adminId, seed.tenantId);
+    expect(ascending.items.map((row) => row.occurrenceId)).toEqual([
+      newest.id,
+      oldest.id,
+      middle.id,
+      lamp.id,
+    ]);
+    // Sem fluxo, nenhuma tem prazo: o empate fica com a abertura mais recente.
+    const byDue = await triage('?sort=due', adminId, seed.tenantId);
+    expect(byDue.items.map((row) => row.occurrenceId)).toEqual([
+      lamp.id,
+      middle.id,
+      oldest.id,
+      newest.id,
+    ]);
+    expect((await get('/panel/triage?sort=stage', adminId, seed.tenantId)).statusCode).toBe(400);
+    expect((await get('/panel/triage?order=up', adminId, seed.tenantId)).statusCode).toBe(400);
   });
 
   it('triage onlySuggestions keeps rows with suggestions', async () => {
@@ -169,7 +198,7 @@ describe('GET /panel/triage', () => {
 
     const only = await triage('?onlySuggestions=true', adminId, seed.tenantId);
     expect(only.total).toBe(2);
-    expect(only.items.map((row) => row.occurrenceId)).toEqual([oldest.id, middle.id]);
+    expect(only.items.map((row) => row.occurrenceId)).toEqual([middle.id, oldest.id]);
 
     const lamps = await triage(
       `?onlySuggestions=true&categoryId=${seed.lampId}`,
@@ -201,7 +230,7 @@ describe('GET /panel/triage', () => {
       [oldest.id, middle.id, newest.id].toSorted(),
     );
     const rows = await triage('', worksManager, tenantId);
-    expect(rows.items.map((row) => row.occurrenceId)).toEqual([oldest.id, middle.id, newest.id]);
+    expect(rows.items.map((row) => row.occurrenceId)).toEqual([middle.id, oldest.id, newest.id]);
     // Categoria de outro setor no filtro: nada.
     expect(await triage(`?categoryId=${seed.lampId}`, worksManager, tenantId)).toEqual({
       total: 0,

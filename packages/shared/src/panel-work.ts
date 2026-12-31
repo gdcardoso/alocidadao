@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { impedimentReasonSchema, reworkReasonSchema, type ReworkReason } from './agent.js';
 import { requestAnswerViewSchema, requestProblemViewSchema } from './activity-catalog.js';
 import { ICON_GROUPS } from './enums.js';
+import { UTILITY_PENDING_SORTS, WORK_QUEUE_SORTS, queueSortFields } from './queue-sort.js';
 import { requestStatusSchema } from './request-status.js';
 import {
   assignBodySchema,
@@ -35,6 +36,8 @@ export const workQueueItemSchema = z.object({
   occurrenceId: z.uuid(),
   /** Protocolo do relato mais antigo, como nas outras filas (J07); null se todos cancelados. */
   protocol: z.string().nullable().default(null),
+  /** Abertura: o relato não cancelado mais antigo (#49); null se todos cancelados. */
+  openedAt: z.iso.datetime().nullable().default(null),
   categoryName: z.string(),
   icon: z.string().nullable(),
   iconGroup: iconGroupSchema,
@@ -49,6 +52,12 @@ export const workQueueItemSchema = z.object({
   hasRisk: z.boolean().default(false),
 });
 export type WorkQueueItem = z.infer<typeof workQueueItemSchema>;
+
+export const workQueueQuerySchema = z.object(queueSortFields(WORK_QUEUE_SORTS));
+export type WorkQueueQuery = z.infer<typeof workQueueQuerySchema>;
+
+export const utilityPendingQuerySchema = z.object(queueSortFields(UTILITY_PENDING_SORTS));
+export type UtilityPendingQuery = z.infer<typeof utilityPendingQuerySchema>;
 
 export const workQueueResponseSchema = z.object({
   total: z.number().int(),
@@ -219,6 +228,8 @@ export const utilityPendingItemSchema = z.object({
   departmentName: z.string().nullable(),
   /** Entrada na etapa da pendência. */
   pendingSince: z.iso.datetime(),
+  /** Abertura: o relato não cancelado mais antigo da ocorrência (#49). */
+  openedAt: z.iso.datetime(),
   requestCount: z.number().int(),
 });
 export type UtilityPendingItem = z.infer<typeof utilityPendingItemSchema>;

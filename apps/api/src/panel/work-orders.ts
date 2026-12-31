@@ -2,9 +2,11 @@ import { schema, withContext, type Database, type Transaction } from '@alocidada
 import {
   QUEUE_LIMIT,
   requestOpeningView,
+  resolveQueueSort,
   type ImpedimentDetail,
   type ReviewDetail,
   type WorkOrderHeader,
+  type WorkQueueQuery,
   type WorkQueueResponse,
 } from '@alocidadao/shared';
 import { and, asc, count, desc, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
@@ -13,6 +15,7 @@ import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from '.
 import { currentDueAtSql, firstProtocolSql, occurrenceHasRiskSql } from './occurrences.js';
 import { offlineOf, statusChangedSql, statusEventAtSql } from '../status-event-time.js';
 import { parseImpedimentReason, workOrderStatusSinceSql } from './work-order-sql.js';
+import { queueOrderSql } from './queue-order.js';
 
 const {
   categories,
@@ -30,6 +33,19 @@ const {
 const PHOTO_URL_SECONDS = 15 * 60;
 /** Fotos de abertura mostradas na revisão (uma por solicitação). */
 const CITIZEN_REPORTS_LIMIT = 8;
+
+/** Abertura: a hora da solicitação não cancelada mais antiga (`occurrences` sem apelido). */
+function firstOpenedAtSql(): SQL<Date | null> {
+  return sql<Date | null>`(
+    select r.created_at
+    from requests r
+    where r.tenant_id = occurrences.tenant_id
+      and r.occurrence_id = occurrences.id
+      and r.status <> 'cancelled'
+    order by r.created_at, r.id
+    limit 1
+  )`.mapWith((value: string | Date | null) => (value === null ? null : new Date(value)));
+}
 
 /** Endereço da solicitação não cancelada mais antiga da ocorrência (`occurrences` sem apelido). */
 function firstAddressSql(): SQL<string | null> {
@@ -96,11 +112,12 @@ export async function findScopedWorkOrder(
 
 export type ScopedWorkOrder = NonNullable<Awaited<ReturnType<typeof findScopedWorkOrder>>>;
 
-/** Fila de atividades no status (revisão ou impedimento): a que espera há mais tempo primeiro. */
+/** Fila de atividades no status (revisão ou impedimento), na ordem escolhida (#49). */
 export async function loadWorkQueue(
   db: Database,
   identity: PanelIdentity,
   status: 'awaiting_review' | 'impeded',
+  query: WorkQueueQuery = {},
 ): Promise<WorkQueueResponse> {
   const { tenantId } = identity;
   const where = and(
@@ -124,6 +141,7 @@ export async function loadWorkQueue(
         icon: categories.icon,
         iconGroup: categories.iconGroup,
         protocol: firstProtocolSql(),
+        openedAt: firstOpenedAtSql(),
         address: firstAddressSql(),
         departmentName: departments.name,
         teamName: teams.name,
@@ -139,13 +157,21 @@ export async function loadWorkQueue(
       .innerJoin(departments, eq(departments.id, categories.departmentId))
       .innerJoin(teams, eq(teams.id, workOrders.teamId))
       .where(where)
-      .orderBy(asc(since), asc(workOrders.id))
+      .orderBy(
+        queueOrderSql(resolveQueueSort(query), {
+          opened: firstOpenedAtSql(),
+          protocol: firstProtocolSql(),
+          id: sql`${workOrders.id}`,
+          due: currentDueAtSql(),
+        }),
+      )
       .limit(QUEUE_LIMIT);
     return {
       total: total!.n,
       items: rows.map((row) => ({
         ...row,
         statusSince: row.statusSince.toISOString(),
+        openedAt: row.openedAt?.toISOString() ?? null,
         dueAt: row.dueAt?.toISOString() ?? null,
         // O motivo só existe na fila de impedimentos.
         impedimentReason: status === 'impeded' ? parseImpedimentReason(row.impedimentReason) : null,

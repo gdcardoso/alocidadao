@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ICON_GROUPS } from './enums.js';
+import { STATION_QUEUE_SORTS, queueSortFields } from './queue-sort.js';
 import type { OccurrenceStatus } from './occurrence-status.js';
 import {
   FINAL_REQUEST_STATUSES,
@@ -1603,6 +1604,7 @@ export type ReclassifyResponse = z.infer<typeof reclassifyResponseSchema>;
 export const stationQueueQuerySchema = z.object({
   categoryId: z.uuid().optional(),
   stepType: z.enum(['review', 'field']).optional(),
+  ...queueSortFields(STATION_QUEUE_SORTS),
 });
 export type StationQueueQuery = z.infer<typeof stationQueueQuerySchema>;
 
@@ -1621,6 +1623,8 @@ export const stationQueueItemSchema = z.object({
   stepType: workflowStepTypeSchema,
   stepDueAt: z.iso.datetime().nullable(),
   enteredAt: z.iso.datetime(),
+  /** Abertura: o relato não cancelado mais antigo da ocorrência (#49). */
+  openedAt: z.iso.datetime(),
   requestCount: z.number().int(),
   /** Algum relato não cancelado indicou risco nas perguntas da abertura (#11). */
   hasRisk: z.boolean().default(false),

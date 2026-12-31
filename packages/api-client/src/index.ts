@@ -162,6 +162,7 @@ import {
   type ImpedimentDetail,
   type InProgressQuery,
   type InProgressResponse,
+  type UtilityPendingQuery,
   type UtilityPendingResponse,
   type ManagerCreateBody,
   type ManagerRow,
@@ -217,6 +218,7 @@ import {
   type TeamsResponse,
   type WorkOrderResult,
   type FieldReportDismissResult,
+  type WorkQueueQuery,
   type WorkQueueResponse,
   type AgentWorkOrderDetail,
   type AssignBody,
@@ -1317,10 +1319,14 @@ export function createApiClient({
 
     panelUtilityPending: async (
       tenantId: string,
+      params: UtilityPendingQuery = {},
       options?: RequestOptions,
     ): Promise<UtilityPendingResponse> =>
       utilityPendingResponseSchema.parse(
-        await send('GET', '/panel/utility-pending', undefined, { ...options, tenantId }),
+        await send('GET', `/panel/utility-pending${panelQuery({ ...params })}`, undefined, {
+          ...options,
+          tenantId,
+        }),
       ),
 
     panelNotifications: async (
@@ -1607,9 +1613,16 @@ export function createApiClient({
 
     // Painel da prefeitura, parte B
 
-    panelReviews: async (tenantId: string, options?: RequestOptions): Promise<WorkQueueResponse> =>
+    panelReviews: async (
+      tenantId: string,
+      params: WorkQueueQuery = {},
+      options?: RequestOptions,
+    ): Promise<WorkQueueResponse> =>
       workQueueResponseSchema.parse(
-        await send('GET', '/panel/reviews', undefined, { ...options, tenantId }),
+        await send('GET', `/panel/reviews${panelQuery({ ...params })}`, undefined, {
+          ...options,
+          tenantId,
+        }),
       ),
 
     panelReview: async (
@@ -1659,10 +1672,14 @@ export function createApiClient({
 
     panelImpediments: async (
       tenantId: string,
+      params: WorkQueueQuery = {},
       options?: RequestOptions,
     ): Promise<WorkQueueResponse> =>
       workQueueResponseSchema.parse(
-        await send('GET', '/panel/impediments', undefined, { ...options, tenantId }),
+        await send('GET', `/panel/impediments${panelQuery({ ...params })}`, undefined, {
+          ...options,
+          tenantId,
+        }),
       ),
 
     panelImpediment: async (

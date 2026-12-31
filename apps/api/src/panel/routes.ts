@@ -28,6 +28,7 @@ import {
   categoryOptionsResponseSchema,
   inProgressQuerySchema,
   inProgressResponseSchema,
+  utilityPendingQuerySchema,
   utilityPendingResponseSchema,
   requestListQuerySchema,
   requestListResponseSchema,
@@ -51,6 +52,7 @@ import {
   triageQuerySchema,
   triageResponseSchema,
   workOrderResultSchema,
+  workQueueQuerySchema,
   workQueueResponseSchema,
   fieldReportDismissResultSchema,
 } from '@alocidadao/shared';
@@ -301,12 +303,15 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
     '/panel/utility-pending',
     {
       preHandler: panelAuth,
-      schema: { response: { 200: utilityPendingResponseSchema, ...panelErrors } },
+      schema: {
+        querystring: utilityPendingQuerySchema,
+        response: { 200: utilityPendingResponseSchema, ...panelErrors },
+      },
     },
     async (request, reply) => {
       const identity = await requirePanelMember(db, request, reply);
       if (!identity) return reply;
-      return loadUtilityPending(db, identity);
+      return loadUtilityPending(db, identity, request.query);
     },
   );
 
@@ -561,12 +566,15 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
     '/panel/reviews',
     {
       preHandler: panelAuth,
-      schema: { response: { 200: workQueueResponseSchema, ...panelErrors } },
+      schema: {
+        querystring: workQueueQuerySchema,
+        response: { 200: workQueueResponseSchema, ...panelErrors },
+      },
     },
     async (request, reply) => {
       const identity = await requirePanelMember(db, request, reply);
       if (!identity) return reply;
-      return loadWorkQueue(db, identity, 'awaiting_review');
+      return loadWorkQueue(db, identity, 'awaiting_review', request.query);
     },
   );
 
@@ -630,12 +638,15 @@ export function registerPanelRoutes(instance: FastifyInstance, deps: PanelDeps) 
     '/panel/impediments',
     {
       preHandler: panelAuth,
-      schema: { response: { 200: workQueueResponseSchema, ...panelErrors } },
+      schema: {
+        querystring: workQueueQuerySchema,
+        response: { 200: workQueueResponseSchema, ...panelErrors },
+      },
     },
     async (request, reply) => {
       const identity = await requirePanelMember(db, request, reply);
       if (!identity) return reply;
-      return loadWorkQueue(db, identity, 'impeded');
+      return loadWorkQueue(db, identity, 'impeded', request.query);
     },
   );
 

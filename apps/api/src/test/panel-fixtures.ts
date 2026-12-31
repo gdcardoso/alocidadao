@@ -448,6 +448,8 @@ export function panelFixtures(owner: Database) {
       distanceM?: number;
       photoCount?: number;
       address?: string;
+      /** Abertura do relato (padrão: agora). */
+      openedAt?: Date;
     },
   ) {
     const { tenantId } = seed;
@@ -463,6 +465,7 @@ export function panelFixtures(owner: Database) {
       at: input.at,
       address: input.address ?? 'Rua da Revisão, 10',
       status: 'in_progress',
+      ...(input.openedAt ? { createdAt: input.openedAt } : {}),
     });
     const reportKey = await addReportPhoto(tenantId, {
       requestId: request.id,
@@ -512,6 +515,8 @@ export function panelFixtures(owner: Database) {
       note?: string;
       withPhoto?: boolean;
       address?: string;
+      /** Abertura do relato (padrão: agora). */
+      openedAt?: Date;
     },
   ) {
     const { tenantId } = seed;
@@ -527,6 +532,7 @@ export function panelFixtures(owner: Database) {
       at: input.at,
       address: input.address ?? 'Rua do Impedimento, 20',
       status: 'in_progress',
+      ...(input.openedAt ? { createdAt: input.openedAt } : {}),
     });
     const reason = input.reason ?? 'missing_material';
     const workOrderId = await addWorkOrder(tenantId, {

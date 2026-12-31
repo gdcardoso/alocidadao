@@ -4,6 +4,7 @@ import { requestAnswerViewSchema, requestProblemViewSchema } from './activity-ca
 import { DEADLINE_FILTERS, DEADLINE_STATUSES } from './deadline.js';
 import { ICON_GROUPS } from './enums.js';
 import { geoPointSchema } from './geo.js';
+import { TRIAGE_SORTS, queueSortFields } from './queue-sort.js';
 import { occurrenceStatusSchema, type OccurrenceStatus } from './occurrence-status.js';
 import { agentFieldActionSchema } from './schemas.js';
 import { workOrderStatusSchema } from './work-order-status.js';
@@ -408,6 +409,8 @@ export const triageRowSchema = z.object({
   /** Posto da categoria: atribuir em lote só junta ocorrências do mesmo posto (mesmas equipes). */
   departmentId: z.uuid(),
   departmentName: z.string(),
+  /** Abertura: o relato não cancelado mais antigo da ocorrência (#49). */
+  openedAt: z.iso.datetime(),
   requestCount: z.number().int(),
   /** Algum relato não cancelado indicou risco nas perguntas da abertura (#11). */
   hasRisk: z.boolean().default(false),
@@ -429,6 +432,7 @@ const queryBooleanSchema = z.preprocess(
 export const triageQuerySchema = z.object({
   categoryId: z.uuid().optional(),
   onlySuggestions: queryBooleanSchema.default(false),
+  ...queueSortFields(TRIAGE_SORTS),
 });
 export type TriageQuery = z.infer<typeof triageQuerySchema>;
 

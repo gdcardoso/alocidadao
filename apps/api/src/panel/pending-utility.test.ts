@@ -439,7 +439,7 @@ describe('Pendente (concessionária) no painel (#14)', () => {
     expect(events).toEqual([{ fromStatus: 'pending_utility', toStatus: 'in_progress' }]);
   });
 
-  it('junção de duas pendentes: fica a aberta no painel, e a lista sai da mais antiga para a mais nova', async () => {
+  it('junção de duas pendentes: fica a aberta no painel, e a lista sai da abertura mais recente', async () => {
     const s = await seedWithTeam();
     await transition(s, { transition: 'pendente_concessionaria' });
     const second = await fx.addOccurrence(s.tenantId, {
@@ -468,7 +468,24 @@ describe('Pendente (concessionária) no painel (#14)', () => {
     });
     const list = utilityPendingResponseSchema.parse(listRes.json());
     expect(list.total).toBe(2);
-    expect(list.items.map((item) => item.occurrenceId)).toEqual([s.occurrenceId, second]);
+    // A segunda foi aberta depois: vem primeiro (#49), mesmo pendente há menos tempo.
+    expect(list.items.map((item) => item.occurrenceId)).toEqual([second, s.occurrenceId]);
+    const ascending = utilityPendingResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/panel/utility-pending?order=asc',
+          headers: s.headers,
+        })
+      ).json(),
+    );
+    expect(ascending.items.map((item) => item.occurrenceId)).toEqual([s.occurrenceId, second]);
+    const noDue = await app.inject({
+      method: 'GET',
+      url: '/panel/utility-pending?sort=due',
+      headers: s.headers,
+    });
+    expect(noDue.statusCode).toBe(400);
 
     const merge = await app.inject({
       method: 'POST',

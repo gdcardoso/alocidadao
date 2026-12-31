@@ -64,6 +64,7 @@ const rows: TriageRow[] = [
     hasRisk: false,
     suggestionCount: 0,
     statusSince: hoursAgo(80),
+    openedAt: hoursAgo(80),
     // Prazo da etapa vencido há 10 dias: faixa vermelha.
     dueAt: hoursAgo(240),
     contestedAt: null,
@@ -83,6 +84,7 @@ const rows: TriageRow[] = [
     hasRisk: false,
     suggestionCount: 2,
     statusSince: hoursAgo(5),
+    openedAt: hoursAgo(5),
     dueAt: new Date(Date.now() + 30 * 3_600_000).toISOString(),
     contestedAt: null,
   },
@@ -101,6 +103,7 @@ const rows: TriageRow[] = [
     hasRisk: false,
     suggestionCount: 0,
     statusSince: hoursAgo(2),
+    openedAt: hoursAgo(2),
     dueAt: null,
     contestedAt: null,
   },

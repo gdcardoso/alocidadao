@@ -57,6 +57,7 @@ const sampleQueue: StationQueueResponse = {
       stepType: 'review',
       stepDueAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
       enteredAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+      openedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
       requestCount: 2,
       hasRisk: false,
       activeWorkOrder: null,

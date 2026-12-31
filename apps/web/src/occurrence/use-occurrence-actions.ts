@@ -104,6 +104,10 @@ export const OCCURRENCE_OUT_OF_REACH_MESSAGE =
 export const BOTH_HAVE_WORK_ORDERS_MESSAGE =
   'As duas ocorrências têm atividade em andamento. Cancele uma antes de juntar.';
 
+/** Aviso quando a API recusa por relato parecido sem decisão (#50). */
+export const MERGE_SUGGESTION_PENDING_MESSAGE =
+  'Há um relato parecido sem decisão. Decida antes de atribuir.';
+
 /** Código do corpo de um `ApiError`, ou undefined. */
 export function errorCode(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return undefined;
@@ -274,6 +278,13 @@ export function useOccurrenceActions(tenantId: string) {
         code === 'transition_not_available'
       ) {
         toast.show(OCCURRENCE_CHANGED_MESSAGE);
+        void refresh(action);
+        return { status: 'stale' };
+      }
+      if (code === 'merge_suggestion_pending') {
+        // Um relato parecido surgiu depois de a tela abrir (#50): a nova leitura traz o bloco
+        // de sugestão, e os botões ficam bloqueados até a decisão.
+        toast.show(MERGE_SUGGESTION_PENDING_MESSAGE);
         void refresh(action);
         return { status: 'stale' };
       }

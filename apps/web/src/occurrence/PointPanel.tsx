@@ -56,6 +56,8 @@ import { LoadError } from '../ui/LoadError';
 import { ContestCard } from './ContestCard';
 import { ContestedBadge } from './ContestedBadge';
 import { contestInstructions, pendingContest } from './contest';
+import { blockedBySuggestion, leadsToExecution, suggestionHint } from './merge-guard';
+import { useReleaseAnnouncement } from './use-release-announcement';
 import styles from './PointPanel.module.css';
 import { shortTransitionLabel } from './transition-label';
 import { PublicationCard } from './PublicationCard';
@@ -189,6 +191,10 @@ export function PointPanel({
   const navigate = useNavigate();
   const actions = useOccurrenceActions(tenantId);
   const hintId = useId();
+  const suggestionHintId = useId();
+  const suggestionTitleId = useId();
+  // O primeiro bloco de relato parecido: a dica do rodapé leva o foco até ele (#50).
+  const suggestionRef = useRef<HTMLElement>(null);
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState(false);
   const [showHistory, setShowHistory] = useState(page);
@@ -267,6 +273,18 @@ export function PointPanel({
     if (outcome.status === 'done') onChanged?.(outcome.result);
   }
 
+  // "Atribuição liberada" quando o bloqueio por relato parecido cai com a tela aberta (#50).
+  const visibleSuggestions =
+    detail && (detail.status === 'triage' || detail.status === 'in_progress')
+      ? Math.min(detail.suggestions.length, MAX_SUGGESTIONS)
+      : 0;
+  // Fora da triagem e de "Em andamento" (recusou, por exemplo), não há o que anunciar.
+  const releaseMessage = useReleaseAnnouncement(
+    detail && (detail.status === 'triage' || detail.status === 'in_progress')
+      ? blockedBySuggestion(detail, visibleSuggestions)
+      : undefined,
+  );
+
   function toggle(id: string) {
     setUnchecked((current) => {
       const next = new Set(current);
@@ -330,6 +348,43 @@ export function PointPanel({
       ? detail.suggestions.toSorted((a, b) => a.distanceM - b.distanceM).slice(0, MAX_SUGGESTIONS)
       : [];
   const busy = actions.pending || mergingWith !== null;
+  // Relato parecido sem decisão (#50): atribuir e levar à execução esperam a decisão.
+  const suggestionBlocked = blockedBySuggestion(detail, suggestions.length);
+  const assignDescribedBy =
+    [hasUnchecked ? hintId : null, suggestionBlocked ? suggestionHintId : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  const transitionBlocked = (transition: AvailableWorkflowTransition) =>
+    suggestionBlocked && leadsToExecution(transition);
+  function focusSuggestion() {
+    const target = suggestionRef.current;
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }
+  // Bloqueado por relato parecido: `aria-disabled` (e não `disabled`), para o botão seguir no Tab
+  // com o motivo na descrição (#50). O clique não faz nada.
+  const describedBy = (...ids: (string | false)[]) => ids.filter(Boolean).join(' ') || undefined;
+  const transitionDescribedBy = (transition: AvailableWorkflowTransition) =>
+    describedBy(
+      inTriage && hasUnchecked && hintId,
+      transitionBlocked(transition) && suggestionHintId,
+    );
+  const assign = () => {
+    if (!suggestionBlocked) onAssign(detail);
+  };
+  // A dica é um botão: leva ao bloco amarelo, que no celular fica abaixo da foto e fora da vista.
+  const suggestionHintNode = suggestionBlocked ? (
+    <button
+      type="button"
+      id={suggestionHintId}
+      className={styles.suggestionHint}
+      onClick={focusSuggestion}
+    >
+      <Merge size={14} aria-hidden="true" />
+      {suggestionHint(suggestions.length, mergingWith !== null)}
+    </button>
+  ) : null;
   // Um relógio só: o status vai sem tempo, e o prazo atual (da etapa, ou a data combinada com a
   // equipe na etapa de campo) fica numa etiqueta própria. Sem a fila em volta, atrasada é âmbar
   // (o vermelho marca as piores de cada fila).
@@ -484,11 +539,19 @@ export function PointPanel({
         </>
       ) : null}
 
-      {suggestions.map((suggestion) => (
-        <section key={suggestion.occurrenceId} className={styles.suggestion}>
+      {suggestions.map((suggestion, index) => (
+        <section
+          key={suggestion.occurrenceId}
+          ref={index === 0 ? suggestionRef : undefined}
+          className={styles.suggestion}
+          tabIndex={index === 0 ? -1 : undefined}
+          aria-labelledby={index === 0 ? `${suggestionTitleId}-${index}` : undefined}
+        >
           <div className={styles.suggestionTitle}>
             <Merge size={18} aria-hidden="true" />
-            <h4>{suggestionTitle(suggestion.requestCount, suggestion.distanceM)}</h4>
+            <h4 id={`${suggestionTitleId}-${index}`}>
+              {suggestionTitle(suggestion.requestCount, suggestion.distanceM)}
+            </h4>
           </div>
           <p className={styles.suggestionText}>
             {[
@@ -712,6 +775,20 @@ export function PointPanel({
       setDialog(
         isRefusal(transition) ? { kind: 'reject', transition } : { kind: 'transition', transition },
       );
+    const runTransition = (transition: AvailableWorkflowTransition) => {
+      if (!transitionBlocked(transition)) openTransition(transition);
+    };
+    // As dicas do que bloqueia ficam logo abaixo do botão principal (Atribuir ou a transição).
+    const blockHints = (
+      <>
+        {inTriage && hasUnchecked ? (
+          <p id={hintId} className={styles.hint}>
+            Separe os relatos desmarcados antes de atribuir.
+          </p>
+        ) : null}
+        {suggestionHintNode}
+      </>
+    );
     if (hasCustomTransitions) {
       return (
         <footer className={styles.footer}>
@@ -721,11 +798,14 @@ export function PointPanel({
               fullWidth
               icon={<UserCheck size={18} />}
               disabled={hasUnchecked || busy}
-              onClick={() => onAssign(detail)}
+              aria-disabled={suggestionBlocked || undefined}
+              aria-describedby={assignDescribedBy}
+              onClick={assign}
             >
               Atribuir a uma equipe
             </Button>
           ) : null}
+          {workflow?.needsFieldAssignment ? blockHints : null}
           <div className={wfStyles.transitions}>
             {shownTransitions.map((transition) => (
               <Button
@@ -744,11 +824,14 @@ export function PointPanel({
                 className={quietRefusal && isRefusal(transition) ? styles.quietRefusal : undefined}
                 icon={<TransitionIcon transition={transition} />}
                 disabled={busy || (inTriage && hasUnchecked)}
-                onClick={() => openTransition(transition)}
+                aria-disabled={transitionBlocked(transition) || undefined}
+                aria-describedby={transitionDescribedBy(transition)}
+                onClick={() => runTransition(transition)}
               >
                 {transition.label}
               </Button>
             ))}
+            {workflow?.needsFieldAssignment ? null : blockHints}
             {/* "Outros caminhos" e Recusar dividem a linha: o rodapé não cresce com o fluxo. */}
             {otherTransitions.length + refusals.length > 0 ? (
               <div className={styles.footerRow}>
@@ -761,7 +844,9 @@ export function PointPanel({
                     className={styles.grow}
                     icon={<TransitionIcon transition={otherTransitions[0]!} />}
                     disabled={busy || (inTriage && hasUnchecked)}
-                    onClick={() => openTransition(otherTransitions[0]!)}
+                    aria-disabled={transitionBlocked(otherTransitions[0]!) || undefined}
+                    aria-describedby={transitionDescribedBy(otherTransitions[0]!)}
+                    onClick={() => runTransition(otherTransitions[0]!)}
                     aria-label={
                       shortTransitionLabel(otherTransitions[0]!.label) !==
                       otherTransitions[0]!.label
@@ -779,6 +864,7 @@ export function PointPanel({
                     placement="up"
                     items={otherTransitions.map((transition) => ({
                       label: transition.label,
+                      disabled: transitionBlocked(transition),
                       onSelect: () => {
                         if (!busy && !(inTriage && hasUnchecked)) openTransition(transition);
                       },
@@ -824,16 +910,13 @@ export function PointPanel({
             fullWidth
             icon={<UserCheck size={18} />}
             disabled={hasUnchecked}
-            aria-describedby={hasUnchecked ? hintId : undefined}
-            onClick={() => onAssign(detail)}
+            aria-disabled={suggestionBlocked || undefined}
+            aria-describedby={assignDescribedBy}
+            onClick={assign}
           >
             Atribuir a uma equipe
           </Button>
-          {hasUnchecked ? (
-            <p id={hintId} className={styles.hint}>
-              Separe os relatos desmarcados antes de atribuir.
-            </p>
-          ) : null}
+          {blockHints}
           <div className={styles.footerRow}>
             {/* "Separar" só aparece quando há relato desmarcado: desativado, era peso morto. */}
             {hasUnchecked ? (
@@ -868,14 +951,19 @@ export function PointPanel({
         <footer className={styles.footer}>
           {/* Com atividade, equipe e situação estão no cartão "Atividade", não aqui. */}
           {detail.activeWorkOrder ? null : workflow?.needsFieldAssignment ? (
-            <Button
-              fullWidth
-              icon={<UserCheck size={18} />}
-              disabled={busy}
-              onClick={() => onAssign(detail)}
-            >
-              Atribuir a uma equipe
-            </Button>
+            <>
+              <Button
+                fullWidth
+                icon={<UserCheck size={18} />}
+                disabled={busy}
+                aria-disabled={suggestionBlocked || undefined}
+                aria-describedby={suggestionBlocked ? suggestionHintId : undefined}
+                onClick={assign}
+              >
+                Atribuir a uma equipe
+              </Button>
+              {suggestionHintNode}
+            </>
           ) : null}
           {redirectRow}
           <Button
@@ -1028,6 +1116,9 @@ export function PointPanel({
           </div>
         </div>
         {dialogs}
+        <p aria-live="polite" className={styles.srOnly}>
+          {releaseMessage}
+        </p>
       </article>
     );
   }
@@ -1052,6 +1143,9 @@ export function PointPanel({
 
       {footer}
       {dialogs}
+      <p aria-live="polite" className={styles.srOnly}>
+        {releaseMessage}
+      </p>
     </aside>
   );
 }

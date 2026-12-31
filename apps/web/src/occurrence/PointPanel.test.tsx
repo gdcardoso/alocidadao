@@ -423,6 +423,8 @@ describe('point panel', () => {
 
   it('unchecking a report disables assign with the hint and enables split', async () => {
     const onAssign = vi.fn();
+    // Sem relato parecido: aqui só o bloqueio por relato desmarcado (#50 tem o seu teste).
+    panelOccurrence.mockResolvedValue(detail({ suggestions: [] }));
     const { user } = renderPanel({ onAssign });
     const assign = await screen.findByRole('button', { name: 'Atribuir a uma equipe' });
     // Sem relato desmarcado, "Separar" nem aparece.

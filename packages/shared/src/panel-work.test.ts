@@ -103,6 +103,7 @@ describe('utilityPendingResponseSchema (#14)', () => {
       address: 'Rua 1137, 85',
       departmentName: 'Obras',
       pendingSince: '2026-12-01T12:00:00.000Z',
+      openedAt: '2026-11-30T09:53:00.000Z',
       requestCount: 2,
     };
     expect(utilityPendingResponseSchema.parse({ total: 1, items: [item] })).toEqual({

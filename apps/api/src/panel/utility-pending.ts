@@ -1,11 +1,14 @@
 import { withContext, type Database } from '@alocidadao/db';
 import {
   STATION_QUEUE_LIMIT,
+  resolveQueueSort,
   type IconGroup,
+  type UtilityPendingQuery,
   type UtilityPendingResponse,
 } from '@alocidadao/shared';
 import { sql } from 'drizzle-orm';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
+import { queueOrderSql } from './queue-order.js';
 import { statusSinceSql } from './occurrences.js';
 
 /**
@@ -17,6 +20,7 @@ import { statusSinceSql } from './occurrences.js';
 export async function loadUtilityPending(
   db: Database,
   identity: PanelIdentity,
+  query: UtilityPendingQuery = {},
 ): Promise<UtilityPendingResponse> {
   return withContext(db, panelDbContext(identity), async (tx) => {
     const { rows } = await tx.execute<{
@@ -29,6 +33,7 @@ export async function loadUtilityPending(
       address: string | null;
       department_name: string | null;
       pending_since_ms: number;
+      opened_at_ms: number;
       request_count: number;
       total: string;
     }>(sql`
@@ -44,6 +49,7 @@ export async function loadUtilityPending(
           d.name AS department_name,
           (extract(epoch FROM coalesce(ow.entered_at, ${statusSinceSql()})) * 1000)::float8
             AS pending_since_ms,
+          (extract(epoch FROM oldest.opened_at) * 1000)::float8 AS opened_at_ms,
           oldest.request_count
         FROM occurrences
         JOIN categories
@@ -57,7 +63,7 @@ export async function loadUtilityPending(
           ON d.tenant_id = occurrences.tenant_id
           AND d.id = coalesce(ow.current_department_id, categories.department_id)
         CROSS JOIN LATERAL (
-          SELECT r.protocol, r.address, count(*) OVER ()::int AS request_count
+          SELECT r.protocol, r.address, r.created_at AS opened_at, count(*) OVER ()::int AS request_count
           FROM requests r
           WHERE r.tenant_id = occurrences.tenant_id
             AND r.occurrence_id = occurrences.id
@@ -69,7 +75,11 @@ export async function loadUtilityPending(
           AND occurrences.status = 'pending_utility'
           AND ${occurrenceDepartmentScope(identity) ?? sql`true`}
       ) list
-      ORDER BY pending_since_ms ASC, occurrence_id ASC
+      ORDER BY ${queueOrderSql(resolveQueueSort(query), {
+        opened: sql.raw('opened_at_ms'),
+        protocol: sql.raw('protocol'),
+        id: sql.raw('occurrence_id'),
+      })}
       LIMIT ${STATION_QUEUE_LIMIT}
     `);
     return {
@@ -84,6 +94,7 @@ export async function loadUtilityPending(
         address: row.address,
         departmentName: row.department_name,
         pendingSince: new Date(row.pending_since_ms).toISOString(),
+        openedAt: new Date(row.opened_at_ms).toISOString(),
         requestCount: Number(row.request_count),
       })),
     };

@@ -4,6 +4,7 @@ import {
   MAX_SUGGESTIONS,
   ROUTE_MAX_STOPS,
   TRIAGE_LIMIT,
+  resolveQueueSort,
   type GeoPoint,
   type IconGroup,
   type NearbyQuery,
@@ -14,6 +15,7 @@ import {
 } from '@alocidadao/shared';
 import { sql } from 'drizzle-orm';
 import { occurrenceDepartmentScope, panelDbContext, type PanelIdentity } from './member.js';
+import { queueOrderSql } from './queue-order.js';
 import {
   currentDueAtSql,
   findScopedOccurrence,
@@ -106,6 +108,7 @@ async function triageRows(
     department_id: string;
     department_name: string;
     request_count: number;
+    opened_at_ms: number;
     has_risk: boolean;
     suggestion_count: number;
     status_since_ms: number;
@@ -128,6 +131,7 @@ async function triageRows(
           d.id AS department_id,
           d.name AS department_name,
           oldest.request_count,
+          (extract(epoch FROM oldest.opened_at) * 1000)::float8 AS opened_at_ms,
           ${occurrenceHasRiskSql()} AS has_risk,
           nearby.n AS suggestion_count,
           (extract(epoch FROM ${statusSinceSql()}) * 1000)::float8 AS status_since_ms,
@@ -140,7 +144,7 @@ async function triageRows(
           AND categories.id = occurrences.category_id
         JOIN departments d ON d.tenant_id = categories.tenant_id AND d.id = categories.department_id
         CROSS JOIN LATERAL (
-          SELECT r.protocol, r.address, count(*) OVER ()::int AS request_count
+          SELECT r.protocol, r.address, r.created_at AS opened_at, count(*) OVER ()::int AS request_count
           FROM requests r
           WHERE r.tenant_id = occurrences.tenant_id
             AND r.occurrence_id = occurrences.id
@@ -191,7 +195,16 @@ async function triageRows(
               : sql`true`
           }
       ) triage
-      ORDER BY ${near ? sql`(occurrence_id = ${near.originId}) DESC, distance_m, occurrence_id` : sql`status_since_ms, occurrence_id`}
+      ORDER BY ${
+        near
+          ? sql`(occurrence_id = ${near.originId}) DESC, distance_m, occurrence_id`
+          : queueOrderSql(resolveQueueSort(query), {
+              opened: sql.raw('opened_at_ms'),
+              protocol: sql.raw('protocol'),
+              id: sql.raw('occurrence_id'),
+              due: sql.raw('due_at_ms'),
+            })
+      }
       LIMIT ${near ? ROUTE_MAX_STOPS : TRIAGE_LIMIT}
     `);
   const rows = result.rows;
@@ -209,6 +222,7 @@ async function triageRows(
       departmentId: row.department_id,
       departmentName: row.department_name,
       requestCount: row.request_count,
+      openedAt: new Date(row.opened_at_ms).toISOString(),
       hasRisk: row.has_risk,
       suggestionCount: row.suggestion_count,
       statusSince: new Date(row.status_since_ms).toISOString(),

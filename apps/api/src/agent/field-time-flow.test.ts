@@ -227,7 +227,7 @@ describe('hora do campo (#22)', () => {
     expect((await completedAt(seed.workOrderId)).toISOString()).toBe(doneAt.toISOString());
   });
 
-  it('o painel mostra e ordena pela hora do campo, com o selo "Registrado sem internet"', async () => {
+  it('o painel mostra a hora do campo, com o selo "Registrado sem internet"', async () => {
     const seed = await seedExecution();
     // Outra atividade concluída na hora, há 1h: chegou antes, mas foi feita depois.
     const online = await fx.seedReview(seed, {
@@ -239,11 +239,14 @@ describe('hora do campo (#22)', () => {
     await complete(seed, { occurredAt: new Date(doneAt), sentAt: new Date() });
 
     const queue = workQueueResponseSchema.parse((await panelGet('/panel/reviews', seed)).json());
-    expect(queue.items.map((item) => item.workOrderId)).toEqual([
-      seed.workOrderId,
-      online.workOrderId,
-    ]);
-    expect(Math.abs(new Date(queue.items[0]!.statusSince).getTime() - doneAt)).toBeLessThan(5_000);
+    // A fila ordena pela abertura (#49); a espera de cada atividade vem da hora do campo.
+    expect(queue.items.map((item) => item.workOrderId).toSorted()).toEqual(
+      [seed.workOrderId, online.workOrderId].toSorted(),
+    );
+    const offlineItem = queue.items.find((item) => item.workOrderId === seed.workOrderId)!;
+    const onTimeItem = queue.items.find((item) => item.workOrderId === online.workOrderId)!;
+    expect(Math.abs(new Date(offlineItem.statusSince).getTime() - doneAt)).toBeLessThan(5_000);
+    expect(offlineItem.statusSince < onTimeItem.statusSince).toBe(true);
 
     const detail = reviewDetailSchema.parse(
       (await panelGet(`/panel/reviews/${seed.workOrderId}`, seed)).json(),

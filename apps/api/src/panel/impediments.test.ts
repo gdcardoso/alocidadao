@@ -72,6 +72,8 @@ const orders = async (occurrenceId: string) =>
     .where(eq(workOrders.occurrenceId, occurrenceId))
     .orderBy(asc(workOrders.createdAt), asc(workOrders.id));
 
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+
 const tomorrow = () => new Date(Date.now() + 86_400_000 + 3 * 3_600_000).toISOString().slice(0, 10);
 
 /** Impedimento pronto, com uma segunda equipe de Obras disponível. */
@@ -86,13 +88,14 @@ async function seedImpeded() {
 }
 
 describe('impedimentos na API', () => {
-  it('impediment queue shows the reason label key and oldest first', async () => {
+  it('impediment queue shows the reason label key, newest opening first', async () => {
     const base = await seedBase();
     const recent = await fx.seedImpediment(base, {
       teamId: base.teamId,
       at: CENTER,
       hoursAgo: 2,
       reason: 'inaccessible',
+      openedAt: hoursAgo(30),
     });
     const old = await fx.seedImpediment(base, {
       teamId: base.teamId,
@@ -100,6 +103,7 @@ describe('impedimentos na API', () => {
       hoursAgo: 20,
       reason: 'not_municipal',
       address: 'Rua Antiga, 1',
+      openedAt: hoursAgo(48),
     });
     // Motivo desconhecido vira null.
     const odd = await fx.seedImpediment(base, {
@@ -107,6 +111,7 @@ describe('impedimentos na API', () => {
       at: metersNorth(CENTER, 900),
       hoursAgo: 1,
       reason: 'motivo_inventado',
+      openedAt: hoursAgo(5),
     });
     // Em revisão não entra.
     await fx.seedReview(base, { teamId: base.teamId, at: metersNorth(CENTER, 1300) });
@@ -115,17 +120,34 @@ describe('impedimentos na API', () => {
     expect(res.statusCode).toBe(200);
     const queue = workQueueResponseSchema.parse(res.json());
     expect(queue.total).toBe(3);
+    // Abertura mais recente primeiro (#49): odd 5 h, recent 30 h, old 48 h.
     expect(queue.items.map((item) => item.workOrderId)).toEqual([
+      odd.workOrderId,
+      recent.workOrderId,
+      old.workOrderId,
+    ]);
+    expect(queue.items.map((item) => item.impedimentReason)).toEqual([
+      null,
+      'inaccessible',
+      'not_municipal',
+    ]);
+    expect(queue.items[2]).toMatchObject({ address: 'Rua Antiga, 1', teamName: 'Equipe Norte' });
+    expect(Math.abs(Date.parse(queue.items[2]!.openedAt!) - hoursAgo(48).getTime())).toBeLessThan(
+      60_000,
+    );
+
+    const ascending = workQueueResponseSchema.parse(
+      (
+        await call('GET', '/panel/impediments?sort=opened&order=asc', base.adminId, base.tenantId)
+      ).json(),
+    );
+    expect(ascending.items.map((item) => item.workOrderId)).toEqual([
       old.workOrderId,
       recent.workOrderId,
       odd.workOrderId,
     ]);
-    expect(queue.items.map((item) => item.impedimentReason)).toEqual([
-      'not_municipal',
-      'inaccessible',
-      null,
-    ]);
-    expect(queue.items[0]).toMatchObject({ address: 'Rua Antiga, 1', teamName: 'Equipe Norte' });
+    const invalid = await call('GET', '/panel/impediments?sort=stage', base.adminId, base.tenantId);
+    expect(invalid.statusCode).toBe(400);
   });
 
   it('impediment detail brings the note, the photo and the agent', async () => {

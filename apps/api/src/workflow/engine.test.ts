@@ -478,6 +478,81 @@ describe('relógio único do painel', () => {
     );
     expect(queue.items.find((item) => item.occurrenceId === occId)?.stepDueAt).toBe(agreed);
   });
+
+  it('a fila do posto ordena pela abertura, pelo prazo e pela etapa (#49)', async () => {
+    const s = await seedThreeStationTenant();
+    const day = 24 * 60 * 60 * 1000;
+    const adminHeaders = await panelAuthHeader(appDb.db, await fx.newAdmin(s.tenantId), s.tenantId);
+    const open = async (openedDaysAgo: number, dueInDays: number | null) => {
+      const occId = await fx.addOccurrence(s.tenantId, { categoryId: s.potholeId, at: s.point });
+      await fx.addRequest(s.tenantId, {
+        occurrenceId: occId,
+        categoryId: s.potholeId,
+        citizenId: s.citizenId,
+        at: s.point,
+        createdAt: new Date(Date.now() - openedDaysAgo * day),
+      });
+      // Abre a instância do workflow (a fila do posto lê dela).
+      await app.inject({
+        method: 'GET',
+        url: `/panel/occurrences/${occId}/workflow`,
+        headers: adminHeaders,
+      });
+      await withContext(owner.db, { tenantId: s.tenantId }, (tx) =>
+        tx
+          .update(occurrenceWorkflows)
+          .set({ stepDueAt: dueInDays === null ? null : new Date(Date.now() + dueInDays * day) })
+          .where(eq(occurrenceWorkflows.occurrenceId, occId)),
+      );
+      return occId;
+    };
+    const a = await open(3, 1);
+    const b = await open(1, 3);
+    const c = await open(2, null);
+    const headers = await panelAuthHeader(appDb.db, s.centralManagerId, s.tenantId);
+    const order = async (query: string) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/panel/stations/${s.centralId}/queue${query}`,
+        headers,
+      });
+      expect(res.statusCode).toBe(200);
+      return stationQueueResponseSchema.parse(res.json());
+    };
+
+    const byOpening = await order('');
+    expect(byOpening.items.map((item) => item.occurrenceId)).toEqual([b, c, a]);
+    const first = byOpening.items.find((item) => item.occurrenceId === a)!;
+    expect(Math.abs(Date.parse(first.openedAt) - (Date.now() - 3 * day))).toBeLessThan(60_000);
+    expect((await order('?order=asc')).items.map((item) => item.occurrenceId)).toEqual([a, c, b]);
+    // Sem prazo fica no fim nas duas direções.
+    expect((await order('?sort=due')).items.map((item) => item.occurrenceId)).toEqual([a, b, c]);
+    expect((await order('?sort=due&order=desc')).items.map((item) => item.occurrenceId)).toEqual([
+      b,
+      a,
+      c,
+    ]);
+    // Todas na mesma etapa: o empate fica com o prazo mais próximo.
+    expect((await order('?sort=stage')).items.map((item) => item.occurrenceId)).toEqual([a, b, c]);
+    const invalid = await app.inject({
+      method: 'GET',
+      url: `/panel/stations/${s.centralId}/queue?sort=local`,
+      headers,
+    });
+    expect(invalid.statusCode).toBe(400);
+    // A Triagem usa o mesmo prazo (o relógio único do painel) e as mesmas regras.
+    const triage = async (query: string) =>
+      triageResponseSchema
+        .parse(
+          (
+            await app.inject({ method: 'GET', url: `/panel/triage${query}`, headers: adminHeaders })
+          ).json(),
+        )
+        .items.map((item) => item.occurrenceId);
+    expect(await triage('')).toEqual([b, c, a]);
+    expect(await triage('?sort=due')).toEqual([a, b, c]);
+    expect(await triage('?sort=due&order=desc')).toEqual([b, a, c]);
+  });
 });
 
 describe('motor de workflow de postos', () => {

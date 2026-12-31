@@ -31,6 +31,7 @@ import {
 import { queueOrderSql } from '../panel/queue-order.js';
 import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { panelDbContext, type PanelIdentity } from '../panel/member.js';
+import { MERGE_SUGGESTION_PENDING, hasPendingMergeSuggestion } from '../panel/merge-guard.js';
 import { occurrenceHasRiskSql } from '../panel/occurrences.js';
 import { isTransitionPhotoKey, type Storage } from '../storage/s3.js';
 
@@ -110,7 +111,7 @@ export type WorkflowEngineError = {
       }
     | {
         status: 409;
-        code: 'occurrence_unavailable' | 'transition_not_available';
+        code: 'occurrence_unavailable' | 'transition_not_available' | 'merge_suggestion_pending';
       }
     | {
         status: 422;
@@ -1013,6 +1014,18 @@ export async function executeWorkflowTransitionInTx(
     )
     .for('update')
     .limit(1);
+
+  // Levar à execução pela primeira vez (etapa de campo ou concessionária, sem atividade e fora
+  // da concessionária) pede decidir o relato parecido (#50). Quem já está em execução segue
+  // livre: pedir ajuste, reagendar, impedimento → concessionária, retomar.
+  if (
+    !activeWo &&
+    occ.status !== 'pending_utility' &&
+    (toStep!.stepType === 'field' || toStep!.publicStatus === 'pending_utility') &&
+    (await hasPendingMergeSuggestion(tx, occurrenceId))
+  ) {
+    return fail({ status: 409, code: MERGE_SUGGESTION_PENDING });
+  }
 
   const now = new Date();
   let resultingWorkOrderId: string | null = activeWo?.id ?? null;

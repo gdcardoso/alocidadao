@@ -1,4 +1,5 @@
 import { schema, type Database, type Transaction } from '@alocidadao/db';
+import { MERGE_SUGGESTION_PENDING, hasPendingMergeSuggestion } from './merge-guard.js';
 import {
   applyOccurrenceAction,
   deriveStopState,
@@ -108,6 +109,11 @@ export function createRoute(
         !applyOccurrenceAction(occurrence.status, 'assign', identity.role).ok
       ) {
         unavailable.push({ occurrenceId, code: 'occurrence_unavailable' });
+        continue;
+      }
+      // Relato parecido sem decisão (#50): a parada impede o roteiro, com o motivo.
+      if (await hasPendingMergeSuggestion(tx, occurrence.id)) {
+        unavailable.push({ occurrenceId, code: MERGE_SUGGESTION_PENDING });
         continue;
       }
       targetDepartments.add(await assignDepartment(tx, identity, occurrence));

@@ -256,7 +256,7 @@ describe('triage page', () => {
     const user = renderPage();
     const due = await screen.findByRole('button', { name: 'Ordenar por prazo' });
     expect(
-      screen.getByRole('button', { name: 'Ordenar por abertura' }).closest('th'),
+      screen.getByRole('button', { name: 'Ocorrência, ordenar por abertura' }).closest('th'),
     ).toHaveAttribute('aria-sort', 'descending');
     await user.click(due);
     expect(panelTriage).toHaveBeenCalledWith(tenantId, {

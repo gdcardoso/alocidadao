@@ -4,6 +4,12 @@ import styles from './DataTable.module.css';
 export interface DataTableColumn<T> {
   key: string;
   header: string;
+  /**
+   * Título ordenável (#49), no lugar do texto de `header` no `<th>` (o `header` segue como rótulo
+   * do cartão). Com `ariaSort`, a direção da coluna ativa para o leitor de tela.
+   */
+  sortHeader?: ReactNode;
+  ariaSort?: 'ascending' | 'descending';
   /** Largura da coluna no desenho, em px; a tabela reparte o espaço nessa proporção. */
   width: number;
   render: (row: T) => ReactNode;
@@ -189,9 +195,15 @@ export function DataTable<T>({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} scope="col" className={cellClass(column, besideOnly)}>
+              <th
+                key={column.key}
+                scope="col"
+                className={cellClass(column, besideOnly)}
+                aria-sort={column.ariaSort}
+              >
                 {/* Coluna de ações sem título à vista: o leitor de tela ouve "Ações". */}
-                {column.header || <span className={styles.srOnly}>Ações</span>}
+                {column.sortHeader ??
+                  (column.header || <span className={styles.srOnly}>Ações</span>)}
               </th>
             ))}
             {showOpen ? (

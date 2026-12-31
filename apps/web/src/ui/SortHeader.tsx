@@ -23,7 +23,12 @@ export function SortHeader({ label, sortName, column, choice, onSort }: SortHead
     <button
       type="button"
       className={`${styles.button} ${active ? styles.active : ''}`}
-      aria-label={`Ordenar por ${sortName}`}
+      // O nome acessível contém o texto à vista (WCAG 2.5.3): "Ocorrência, ordenar por abertura".
+      aria-label={
+        label.toLowerCase() === sortName
+          ? `Ordenar por ${sortName}`
+          : `${label}, ordenar por ${sortName}`
+      }
       onClick={() => onSort(column)}
     >
       {label}

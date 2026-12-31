@@ -11,8 +11,7 @@ export function useQueueSort<S extends QueueSort>(allowed: readonly S[]) {
   const [params, setParams] = useSearchParams();
   const choice = readQueueSort(params, allowed);
   const [announcement, setAnnouncement] = useState('');
-  function sortBy(column: QueueSort) {
-    const next: QueueSortChoice = nextQueueSort(choice, column);
+  function setSort(next: QueueSortChoice) {
     setParams(
       (previous) => {
         const search = new URLSearchParams(previous);
@@ -23,5 +22,9 @@ export function useQueueSort<S extends QueueSort>(allowed: readonly S[]) {
     );
     setAnnouncement(announceQueueSort(next));
   }
-  return { choice, sortBy, announcement };
+  /** Clique num título: a mesma coluna inverte; outra começa na direção dela. */
+  function sortBy(column: QueueSort) {
+    setSort(nextQueueSort(choice, column));
+  }
+  return { choice, sortBy, setSort, announcement };
 }

@@ -246,6 +246,30 @@
     clip-path: inset(50%);
   }
 
+  /* Títulos ordenáveis seguem no Tab (#49): com o foco dentro, o cabeçalho aparece como uma linha
+     de controles acima dos cartões (WCAG 2.4.7). */
+  .table thead:focus-within {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .table thead:focus-within tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding: 8px 16px;
+  }
+
+  .table thead:focus-within th {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
   .table tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -340,6 +364,30 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  /* Títulos ordenáveis seguem no Tab (#49): com o foco dentro, o cabeçalho aparece como uma linha
+     de controles acima dos cartões (WCAG 2.4.7). */
+  .wrap:not(.cards) .table thead:focus-within {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .wrap:not(.cards) .table thead:focus-within tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding: 8px 16px;
+  }
+
+  .wrap:not(.cards) .table thead:focus-within th {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
   }
 
   .wrap:not(.cards) .table tbody tr {
@@ -438,6 +486,30 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  /* Títulos ordenáveis seguem no Tab (#49): com o foco dentro, o cabeçalho aparece como uma linha
+     de controles acima dos cartões (WCAG 2.4.7). */
+  .cards .table thead:focus-within {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .cards .table thead:focus-within tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding: 8px 16px;
+  }
+
+  .cards .table thead:focus-within th {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
   }
 
   .cards .table tbody tr {

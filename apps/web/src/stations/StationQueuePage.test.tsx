@@ -149,7 +149,7 @@ describe('StationQueuePage', () => {
     expect(await screen.findByText(/· há 5 h$/)).toBeVisible();
     const due = screen.getByRole('button', { name: 'Ordenar por prazo' });
     expect(
-      screen.getByRole('button', { name: 'Ordenar por abertura' }).closest('th'),
+      screen.getByRole('button', { name: 'Ocorrência, ordenar por abertura' }).closest('th'),
     ).toHaveAttribute('aria-sort', 'descending');
     expect(due.closest('th')).not.toHaveAttribute('aria-sort');
 

@@ -1,9 +1,12 @@
 import { ApiError } from '@alocidadao/api-client';
-import { deadlineTag, type WorkQueueItem } from '@alocidadao/shared';
-import { useQuery } from '@tanstack/react-query';
+import { WORK_QUEUE_SORTS, deadlineTag, type WorkQueueItem } from '@alocidadao/shared';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api';
 import { NETWORK_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from '../auth/login-errors';
 import { formatElapsed } from '../format/elapsed';
+import { formatOpened } from '../format/opened';
+import { useQueueSort } from '../lists/use-queue-sort';
+import { SortSelect } from '../ui/SortSelect';
 import { useNow } from '../format/use-now';
 import { useSession } from '../session/SessionProvider';
 import { QueueTabs } from '../shell/QueueTabs';
@@ -31,9 +34,14 @@ export function ReviewPage() {
   const { tenantId } = usePanel();
   const { session } = useSession();
   const now = useNow();
+  const { choice: sort, setSort, announcement } = useQueueSort(WORK_QUEUE_SORTS);
   const queue = useQuery({
-    queryKey: reviewQueueKey(tenantId),
-    queryFn: () => session.withAuth(() => api.panelReviews(tenantId)),
+    // A chave começa com a da fila: as decisões invalidam esse prefixo.
+    queryKey: [...reviewQueueKey(tenantId), sort.sort, sort.order],
+    // Trocar a ordem mantém a lista (e o detalhe aberto) até a nova chegar.
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      session.withAuth(() => api.panelReviews(tenantId, { sort: sort.sort, order: sort.order })),
   });
   const data = queue.data;
   const error = queue.error
@@ -62,13 +70,20 @@ export function ReviewPage() {
         </span>
         {/* O número que o cidadão fala ao telefone, como nas outras filas (J07). */}
         {item.protocol ? <span className={styles.protocol}>{item.protocol}</span> : null}
+        {/* Abertura: o primeiro relato da ocorrência (#49). */}
+        {item.openedAt ? (
+          <time className={styles.protocol} dateTime={item.openedAt}>
+            {formatOpened(new Date(item.openedAt), now)}
+          </time>
+        ) : null}
         <span className={styles.meta} title={meta}>
           {meta}
         </span>
         {/* Rótulo à vista (antes era só a ampulheta): de quando conta e o que mede. */}
         <span className={styles.wait}>concluída {formatElapsed(since, now)}</span>
         {item.dueAt ? (
-          <LateText band={bandOf(item)}>
+          // Pelo prazo mais próximo, as mais atrasadas já estão no topo (A304).
+          <LateText band={bandOf(item)} marker={!(sort.sort === 'due' && sort.order === 'asc')}>
             {/* O prazo é o da etapa atual: a decisão de quem está no painel, não da equipe. */}
             {ownedDeadline('Revisão', deadlineTag(item.dueAt, now))}
           </LateText>
@@ -91,7 +106,11 @@ export function ReviewPage() {
             : undefined
         }
         tabs={<QueueTabs />}
+        actions={<SortSelect allowed={WORK_QUEUE_SORTS} choice={sort} onChange={setSort} />}
       />
+      <p role="status" className={styles.srOnly}>
+        {announcement}
+      </p>
       {error ? (
         <div className={styles.state}>
           <LoadError message={error} onRetry={() => void queue.refetch()} />

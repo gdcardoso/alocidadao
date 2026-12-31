@@ -22,6 +22,8 @@ interface BaseButtonProps {
   /** `large`: 56 (raio 28, texto 17). `medium`: 48 (raio 24, texto 16), como no cartão da lista. */
   size?: 'large' | 'medium';
   style?: StyleProp<ViewStyle>;
+  /** Rótulo para o leitor de tela, quando diz mais que o texto visível. */
+  accessibilityLabel?: string;
   accessibilityHint?: string;
 }
 
@@ -42,6 +44,7 @@ function BaseButton({
   disabled = false,
   size = 'large',
   style,
+  accessibilityLabel,
   accessibilityHint,
   palette,
 }: BaseButtonProps & { palette: Palette }) {
@@ -52,7 +55,7 @@ function BaseButton({
       onPress={onPress}
       disabled={inactive}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       style={({ pressed }) => [

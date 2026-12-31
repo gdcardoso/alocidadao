@@ -22,8 +22,9 @@ export function CategoryOption({ name, icon, group, selected, onPress }: Categor
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected, checked: selected }}
+      // Escolher a atividade abre o formulário: é um botão, não uma opção marcada (PRD).
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
       accessibilityLabel={name}
       style={[styles.option, selected ? styles.selected : styles.idle]}
     >

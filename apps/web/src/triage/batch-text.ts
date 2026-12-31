@@ -9,7 +9,7 @@ export function occurrencesLabel(count: number): string {
 /** Aviso do fim do lote: quantas foram e o que ficou para trás (e por quê). */
 export function batchSummary(
   teamName: string,
-  counts: { done: number; skipped: number; failed: number },
+  counts: { done: number; skipped: number; blocked?: number; failed: number },
 ): string {
   const parts: string[] = [];
   if (counts.done > 0) {
@@ -24,6 +24,14 @@ export function batchSummary(
       counts.skipped === 1
         ? '1 já tinha saído da triagem.'
         : `${counts.skipped} já tinham saído da triagem.`,
+    );
+  }
+  const blocked = counts.blocked ?? 0;
+  if (blocked > 0) {
+    parts.push(
+      blocked === 1
+        ? '1 tem relato parecido sem decisão: continua na triagem.'
+        : `${blocked} têm relato parecido sem decisão: continuam na triagem.`,
     );
   }
   if (counts.failed > 0) {

@@ -8,6 +8,8 @@ export interface CheckboxProps {
   indeterminate?: boolean;
   label: string;
   disabled?: boolean;
+  /** Dica ao passar o mouse (ex.: por que está desativada). */
+  title?: string;
   onChange: (checked: boolean) => void;
 }
 
@@ -17,6 +19,7 @@ export function Checkbox({
   indeterminate = false,
   label,
   disabled,
+  title,
   onChange,
 }: CheckboxProps) {
   const ref = useRef<HTMLInputElement>(null);
@@ -25,7 +28,7 @@ export function Checkbox({
   }, [indeterminate]);
   return (
     // O clique na área em volta não chega à linha da tabela (que abre a gaveta).
-    <label className={styles.hit} onClick={(event) => event.stopPropagation()}>
+    <label className={styles.hit} title={title} onClick={(event) => event.stopPropagation()}>
       <span className={styles.wrap}>
         <input
           ref={ref}

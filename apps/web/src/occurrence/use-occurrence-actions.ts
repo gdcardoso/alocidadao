@@ -378,8 +378,8 @@ export function useOccurrenceActions(tenantId: string) {
   async function assignMany(
     occurrenceIds: readonly string[],
     body: { teamId: string; dueDate: string; instructions: string | null },
-  ): Promise<{ done: number; skipped: number; failed: number }> {
-    const counts = { done: 0, skipped: 0, failed: 0 };
+  ): Promise<{ done: number; skipped: number; blocked: number; failed: number }> {
+    const counts = { done: 0, skipped: 0, blocked: 0, failed: 0 };
     for (const id of occurrenceIds) {
       try {
         await session.withAuth(() => api.panelAssign(tenantId, id, body));
@@ -388,6 +388,9 @@ export function useOccurrenceActions(tenantId: string) {
         const code = errorCode(error);
         if (code === 'occurrence_unavailable' || code === 'occurrence_not_found') {
           counts.skipped += 1;
+        } else if (code === 'merge_suggestion_pending') {
+          // Um relato parecido surgiu depois da seleção (#50): fica na triagem para decidir.
+          counts.blocked += 1;
         } else {
           counts.failed += 1;
           if (code === 'not_a_member') break; // o painel troca de página

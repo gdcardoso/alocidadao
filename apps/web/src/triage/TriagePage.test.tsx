@@ -182,6 +182,14 @@ function renderPage(path = '/triagem') {
   return userEvent.setup();
 }
 
+/** Sem relato parecido em nenhuma linha: todas entram no lote (#50). */
+function withoutSuggestions() {
+  panelTriage.mockImplementation(async () => ({
+    total: 12,
+    items: rows.map((row) => ({ ...row, suggestionCount: 0 })),
+  }));
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   panelTriage.mockImplementation(async (_tenant, params) => {
@@ -356,6 +364,7 @@ describe('triage page', () => {
   });
 
   it('j still works with the focus on a checkbox just marked', async () => {
+    withoutSuggestions();
     const user = renderPage();
     await user.click(await screen.findByRole('checkbox', { name: 'Selecionar 2026-000123' }));
     expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000123' })).toHaveFocus();
@@ -472,6 +481,7 @@ describe('triage page', () => {
   });
 
   it('batch assign: same station only, then assigns each after the undo window', async () => {
+    withoutSuggestions();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     panelTeams.mockResolvedValue({
       suggestedTeamId: teamId,
@@ -524,14 +534,6 @@ describe('triage page', () => {
     await user.click(within(bar).getByRole('button', { name: 'Atribuir as 2 selecionadas' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Atribuir 2 ocorrências' });
-    // O aviso diz qual tem relato parecido (a 2026-000123) e deixa tirá-la da seleção.
-    expect(
-      within(dialog).getByText('Esta tem relato parecido ainda não revisado:'),
-    ).toBeInTheDocument();
-    expect(within(dialog).getByText('2026-000123')).toBeInTheDocument();
-    expect(
-      within(dialog).getByRole('button', { name: 'Tirar esta da seleção' }),
-    ).toBeInTheDocument();
     // Equipe sem agente: o rodapé não promete que alguém recebe.
     await user.click(await within(dialog).findByRole('radio', { name: /Equipe Norte/ }));
     expect(
@@ -556,6 +558,7 @@ describe('triage page', () => {
   });
 
   it('batch undo sends nothing and brings the selection back', async () => {
+    withoutSuggestions();
     panelTeams.mockResolvedValue({
       suggestedTeamId: null,
       defaultDueDate: '2099-01-10',
@@ -582,9 +585,29 @@ describe('triage page', () => {
     expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000123' })).toBeChecked();
   });
 
-  it('batch dialog takes the one with a similar report out of the selection', async () => {
+  it('linha com relato parecido não entra no lote; "Selecionar todos" a ignora (#50)', async () => {
+    const user = renderPage();
+    const similar = await screen.findByRole('checkbox', {
+      name: 'Selecionar 2026-000123: decida sobre o relato parecido antes',
+    });
+    expect(similar).toBeDisabled();
+    expect(similar.closest('label')).toHaveAttribute(
+      'title',
+      'Decida sobre o relato parecido antes',
+    );
+    await user.click(screen.getByRole('checkbox', { name: /^Selecionar todas/ }));
+    expect(similar).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000088' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000130' })).toBeChecked();
+    const bar = screen.getByRole('region', { name: 'Seleção' });
+    expect(within(bar).getByText('2 selecionadas')).toBeInTheDocument();
+  });
+
+  it('relato parecido que surgiu depois da seleção: o lote diz qual ficou na triagem (#50)', async () => {
+    withoutSuggestions();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     panelTeams.mockResolvedValue({
-      suggestedTeamId: teamId,
+      suggestedTeamId: null,
       defaultDueDate: '2099-01-10',
       departmentName: 'Obras',
       items: [
@@ -593,21 +616,26 @@ describe('triage page', () => {
           name: 'Equipe Centro',
           activeAgentCount: 2,
           openWorkOrderCount: 1,
-          baseDistanceM: 1300,
+          baseDistanceM: null,
         },
       ],
+    });
+    panelAssign.mockImplementation(async (_tenant, id) => {
+      if (id === holeId) throw new ApiError(409, { code: 'merge_suggestion_pending' });
+      return { occurrenceId: id, workOrderId: 'ffffffff-ffff-4fff-8fff-ffffffffffff' };
     });
     const user = renderPage();
     await user.click(await screen.findByRole('checkbox', { name: 'Selecionar 2026-000123' }));
     await user.click(screen.getByRole('checkbox', { name: 'Selecionar 2026-000130' }));
     await user.click(screen.getByRole('button', { name: 'Atribuir as 2 selecionadas' }));
     const dialog = await screen.findByRole('dialog', { name: 'Atribuir 2 ocorrências' });
-    // Em lote a distância da base valeria para uma ocorrência só: fica de fora.
+    await user.click(await within(dialog).findByRole('radio', { name: /Equipe Centro/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Atribuir 2' }));
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS));
     expect(
-      await within(dialog).findByText(metaText('2 agentes ativos · 1 atividade aberta')),
+      await screen.findByText(
+        '1 ocorrência atribuída à Equipe Centro. 1 tem relato parecido sem decisão: continua na triagem.',
+      ),
     ).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Tirar esta da seleção' }));
-    expect(screen.getByRole('dialog', { name: 'Atribuir 1 ocorrência' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Selecionar 2026-000123' })).not.toBeChecked();
   });
 });

@@ -95,6 +95,7 @@ const row = (
   hasRisk: false,
   suggestionCount: 0,
   statusSince: new Date(Date.now() - 3_600_000).toISOString(),
+  openedAt: new Date(Date.now() - 3_600_000).toISOString(),
   dueAt: null,
   contestedAt: null,
   ...extra,

@@ -30,6 +30,7 @@ const rows: UtilityPendingItem[] = [
     address: 'Rua 1137, 85',
     departmentName: 'Obras',
     pendingSince: new Date(Date.now() - 16 * day).toISOString(),
+    openedAt: new Date(Date.now() - 16 * day).toISOString(),
     requestCount: 2,
   },
 ];

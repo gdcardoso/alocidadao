@@ -59,6 +59,7 @@ const hole: WorkQueueItem = {
   departmentName: 'Obras',
   teamName: 'Centro',
   statusSince: hoursAgo(30),
+  openedAt: hoursAgo(30),
   // Prazo da etapa vencido há 2 dias.
   dueAt: hoursAgo(48),
   impedimentReason: null,
@@ -73,6 +74,7 @@ const tree: WorkQueueItem = {
   departmentName: 'Parques',
   teamName: 'Sul',
   statusSince: hoursAgo(3),
+  openedAt: hoursAgo(3),
   dueAt: new Date(Date.now() + 30 * 3_600_000).toISOString(),
 };
 

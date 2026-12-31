@@ -10,8 +10,9 @@ import {
 import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { MessageSquarePlus, Plus, Send, Trash2, WifiOff } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
+  AccessibilityInfo,
   Image,
   Platform,
   Pressable,
@@ -73,6 +74,8 @@ const SIMILAR_ROUTE = '/(app)/solicitacao-parecida';
 const HOME_ROUTE = homeFor('citizen');
 
 const SEND_ERROR = 'Não foi possível enviar a solicitação. Tente de novo.';
+/** Espera a transição da pilha antes de mover o foco do leitor de tela para o título. */
+const TITLE_FOCUS_DELAY = 500;
 const CATEGORY_UNAVAILABLE = 'Este tipo de solicitação não está disponível nesta cidade.';
 /** Recusas da abertura em que o formulário ou os problemas mudaram desde que a tela abriu. */
 const FORM_REFUSALS: readonly string[] = [
@@ -371,6 +374,15 @@ export default function RegistroSolicitacao() {
   );
 
   const chosen = draft.category;
+  // Ao entrar no passo 2, o leitor de tela vai para o título (a atividade), e não fica no
+  // cabeçalho: a transição da pilha termina antes, daí a espera.
+  const titleRef = useRef<ComponentRef<typeof Text>>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (titleRef.current) AccessibilityInfo.sendAccessibilityEvent(titleRef.current, 'focus');
+    }, TITLE_FOCUS_DELAY);
+    return () => clearTimeout(timer);
+  }, []);
   // Sem atividade (indisponível no envio, ou a pilha recriada sem ela): volta à escolha, que
   // mostra o aviso. Voltar, e não substituir: um `replace` daqui empilharia outra escolha.
   useEffect(() => {
@@ -408,7 +420,7 @@ export default function RegistroSolicitacao() {
           {/* 1. Atividade escolhida, com "Trocar" (volta ao passo 1 sem perder o rascunho). */}
           <View style={styles.activity}>
             <CategoryIcon icon={chosen.icon} group={chosen.iconGroup} />
-            <Text style={styles.activityName} accessibilityRole="header">
+            <Text ref={titleRef} style={styles.activityName} accessibilityRole="header">
               {chosen.name}
             </Text>
             <Pressable
@@ -466,6 +478,12 @@ export default function RegistroSolicitacao() {
                     icon={Plus}
                     size="medium"
                     onPress={() => setCameraOpen(true)}
+                    // No rótulo, e não na dica: o leitor de tela pode estar com as dicas desligadas.
+                    accessibilityLabel={
+                      photosOptional
+                        ? 'Adicionar foto, opcional'
+                        : 'Adicionar foto, foto obrigatória'
+                    }
                   />
                 )}
               </View>

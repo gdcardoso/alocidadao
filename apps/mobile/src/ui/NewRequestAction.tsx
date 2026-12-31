@@ -1,4 +1,4 @@
-import { Camera } from 'lucide-react-native';
+import { Plus } from 'lucide-react-native';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { makeStyles, useColors } from './theme';
@@ -9,7 +9,7 @@ export interface NewRequestActionProps {
 
 /**
  * A ação principal do cidadão, no padrão de cada sistema (etapa 1 do adaptive):
- * - Android: FAB estendido do Material, "Nova" com câmera, no canto inferior direito.
+ * - Android: FAB estendido do Material, "Nova" com "+", no canto inferior direito.
  * - iOS: botão grande "Nova solicitação", fixo acima da barra de abas, no alcance do polegar
  *   (a barra de abas do iOS é só para seções, não para ações).
  * Fica sobre a lista (posição absoluta) e usa a fonte do sistema, como os controles nativos.
@@ -37,7 +37,7 @@ export function NewRequestAction({ onPress }: NewRequestActionProps) {
           pressed && ios && styles.iosPressed,
         ]}
       >
-        <Camera size={ios ? 22 : 24} color={colors.onPrimary} />
+        <Plus size={ios ? 22 : 24} color={colors.onPrimary} />
         <Text style={ios ? styles.iosLabel : styles.fabLabel}>
           {ios ? 'Nova solicitação' : 'Nova'}
         </Text>

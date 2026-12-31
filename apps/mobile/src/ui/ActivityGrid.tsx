@@ -25,7 +25,7 @@ export const ActivityGrid = memo(function ActivityGrid({
 }: ActivityGridProps) {
   const styles = useStyles();
   return (
-    <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel="Atividade">
+    <View style={styles.grid}>
       {activityRows(categories, columns).map((row) => (
         <View key={row[0]!.id} style={styles.row}>
           {row.map((c) => (
